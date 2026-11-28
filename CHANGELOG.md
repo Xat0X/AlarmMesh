@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3-beta.3 — 2026-11-28
+
+- Monitor a **Nous E12** through Zigbee2MQTT as a carbon monoxide (CO) detector. Each detector has its own CO incident. Select Companion App phones to receive a CO alert that opens that incident.
+- An unavailable reading keeps an active CO incident open until the detector reports clear. The E12 is selectable only under carbon monoxide. Its CO reports do not activate smoke groups.
+
 ## 0.1.3-beta.2 — 2026-11-26
 
 - Select **Smoke sensor state** on an AVATTO ZSD20 connected through Zigbee2MQTT. AlarmMesh reads its `alarm` and `normal` reports directly.
