@@ -17,8 +17,14 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
 from . import matter, zwave
-from .const import CONF_SOURCE_ENTITY_IDS, DOMAIN, NAME
-from .runtime import is_reviewed_mqtt_source, source_device_class
+from .automation import MAX_RECIPIENTS, recipients
+from .const import CONF_CO_PHONES, CONF_CO_SOURCES, CONF_SOURCE_ENTITY_IDS, DOMAIN, NAME
+from .runtime import (
+    incompatible_gas_source,
+    is_e12_alarm,
+    is_reviewed_mqtt_source,
+    source_device_class,
+)
 
 
 def _source_schema(hass: HomeAssistant) -> vol.Schema:
@@ -48,9 +54,76 @@ def _source_schema(hass: HomeAssistant) -> vol.Schema:
         config["filter"] = selector.EntityFilterSelectorConfig(
             domain=Platform.BINARY_SENSOR, device_class=BinarySensorDeviceClass.SMOKE
         )
-    return vol.Schema(
-        {vol.Required(CONF_SOURCE_ENTITY_IDS): selector.EntitySelector(config)}
+    excluded = [
+        e.entity_id
+        for e in registry.entities.values()
+        if incompatible_gas_source(hass, e, hass.states.get(e.entity_id))
+    ]
+    if excluded:
+        config["exclude_entities"] = excluded
+    co_ids = sorted(
+        e.entity_id for e in registry.entities.values() if is_e12_alarm(hass, e)
     )
+    co_choices = []
+    for entity_id in co_ids:
+        state = hass.states.get(entity_id)
+        name = state.name if state else entity_id
+        co_choices.append({"value": entity_id, "label": name})
+    return vol.Schema(
+        {
+            (vol.Optional if co_ids else vol.Required)(
+                CONF_SOURCE_ENTITY_IDS
+            ): selector.EntitySelector(config),
+            vol.Optional(CONF_CO_SOURCES): selector.SelectSelector(
+                selector.SelectSelectorConfig(multiple=True, options=co_choices)
+            ),
+            vol.Optional(CONF_CO_PHONES): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    multiple=True,
+                    options=[
+                        {"value": row["service"], "label": row["name"]}
+                        for row in recipients(hass)
+                    ],
+                )
+            ),
+        }
+    )
+
+
+def _selection(hass, data):
+    smoke = data.get(CONF_SOURCE_ENTITY_IDS, [])
+    co = data.get(CONF_CO_SOURCES, [])
+    phones = data.get(CONF_CO_PHONES, [])
+    if smoke != [] or not co:
+        if error := _validate_sources(hass, smoke):
+            return {}, {CONF_SOURCE_ENTITY_IDS: error}
+    registry = er.async_get(hass)
+    if (
+        not isinstance(co, list)
+        or any(
+            not isinstance(s, str)
+            or not valid_entity_id(s)
+            or not is_e12_alarm(hass, registry.async_get(s))
+            for s in co
+        )
+        or len(set(co)) != len(co)
+    ):
+        return {}, {CONF_CO_SOURCES: "invalid_sources"}
+    available = {r["service"] for r in recipients(hass)}
+    if (
+        not isinstance(phones, list)
+        or len(phones) > MAX_RECIPIENTS
+        or any(not isinstance(p, str) or p not in available for p in phones)
+        or len(set(phones)) != len(phones)
+        or (phones and not co)
+    ):
+        return {}, {CONF_CO_PHONES: "invalid_co_phones"}
+    options = {CONF_SOURCE_ENTITY_IDS: list(smoke)}
+    if co:
+        options[CONF_CO_SOURCES] = [registry.async_get(s).id for s in co]
+    if phones:
+        options[CONF_CO_PHONES] = list(phones)
+    return options, {}
 
 
 def _validate_sources(hass: HomeAssistant, sources: Any) -> str | None:
@@ -73,6 +146,8 @@ def _validate_sources(hass: HomeAssistant, sources: Any) -> str | None:
     registry = er.async_get(hass)
     for entity_id in sources:
         registered = registry.async_get(entity_id)
+        if incompatible_gas_source(hass, registered, hass.states.get(entity_id)):
+            return "wrong_device_class"
         if split_entity_id(entity_id)[0] != Platform.BINARY_SENSOR:
             if is_reviewed_mqtt_source(hass, registered):
                 continue
@@ -129,14 +204,12 @@ class AlarmMeshConfigFlow(ConfigFlow, domain=DOMAIN):
 
         errors: dict[str, str] = {}
         if user_input is not None:
-            sources = user_input.get(CONF_SOURCE_ENTITY_IDS, [])
-            if error := _validate_sources(self.hass, sources):
-                errors[CONF_SOURCE_ENTITY_IDS] = error
-            else:
+            options, errors = _selection(self.hass, user_input)
+            if not errors:
                 return self.async_create_entry(
                     title=NAME,
                     data={},
-                    options={CONF_SOURCE_ENTITY_IDS: list(sources)},
+                    options=options,
                 )
 
         return self.async_show_form(
@@ -153,13 +226,9 @@ class AlarmMeshOptionsFlow(OptionsFlowWithReload):
         """Show existing sources, including an empty foundation configuration."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            sources = user_input.get(CONF_SOURCE_ENTITY_IDS, [])
-            if error := _validate_sources(self.hass, sources):
-                errors[CONF_SOURCE_ENTITY_IDS] = error
-            else:
-                return self.async_create_entry(
-                    title="", data={CONF_SOURCE_ENTITY_IDS: list(sources)}
-                )
+            options, errors = _selection(self.hass, user_input)
+            if not errors:
+                return self.async_create_entry(title="", data=options)
 
         return self.async_show_form(
             step_id="init",
@@ -168,7 +237,14 @@ class AlarmMeshOptionsFlow(OptionsFlowWithReload):
                 {
                     CONF_SOURCE_ENTITY_IDS: self.config_entry.options.get(
                         CONF_SOURCE_ENTITY_IDS, []
-                    )
+                    ),
+                    CONF_CO_SOURCES: [
+                        e.entity_id
+                        for key in self.config_entry.options.get(CONF_CO_SOURCES, ())
+                        if (e := er.async_get(self.hass).async_get(key))
+                        and is_e12_alarm(self.hass, e)
+                    ],
+                    CONF_CO_PHONES: self.config_entry.options.get(CONF_CO_PHONES, []),
                 },
             ),
             errors=errors,

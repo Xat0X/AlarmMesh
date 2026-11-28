@@ -23,6 +23,7 @@ from homeassistant.helpers.event import async_track_state_change_event
 
 from .activity import Activity
 from .automation import AutomationError
+from .carbon_monoxide import CarbonMonoxideIncidents
 from .care import CareJournal
 from .catalog import CATALOG
 from .diagnostics import support_report
@@ -30,12 +31,16 @@ from .effects import IncidentEffects
 from .groups import GroupError, GroupStore
 from .linking_runtime import LinkingRuntime
 from .maintenance import Maintenance
-from .matter import MatterSources, is_co_source
+from .matter import MatterSources
 from .phone_evidence import PhoneEvidence
 from .preview import alarm_settings, group_preview, source_preview
 from .recovery import recover_groups, recovery_plan
 from .reminders import Reminders
-from .runtime import AlarmMeshConfigEntry, source_status_from_state
+from .runtime import (
+    AlarmMeshConfigEntry,
+    incompatible_gas_source,
+    source_status_from_state,
+)
 from .self_test import SelfTests
 from .status import SourceStatus, StatusResult, evaluate_status
 from .zwave import invalid_source as invalid_zwave_source
@@ -224,6 +229,7 @@ class PanelController:
         self.effects = IncidentEffects(
             hass, entry, self.linking, self.groups, hub.publish
         )
+        self.co = CarbonMonoxideIncidents(hass, entry, self.effects, hub.publish)
         self.selftests = SelfTests(hass, entry, self.linking, hub.publish)
         self.maintenance = Maintenance(hass, entry, self.linking, hub.publish)
         self.effects.record_activity = self.activity.record
@@ -271,12 +277,13 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=alecto-source",
+            module_url=f"{ASSET_URL}/panel.js?v=nous-e12-co",
             require_admin=True,
         )
         self.hub.controller = self
         self._watch_scripts()
         self.activity.capture(self)
+        await self.co.start()
         self.linking.start()
         self.maintenance.start()
         self.reminders.start()
@@ -301,7 +308,7 @@ class PanelController:
                     self.runtime.source_statuses[source] = current
                     changed = True
             elif status is not SourceStatus.UNKNOWN and (
-                is_co_source(self.hass, source)
+                incompatible_gas_source(self.hass, entity, self.hass.states.get(source))
                 or invalid_zwave_source(self.hass, source)
             ):
                 self.runtime.source_statuses[source] = SourceStatus.UNKNOWN
@@ -311,6 +318,7 @@ class PanelController:
                 evaluate_status(self.runtime.source_statuses.values())
             )
             self.runtime.async_notify_observers()
+        self.co.refresh()
         self.linking.refresh_watch()
         self._watch_scripts()
         self.selftests.check_identity()
@@ -355,6 +363,7 @@ class PanelController:
             self.hub.publish()
 
     async def async_pause(self):
+        await self.co.pause()
         await self.reminders.pause()
         await self.maintenance.pause()
         await self.linking.pause()
@@ -540,6 +549,7 @@ class PanelController:
             "care_log": deepcopy(self.care.rows),
             "care_error": self.care.damaged,
             "incident": self.linking.snapshot(),
+            "carbon_monoxide": self.co.snapshot(),
             "automation": automation,
             "selftest": deepcopy(self.selftests.record),
             "maintenance": maintenance,

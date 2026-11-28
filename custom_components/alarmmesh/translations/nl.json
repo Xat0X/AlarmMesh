@@ -4,23 +4,28 @@
     "step": {
       "user": {
         "title": "Melders kiezen",
-        "description": "Volg hier rookmeldingen en de status van melders. Samen afgaan, telefoonmeldingen en extra acties zijn optioneel en stel je apart in via het AlarmMesh-paneel. Nieuwe automatische acties staan standaard uit. Zelftests vereisen ondersteunde apparaten en afzonderlijke bevestiging. Geen rook gemeld is geen veiligheidsgarantie.",
+        "description": "Volg rookmeldingen, CO-alarmen en de status van melders. Telefoonmeldingen voor CO kies je hieronder. Meeklinken, telefoonmeldingen bij rook en extra acties zijn optioneel en staan standaard uit. Je beheert ze in het AlarmMesh-paneel. Zelftests vereisen ondersteunde apparaten en afzonderlijke bevestiging. Een vrijmelding is geen veiligheidsgarantie.",
         "data": {
-          "source_entity_ids": "Rookmelders"
+          "source_entity_ids": "Rookmelders",
+          "co_sources": "Nous E12 · koolmonoxide (Zigbee2MQTT)",
+          "co_phones": "Telefoons voor CO-alarm"
         },
         "data_description": {
-          "source_entity_ids": "Kies minstens een bestaande rookmelder uit Home Assistant. Geeft je melder twee rooksignalen door, kies ze dan allebei. Een tijdelijk onbereikbare melder mag blijven staan als Home Assistant hem nog als rookmelder herkent."
+          "source_entity_ids": "Kies de bestaande rookbronnen. Heeft een melder twee rookingangen, kies ze dan beide.",
+          "co_sources": "Elke gekozen melder kan een eigen CO-incident openen.",
+          "co_phones": "Optioneel. Alleen deze telefoons krijgen een melding bij een nieuw CO-alarm. Een opgeslagen geluidsprofiel wordt toegepast."
         }
       }
     },
     "error": {
-      "no_sources": "Selecteer minstens \u00c3\u00a9\u00c3\u00a9n rookmelder.",
+      "no_sources": "Kies minstens één rook- of CO-melder.",
       "invalid_sources": "Kies rookmelders uit de lijst. Vernieuw het scherm als de keuze niet werkt.",
-      "duplicate_sources": "Selecteer elke rookmelder slechts \u00c3\u00a9\u00c3\u00a9n keer.",
+      "duplicate_sources": "Selecteer elke rookmelder slechts Ã©Ã©n keer.",
       "unknown_entity": "Een gekozen melder bestaat niet meer. Controleer hem in Home Assistant of kies een andere.",
       "wrong_domain": "Kies de rookstatus van een melder, geen knop of schakelaar.",
       "wrong_device_class": "Home Assistant herkent deze keuze niet als rookmelder. Controleer de melderinstellingen of kies een andere.",
-      "own_source": "Kies een echte rookmelderstatus, niet een overzicht van AlarmMesh."
+      "own_source": "Kies een echte rookmelderstatus, niet een overzicht van AlarmMesh.",
+      "invalid_co_phones": "Kies eerst een CO-melder en selecteer beschikbare telefoons."
     },
     "abort": {
       "already_configured": "AlarmMesh is al geconfigureerd."
@@ -30,23 +35,28 @@
     "step": {
       "init": {
         "title": "Gekozen melders aanpassen",
-        "description": "Volg hier rookmeldingen en de status van melders. Samen afgaan, telefoonmeldingen en extra acties zijn optioneel en stel je apart in via het AlarmMesh-paneel. Nieuwe automatische acties staan standaard uit. Zelftests vereisen ondersteunde apparaten en afzonderlijke bevestiging. Geen rook gemeld is geen veiligheidsgarantie.",
+        "description": "Volg rookmeldingen, CO-alarmen en de status van melders. Telefoonmeldingen voor CO kies je hieronder. Meeklinken, telefoonmeldingen bij rook en extra acties zijn optioneel en staan standaard uit. Je beheert ze in het AlarmMesh-paneel. Zelftests vereisen ondersteunde apparaten en afzonderlijke bevestiging. Een vrijmelding is geen veiligheidsgarantie.",
         "data": {
-          "source_entity_ids": "Rookmelders"
+          "source_entity_ids": "Rookmelders",
+          "co_sources": "Nous E12 · koolmonoxide (Zigbee2MQTT)",
+          "co_phones": "Telefoons voor CO-alarm"
         },
         "data_description": {
-          "source_entity_ids": "Kies minstens een bestaande rookmelder uit Home Assistant. Geeft je melder twee rooksignalen door, kies ze dan allebei. Een tijdelijk onbereikbare melder mag blijven staan als Home Assistant hem nog als rookmelder herkent."
+          "source_entity_ids": "Kies de bestaande rookbronnen. Heeft een melder twee rookingangen, kies ze dan beide.",
+          "co_sources": "Elke gekozen melder kan een eigen CO-incident openen.",
+          "co_phones": "Optioneel. Alleen deze telefoons krijgen een melding bij een nieuw CO-alarm. Een opgeslagen geluidsprofiel wordt toegepast."
         }
       }
     },
     "error": {
-      "no_sources": "Selecteer minstens \u00c3\u00a9\u00c3\u00a9n rookmelder.",
+      "no_sources": "Kies minstens één rook- of CO-melder.",
       "invalid_sources": "Kies rookmelders uit de lijst. Vernieuw het scherm als de keuze niet werkt.",
-      "duplicate_sources": "Selecteer elke rookmelder slechts \u00c3\u00a9\u00c3\u00a9n keer.",
+      "duplicate_sources": "Selecteer elke rookmelder slechts Ã©Ã©n keer.",
       "unknown_entity": "Een gekozen melder bestaat niet meer. Controleer hem in Home Assistant of kies een andere.",
       "wrong_domain": "Kies de rookstatus van een melder, geen knop of schakelaar.",
       "wrong_device_class": "Home Assistant herkent deze keuze niet als rookmelder. Controleer de melderinstellingen of kies een andere.",
-      "own_source": "Kies een echte rookmelderstatus, niet een overzicht van AlarmMesh."
+      "own_source": "Kies een echte rookmelderstatus, niet een overzicht van AlarmMesh.",
+      "invalid_co_phones": "Kies eerst een CO-melder en selecteer beschikbare telefoons."
     }
   },
   "entity": {

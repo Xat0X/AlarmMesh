@@ -295,7 +295,7 @@ class IncidentEffects:
         async with self.lock:
             await self.store.async_save({"episodes": deepcopy(self.episodes)})
 
-    def _source_label(self, source):
+    def source_label(self, source):
         entity = er.async_get(self.hass).async_get(source)
         state = self.hass.states.get(source)
         device = (
@@ -338,7 +338,7 @@ class IncidentEffects:
                 if self.entry.runtime_data.source_statuses.get(s)
                 is SourceStatus.SMOKE_REPORTED
             ]
-        labels = [self._source_label(s) for s in ids[:12]]
+        labels = [self.source_label(s) for s in ids[:12]]
         names = "; ".join(f"{name} ({area})" if area else name for name, area in labels)
         smoke_alert = phase == "start" and not test
         if smoke_alert and labels:

@@ -215,6 +215,23 @@ async def zha_checks(passed):
         passed(name)
 
 
+async def until_state(hass, predicate):
+    changed = asyncio.Event()
+
+    @callback
+    def observed(_event):
+        changed.set()
+
+    remove = hass.bus.async_listen(EVENT_STATE_CHANGED, observed)
+    try:
+        async with asyncio.timeout(10):
+            while not predicate():
+                await changed.wait()
+                changed.clear()
+    finally:
+        remove()
+
+
 async def mqtt_source_checks(
     hass,
     publish,
@@ -273,23 +290,8 @@ async def mqtt_source_checks(
         await publish(f"{topic}/{prop}/availability", "online")
     await publish(topic, values)
 
-    async def until(predicate):
-        changed = asyncio.Event()
-
-        @callback
-        def observed(_event):
-            changed.set()
-
-        remove = hass.bus.async_listen(EVENT_STATE_CHANGED, observed)
-        try:
-            async with asyncio.timeout(10):
-                while not predicate():
-                    await changed.wait()
-                    changed.clear()
-        finally:
-            remove()
-
-    await until(
+    await until_state(
+        hass,
         lambda: (
             all(
                 entity(p)
@@ -297,7 +299,7 @@ async def mqtt_source_checks(
                 for p in properties
             )
             and entity(diagnostic)
-        )
+        ),
     )
     sources = [entity(p) for p in properties]
     flow = await hass.config_entries.flow.async_init(
@@ -331,11 +333,12 @@ async def mqtt_source_checks(
     panel = entry.runtime_data.panel
 
     async def expect(states, smoke, availability):
-        await until(
+        await until_state(
+            hass,
             lambda: (
                 [entry.runtime_data.source_statuses[src].name for src in sources]
                 == states
-            )
+            ),
         )
         snapshot = panel.snapshot()
         expected = {"smoke": smoke, "availability": availability}
@@ -396,6 +399,99 @@ async def mqtt_source_checks(
     )
     hass.config_entries.options.async_abort(opts["flow_id"])
     await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def mqtt_e12_checks(hass, publish, messages):
+    """Actual HA MQTT discovery and delivery to a local in-memory phone service."""
+    from custom_components.alarmmesh.const import (
+        CONF_CO_PHONES,
+        CONF_CO_SOURCES,
+        DOMAIN,
+    )
+
+    uid = "simulated_e12_carbon_monoxide_alarmmesh_simulation"
+    topic = "alarmmesh_simulation/simulated_e12"
+    await publish(
+        f"homeassistant/binary_sensor/{uid}/config",
+        {
+            "unique_id": uid,
+            "name": "SIMULATED E12 CO",
+            "device_class": "carbon_monoxide",
+            "device": {
+                "identifiers": ["zigbee2mqtt_simulated_e12"],
+                "manufacturer": "Nous",
+                "model_id": "E12",
+                "model": "Carbon monoxide alarm (E12)",
+            },
+            "availability_topic": topic + "/availability",
+            "state_topic": topic,
+            "value_template": "{{ value_json.carbon_monoxide | string | lower }}",
+            "payload_on": "true",
+            "payload_off": "false",
+        },
+    )
+    await publish(topic + "/availability", "online")
+    await publish(topic, {"carbon_monoxide": False})
+    reg = er.async_get(hass)
+
+    def source():
+        return reg.async_get_entity_id("binary_sensor", "mqtt", uid)
+
+    await until_state(hass, lambda: source() and hass.states.is_state(source(), "off"))
+    phone = "mobile_app_simulated_co"
+    received = []
+
+    async def receive(call):
+        received.append(call.data)
+
+    hass.services.async_register("notify", phone, receive)
+    flow = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    require(
+        any(
+            row["value"] == source()
+            for row in flow["data_schema"].schema[CONF_CO_SOURCES].config["options"]
+        ),
+        "Discovered E12 missing from CO picker",
+    )
+    flow = await hass.config_entries.flow.async_configure(
+        flow["flow_id"], {CONF_CO_SOURCES: [source()], CONF_CO_PHONES: [phone]}
+    )
+    require(flow["type"] is FlowResultType.CREATE_ENTRY, "CO-only setup rejected")
+    entry = flow["result"]
+    await hass.async_block_till_done()
+    panel = entry.runtime_data.panel
+    for value, online, expected in [
+        (True, True, "on"),
+        (True, False, "unavailable"),
+        (True, True, "on"),
+        (False, True, "off"),
+    ]:
+        await publish(topic + "/availability", "online" if online else "offline")
+        await publish(topic, {"carbon_monoxide": value})
+        await until_state(
+            hass, lambda expected=expected: hass.states.is_state(source(), expected)
+        )
+        await hass.async_block_till_done()
+        rows = panel.co.snapshot()["incidents"]
+        require(
+            len(rows) == 1
+            and rows[0]["status"] == ("cleared" if expected == "off" else "active"),
+            "Incorrect CO incident lifecycle",
+        )
+        require(
+            not panel.linking.active and not panel.groups.groups and messages.empty(),
+            "E12 report reached a smoke or sounder route",
+        )
+    require(
+        len(received) == 1
+        and received[0]["data"]["url"] == "/alarmmesh?incident=" + rows[0]["id"],
+        "Missing, duplicated or incorrectly linked simulated phone notification",
+    )
+    await hass.config_entries.async_remove(entry.entry_id)
+    hass.services.async_remove("notify", phone)
     await hass.async_block_till_done()
 
 
@@ -711,6 +807,9 @@ async def main(requested):
                 diagnostic,
             )
             passed(current)
+        current = "mqtt_nous_e12_co_incident"
+        await mqtt_e12_checks(hass, publish, messages)
+        passed(current)
         current = "driver_profiles"
         from custom_components.alarmmesh.capabilities import Capabilities
         from custom_components.alarmmesh.const import CONF_SOURCE_ENTITY_IDS

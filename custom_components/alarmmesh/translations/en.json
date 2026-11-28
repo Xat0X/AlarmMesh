@@ -4,23 +4,28 @@
     "step": {
       "user": {
         "title": "Choose detectors",
-        "description": "Follow smoke reports and detector status here. Optional linked sounding, phone alerts and extra actions are set separately in the AlarmMesh panel. New automatic actions are off by default. Self-tests need supported devices and separate confirmation. No smoke reported is not a guarantee of safety.",
+        "description": "Follow smoke reports, CO alarms and detector status. Choose phones for CO alerts below. Optional linked sounding, smoke phone alerts and extra actions are off by default and managed in the AlarmMesh panel. Self-tests need supported devices and separate confirmation. A clear report is not a guarantee of safety.",
         "data": {
-          "source_entity_ids": "Smoke detectors"
+          "source_entity_ids": "Smoke detectors",
+          "co_sources": "Nous E12 · carbon monoxide (Zigbee2MQTT)",
+          "co_phones": "Phones for CO alerts"
         },
         "data_description": {
-          "source_entity_ids": "Choose at least one existing smoke detector in Home Assistant. If a detector has two smoke inputs, select both. An unreachable detector can remain selected if Home Assistant still identifies it as a smoke detector."
+          "source_entity_ids": "Choose existing smoke sources. If a detector has two smoke inputs, select both.",
+          "co_sources": "Each selected detector can open its own CO incident.",
+          "co_phones": "Optional. Only these phones receive a new CO alarm. A saved sound profile is applied when available."
         }
       }
     },
     "error": {
-      "no_sources": "Select at least one smoke detector.",
+      "no_sources": "Select at least one smoke or CO detector.",
       "invalid_sources": "Choose detectors from the list. Refresh the page if selection does not work.",
       "duplicate_sources": "Select each smoke detector only once.",
       "unknown_entity": "A selected detector no longer exists. Check it in Home Assistant or choose another.",
       "wrong_domain": "Choose a detector smoke status, not a button or switch.",
       "wrong_device_class": "Home Assistant does not identify this choice as a smoke detector. Check the detector settings or choose another.",
-      "own_source": "Choose a detector smoke status, not an AlarmMesh overview."
+      "own_source": "Choose a detector smoke status, not an AlarmMesh overview.",
+      "invalid_co_phones": "Choose a CO detector and select available phones."
     },
     "abort": {
       "already_configured": "AlarmMesh is already configured."
@@ -30,23 +35,28 @@
     "step": {
       "init": {
         "title": "Change selected detectors",
-        "description": "Follow smoke reports and detector status here. Optional linked sounding, phone alerts and extra actions are set separately in the AlarmMesh panel. New automatic actions are off by default. Self-tests need supported devices and separate confirmation. No smoke reported is not a guarantee of safety.",
+        "description": "Follow smoke reports, CO alarms and detector status. Choose phones for CO alerts below. Optional linked sounding, smoke phone alerts and extra actions are off by default and managed in the AlarmMesh panel. Self-tests need supported devices and separate confirmation. A clear report is not a guarantee of safety.",
         "data": {
-          "source_entity_ids": "Smoke detectors"
+          "source_entity_ids": "Smoke detectors",
+          "co_sources": "Nous E12 · carbon monoxide (Zigbee2MQTT)",
+          "co_phones": "Phones for CO alerts"
         },
         "data_description": {
-          "source_entity_ids": "Choose at least one existing smoke detector in Home Assistant. If a detector has two smoke inputs, select both. An unreachable detector can remain selected if Home Assistant still identifies it as a smoke detector."
+          "source_entity_ids": "Choose existing smoke sources. If a detector has two smoke inputs, select both.",
+          "co_sources": "Each selected detector can open its own CO incident.",
+          "co_phones": "Optional. Only these phones receive a new CO alarm. A saved sound profile is applied when available."
         }
       }
     },
     "error": {
-      "no_sources": "Select at least one smoke detector.",
+      "no_sources": "Select at least one smoke or CO detector.",
       "invalid_sources": "Choose detectors from the list. Refresh the page if selection does not work.",
       "duplicate_sources": "Select each smoke detector only once.",
       "unknown_entity": "A selected detector no longer exists. Check it in Home Assistant or choose another.",
       "wrong_domain": "Choose a detector smoke status, not a button or switch.",
       "wrong_device_class": "Home Assistant does not identify this choice as a smoke detector. Check the detector settings or choose another.",
-      "own_source": "Choose a detector smoke status, not an AlarmMesh overview."
+      "own_source": "Choose a detector smoke status, not an AlarmMesh overview.",
+      "invalid_co_phones": "Choose a CO detector and select available phones."
     }
   },
   "entity": {

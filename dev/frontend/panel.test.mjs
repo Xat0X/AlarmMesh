@@ -1996,3 +1996,24 @@ for (const lang of ['nl', 'en']) {
     v.panel.remove();
   });
 }
+
+test("CO-only overview and phone link open the same local CO incident without smoke controls", () => {
+  const {panel, transport, root, calls} = setup("nl");
+  const data = normal();
+  data.sources = [];
+  const row = {id:"co-simulated", source:"registry-key", name:"SIM E12", area:"Garage",
+    status:"active", started:"2026-11-28T15:00:00Z", ended:null, phones:{mobile_app_example:"accepted"}};
+  data.carbon_monoxide = {sources:[{key:row.source, name:row.name, area:row.area, state:"unavailable"}], incidents:[row]};
+  transport.callbacks.at(-1)(data);
+  assert.match(root.querySelector(".co-status").textContent, /CO-status onbeschikbaar/);
+  root.querySelector(".co-status button").click();
+  assert.equal(panel.linkedIncident, row.id);
+  assert.match(root.querySelector(".co-incident").textContent, /Koolmonoxide.*SIM E12.*Garage/);
+  assert.equal(root.querySelector(".group-stop"), null);
+  row.status="cleared"; row.ended="2026-11-28T15:05:00Z";
+  transport.callbacks.at(-1)(data);
+  assert.match(root.querySelector(".co-incident").textContent, /vrijgegeven/);
+  panel.linkedIncident="co-removed"; panel.go("incidents");
+  assert.ok(root.querySelector("main").textContent.includes(panel.t.coMissing));
+  assert.deepEqual(calls, []); panel.remove();
+});

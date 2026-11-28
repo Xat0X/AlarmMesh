@@ -16,6 +16,7 @@ from homeassistant.core import CALLBACK_TYPE, State, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
+from . import matter
 from .catalog_data import CATALOG
 from .status import SourceStatus, StatusResult
 
@@ -126,6 +127,60 @@ def mqtt_source_parts(entity, device, *, reviewed_only=False) -> tuple[str, str]
     return None
 
 
+def nous_e12_device(hass, entity):
+    """Recognize the Zigbee2MQTT device through its registration and model."""
+    if not entity or entity.platform != "mqtt" or not entity.device_id:
+        return None
+    device = dr.async_get(hass).async_get(entity.device_id)
+    owner = (
+        hass.config_entries.async_get_entry(entity.config_entry_id)
+        if entity.config_entry_id
+        else None
+    )
+    if (
+        not device
+        or not owner
+        or owner.domain != "mqtt"
+        or owner.entry_id != device.config_entry_id
+        or (device.manufacturer or "").casefold() != "nous"
+        or (device.model_id or device.model or "").casefold()
+        not in {"e12", "carbon monoxide alarm (e12)"}
+    ):
+        return None
+    return device
+
+
+def is_e12_alarm(hass, entity):
+    if not entity or entity.disabled_by or entity.domain != "binary_sensor":
+        return False
+    if entity.original_device_class != "carbon_monoxide":
+        return False
+    device = nous_e12_device(hass, entity)
+    if not device:
+        return False
+    identifiers = [
+        v.removeprefix("zigbee2mqtt_")
+        for k, v in device.identifiers
+        if k == "mqtt" and v.startswith("zigbee2mqtt_")
+    ]
+    if len(identifiers) != 1:
+        return False
+    prefix = f"{identifiers[0]}_carbon_monoxide_"
+    return entity.unique_id.startswith(prefix) and len(entity.unique_id) > len(prefix)
+
+
+def incompatible_gas_source(hass, entity, state):
+    """Gas identity survives user overrides and old saved smoke selections."""
+    gas = {"carbon_monoxide", "carbon_dioxide"}
+    return bool(
+        (entity and (entity.original_device_class in gas or entity.device_class in gas))
+        or (state and state.attributes.get("device_class") in gas)
+        or matter.is_contract(entity, "co")
+        or matter.is_contract(entity, "interconnect_co")
+        or nous_e12_device(hass, entity)
+    )
+
+
 def is_reviewed_mqtt_source(hass, entity) -> bool:
     """Accept an enabled, reviewed source on its own registered MQTT device."""
     if (
@@ -169,6 +224,8 @@ def source_status_from_state(hass, entity_id: str, state: State | None) -> Sourc
     if state is None:
         return SourceStatus.MISSING
     entity = er.async_get(hass).async_get(entity_id)
+    if incompatible_gas_source(hass, entity, state):
+        return SourceStatus.UNKNOWN
     if entity_id.startswith("sensor."):
         if not is_reviewed_mqtt_source(hass, entity):
             return SourceStatus.UNKNOWN

@@ -49,6 +49,7 @@ def test_translation_keys() -> None:
             assert set(translated[flow]["error"]) == {
                 "no_sources",
                 "invalid_sources",
+                "invalid_co_phones",
                 "duplicate_sources",
                 "unknown_entity",
                 "wrong_domain",

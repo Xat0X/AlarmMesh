@@ -18,10 +18,10 @@ AlarmMesh brings the smoke detectors you already have in Home Assistant into one
 
 ## Get started
 
-You need Home Assistant **2026.10.4 or later**, administrator access, and at least one existing smoke detector entity (`binary_sensor` with device class `smoke`, or one of the Zigbee2MQTT smoke inputs listed below). Set up the detectors in their own integration first. You can use AlarmMesh immediately for monitoring, with all automatic actions off.
+You need Home Assistant **2026.10.4 or later**, administrator access, and a Nous E12 CO detector via Zigbee2MQTT or at least one existing smoke detector entity (`binary_sensor` with device class `smoke`, or one of the Zigbee2MQTT smoke inputs listed below). Set up the detectors in their own integration first. You can use AlarmMesh immediately for monitoring, with all automatic actions off.
 
 1. **Install AlarmMesh.** Use the button above, or search for **AlarmMesh** in **Settings → Marketplace** (Home Assistant 2026.11 or later) or **HACS** (2026.10.4 or a later 2026.10 patch). Choose **Install** in the Marketplace or **Download** in HACS. Restart Home Assistant if prompted. [Installation guide](docs/installation.md)
-2. **Choose your detectors.** Open **Settings → Devices & services → Add integration → AlarmMesh** and select the smoke entities you want to follow. Give each a recognizable name and assign its area in Home Assistant. These names appear in the panel and in phone alerts.
+2. **Choose your detectors.** Open **Settings → Devices & services → Add integration → AlarmMesh** and choose your smoke sources or the Nous E12 under **Carbon monoxide**. Select phones for CO alerts only if you want them. Give each a recognizable name and assign its area in Home Assistant. These names appear in the panel and in phone alerts.
 3. **Check your setup.** Open **AlarmMesh** in the sidebar. **My alarm settings** shows the route for each detector. Open **Silent practice** to walk through an example with your family. You can do this before enabling any notifications or linked sound.
 
 ## When a detector reports smoke

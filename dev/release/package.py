@@ -30,7 +30,7 @@ FOUNDATION_FILES = frozenset(
         "brand/dark_logo@2x.png",
     }
 )
-REQUIRED_FILES = FOUNDATION_FILES | {
+PRE_CO_FILES = FOUNDATION_FILES | {
     "capabilities.py",
     "catalog.py",
     "catalog_data.py",
@@ -60,7 +60,8 @@ REQUIRED_FILES = FOUNDATION_FILES | {
     "frontend/translations.js",
     "frontend/drafts.js",
 }
-CATALOG_FILES = REQUIRED_FILES - {
+REQUIRED_FILES = PRE_CO_FILES | {"carbon_monoxide.py"}
+CATALOG_FILES = PRE_CO_FILES - {
     "phone_evidence.py",
     "care.py",
     "frontend/family.js",
@@ -90,11 +91,21 @@ def git(repo: Path, *arguments: str) -> bytes:
 
 
 def validate_files(
-    files: dict[str, bytes], *, legacy: bool = False, catalog: bool = False
+    files: dict[str, bytes],
+    *,
+    legacy: bool = False,
+    catalog: bool = False,
+    pre_co: bool = False,
 ) -> dict:
     """Fail closed on missing/unreviewed files and wrong installation metadata."""
     expected = (
-        FOUNDATION_FILES if legacy else CATALOG_FILES if catalog else REQUIRED_FILES
+        FOUNDATION_FILES
+        if legacy
+        else CATALOG_FILES
+        if catalog
+        else PRE_CO_FILES
+        if pre_co
+        else REQUIRED_FILES
     )
     if (legacy and catalog) or set(files) != expected:
         raise ValueError(
@@ -127,10 +138,15 @@ def validate_files(
 
 
 def write_zip(
-    files: dict[str, bytes], path: Path, *, legacy: bool = False, catalog: bool = False
+    files: dict[str, bytes],
+    path: Path,
+    *,
+    legacy: bool = False,
+    catalog: bool = False,
+    pre_co: bool = False,
 ) -> str:
     """Use fixed metadata/order and stored bytes for cross-platform repeatability."""
-    validate_files(files, legacy=legacy, catalog=catalog)
+    validate_files(files, legacy=legacy, catalog=catalog, pre_co=pre_co)
     with zipfile.ZipFile(path, "x", compression=zipfile.ZIP_STORED) as archive:
         for name, content in sorted(files.items()):
             info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
@@ -198,10 +214,27 @@ def build(repo: Path, output: Path, revision: str | None = None) -> dict:
     # Working-tree builds must always contain the complete reviewed panel payload.
     legacy = bool(revision and set(files) == FOUNDATION_FILES)
     catalog = bool(revision and commit == CATALOG_REVISION)
-    manifest = validate_files(files, legacy=legacy, catalog=catalog)
+    pre_co = bool(
+        revision
+        and set(files) == PRE_CO_FILES
+        and subprocess.run(
+            [
+                "git",
+                "-C",
+                str(repo),
+                "merge-base",
+                "--is-ancestor",
+                commit,
+                "b6531fd42bc0e41192739b6bc589e7b315f85d86",
+            ],
+            check=False,
+        ).returncode
+        == 0
+    )
+    manifest = validate_files(files, legacy=legacy, catalog=catalog, pre_co=pre_co)
     output.mkdir(parents=True, exist_ok=False)
     archive = output / "alarmmesh.zip"
-    digest = write_zip(files, archive, legacy=legacy, catalog=catalog)
+    digest = write_zip(files, archive, legacy=legacy, catalog=catalog, pre_co=pre_co)
     changes = (
         []
         if revision

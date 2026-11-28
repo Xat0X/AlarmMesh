@@ -122,6 +122,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: AlarmMeshConfigEntry) -
     await NotificationStore(hass, entry.entry_id).store.async_remove()
     for purpose in (
         "receipts",
+        "co",
         "selftest",
         "maintenance",
         "activity",
