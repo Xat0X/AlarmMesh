@@ -210,7 +210,9 @@ async def test_phone_uses_chosen_urgency_and_dashboard(hass, factory, urgent):
     assert set(calls[0]["data"].values()) == {"/dashboard-home/alarms"}
 
 
-@pytest.mark.parametrize("provider", ["zha", "matter", "zwave_js"])
+@pytest.mark.parametrize(
+    "provider", ["zha", "matter", "zwave_js", "shelly", "homekit_controller"]
+)
 async def test_native_leak_routes_need_confirmation_and_a_real_dry_report(
     hass, factory, provider
 ):
@@ -220,6 +222,8 @@ async def test_native_leak_routes_need_confirmation_and_a_real_dry_report(
     assert _selection(hass, options)[1]
     entry = await setup_entry(hass, {**options, "confirm_water": True})
     water = entry.runtime_data.panel.water
+    _, profile, _ = report_context(entry.runtime_data.panel, "water", contact.id)
+    assert profile["provider"] == provider
     assert water.rows[0]["status"] == "active" and not water.rows[0]["phones"]
     hass.states.async_set(contact.entity_id, "unavailable")
     await hass.async_block_till_done()

@@ -2187,7 +2187,7 @@ export class AlarmMeshPanel extends HTMLElement {
     for (const s of other) rooms.set(s.area_id || "none", s.area || t.noRoom);
     field(t.detectorKind,"kind",[["smoke",t.smokeKind],...Object.keys(hazardKeys).filter(k => k === "co" || k === "water" || hazardData(data,k)?.sources.length).map(k => [k,t[k+"Title"]])]);
     field(t.findDetector,"name");
-    field(t.room,"room",[...rooms]); field(t.groups,"group",data.groups.map(g=>[g.id,g.name])); field(t.provider,"provider",[["mqtt",t.zigbee2mqtt],["zha",t.zha],["matter",t.matter],["zwave_js",t.zwave_js],["unknown_origin",t.unknown_origin]]);
+    field(t.room,"room",[...rooms]); field(t.groups,"group",data.groups.map(g=>[g.id,g.name])); field(t.provider,"provider",[["mqtt",t.zigbee2mqtt],["zha",t.zha],["matter",t.matter],["zwave_js",t.zwave_js],...["shelly","homekit_controller"].filter(provider=>otherSources(data).some(s=>s.provider===provider)).map(provider=>[provider,t[provider]]),["unknown_origin",t.unknown_origin]]);
     field(t.state,"status",[["SMOKE_REPORTED",t.SMOKE_REPORTED],...Object.keys(hazardKeys).filter(k => hazardData(data, k)?.sources.length).flatMap(k => ["on","off"].map(v => [k + "_" + v,t[k + "_" + v]])),["unusable",t.unavailable],["UNKNOWN",t.UNKNOWN]]); field(t.maintenance,"maintenance",[["attention",t.attention],["unknown",t.missingInformation]]);
     const filters = el("details", undefined, "more-filters");
     filters.open = Object.entries(f).some(([key, value]) => key !== "name" && key !== "kind" && value);

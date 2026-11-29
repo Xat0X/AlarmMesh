@@ -90,7 +90,8 @@ def native_water(hass, entity):
     """An admin must confirm that wet means a leak for a native moisture source."""
     return bool(
         entity
-        and entity.platform in {"zha", "zwave_js", "matter"}
+        and entity.platform
+        in {"zha", "zwave_js", "matter", "shelly", "homekit_controller"}
         and entity.domain == "binary_sensor"
         and entity.original_device_class == "moisture"
         and source_device(hass, entity)

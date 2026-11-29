@@ -1570,3 +1570,6 @@ TEXT.nl.quietHazards = "Melders zonder actief alarm";
 
 TEXT.en.hazardOpened = "First alarm report";
 TEXT.nl.hazardOpened = "Eerste alarmmelding";
+
+Object.assign(TEXT.en, {shelly: "Shelly", homekit_controller: "HomeKit Device"});
+Object.assign(TEXT.nl, {shelly: "Shelly", homekit_controller: "HomeKit-apparaat"});
