@@ -7,7 +7,7 @@
         "description": "Follow smoke reports, CO alarms and detector status. Choose phones for CO alerts below. Optional linked sounding, smoke phone alerts and extra actions are off by default and managed in the AlarmMesh panel. Self-tests need supported devices and separate confirmation. A clear report is not a guarantee of safety.",
         "data": {
           "source_entity_ids": "Smoke detectors",
-          "co_sources": "Nous E12 · carbon monoxide (Zigbee2MQTT)",
+          "co_sources": "Carbon monoxide (CO) detectors",
           "co_phones": "Phones for CO alerts"
         },
         "data_description": {
@@ -38,7 +38,7 @@
         "description": "Follow smoke reports, CO alarms and detector status. Choose phones for CO alerts below. Optional linked sounding, smoke phone alerts and extra actions are off by default and managed in the AlarmMesh panel. Self-tests need supported devices and separate confirmation. A clear report is not a guarantee of safety.",
         "data": {
           "source_entity_ids": "Smoke detectors",
-          "co_sources": "Nous E12 · carbon monoxide (Zigbee2MQTT)",
+          "co_sources": "Carbon monoxide (CO) detectors",
           "co_phones": "Phones for CO alerts"
         },
         "data_description": {

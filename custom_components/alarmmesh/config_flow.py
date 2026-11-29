@@ -21,7 +21,7 @@ from .automation import MAX_RECIPIENTS, recipients
 from .const import CONF_CO_PHONES, CONF_CO_SOURCES, CONF_SOURCE_ENTITY_IDS, DOMAIN, NAME
 from .runtime import (
     incompatible_gas_source,
-    is_e12_alarm,
+    is_local_co_alarm,
     is_reviewed_mqtt_source,
     source_device_class,
 )
@@ -62,7 +62,7 @@ def _source_schema(hass: HomeAssistant) -> vol.Schema:
     if excluded:
         config["exclude_entities"] = excluded
     co_ids = sorted(
-        e.entity_id for e in registry.entities.values() if is_e12_alarm(hass, e)
+        e.entity_id for e in registry.entities.values() if is_local_co_alarm(hass, e)
     )
     co_choices = []
     for entity_id in co_ids:
@@ -103,7 +103,7 @@ def _selection(hass, data):
         or any(
             not isinstance(s, str)
             or not valid_entity_id(s)
-            or not is_e12_alarm(hass, registry.async_get(s))
+            or not is_local_co_alarm(hass, registry.async_get(s))
             for s in co
         )
         or len(set(co)) != len(co)
@@ -242,7 +242,7 @@ class AlarmMeshOptionsFlow(OptionsFlowWithReload):
                         e.entity_id
                         for key in self.config_entry.options.get(CONF_CO_SOURCES, ())
                         if (e := er.async_get(self.hass).async_get(key))
-                        and is_e12_alarm(self.hass, e)
+                        and is_local_co_alarm(self.hass, e)
                     ],
                     CONF_CO_PHONES: self.config_entry.options.get(CONF_CO_PHONES, []),
                 },

@@ -2017,3 +2017,46 @@ test("CO-only overview and phone link open the same local CO incident without sm
   assert.ok(root.querySelector("main").textContent.includes(panel.t.coMissing));
   assert.deepEqual(calls, []); panel.remove();
 });
+
+test("one detector list filters a combination detector and keeps both live alarms visible", () => {
+  const {panel, root, transport, calls} = setup("nl");
+  const data = normal();
+  data.sources[0].device_id = "combo";
+  data.sources[0].status = data.result.smoke = "SMOKE_REPORTED";
+  data.carbon_monoxide = {
+    sources: [{key:"co", device_id:"combo", name:"Gasalarm", area:"Garage", area_id:"garage", state:"on"},
+              {key:"other", device_id:"separate", name:"Heiman", area:"Hal", area_id:"hall", state:"off"}],
+    incidents: [{id:"co-first", source:"co", status:"active", name:"Gasalarm", area:"Garage", phones:{}}]
+  };
+  const push = () => transport.callbacks.at(-1)(data);
+  push();
+  panel.go("devices");
+  const list = () => root.querySelector(".filtered-devices");
+  const select = kind => {
+    const field = root.querySelector('[name="device-kind"]');
+    [...field.options].find(option => option.value === kind).selected = true;
+    field.dispatchEvent(new Event("change"));
+  };
+  assert.equal(list().querySelectorAll(".source-entry").length, 2);
+  assert.equal(list().querySelector(".source-entry").querySelectorAll(".co-reading").length, 1);
+  select("smoke");
+  assert.equal(list().querySelectorAll(".co-reading").length, 0);
+  assert.ok(root.querySelector(".co-status button"));
+  select("co");
+  assert.equal(list().querySelectorAll(".source").length, 0);
+  assert.equal(list().querySelectorAll(".co-reading").length, 2);
+  assert.ok(root.querySelector(".page-smoke"));
+  data.sources[0].status = data.result.smoke = "NO_SMOKE_REPORTED";
+  push();
+  assert.equal(panel.deviceFilters.kind, "co");
+  assert.equal(root.querySelector(".page-smoke"), null);
+  list().querySelector(".co-reading button").click();
+  assert.equal(panel.linkedIncident, "co-first");
+  panel.go("rooms");
+  const room = [...root.querySelectorAll(".room-card")].find(card => card.textContent.includes("Hal"));
+  assert.match(room.textContent, /Geen CO gemeld/);
+  room.click();
+  assert.match(root.querySelector("dialog .co-reading").textContent, /Heiman/);
+  assert.deepEqual(calls, []);
+  panel.remove();
+});

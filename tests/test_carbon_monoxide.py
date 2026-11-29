@@ -18,7 +18,7 @@ from custom_components.alarmmesh.const import (
     CONF_SOURCE_ENTITY_IDS,
     DOMAIN,
 )
-from custom_components.alarmmesh.runtime import current_source_status
+from custom_components.alarmmesh.runtime import current_source_status, is_local_co_alarm
 from custom_components.alarmmesh.status import SourceStatus
 
 PHONE = "mobile_app_simulation_co"
@@ -313,3 +313,117 @@ async def test_failed_phone_does_not_block_second_phone_or_replay(hass, e12):
         other: "accepted",
     }
     assert sorted(calls) == sorted([PHONE, other])
+
+
+@pytest.mark.parametrize(
+    ("platform", "unique_id", "native_class", "domain", "eligible"),
+    [
+        ("zha", "local-zone", "carbon_monoxide", "binary_sensor", True),
+        ("zwave_js", "local-co", "carbon_monoxide", "binary_sensor", True),
+        (
+            "matter",
+            "node-1-SmokeCoAlarmCOStateSensor-92-2",
+            "carbon_monoxide",
+            "binary_sensor",
+            True,
+        ),
+        (
+            "matter",
+            "node-1-SmokeCoAlarmInterconnectCOAlarmSensor-92-9",
+            "carbon_monoxide",
+            "binary_sensor",
+            False,
+        ),
+        (
+            "mqtt",
+            "sim_co_carbon_monoxide_zigbee2mqtt",
+            "carbon_monoxide",
+            "binary_sensor",
+            True,
+        ),
+        ("mqtt", "sim_co_test_zigbee2mqtt", "carbon_monoxide", "binary_sensor", False),
+        ("mqtt", "sim_co_co_zigbee2mqtt", "carbon_monoxide", "sensor", False),
+        ("zha", "air-quality", "carbon_dioxide", "sensor", False),
+        ("zha", "diagnostic", "problem", "binary_sensor", False),
+    ],
+)
+async def test_native_co_source_identity(
+    hass, platform, unique_id, native_class, domain, eligible
+):
+    owner = MockConfigEntry(domain=platform)
+    owner.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=owner.entry_id,
+        identifiers={
+            (platform, "zigbee2mqtt_sim_co" if platform == "mqtt" else "simulation")
+        },
+    )
+    registry = er.async_get(hass)
+    entity = registry.async_get_or_create(
+        domain,
+        platform,
+        unique_id,
+        config_entry=owner,
+        device_id=device.id,
+        original_device_class=native_class,
+    )
+    assert is_local_co_alarm(hass, entity) is eligible
+    entity = registry.async_update_entity(
+        entity.entity_id, device_class="carbon_monoxide"
+    )
+    assert is_local_co_alarm(hass, entity) is eligible
+    if eligible:
+        entity = registry.async_update_entity(
+            entity.entity_id, disabled_by=er.RegistryEntryDisabler.USER
+        )
+        assert not is_local_co_alarm(hass, entity)
+
+
+async def test_combo_device_keeps_separate_selectable_alarms(hass):
+    owner = MockConfigEntry(domain="mqtt")
+    owner.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=owner.entry_id,
+        identifiers={("mqtt", "zigbee2mqtt_combination")},
+        name="Simulated combo",
+    )
+    registry = er.async_get(hass)
+    smoke, co = [
+        registry.async_get_or_create(
+            "binary_sensor",
+            "mqtt",
+            f"combination_{kind}_sim",
+            config_entry=owner,
+            device_id=device.id,
+            original_device_class=kind,
+        )
+        for kind in ("smoke", "carbon_monoxide")
+    ]
+    for item in (smoke, co):
+        hass.states.async_set(
+            item.entity_id, "off", {"device_class": item.original_device_class}
+        )
+    entry = await configure(
+        hass,
+        {CONF_SOURCE_ENTITY_IDS: [smoke.entity_id], CONF_CO_SOURCES: [co.entity_id]},
+    )
+    panel = entry.runtime_data.panel
+    for item in (smoke, co):
+        hass.states.async_set(
+            item.entity_id, "on", {"device_class": item.original_device_class}
+        )
+    await hass.async_block_till_done()
+    snap = panel.snapshot()
+    assert (
+        snap["sources"][0]["device_id"]
+        == snap["carbon_monoxide"]["sources"][0]["device_id"]
+        == device.id
+    )
+    assert (
+        panel.linking.active == {smoke.entity_id}
+        and panel.co.rows[0]["status"] == "active"
+    )
+    hass.states.async_set(smoke.entity_id, "off", {"device_class": "smoke"})
+    await hass.async_block_till_done()
+    assert not panel.linking.active and panel.co.rows[0]["status"] == "active"
+    assert not panel.groups.groups and not panel.effects.settings.value["enabled"]

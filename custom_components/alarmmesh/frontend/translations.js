@@ -1,6 +1,7 @@
 // Product UI text follows the current Home Assistant profile language.
 export const TEXT = {
   en: {
+    detectorKind: "Detector type", smokeKind: "Smoke",
     coTitle: "Carbon monoxide (CO)",
     co_on: "CO reported",
     co_off: "No CO reported",
@@ -81,6 +82,7 @@ export const TEXT = {
     alarmFrom: "Reported by", noEvents: "Current reports · opt-in linked sounding",
   },
   nl: {
+    detectorKind: "Soort melder", smokeKind: "Rook",
     coTitle: "Koolmonoxide (CO)",
     co_on: "CO gemeld",
     co_off: "Geen CO gemeld",

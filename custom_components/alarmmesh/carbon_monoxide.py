@@ -1,4 +1,4 @@
-"""Observe the local CO alarm of selected Nous E12s, independently of smoke."""
+"""Observe the local CO alarms of selected detectors, independently of smoke."""
 
 import asyncio
 import logging
@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from homeassistant.core import CoreState, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.storage import Store
@@ -15,7 +16,7 @@ from homeassistant.util import dt as dt_util
 from .automation import AutomationError, send_notification
 from .const import CONF_CO_PHONES, CONF_CO_SOURCES
 from .notification_profiles import ProfileError, build_plan
-from .runtime import is_e12_alarm
+from .runtime import is_local_co_alarm
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -92,7 +93,7 @@ class CarbonMonoxideIncidents:
         watched = {}
         for key in self.keys:
             entity = registry.async_get(key)
-            if is_e12_alarm(self.hass, entity):
+            if is_local_co_alarm(self.hass, entity):
                 watched[entity.entity_id] = key
             else:
                 self.status[key] = "unavailable"
@@ -116,7 +117,7 @@ class CarbonMonoxideIncidents:
         if (
             self.running
             and key
-            and is_e12_alarm(self.hass, entity)
+            and is_local_co_alarm(self.hass, entity)
             and entity.id == key
         ):
             self._observe(key, source, event.data["new_state"])
@@ -201,7 +202,7 @@ class CarbonMonoxideIncidents:
             or self.hass.state is CoreState.stopping
             or row["source"] not in self.entry.options.get(CONF_CO_SOURCES, ())
             or target not in self.entry.options.get(CONF_CO_PHONES, ())
-            or not is_e12_alarm(self.hass, entity)
+            or not is_local_co_alarm(self.hass, entity)
         ):
             row["phones"][target] = "skipped"
             return
@@ -250,11 +251,20 @@ class CarbonMonoxideIncidents:
             name, area = (
                 self.effects.source_label(entity.entity_id) if entity else (None, None)
             )
+            device = (
+                dr.async_get(self.hass).async_get(entity.device_id)
+                if entity and entity.device_id
+                else None
+            )
             sources.append(
                 {
                     "key": key,
                     "name": name,
                     "area": area,
+                    "area_id": (entity.area_id if entity else None)
+                    or (device.area_id if device else None),
+                    "device_id": entity.device_id if entity else None,
+                    "provider": entity.platform if entity else None,
                     "state": self.status.get(key, "unavailable"),
                 }
             )

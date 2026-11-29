@@ -402,27 +402,31 @@ async def mqtt_source_checks(
     await hass.async_block_till_done()
 
 
-async def mqtt_e12_checks(hass, publish, messages):
+async def mqtt_co_checks(
+    hass, publish, messages, vendor, model, smoke_source, smoke_payload
+):
     """Actual HA MQTT discovery and delivery to a local in-memory phone service."""
     from custom_components.alarmmesh.const import (
         CONF_CO_PHONES,
         CONF_CO_SOURCES,
+        CONF_SOURCE_ENTITY_IDS,
         DOMAIN,
     )
 
-    uid = "simulated_e12_carbon_monoxide_alarmmesh_simulation"
-    topic = "alarmmesh_simulation/simulated_e12"
+    key = "simulated_" + model.lower().replace("-", "_")
+    uid = f"{key}_carbon_monoxide_alarmmesh_simulation"
+    topic = f"alarmmesh_simulation/{key}"
     await publish(
         f"homeassistant/binary_sensor/{uid}/config",
         {
             "unique_id": uid,
-            "name": "SIMULATED E12 CO",
+            "name": f"SIMULATED {model} CO",
             "device_class": "carbon_monoxide",
             "device": {
-                "identifiers": ["zigbee2mqtt_simulated_e12"],
-                "manufacturer": "Nous",
-                "model_id": "E12",
-                "model": "Carbon monoxide alarm (E12)",
+                "identifiers": [f"zigbee2mqtt_{key}"],
+                "manufacturer": vendor,
+                "model_id": model,
+                "model": model,
             },
             "availability_topic": topic + "/availability",
             "state_topic": topic,
@@ -454,15 +458,28 @@ async def mqtt_e12_checks(hass, publish, messages):
             row["value"] == source()
             for row in flow["data_schema"].schema[CONF_CO_SOURCES].config["options"]
         ),
-        "Discovered E12 missing from CO picker",
+        f"Discovered {model} missing from CO picker",
     )
-    flow = await hass.config_entries.flow.async_configure(
-        flow["flow_id"], {CONF_CO_SOURCES: [source()], CONF_CO_PHONES: [phone]}
-    )
-    require(flow["type"] is FlowResultType.CREATE_ENTRY, "CO-only setup rejected")
+    selection = {CONF_CO_SOURCES: [source()], CONF_CO_PHONES: [phone]}
+    if smoke_source:
+        selection[CONF_SOURCE_ENTITY_IDS] = [smoke_source]
+    flow = await hass.config_entries.flow.async_configure(flow["flow_id"], selection)
+    require(flow["type"] is FlowResultType.CREATE_ENTRY, "CO setup rejected")
     entry = flow["result"]
     await hass.async_block_till_done()
     panel = entry.runtime_data.panel
+
+    async def set_smoke(active):
+        await publish(
+            "alarmmesh_simulation/synthetic0", {**smoke_payload, "smoke": active}
+        )
+        await until_state(
+            hass, lambda: hass.states.is_state(smoke_source, "on" if active else "off")
+        )
+        await hass.async_block_till_done()
+
+    if smoke_source:
+        await set_smoke(True)
     for value, online, expected in [
         (True, True, "on"),
         (True, False, "unavailable"),
@@ -482,9 +499,21 @@ async def mqtt_e12_checks(hass, publish, messages):
             "Incorrect CO incident lifecycle",
         )
         require(
-            not panel.linking.active and not panel.groups.groups and messages.empty(),
-            "E12 report reached a smoke or sounder route",
+            panel.linking.active == ({smoke_source} if smoke_source else set())
+            and not panel.effects.settings.value["enabled"]
+            and not panel.groups.groups
+            and messages.empty(),
+            "CO affected smoke tracking or activated an output",
         )
+        if smoke_source and expected == "unavailable":
+            await set_smoke(False)
+            require(
+                not panel.linking.active and panel.co.rows[0]["status"] == "active",
+                "Smoke clearance erased an active but unreachable CO alarm",
+            )
+            await set_smoke(True)
+    if smoke_source:
+        await set_smoke(False)
     require(
         len(received) == 1
         and received[0]["data"]["url"] == "/alarmmesh?incident=" + rows[0]["id"],
@@ -807,9 +836,20 @@ async def main(requested):
                 diagnostic,
             )
             passed(current)
-        current = "mqtt_nous_e12_co_incident"
-        await mqtt_e12_checks(hass, publish, messages)
-        passed(current)
+        for current, vendor, model, smoke_source in (
+            ("mqtt_nous_e12_co_incident", "Nous", "E12", None),
+            ("mqtt_heiman_hs1ca_e_co_and_smoke", "Heiman", "HS1CA-E", sources[0]),
+            (
+                "mqtt_heiman_hs1ca_e_plus_co_and_smoke",
+                "Heiman",
+                "HS1CA-E-PLUS",
+                sources[0],
+            ),
+        ):
+            await mqtt_co_checks(
+                hass, publish, messages, vendor, model, smoke_source, states[0]
+            )
+            passed(current)
         current = "driver_profiles"
         from custom_components.alarmmesh.capabilities import Capabilities
         from custom_components.alarmmesh.const import CONF_SOURCE_ENTITY_IDS

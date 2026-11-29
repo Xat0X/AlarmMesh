@@ -127,46 +127,56 @@ def mqtt_source_parts(entity, device, *, reviewed_only=False) -> tuple[str, str]
     return None
 
 
-def nous_e12_device(hass, entity):
-    """Recognize the Zigbee2MQTT device through its registration and model."""
+def co_only_mqtt_device(hass, entity):
+    """Keep auxiliary sensors of reviewed CO-only models out of smoke selection."""
     if not entity or entity.platform != "mqtt" or not entity.device_id:
-        return None
+        return False
     device = dr.async_get(hass).async_get(entity.device_id)
-    owner = (
-        hass.config_entries.async_get_entry(entity.config_entry_id)
-        if entity.config_entry_id
-        else None
-    )
+    if not device or entity.config_entry_id not in device.config_entries:
+        return False
+    model = (device.model_id or device.model or "").casefold()
+    vendor = (device.manufacturer or "").casefold()
+    if vendor == "nous":
+        return model in {"e12", "carbon monoxide alarm (e12)"}
+    return vendor == "heiman" and model in {
+        "hs1ca-e",
+        "hs1ca-e-plus",
+        "smart carbon monoxide alarm (hs1ca-e)",
+        "smart carbon monoxide alarm (hs1ca-e-plus)",
+    }
+
+
+def is_local_co_alarm(hass, entity) -> bool:
+    """Use the integration's native CO class and local device identity."""
     if (
-        not device
-        or not owner
-        or owner.domain != "mqtt"
-        or owner.entry_id != device.config_entry_id
-        or (device.manufacturer or "").casefold() != "nous"
-        or (device.model_id or device.model or "").casefold()
-        not in {"e12", "carbon monoxide alarm (e12)"}
+        not entity
+        or entity.disabled_by
+        or entity.domain != "binary_sensor"
+        or entity.original_device_class != "carbon_monoxide"
+        or entity.entity_category is not None
+        or not entity.config_entry_id
+        or not entity.device_id
     ):
-        return None
-    return device
-
-
-def is_e12_alarm(hass, entity):
-    if not entity or entity.disabled_by or entity.domain != "binary_sensor":
         return False
-    if entity.original_device_class != "carbon_monoxide":
+    device = dr.async_get(hass).async_get(entity.device_id)
+    if not device or entity.config_entry_id not in device.config_entries:
         return False
-    device = nous_e12_device(hass, entity)
-    if not device:
-        return False
-    identifiers = [
-        v.removeprefix("zigbee2mqtt_")
-        for k, v in device.identifiers
-        if k == "mqtt" and v.startswith("zigbee2mqtt_")
-    ]
-    if len(identifiers) != 1:
-        return False
-    prefix = f"{identifiers[0]}_carbon_monoxide_"
-    return entity.unique_id.startswith(prefix) and len(entity.unique_id) > len(prefix)
+    if entity.platform == "matter":
+        return matter.is_contract(entity, "co")
+    if entity.platform == "mqtt":
+        identifiers = [
+            value.removeprefix("zigbee2mqtt_")
+            for domain, value in device.identifiers
+            if domain == "mqtt" and value.startswith("zigbee2mqtt_")
+        ]
+        if identifiers:
+            if len(identifiers) != 1:
+                return False
+            prefix = f"{identifiers[0]}_carbon_monoxide_"
+            return entity.unique_id.startswith(prefix) and len(entity.unique_id) > len(
+                prefix
+            )
+    return True
 
 
 def incompatible_gas_source(hass, entity, state):
@@ -177,7 +187,7 @@ def incompatible_gas_source(hass, entity, state):
         or (state and state.attributes.get("device_class") in gas)
         or matter.is_contract(entity, "co")
         or matter.is_contract(entity, "interconnect_co")
-        or nous_e12_device(hass, entity)
+        or co_only_mqtt_device(hass, entity)
     )
 
 

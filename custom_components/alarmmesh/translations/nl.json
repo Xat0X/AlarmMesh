@@ -7,7 +7,7 @@
         "description": "Volg rookmeldingen, CO-alarmen en de status van melders. Telefoonmeldingen voor CO kies je hieronder. Meeklinken, telefoonmeldingen bij rook en extra acties zijn optioneel en staan standaard uit. Je beheert ze in het AlarmMesh-paneel. Zelftests vereisen ondersteunde apparaten en afzonderlijke bevestiging. Een vrijmelding is geen veiligheidsgarantie.",
         "data": {
           "source_entity_ids": "Rookmelders",
-          "co_sources": "Nous E12 · koolmonoxide (Zigbee2MQTT)",
+          "co_sources": "Koolmonoxidemelders (CO)",
           "co_phones": "Telefoons voor CO-alarm"
         },
         "data_description": {
@@ -38,7 +38,7 @@
         "description": "Volg rookmeldingen, CO-alarmen en de status van melders. Telefoonmeldingen voor CO kies je hieronder. Meeklinken, telefoonmeldingen bij rook en extra acties zijn optioneel en staan standaard uit. Je beheert ze in het AlarmMesh-paneel. Zelftests vereisen ondersteunde apparaten en afzonderlijke bevestiging. Een vrijmelding is geen veiligheidsgarantie.",
         "data": {
           "source_entity_ids": "Rookmelders",
-          "co_sources": "Nous E12 · koolmonoxide (Zigbee2MQTT)",
+          "co_sources": "Koolmonoxidemelders (CO)",
           "co_phones": "Telefoons voor CO-alarm"
         },
         "data_description": {

@@ -277,7 +277,7 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=nous-e12-co",
+            module_url=f"{ASSET_URL}/panel.js?v=generic-co",
             require_admin=True,
         )
         self.hub.controller = self
@@ -405,6 +405,7 @@ class PanelController:
             source = {
                 "entity_id": entity_id,
                 "name": name,
+                "device_id": device.id if device else None,
                 "status": status.name,
                 "identity_changed": self.linking.capabilities.source_identity_changed(
                     entity_id

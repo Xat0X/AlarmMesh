@@ -6,6 +6,20 @@ does not enable linked sounding. Linking remains **off by default** and requires
 an exact administrator-confirmed source/target preview. No physical detectors
 were accessed or commanded for this work.
 
+### Carbon monoxide
+
+Select a detector's registered local CO alarm under **Carbon monoxide (CO) detectors**. Open **Detectors** and use **Detector type** to see smoke, CO or both. A combination detector can report both hazards independently.
+
+| Model | Connection | Evidence for the local CO alarm |
+| --- | --- | --- |
+| [Nous E12](https://www.zigbee2mqtt.io/devices/E12.html) | Zigbee2MQTT | Simulator: detection, loss of connection, recovery and clear. |
+| [Heiman HS1CA-E](https://www.zigbee2mqtt.io/devices/HS1CA-E.html) | Zigbee2MQTT | Simulator: simultaneous smoke and CO, independent clearance and a simulated phone alert. |
+| [Heiman HS1CA-E-PLUS](https://www.zigbee2mqtt.io/devices/HS1CA-E-PLUS.html) | Zigbee2MQTT | Same simulator scenarios, using the local CO alarm. The separate ppm reading and self-test are excluded. |
+
+Other models can be selected when their integration gives a registered device an enabled, native CO binary alarm. Zigbee2MQTT uses the local `carbon_monoxide` property. For Matter, AlarmMesh checks the local CO attribute and excludes forwarded alarms. An unknown or unavailable reading keeps an open incident active. CO monitoring has its own optional phone recipients.
+
+### Smoke detector catalog
+
 Use **AlarmMesh > Compatibility** to search brand/model and filter provider and
 function. Each model shows detection, activation, automatic stop and read-only
 test-status assessments, with information, requirements, gaps and primary links
