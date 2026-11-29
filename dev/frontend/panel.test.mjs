@@ -156,7 +156,8 @@ test("every product label has Dutch and English text; no remote runtime imports"
   assert.deepEqual(Object.keys(TEXT.en).sort(), Object.keys(TEXT.nl).sort());
   for (const locale of Object.values(TEXT)) assert.ok(!/[A-Za-z]\?[A-Za-z]|\uFFFD/.test(Object.values(locale).join(" ")), "Translation contains a broken character");
   const js = await readFile(new URL("../../custom_components/alarmmesh/frontend/panel.js", import.meta.url), "utf8");
-  const withoutAuthorLink = js.replace('credit.href = "https://github.com/Xat0X";', "");
+  const withoutAuthorLink = js.replace('credit.href = "https://github.com/Xat0X";', "")
+    .replace('a.href = "https://www.zigbee2mqtt.io/devices/"+encodeURIComponent(slug)+".html";', "");
   assert.ok(!/innerHTML|window\.openai|Tweak|https?:\/\//.test(withoutAuthorLink));
 });
 
@@ -2008,7 +2009,8 @@ test("CO-only overview and phone link open the same local CO incident without sm
   assert.match(root.querySelector(".co-status").textContent, /CO-status onbeschikbaar/);
   root.querySelector(".co-status button").click();
   assert.equal(panel.linkedIncident, row.id);
-  assert.match(root.querySelector(".co-incident").textContent, /Koolmonoxide.*SIM E12.*Garage/);
+  assert.match(root.querySelector("main h1").textContent, /Koolmonoxide.*SIM E12/);
+  assert.match(root.querySelector(".co-incident").textContent, /Garage/);
   assert.equal(root.querySelector(".group-stop"), null);
   row.status="cleared"; row.ended="2026-11-28T15:05:00Z";
   transport.callbacks.at(-1)(data);
@@ -2285,4 +2287,58 @@ test("filter water by type while separate smoke and CO alarms are active", () =>
   assert.match(root.querySelector(".other-incidents").textContent,/Garage CO/);
   assert.equal(root.querySelector(".group-stop"),null);
   assert.deepEqual(calls,[]); panel.remove();
+});
+
+test("heat, combustible gas, water level and help have their own incident, filters and route", async () => {
+  const {panel,root,transport,calls}=setup("nl");
+  const data=normal();
+  for (const kind of ["heat","gas","level","manual"]) {
+    const src={key:kind,name:"Simulated "+kind,state:"on"};
+    data[kind]={sources:[src],incidents:[{id:kind+"-sim",source:kind,name:src.name,status:"active",phones:{}}],configured_phones:[]};
+  }
+  data.sources[0].status=data.result.smoke="SMOKE_REPORTED";
+  transport.callbacks.at(-1)(data);
+  assert.equal(root.querySelector("main .hero.alarm h2").textContent,panel.t.SMOKE_REPORTED);
+  for (const kind of ["heat","gas","level","manual"]) {
+    await panel.go("devices");
+    assert.ok(root.querySelector('[name="device-kind"] option[value="'+kind+'"]'));
+    root.querySelector("."+kind+"-status button").click();
+    assert.equal(panel.linkedIncident,kind+"-sim");
+    assert.match(root.querySelector("main h1").textContent,new RegExp("Simulated "+kind));
+    assert.ok(root.querySelector("."+kind+"-incident"));
+    assert.ok(root.querySelector(".floor-route-map"));assert.equal(root.querySelector(".group-stop"),null);
+  }
+  assert.deepEqual(calls,[]);panel.remove();
+});
+
+test("household reads HA-visible states and marking seen never sends a command", async () => {
+  await import("../../custom_components/alarmmesh/frontend/dashboard.js");
+  const card=document.createElement("alarmmesh-household-card"),view=setup("en");
+  const entity="binary_sensor.simulated_heat", hidden="binary_sensor.private_simulation";
+  card.setConfig({heat:[entity,hidden]});
+  const update=(state,stamp,user="reader")=>{
+    card.hass={...view.panel._hass,user:{id:user,is_admin:false},states:{[entity]:{state,last_changed:stamp,attributes:{friendly_name:"Hall heat"}}}};
+  };
+  update("on","first");document.body.append(card);
+  assert.match(card.textContent,/Hall heat/);assert.doesNotMatch(card.textContent,/private_simulation/);
+  card.querySelector("button").click();assert.match(card.textContent,/Seen on this screen/);
+  update("off","clear");update("on","second");assert.ok(!card.querySelector("button").disabled);
+  view.transport.event("disconnected");assert.doesNotMatch(card.textContent,/Hall heat/);
+  view.transport.event("ready");assert.doesNotMatch(card.textContent,/Hall heat/);
+  update("unavailable","offline","other-reader");assert.match(card.textContent,/unavailable/i);
+  assert.deepEqual(view.calls,[]);card.remove();view.panel.remove();
+});
+
+test("the offline profile catalogue filters the model and the alarm independently", () => {
+  const {panel,root,calls}=setup("en");
+  const host=document.createElement("div");root.append(host);
+  panel.renderProfileCatalog(host,[
+    ["Heiman","HS1CG-M","Gas sensor","HS1CG-M",{gas:"gas"}],
+    ["Aqara","SJCGQ11LM","Leak sensor","SJCGQ11LM",{water:"water_leak"}]
+  ]);
+  const select=host.querySelector("select");
+  [...select.options].find(o=>o.value==="gas").selected=true;select.dispatchEvent(new Event("change"));
+  assert.match(host.querySelector("ul").textContent,/HS1CG-M/);
+  const search=host.querySelector("input");search.value="SJCG";search.dispatchEvent(new Event("input"));
+  assert.match(host.querySelector("[role=status]").textContent,/No matching models/);assert.deepEqual(calls,[]);panel.remove();
 });

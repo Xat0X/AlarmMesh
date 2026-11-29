@@ -359,3 +359,13 @@ alarmmesh-floor-routes > svg > path { fill:none; stroke:var(--teal); stroke-widt
 .report-preview { overflow-wrap:anywhere }
 dialog .report-preview textarea { display:block; font:0.85rem/1.45 monospace; margin-block:8px; resize:vertical }
 .report-form > button { justify-self:start }
+
+.profile-library { margin-block: 1rem; padding: 1rem; border: 1px solid var(--divider-color, #7c8892); border-radius: 12px; }
+.profile-library summary { cursor: pointer; font-weight: 650; padding-block: .4rem; }
+.profile-library ul { padding-inline-start: 1.35rem; }
+.profile-library li { padding-block: .4rem; overflow-wrap: anywhere; }
+.profile-library a { color: var(--primary-text-color, inherit); text-decoration: underline; }
+
+.hero + .hazard-status, .hazard-status + .hazard-status { margin-block-start: .75rem; }
+.quiet-sources > summary { min-height: 44px; display: list-item; align-content: center; cursor: pointer; }
+.quiet-sources .hazard-status { margin-block: .5rem; }

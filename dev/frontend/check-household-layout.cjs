@@ -1,0 +1,53 @@
+const {chromium}=require(process.env.ALARMMESH_PLAYWRIGHT || "playwright");
+const fs=require("fs"), http=require("http"), path=require("path"), assert=require("assert/strict");
+const base=path.resolve("custom_components/alarmmesh/frontend"), out=path.resolve("config/screens");
+fs.mkdirSync(out,{recursive:true});
+const server=http.createServer((req,res)=>{
+ const resource=new URL(req.url,"http://localhost").pathname;
+ if(resource==="/"){res.setHeader("Content-Type","text/html");res.end('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;font:16px system-ui}ha-icon{display:inline-block;width:24px;height:24px}</style></head><body></body></html>');return}
+ if(resource==="/alarmmesh-brand/icon.png"){res.setHeader("Content-Type","image/png");res.end(fs.readFileSync(path.resolve("custom_components/alarmmesh/brand/icon.png")));return}
+ const basename=path.basename(resource), file=path.join(base,basename);
+ if(!/\.(css|js)$/.test(basename)||!fs.existsSync(file)){res.writeHead(404).end();return}
+ res.setHeader("Content-Type",basename.endsWith(".js")?"text/javascript":"text/css");res.end(fs.readFileSync(file));
+});
+(async()=>{
+ await new Promise(r=>server.listen(0,"127.0.0.1",r)); const origin="http://127.0.0.1:"+server.address().port;
+ let browser; try {
+ browser=await chromium.launch({executablePath:process.env.ALARMMESH_CHROMIUM || undefined,headless:true,args:["--disable-background-networking"]});
+ const result=[];
+ for(const lang of ["nl","en"])for(const dark of [false,true])for(const width of [390,1280]){
+  const page=await browser.newPage({viewport:{width,height:width===390?844:860},locale:lang});
+  const errors=[];page.on("pageerror",e=>errors.push(e.message));
+  await page.route("**/*",r=>r.request().url().startsWith(origin+"/")?r.continue():r.abort());
+  await page.goto(origin);
+  await page.evaluate(async({lang,dark})=>{
+    await import("/alarmmesh-assets/panel.js");const panel=document.createElement("alarmmesh-panel");window.panel=panel;
+    const conn={addEventListener(){},removeEventListener(){},async subscribeMessage(cb){window.sendMock=cb;return ()=>{};}};
+    panel.hass={language:lang,user:{is_admin:true,id:"fixture"},themes:{darkMode:dark},connection:conn,callWS(){throw Error("Unexpected service call");}};
+    document.body.append(panel);
+    const sources=[{entity_id:"binary_sensor.demo",name:lang==="nl"?"Hal boven":"Upstairs landing",area_name:"Hall",area_id:"hall",status:"SMOKE_REPORTED",ha_state:"on",groups:[]}];
+    const data={available:true,title:lang==="nl"?"Voorbeeldwoning":"Example home",sources,rooms:[{id:"hall",name:"Hall",members:["binary_sensor.demo"],result:{smoke:"SMOKE_REPORTED",availability:"COMPLETE"}}],groups:[],usable:1,result:{smoke:"SMOKE_REPORTED",availability:"COMPLETE"}};
+    for(const [kind,name,state] of [["heat","Garage","on"],["gas","Boiler room","off"],["water_leak","Washer","off"],["level","Tank","off"]]){
+      const src={key:kind,name,state,area:name,floor:{id:"ground",name:"Ground floor",level:0}};
+      data[kind]={sources:[src],configured_phones:[],incidents:state==="on"?[{id:kind+"-demo",source:kind,name,status:"active",started:"2026-11-30T02:15:00Z",phones:{}}]:[]};
+    }
+    window.sendMock(data);
+   },{lang,dark});
+   const panel=page.locator("alarmmesh-panel");
+   const key=lang+"-"+(dark?"dark":"light")+"-"+width;
+   await panel.locator("main .heat-status button").waitFor();
+   async function check(view){
+    const size=await page.evaluate(()=>({window:innerWidth,body:document.documentElement.scrollWidth,main:panel.shadowRoot.querySelector("main").scrollWidth,client:panel.shadowRoot.querySelector("main").clientWidth, missing:panel.shadowRoot.querySelector("main").innerText.includes("undefined")}));
+    assert.ok(size.body<=size.window+2 && size.main<=size.client+2 && !size.missing,JSON.stringify(size));
+    if(lang==="nl") await page.screenshot({path:path.join(out,key+"-"+view+".png")});
+    result.push({key,view,...size});
+   }
+   await check("overview");
+   await panel.locator("main .heat-status button").focus();await page.keyboard.press("Enter");
+   await panel.locator(".heat-incident .floor-route-map").waitFor();await check("incident");
+   await page.evaluate(async()=>{await panel.go("devices");});await panel.locator('[name="device-kind"]').selectOption("gas");await check("detectors");
+   assert.deepEqual(errors,[]);await page.close();
+ }
+ fs.writeFileSync(path.join(out,"results.json"),JSON.stringify(result,null,2));console.log(result.length+" layout and interaction checks passed");
+ } finally {await browser?.close();server.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

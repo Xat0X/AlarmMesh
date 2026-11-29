@@ -24,13 +24,19 @@ from homeassistant.helpers.event import async_track_state_change_event
 
 from .activity import Activity
 from .automation import AutomationError
-from .carbon_monoxide import CarbonMonoxideIncidents, WaterLeakIncidents
+from .carbon_monoxide import (
+    CarbonMonoxideIncidents,
+    ProfileIncidents,
+    WaterLeakIncidents,
+)
 from .care import CareJournal
 from .catalog import CATALOG
 from .device_reports import FEATURES, READINGS, RESULTS, SETTINGS, DeviceReports
 from .diagnostics import support_report
 from .effects import IncidentEffects
 from .groups import GroupError, GroupStore
+from .hazard_profiles import PROFILES, REVISION
+from .hazards import KINDS, SNAPSHOT_KEYS
 from .linking_runtime import LinkingRuntime
 from .maintenance import Maintenance
 from .matter import MatterSources
@@ -233,6 +239,14 @@ class PanelController:
         )
         self.co = CarbonMonoxideIncidents(hass, entry, self.effects, hub.publish)
         self.water = WaterLeakIncidents(hass, entry, self.effects, hub.publish)
+        self.hazards = {
+            "co": self.co,
+            "water": self.water,
+            **{
+                kind: ProfileIncidents(hass, entry, self.effects, hub.publish, kind)
+                for kind in KINDS[2:]
+            },
+        }
         self.selftests = SelfTests(hass, entry, self.linking, hub.publish)
         self.maintenance = Maintenance(hass, entry, self.linking, hub.publish)
         self.effects.record_activity = self.activity.record
@@ -287,14 +301,14 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=water-leaks-1",
+            module_url=f"{ASSET_URL}/panel.js?v=household-1",
             require_admin=True,
         )
         self.hub.controller = self
         self._watch_scripts()
         self.activity.capture(self)
-        await self.co.start()
-        await self.water.start()
+        for detector in self.hazards.values():
+            await detector.start()
         restored = self.effects.episodes.get("notifications")
         if restored and restored["phase"] == "start":
             self.linking.restored_route = restored
@@ -334,8 +348,8 @@ class PanelController:
                 evaluate_status(self.runtime.source_statuses.values())
             )
             self.runtime.async_notify_observers()
-        self.co.refresh()
-        self.water.refresh()
+        for detector in self.hazards.values():
+            detector.refresh()
         self.linking.refresh_watch()
         self._watch_scripts()
         self.selftests.check_identity()
@@ -381,8 +395,8 @@ class PanelController:
             self.hub.publish()
 
     async def async_pause(self):
-        await self.co.pause()
-        await self.water.pause()
+        for detector in self.hazards.values():
+            await detector.pause()
         await self.reminders.pause()
         await self.maintenance.pause()
         await self.linking.pause()
@@ -553,10 +567,14 @@ class PanelController:
             review["steps"][-1].update(
                 status="needs_attention", count=len(review["issues"])
             )
-        co = self.co.snapshot()
-        water = self.water.snapshot()
+        hazards = {
+            SNAPSHOT_KEYS[k]: engine.snapshot() for k, engine in self.hazards.items()
+        }
         floors = fr.async_get(self.hass)
-        for source in [*sources, *co["sources"], *water["sources"]]:
+        for source in [
+            *sources,
+            *(row for item in hazards.values() for row in item["sources"]),
+        ]:
             area = (
                 areas.async_get_area(source["area_id"]) if source["area_id"] else None
             )
@@ -586,8 +604,7 @@ class PanelController:
             "care_log": deepcopy(self.care.rows),
             "care_error": self.care.damaged,
             "incident": self.linking.snapshot(),
-            "carbon_monoxide": co,
-            "water_leak": water,
+            **hazards,
             "automation": automation,
             "selftest": deepcopy(self.selftests.record),
             "maintenance": maintenance,
@@ -641,7 +658,7 @@ async def async_prepare(hass: HomeAssistant) -> PanelHub:
     {
         vol.Required("type"): "alarmmesh/device_report",
         vol.Required("operation"): vol.In(("read", "save", "delete")),
-        vol.Required("kind"): vol.In(("smoke", "co", "water")),
+        vol.Required("kind"): vol.In(("smoke", *KINDS)),
         vol.Required("source"): vol.All(str, vol.Length(min=1, max=255)),
         vol.Optional("identity"): vol.All(str, vol.Match(r"^[0-9a-f]{64}\Z")),
         vol.Optional("context"): vol.All(str, vol.Match(r"^[0-9a-f]{64}\Z")),
@@ -750,7 +767,9 @@ async def ws_group_stop(hass, connection, msg):
 @callback
 def ws_catalog(hass, connection, msg):
     """Static offline evidence, fetched once; never grants execution authority."""
-    connection.send_result(msg["id"], CATALOG)
+    connection.send_result(
+        msg["id"], {**CATALOG, "hazard_profiles": PROFILES, "hazard_revision": REVISION}
+    )
 
 
 @websocket_api.websocket_command(

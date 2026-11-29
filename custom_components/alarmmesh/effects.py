@@ -28,6 +28,7 @@ from .automation import (
     scripts,
     send_notification,
 )
+from .hazards import alert_destination
 from .notification_profiles import (
     IOS_SOUNDS,
     ProfileError,
@@ -381,23 +382,30 @@ class IncidentEffects:
                 if nl
                 else "Tap to view the smoke incident."
             )
+        if self.entry.options.get("private_alerts"):
+            title = "AlarmMesh · " + (
+                ("Testmelding" if nl else "Test notification")
+                if test
+                else ("Rook gemeld" if nl else "Smoke reported")
+                if phase == "start"
+                else ("Geen rook meer gemeld" if nl else "Smoke reports cleared")
+            )
+            body = (
+                "Open AlarmMesh voor de details."
+                if nl
+                else "Open AlarmMesh for details."
+            )
         if test:
             body = (
                 "Dit is uitsluitend een testmelding.\n"
                 if nl
                 else "This is only a test notification.\n"
             ) + body
+        url = alert_destination(self.entry.options, episode["id"] if episode else None)
         return {
             "title": title,
             "message": body[:1800],
-            "data": {
-                "url": f"/alarmmesh?incident={episode['id']}"
-                if episode
-                else "/alarmmesh?view=incidents",
-                "clickAction": f"/alarmmesh?incident={episode['id']}"
-                if episode
-                else "/alarmmesh?view=incidents",
-            },
+            "data": {"url": url, "clickAction": url},
         }
 
     def _allowed(self, key, episode, receipt):

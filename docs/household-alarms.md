@@ -1,0 +1,200 @@
+# AlarmMesh household alarm blueprint
+
+This branch builds on 0.1.3-beta.7. It extends the local Home Assistant integration to seven kinds of alarm. The installed version in HACS changes only when a release is published.
+
+| Alarm | What opens an incident | What clears it |
+| --- | --- | --- |
+| Smoke | An enrolled smoke source reports smoke | The monitored smoke sources report clear |
+| Carbon monoxide | The local CO alarm reports active | That detector reports clear |
+| Water leak | A reviewed leak input reports wet, or an owner-confirmed native leak contact reports wet | The same input reports dry |
+| Heat | The detector’s documented heat alarm activates | The heat alarm reports clear |
+| Gas | The detector’s dedicated gas alarm activates | The gas alarm reports clear |
+| High water | An enrolled level detector reports `high` | That input reports `normal` or `low` |
+| Manual help | A supported button reports its SOS input active | That input reports release. This describes the button, not the outcome of the request for help. |
+
+Each non-smoke input owns its incident, time, notification recipients and link. Loss of contact, an unknown value or a restored state leaves an active incident open. Smoke and CO can remain active together with a leak or another hazard. AlarmMesh does not derive alarms from concentrations, battery levels or household temperature thresholds. CO is carbon monoxide. CO₂ is a different reading.
+
+## Set up the household
+
+1. In **Settings → Devices & services → AlarmMesh → Configure**, select the input for each detector. Select phones separately for each kind of alert. Leave a phone list empty to monitor that type without sending a notification. **Use the phone’s alarm profile for** chooses urgency by hazard. The default uses the phone alarm profile for CO, heat and gas, and standard notifications for water, high water and manual help. Actual sound depends on Companion App settings and the phone’s permissions. Linked sounding remains opt-in for its supported smoke pairs.
+2. For a Develco HESZB-120 or its Frient 94431 variant, Zigbee2MQTT calls the heat alarm property `smoke`. New setups offer it as heat. An existing smoke selection continues working until its owner removes it from smoke, selects it under heat and confirms the move. Review smoke groups and choose heat recipients after moving it.
+3. Use **Detectors** to filter by alarm type, and **Silent practice** to inspect a source and its planned phone route. A notification for a supported incident opens the incident directly in the administrator panel. Enable **Hide detector names and rooms in phone alerts** to keep those details off the lock screen.
+4. On a shared dashboard, register the existing AlarmMesh dashboard module as described in the installation guide. Add **AlarmMesh · Household / Huisgenoten** and choose which Home Assistant inputs to show. Each signed-in viewer sees current readings available to that account. A missing reading stays visible as unavailable. “Mark as seen” is local to that card, user and alarm activation. It makes no device or service call. The existing administrator dashboard card still links to incident details.
+5. Select **What works on my device?** for a local report by function. If desired, observe transitions for up to two minutes while the view is open. The observation stops on exit. Review the share preview and explicitly copy or download its JSON. Observed names, timestamps, raw messages and observation history are excluded from that export. There is no automatic upload.
+
+## What the research establishes
+
+The model matrix below was generated offline from a pinned copy of the Zigbee2MQTT supported-devices index and the linked model documentation. The review selected model pages with candidate alarm properties and checked the documented binary semantics or an explicit level enumeration. It excludes rain-only inputs, counters, valve controllers and configurable ambiguous inputs. A marketed variant can share its converter and documentation with another model. The matrix does not count individual physical tests.
+
+Discovery also checks Home Assistant's registry owner, device, original class, entity domain and Zigbee2MQTT discovery identifier. A matching display name alone cannot enroll an alarm. Native Home Assistant CO recognition and the existing smoke catalog continue to work. Native ZHA, Z-Wave JS and Matter binary moisture contacts require an explicit owner confirmation that wet represents a leak. A physical helper test, mute control or siren command is never inferred from a reporting capability.
+
+- The HESZB-120 documentation identifies a heat alarm with a smoke-named Zigbee input. A Wiser dual-input device can keep distinct smoke and heat sources. [Develco technical manual](https://keyfree.no/wp-content/uploads/2023/09/Varmesensor-heszb-120-technical-manual-Develco.pdf) · [Frient heat alarm](https://www.frient.com/products/intelligent-heat-alarm) · [Develco input](https://www.zigbee2mqtt.io/devices/HESZB-120.html) · [Wiser W599001](https://www.zigbee2mqtt.io/devices/W599001.html)
+- The Heiman HS1CG-M exposes a gas alarm. Consult the individual model documentation for the type of gas it detects. Models that expose separate CO and gas properties have separate entries in the panel and separate phone choices. [Heiman HS1CG family](https://www.heimantech.com/product/smart-combustible-gas-sensor-heiman-hs1cg-series) · [Heiman HS1CG-M](https://www.zigbee2mqtt.io/devices/HS1CG-M.html)
+- The original SJCGQ11LM remains a Zigbee leak contact. Other water profiles use their own discovery contracts. [Aqara model specification](https://www.aqara.com/us/product/water-sensor/specs/) · [Aqara Zigbee2MQTT input](https://www.zigbee2mqtt.io/devices/SJCGQ11LM.html)
+- High-water recognition uses a reported level category. SOS recognition uses the device’s binary help input. Neither requires polling. [Tuya TLC2206](https://www.zigbee2mqtt.io/devices/TLC2206.html) · [OWON PB206](https://www.zigbee2mqtt.io/devices/PB206.html)
+- The provider’s discovery mapping and Home Assistant device classes establish the distinction between an alarm, a measurement and a diagnostic entity. [Zigbee2MQTT discovery source](https://github.com/Koenkk/zigbee2mqtt/blob/3c841fdfd66c92239921ef84fde8f039c64e1662/lib/extension/homeassistant.ts) · [Home Assistant binary sensors](https://www.home-assistant.io/integrations/binary_sensor/)
+
+## Delivery by phase
+
+| Phase | Result | Evidence boundary |
+| --- | --- | --- |
+| Baseline | Preserved beta 7 smoke linking, CO, water and their separate histories | Previous hardware reports apply only to the model, firmware and function tested |
+| Household view and local evidence | Read-only dashboard card, per-screen acknowledgement, private phone text, local JSON export and optional observation | Dashboard visibility uses Home Assistant’s existing access. Delivery and audible alarms require device-side confirmation |
+| Water | Reviewed MQTT models and owner-confirmed native moisture contacts with an independent leak incident | Wet, offline, reconnect and dry are exercised in simulation |
+| Additional hazards | Heat migration, gas, high level and manual help, per-type recipients, practice, floor route and incident history | The software path is exercised with synthetic devices and phones |
+| Community feedback | A person can inspect and share an individual report file voluntarily | A central database, telemetry, a shared household log of acknowledgements and an online submission service are outside this local implementation |
+
+## Reviewed Zigbee2MQTT models
+
+Reviewed 160 candidate model or variant entries using 150 distinct documentation pages from 5,868 index rows. 144 model or variant records passed. Some provide two different alarm types. [Pinned documentation index](https://github.com/Koenkk/zigbee2mqtt.io/tree/92ae15effd6c0c0c2ccdfd9ae5f888c411d3de43/docs/devices)
+
+Water 86 | CO 20 | Gas 30 | Heat 5 | Level 4 | Manual 1
+
+| Vendor | Model or variant | Alarm input | Model guide |
+| --- | --- | --- | --- |
+| AOYAN | AY222Z | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/AY222Z.html) |
+| Aqara | JT-BZ-01AQ/A | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/JT-BZ-01AQ_A.html) |
+| Aqara | JT-BZ-03AQ/A | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/JT-BZ-01AQ_A.html) |
+| Aqara | SJCGQ11LM | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SJCGQ11LM.html) |
+| Aqara | SJCGQ12LM | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SJCGQ12LM.html) |
+| Aqara | SJCGQ12LM-ES | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SJCGQ12LM-ES.html) |
+| Aqara | SJCGQ13LM | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SJCGQ13LM.html) |
+| Aqara | WL-S02D | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SJCGQ12LM.html) |
+| Aubess | IH-K665 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/IH-K665.html) |
+| Besisglas | WL01 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/WL01.html) |
+| Bosch | BSEN-W | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/BSEN-W.html) |
+| BYUN | M415-5C | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/M415-5C.html) |
+| Candeo | C-ZB-SEWA | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/C-ZB-SEWA.html) |
+| Centralite | 3315-Geu | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/3315-Geu.html) |
+| Climax | CO-8ZBS | co (`carbon_monoxide`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/CO-8ZBS.html) |
+| Climax | WLS-15ZBS | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/WLS-15ZBS.html) |
+| Climax | WS-15ZBS | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/WS-15ZBS.html) |
+| CR Smart Home | TS0207 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/TS0207_water_leak_detector.html) |
+| CTM Lyng | AX_Water_Sensor | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/AX_Water_Sensor.html) |
+| Datek | HSE2919E | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/HSE2919E.html) |
+| Develco | FLSZB-110 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/FLSZB-110.html) |
+| Develco | HESZB-120 | heat (`smoke`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/HESZB-120.html) |
+| DYGSM | DY-RQ500A | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/DY-RQ500A.html) |
+| Evology | PAT04-A | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/PAT04-A.html) |
+| eWeLink | CK-TLSR8656-SS5-01(7019) | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/CK-TLSR8656-SS5-01%287019%29.html) |
+| eWeLink | CK-TLSR8656-SS5-01(7037) | co (`carbon_monoxide`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/CK-TLSR8656-SS5-01%287037%29.html) |
+| eWeLink | CK-TLSR8656-Z123SE24DY-01(7037) | co (`carbon_monoxide`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/CK-TLSR8656-Z123SE24DY-01%287037%29.html) |
+| eWeLink | CK-TLSR8656-Z23SE11HW-01(7019) | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/CK-TLSR8656-Z23SE11HW-01%287019%29.html) |
+| eWeLink | SNZB-05 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SNZB-05.html) |
+| EZVIZ | CS-T10C | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/CS-T10C.html) |
+| Feibit | SCA01ZB | co (`carbon_monoxide`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SCA01ZB.html) |
+| Feibit | SGA01ZB | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SGA01ZB.html) |
+| Feibit | SWA01ZB | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SWA01ZB.html) |
+| FireAngel | W2-Module | co (`carbon_monoxide`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/W2-Module.html) |
+| FireAngel | ZBCO-AE-10X-EUR | co (`carbon_monoxide`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/ZBCO-AE-10X-EUR.html) |
+| Frient | 94431 | heat (`smoke`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/HESZB-120.html) |
+| GS | SGMHM-I1 | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SGMHM-I1.html) |
+| GS | SGPHM-I1 | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SGPHM-I1.html) |
+| GS | SWHM-I1 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SWHM-I1.html) |
+| Halo Smart Labs | HALO | co (`carbon_monoxide`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/HALO.html) |
+| Halo Smart Labs | HALO+ | co (`carbon_monoxide`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/HALO%2B.html) |
+| Heiman | C1-M | co (`carbon_monoxide`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/C1-M.html) |
+| Heiman | HM-722ESY-E Plus | co (`carbon_monoxide`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/HM-722ESY-E_Plus.html) |
+| Heiman | HS-720ES | co (`carbon_monoxide`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/HS-720ES.html) |
+| Heiman | HS1CA-E | co (`carbon_monoxide`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/HS1CA-E.html) |
+| Heiman | HS1CA-E-PLUS | co (`carbon_monoxide`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/HS1CA-E-PLUS.html) |
+| Heiman | HS1CA-M | co (`carbon_monoxide`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/HS1CA-M.html) |
+| Heiman | HS1CG | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/HS1CG.html) |
+| Heiman | HS1CG-E | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/HS1CG-E.html) |
+| Heiman | HS1CG-E_3.0 | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/HS1CG-E_3.0.html) |
+| Heiman | HS1CG-M | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/HS1CG-M.html) |
+| Heiman | HS1CG_H | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/HS1CG_H.html) |
+| Heiman | HS1CG_M | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/HS1CG_M.html) |
+| Heiman | HS1WL/HS3WL | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/HS1WL_HS3WL.html) |
+| Heiman | HS2WL | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/HS2WL.html) |
+| Heiman | HS3CG | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/HS3CG.html) |
+| HOBEIAN | ZG-222Z | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/ZG-222Z.html) |
+| HOBEIAN | ZG-222ZA | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/ZG-222ZA.html) |
+| HOBEIAN | ZG-225Z | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/ZG-225Z.html) |
+| HOBEIAN | ZG-226Z | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/ZG-226Z.html) |
+| Hommyn | WS-20-Z | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/WS-20-Z.html) |
+| HZC Electric | S900W-ZG | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/S900W-ZG.html) |
+| IKEA | E2202 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/E2202.html) |
+| Immax | 07519L | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/07519L.html) |
+| Iris | 3315-L | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/3315-L.html) |
+| Konke | KK-WA-J01W | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/KK-WA-J01W.html) |
+| Konke | KK-WA-J01W-2020 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/KK-WA-J01W-2020.html) |
+| Konke | LH07321 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/LH07321.html) |
+| LifeControl | MCLH-07 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/MCLH-07.html) |
+| Linkind | LS21001 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/LS21001.html) |
+| Meian | GA01 | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/GA01.html) |
+| Meian | SW02 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SW02.html) |
+| Moes | JKD-513COM-Z | co (`carbon_monoxide`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/JKD-513COM-Z.html) |
+| Moes | ZC-HM | co (`carbon_monoxide`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/ZC-HM.html) |
+| Moes | ZSS-QY-WL-C-MS | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/ZSS-QY-WL-C-MS.html) |
+| MultIR | MIR-WA100 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/MIR-WA100.html) |
+| Namron | 4512764 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/4512764.html) |
+| NEO | NAS-WS02B0 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/TS0601_water_sensor.html) |
+| Niceboy | ORBIS Water Sensor | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/ORBIS_Water_Sensor.html) |
+| Nous | E12 | co (`carbon_monoxide`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/E12.html) |
+| Nous | E4 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/E4.html) |
+| Nous | E9 | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/E9.html) |
+| Nue / 3A | HGZB-14A | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/HGZB-14A.html) |
+| ORVIBO | SW21 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SW21.html) |
+| ORVIBO | SW30 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SW30.html) |
+| Oujiabao | CR701-YZ | co (`carbon_monoxide`), gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/CR701-YZ.html) |
+| OWON | PB206 | manual (`sos`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/PB206.html) |
+| OWON | WLS316 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/WLS316.html) |
+| Perenio | PECLS01 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/PECLS01.html) |
+| Philio | PAT04-A | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/PAT04-A.html) |
+| Piri | HSIO18008 | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/HS1CG-E.html) |
+| Quirky | POFLW-WH02 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/POFLW-WH02.html) |
+| Salus Controls | WLS600 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/WLS600.html) |
+| Sber | SBDV-00154 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SBDV-00154.html) |
+| Schneider Electric | 755WSA | heat (`heat`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/755WSA.html) |
+| Schneider Electric | CCT592011 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/CCT592011.html) |
+| Schneider Electric | W599001 | heat (`heat`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/W599001.html) |
+| Schneider Electric | W599501 | heat (`heat`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/W599501.html) |
+| Sercomm | SZ-WTD03 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SZ-WTD03.html) |
+| Shelly | S4SN-0071A | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/S4SN-0071A.html) |
+| Shelly | S4SN-0071Z | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/S4SN-0071Z.html) |
+| Sinopé | WL4200 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/WL4200.html) |
+| Sinopé | WL4200S | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/WL4200S.html) |
+| Sinopé | WL4210 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/WL4210.html) |
+| Slacky-DIY | ZG-222ZA-z-SlD | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/ZG-222ZA-z-SlD.html) |
+| SMaBiT (Bitron Video) | AV2010/37 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/AV2010_37.html) |
+| SmartThings | 3315-G | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/3315-G.html) |
+| SmartThings | 3315-S | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/3315-S.html) |
+| SmartThings | F-ADT-WTR-1 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/F-ADT-WTR-1.html) |
+| SmartThings | IM6001-WLP01 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/IM6001-WLP01.html) |
+| SmartThings | STS-WTR-250 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/STS-WTR-250.html) |
+| SmartThings | WTR-UK-V2 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/WTR-UK-V2.html) |
+| SONOFF | SNZB-05P | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SNZB-05P.html) |
+| Spacetronik | ZB-DG02 | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/ZB-DG02.html) |
+| Spacetronik | ZB-DG03 | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/ZB-DG03.html) |
+| TCL | P2-WT | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/P2-WT.html) |
+| Tesla Smart | TSL-SEN-GAS | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/TS0204.html) |
+| Third Reality | 3RWS0218Z | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/3RWS0218Z.html) |
+| Third Reality | 3RWS18BZ | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/3RWS18BZ.html) |
+| Trust | ZWLD-100 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/ZWLD-100.html) |
+| Tuya | 872WZ | level (`liquid_state`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/872WZ.html) |
+| Tuya | 899WZ | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/899WZ.html) |
+| Tuya | JKD-816COM-Z | co (`carbon_monoxide`), gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/JKD-816COM-Z.html) |
+| Tuya | ME201WZ | level (`liquid_state`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/ME201WZ.html) |
+| Tuya | ME202WZ | level (`liquid_state`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/ME202WZ.html) |
+| Tuya | SNTZ009 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SNTZ009.html) |
+| Tuya | TLC2206 | level (`liquid_state`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/TLC2206.html) |
+| Tuya | TS0204 | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/TS0204.html) |
+| Tuya | TS0207_water_leak_detector | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/TS0207_water_leak_detector.html) |
+| Tuya | TS0207_water_leak_detector_1 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/TS0207_water_leak_detector_1.html) |
+| Tuya | TS0207_water_leak_detector_3 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/TS0207_water_leak_detector_3.html) |
+| Tuya | TS0601_gas_sensor_1 | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/TS0601_gas_sensor_1.html) |
+| Tuya | TS0601_gas_sensor_2 | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/TS0601_gas_sensor_2.html) |
+| Tuya | TS0601_gas_sensor_3 | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/TS0601_gas_sensor_3.html) |
+| Tuya | TS0601_gas_sensor_4 | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/TS0601_gas_sensor_4.html) |
+| Tuya | TS0601_smoke_co | co (`carbon_monoxide`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/TS0601_smoke_co.html) |
+| Tuya | TS0601_water_sensor | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/TS0601_water_sensor.html) |
+| Tuya | WLS-100z | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/WLS-100z.html) |
+| Wally | U02I007C.01 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/U02I007C.01.html) |
+| Waxman | 8840100H | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/8840100H.html) |
+| Xiaomi | JTQJ-BF-01LM/BW | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/JTQJ-BF-01LM_BW.html) |
+| Xiaomi | YTC4019RT | gas (`gas`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/JTQJ-BF-01LM_BW.html) |
+| Yandex | YNDX-00521 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SJCGQ12LM.html) |
+| Yandex | YNDX_00527 | water (`water_leak`) | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/YNDX_00527.html) |
+
+For one-tap access by household members, enter the local **Shared dashboard for phone alerts** path in AlarmMesh configuration (for example `/dashboard-home/alarms`). The phone opens that dashboard with its current readings. Leave the field empty to keep incident-specific links to the administrator panel.
