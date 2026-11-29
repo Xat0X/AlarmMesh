@@ -352,3 +352,10 @@ alarmmesh-floor-routes > svg > path { fill:none; stroke:var(--teal); stroke-widt
 .route-card span,.route-card small { font-size:.88rem; color:var(--muted) }
 .route-origin { background:var(--soft); border-inline-start:3px solid var(--alarm) }
 .is-practice .route-origin { border-inline-start-color:var(--teal) }
+.report-form { display:grid; gap:14px; margin-block:16px }
+.report-form label { display:grid; gap:5px; font-weight:600 }
+.report-form select,.report-form textarea,dialog .report-preview textarea { width:100%; max-width:100%; box-sizing:border-box; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:10px; font:inherit }
+.report-form select { min-height:44px }
+.report-preview { overflow-wrap:anywhere }
+dialog .report-preview textarea { display:block; font:0.85rem/1.45 monospace; margin-block:8px; resize:vertical }
+.report-form > button { justify-self:start }

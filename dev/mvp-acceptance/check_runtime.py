@@ -32,6 +32,7 @@ SCENARIOS = (
     "reload_stable_identity",
     "unload_and_subscription_cleanup",
     "panel_assets_and_group_storage",
+    "voluntary_local_device_report",
     "panel_reload_cleanup",
     "verified_linking_profiles",
     "mixed_linking_and_failed_target",
@@ -219,6 +220,60 @@ async def main(requested: str, config_dir: Path) -> int:
         )
         passed(current)
 
+        current = "voluntary_local_device_report"
+        command = {
+            "type": "alarmmesh/device_report",
+            "source": sources[0],
+            "kind": "smoke",
+        }
+        view = await ws_request({**command, "id": 3, "operation": "read"})
+        require(
+            view["reports"] == [] and "smoke_alarm" in view["features"],
+            "New local report view",
+        )
+        trial = {
+            **command,
+            "operation": "save",
+            "report_id": "b" * 32,
+            "identity": view["identity"],
+            "context": view["context"],
+            "feature": "smoke_alarm",
+            "result": "partial",
+            "reading": "as_expected",
+            "test_setting": "simulator",
+        }
+        await ws_request({**trial, "id": 4})
+        stored = await ws_request({**trial, "id": 5})
+        require(len(stored["reports"]) == 1, "Report retry must be idempotent")
+        share = stored["reports"][0]["share"]
+        require(
+            share
+            == {
+                **view["profile"],
+                "feature": "smoke_alarm",
+                "result": "partial",
+                "reading": "as_expected",
+                "test_setting": "simulator",
+            }
+            and sources[0] not in json.dumps(share),
+            "Shareable fields differ",
+        )
+        deleted = await ws_request(
+            {
+                **command,
+                "id": 6,
+                "operation": "delete",
+                "identity": view["identity"],
+                "report_id": trial["report_id"],
+            }
+        )
+        require(
+            not deleted["reports"]
+            and not original_panel.groups.groups[0]["linking"]["enabled"],
+            "Local reporting must leave linking switched off",
+        )
+        passed(current)
+
         def expect(smoke: str, availability: str) -> None:
             smoke_state = hass.states.get(smoke_id)
             availability_state = hass.states.get(availability_id)
@@ -349,7 +404,7 @@ async def main(requested: str, config_dir: Path) -> int:
         )
         await ws_request(
             {
-                "id": 3,
+                "id": 13,
                 "type": "alarmmesh/group",
                 "operation": "delete",
                 "revision": 1,
@@ -357,7 +412,7 @@ async def main(requested: str, config_dir: Path) -> int:
             }
         )
         require(not current_panel.groups.groups, "Group deletion failed")
-        await ws_request({"id": 4, "type": "unsubscribe_events", "subscription": 1})
+        await ws_request({"id": 14, "type": "unsubscribe_events", "subscription": 1})
         require(not hass.data[DATA_HUB].listeners, "WebSocket subscription leaked")
         require(
             await hass.config_entries.async_unload(entry.entry_id),
@@ -428,7 +483,7 @@ async def main(requested: str, config_dir: Path) -> int:
 
         await ws_request(
             {
-                "id": 5,
+                "id": 15,
                 "type": "alarmmesh/group",
                 "operation": "create",
                 "revision": panel.groups.revision,
@@ -467,7 +522,7 @@ async def main(requested: str, config_dir: Path) -> int:
         require(len(requests) == 2, "Unsafe stop sent to activation-only profile")
         await ws_request(
             {
-                "id": 6,
+                "id": 16,
                 "type": "alarmmesh/group",
                 "operation": "update",
                 "group_id": linked_id,

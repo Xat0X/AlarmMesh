@@ -2171,3 +2171,64 @@ test("CO by itself takes precedence over a smoke drill without sending any pract
   assert.match(root.querySelector(".floor-route-map").textContent,/CO reported/);
   assert.deepEqual(calls,[]); panel.remove();
 });
+
+for (const hazard of ["smoke", "co"]) {
+  test("local report via the " + hazard + " detector keeps preview private and reconciles a lost reply", async () => {
+    const { panel, root, transport } = setup("nl");
+    const data = normal();
+    if (hazard === "co") {
+      data.sources = [];
+      data.carbon_monoxide = {sources:[{key:"private-co-id",name:"Private room",area:null,state:"off"}],incidents:[]};
+    }
+    transport.callbacks.at(-1)(data);
+    const features = hazard === "co" ? ["co_alarm", "co_clear"] : ["smoke_alarm", "linked_stop"];
+    const profile = {format:1, hazard, model:"unknown", provider:"mqtt", alarmmesh_version:"0.1.3-beta.5", evidence:"user_report"};
+    const rows = [], calls = [];
+    let lose = true;
+    panel._hass.callWS = async req => {
+      calls.push(req);
+      assert.equal(req.type, "alarmmesh/device_report");
+      assert.equal(req.kind, hazard);
+      if (req.operation === "save") {
+        const {feature,result,reading,test_setting} = req;
+        rows.push({id:req.report_id,created:"2026-11-29T12:00:00Z",share:{...profile,feature,result,reading,test_setting}});
+        if (lose) { lose = false; throw new Error("dropped reply"); }
+      }
+      if (req.operation === "delete") rows.splice(0);
+      return {features, profile, identity:"b".repeat(64), context:"e".repeat(64), reports:[...rows]};
+    };
+    const find = text => [...root.querySelectorAll("button")].find(b=>b.textContent===text);
+    panel.go("devices");
+    if (hazard === "smoke") root.querySelector(".source").click();
+    find("Wat werkt op mijn toestel?").click();
+    await tick();
+    const form = root.querySelector(".report-form");
+    assert.ok(find("Lokaal bewaren").disabled);
+    const selects = form.querySelectorAll("select");
+    for (const [i,value] of [features[1],"partial","no_feedback","simulator"].entries()) {
+      [...selects[i].querySelectorAll("option")].find(o=>o.value===value).selected = true;
+    }
+    form.dispatchEvent(new Event("change", {bubbles:true}));
+    const shown = form.querySelector("textarea").value;
+    assert.equal(JSON.parse(shown).feature, features[1]);
+    assert.equal(JSON.parse(shown).reading, "no_feedback");
+    assert.doesNotMatch(shown,/private|binary_sensor|2026-11-29/i);
+    transport.callbacks.at(-1)(data);
+    assert.equal(form.querySelector("textarea").value,shown);
+    assert.deepEqual(calls.map(c=>c.operation),["read"]);
+    find("Lokaal bewaren").click();
+    await tick();
+    find("Opnieuw lezen wat is bewaard").click();
+    await tick();
+    assert.equal(root.querySelector(".notice .report-preview textarea").value, shown);
+    assert.match(root.querySelector("dialog").textContent,/Verslag lokaal bewaard/);
+    find("Lokaal verslag verwijderen").click();
+    find("Dit verslag verwijderen?").click();
+    await tick();
+    assert.ok(find("Lokaal bewaren").disabled);
+    assert.deepEqual(calls.map(c=>c.operation),["read","save","read","delete"]);
+    transport.event("disconnected");
+    assert.equal(root.querySelector("dialog"),null);
+    panel.remove();
+  });
+}

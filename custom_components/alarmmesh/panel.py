@@ -27,6 +27,7 @@ from .automation import AutomationError
 from .carbon_monoxide import CarbonMonoxideIncidents
 from .care import CareJournal
 from .catalog import CATALOG
+from .device_reports import FEATURES, READINGS, RESULTS, SETTINGS, DeviceReports
 from .diagnostics import support_report
 from .effects import IncidentEffects
 from .groups import GroupError, GroupStore
@@ -234,6 +235,7 @@ class PanelController:
         self.selftests = SelfTests(hass, entry, self.linking, hub.publish)
         self.maintenance = Maintenance(hass, entry, self.linking, hub.publish)
         self.effects.record_activity = self.activity.record
+        self.device_reports = DeviceReports(hass, entry.entry_id)
         self.care = CareJournal(hass, entry)
         self.phone_evidence = PhoneEvidence(hass, entry, self.effects, hub.publish)
         self.effects.phone_evidence = self.phone_evidence
@@ -259,6 +261,7 @@ class PanelController:
         await self.maintenance.load()
         await self.activity.load()
         await self.care.load()
+        await self.device_reports.load()
         await self.phone_evidence.load()
         await self.reminders.load()
         self.unsubscribers.append(self.runtime.async_add_observer(self.hub.publish))
@@ -283,7 +286,7 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=floor-routes-1",
+            module_url=f"{ASSET_URL}/panel.js?v=device-reports-1",
             require_admin=True,
         )
         self.hub.controller = self
@@ -349,6 +352,7 @@ class PanelController:
             )
 
     async def async_close(self) -> None:
+        await self.device_reports.close()
         await self.care.close()
         await self.async_pause()
         await self.selftests.close()
@@ -612,6 +616,7 @@ async def async_prepare(hass: HomeAssistant) -> PanelHub:
         websocket_api.async_register_command(hass, ws_maintenance)
         websocket_api.async_register_command(hass, ws_preview)
         websocket_api.async_register_command(hass, ws_care)
+        websocket_api.async_register_command(hass, ws_device_report)
         websocket_api.async_register_command(hass, ws_route)
         websocket_api.async_register_command(hass, ws_alarm_settings)
         websocket_api.async_register_command(hass, ws_phone_observation)
@@ -622,6 +627,36 @@ async def async_prepare(hass: HomeAssistant) -> PanelHub:
         websocket_api.async_register_command(hass, ws_group_copy)
         websocket_api.async_register_command(hass, ws_matter_review)
     return hass.data[DATA_HUB]
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "alarmmesh/device_report",
+        vol.Required("operation"): vol.In(("read", "save", "delete")),
+        vol.Required("kind"): vol.In(("smoke", "co")),
+        vol.Required("source"): vol.All(str, vol.Length(min=1, max=255)),
+        vol.Optional("identity"): vol.All(str, vol.Match(r"^[0-9a-f]{64}\Z")),
+        vol.Optional("context"): vol.All(str, vol.Match(r"^[0-9a-f]{64}\Z")),
+        vol.Optional("report_id"): vol.All(str, vol.Match(r"^[0-9a-f]{32}\Z")),
+        vol.Optional("feature"): vol.In(FEATURES),
+        vol.Optional("result"): vol.In(RESULTS),
+        vol.Optional("reading"): vol.In(READINGS),
+        vol.Optional("test_setting"): vol.In(SETTINGS),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_device_report(hass, connection, msg):
+    controller = hass.data[DATA_HUB].controller
+    if controller is None:
+        connection.send_error(msg["id"], "not_loaded", "AlarmMesh is not loaded")
+        return
+    try:
+        result = await controller.device_reports.request(controller, msg)
+    except AutomationError as err:
+        connection.send_error(msg["id"], str(err), str(err))
+        return
+    connection.send_result(msg["id"], result)
 
 
 @websocket_api.websocket_command({vol.Required("type"): "alarmmesh/subscribe"})

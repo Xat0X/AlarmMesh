@@ -60,7 +60,8 @@ PRE_CO_FILES = FOUNDATION_FILES | {
     "frontend/translations.js",
     "frontend/drafts.js",
 }
-REQUIRED_FILES = PRE_CO_FILES | {"carbon_monoxide.py"}
+PRE_REPORT_FILES = PRE_CO_FILES | {"carbon_monoxide.py"}
+REQUIRED_FILES = PRE_REPORT_FILES | {"device_reports.py", "frontend/device-reports.js"}
 CATALOG_FILES = PRE_CO_FILES - {
     "phone_evidence.py",
     "care.py",
@@ -96,6 +97,7 @@ def validate_files(
     legacy: bool = False,
     catalog: bool = False,
     pre_co: bool = False,
+    pre_reports: bool = False,
 ) -> dict:
     """Fail closed on missing/unreviewed files and wrong installation metadata."""
     expected = (
@@ -105,6 +107,8 @@ def validate_files(
         if catalog
         else PRE_CO_FILES
         if pre_co
+        else PRE_REPORT_FILES
+        if pre_reports
         else REQUIRED_FILES
     )
     if (legacy and catalog) or set(files) != expected:
@@ -144,9 +148,12 @@ def write_zip(
     legacy: bool = False,
     catalog: bool = False,
     pre_co: bool = False,
+    pre_reports: bool = False,
 ) -> str:
     """Use fixed metadata/order and stored bytes for cross-platform repeatability."""
-    validate_files(files, legacy=legacy, catalog=catalog, pre_co=pre_co)
+    validate_files(
+        files, legacy=legacy, catalog=catalog, pre_co=pre_co, pre_reports=pre_reports
+    )
     with zipfile.ZipFile(path, "x", compression=zipfile.ZIP_STORED) as archive:
         for name, content in sorted(files.items()):
             info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
@@ -231,10 +238,36 @@ def build(repo: Path, output: Path, revision: str | None = None) -> dict:
         ).returncode
         == 0
     )
-    manifest = validate_files(files, legacy=legacy, catalog=catalog, pre_co=pre_co)
+    pre_reports = bool(
+        revision
+        and set(files) == PRE_REPORT_FILES
+        and subprocess.run(
+            [
+                "git",
+                "-C",
+                str(repo),
+                "merge-base",
+                "--is-ancestor",
+                commit,
+                "ae2c7513c152ea6c9613a94c36ad0837618e2165",
+            ],
+            check=False,
+        ).returncode
+        == 0
+    )
+    manifest = validate_files(
+        files, legacy=legacy, catalog=catalog, pre_co=pre_co, pre_reports=pre_reports
+    )
     output.mkdir(parents=True, exist_ok=False)
     archive = output / "alarmmesh.zip"
-    digest = write_zip(files, archive, legacy=legacy, catalog=catalog, pre_co=pre_co)
+    digest = write_zip(
+        files,
+        archive,
+        legacy=legacy,
+        catalog=catalog,
+        pre_co=pre_co,
+        pre_reports=pre_reports,
+    )
     changes = (
         []
         if revision

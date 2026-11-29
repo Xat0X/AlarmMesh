@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Record voluntary observations per smoke or CO detector function. The panel keeps reports locally and previews exactly what the user can copy.
+
 ## 0.1.3-beta.5 — 2026-11-29
 
 - Follow a smoke or carbon monoxide (CO) report by floor in Silent practice and on the incident screen. Detectors use their Home Assistant floor assignments. Phones appear together below the floors.

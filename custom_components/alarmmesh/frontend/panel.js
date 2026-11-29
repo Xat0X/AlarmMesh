@@ -1,5 +1,6 @@
 import { exercise, incidentDetail, careView, smokeFloorRoute, coFloorRoute } from "./family.js?v=floor-routes-1";
-import { TEXT } from "./translations.js?v=generic-co";
+import { TEXT } from "./translations.js?v=device-reports-1";
+import { deviceReportView } from "./device-reports.js?v=device-reports-1";
 import { Drafts } from "./drafts.js?v=alecto-source";
 
 // Safe DOM construction: names, labels and registry data are always text nodes.
@@ -118,6 +119,12 @@ export class AlarmMeshPanel extends HTMLElement {
         if (data.available && ["route","drill","coDrill"].includes(this.detail?.kind) && this.hasLiveAlarm(data)) {
           this.linkedIncident=null; this.go("incidents");
         }
+        if (data.available && this.detail?.kind === "deviceReport") {
+          const report = this.detail;
+          const exists = report.hazard === "co" ? data.carbon_monoxide?.sources.some(s => s.key === report.id) : data.sources.some(s => s.entity_id === report.id && !s.identity_changed);
+          if (!exists) this.closeDialog();
+          else if (this.hasLiveAlarm(data) && !report.alarmAtOpen) this.go("incidents");
+        }
         if(data.available && this.linkedSource){const id=this.linkedSource;this.linkedSource=null;if(data.sources.some(s=>s.entity_id===id))this.openDialog({kind:"source",id});}
         if (!data.available) this.offlineDraft();
         else if (this.shadowRoot.querySelector(".offline-draft")) { this.shadowRoot.querySelector(".offline-draft").remove(); for (const b of this.shadowRoot.querySelectorAll('dialog button[type="submit"],dialog .confirm-execute,dialog .confirm-linking')) if (!b.dataset.started && !b.dataset.confirmLocked && !b.dataset.reopenRequired) b.disabled = false; }
@@ -132,7 +139,7 @@ export class AlarmMeshPanel extends HTMLElement {
           this.updatePageSmoke(main);
           this.renderCO(main);
         }
-        if (this.detail && !["edit", "delete", "settings", "maintenance", "test", "reminder", "copy", "route", "recovery", "alarmsettings", "phoneObservation", "care"].includes(this.detail.kind)) this.renderDialog();
+        if (this.detail && !["edit", "delete", "settings", "maintenance", "test", "reminder", "copy", "route", "recovery", "alarmsettings", "phoneObservation", "care", "deviceReport"].includes(this.detail.kind)) this.renderDialog();
       }, { type: "alarmmesh/subscribe" }, { resubscribe: false });
       if (generation !== this.generation || !this.isConnected) unsubscribe()?.catch?.(() => {});
       else this.unsubscribe = unsubscribe;
@@ -184,7 +191,7 @@ export class AlarmMeshPanel extends HTMLElement {
   render() {
     if (!this.data) {
       this.groupStopResults.clear();
-      if (this.detail?.kind === "group") this.closeDialog();
+      if (["group", "deviceReport"].includes(this.detail?.kind)) this.closeDialog();
     } else {
       const active = this.data.incident?.active_sources || [];
       for (const [id, result] of this.groupStopResults) {
@@ -201,7 +208,7 @@ export class AlarmMeshPanel extends HTMLElement {
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=floor-routes-1";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=device-reports-1";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const side = el("aside");
@@ -646,6 +653,7 @@ export class AlarmMeshPanel extends HTMLElement {
         this.linkedIncident = incident.id;
         this.go("incidents");
       }));
+      coRow.append(button(this.t.deviceReportTitle, () => this.openDialog({kind:"deviceReport", hazard:"co", id:source.key, name:source.name || this.t.coUnnamed})));
       item.append(coRow);
     }
     parent.append(list);
@@ -722,6 +730,7 @@ export class AlarmMeshPanel extends HTMLElement {
       const source = this.data.sources.find(s => s.entity_id === detail.id);
       if (!source) { this.closeDialog(); return; }
       dialog.append(el("h2", source.name), this.badge(source));
+      dialog.append(button(t.deviceReportTitle, () => this.openDialog({kind:"deviceReport", hazard:"smoke", id:source.entity_id, name:source.name})));
       careView(this,dialog,source);
       const props = el("dl");
       for (const [label, value] of [[t.state, source.ha_state || t.MISSING], [t.room, source.area_name || t.noRoom], [t.device, source.device_name], [t.manufacturer, source.manufacturer], [t.model, source.model]]) {
@@ -812,6 +821,7 @@ export class AlarmMeshPanel extends HTMLElement {
     else if (detail.kind === "phoneObservation") this.phoneObservationForm(dialog,detail);
     else if (detail.kind === "recovery") this.recoveryForm(dialog,detail);
     else if (detail.kind === "preview") this.previewForm(dialog, detail);
+    else if (detail.kind === "deviceReport") deviceReportView(this, dialog, detail, el, button);
     else if (detail.kind === "reminder") this.reminderForm(dialog, detail);
     else if (detail.kind === "copy") this.copyForm(dialog, detail);
     else if (detail.kind === "activity") this.activityDetail(dialog, detail.event);

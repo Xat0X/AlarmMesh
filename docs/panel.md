@@ -17,6 +17,10 @@ separate from current smoke. See the [five-minute tour and local evidence](alarm
 - An active smoke report has a direct link to current incident details while you browse other pages.
 - In **Settings**, new installations start with detector selection. Once a detector is selected, phone notifications appear first.
 
+## Record what works on a detector
+
+Open **Detectors**, select a smoke detector and choose **What works on my device?**. CO detectors have the same button on their CO reading. Choose a function and record your own observation separately from what you saw in Home Assistant. You can mark a simulator run explicitly. **Save locally** keeps the report in this installation. Open **Preview of what you can share** to see the exact fields before copying. Each saved report also has its own preview and delete option. Device names, room names, local identifiers and exact times stay out of the copy. A report records your experience without changing detector settings.
+
 ## Follow an alarm by floor
 
 In **Overview → Silent practice**, choose a smoke detector and select **Show alarm route**. The dotted lines lead from the simulated source to the detectors and phones selected by your settings. Add a second practice detector to see where routes meet. For a CO practice, choose a CO detector to see its configured phone route. The exercise runs on screen and a live smoke or CO incident interrupts it.
