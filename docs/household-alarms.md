@@ -47,6 +47,23 @@ A physical helper test, mute control or siren command is never inferred from a r
 | Additional hazards | Heat migration, gas, high level and manual help, per-type recipients, practice, floor route and incident history | The software path is exercised with synthetic devices and phones |
 | Community feedback | A person can inspect and share an individual report file voluntarily | A central database, telemetry, a shared household log of acknowledgements and an online submission service are outside this local implementation |
 
+## Five-minute simulator walkthrough
+
+1. On Overview, read the detector name and area for an active smoke report and a simultaneous heat alarm. Open the heat incident with one tap or keyboard activation. Its heading names the alarm type and detector. The smoke incident stays visible.
+2. Open Detectors and choose a different alarm type. Check that each row uses the appropriate words for alarm, clear and unavailable. On a quiet system, start Silent practice and inspect the floor and planned recipients.
+3. In the household card, mark a synthetic active alarm as seen. Its alarm state must remain active. Disconnect the simulated feed and confirm that the old clear or alarm state disappears. Restore the feed and check the current reading.
+4. In the administrator panel, open a device report, observe a transition and choose the outcome. Inspect its share preview, download the JSON and delete the local report. The file contains the chosen result and model information. The observation timeline stays in the open view.
+
+These checks exercise the software. A household usability review should separately record whether a resident finds the source, location and next action unaided. Physical confirmation belongs to a specific device, firmware, function and provider.
+
+## Simulator validation
+
+The application at `8239c57` passed 731 backend tests and 162 frontend tests. Home Assistant 2026.10.4 and 2026.11.1 each passed 30 runtime scenarios and 35 driver scenarios. Both versions passed the upgrade from 0.1.3-beta.7, fresh installation, restart and restore checks. The two independently built integration archives contain identical bytes across all 51 files. The browser fixture completed 24 layout and interaction checks with synthetic readings. Physical alarms, phone delivery and resident usability remain separate acceptance steps.
+
+## Using volunteered feedback
+
+Compare a volunteered report against the same model, provider and function. Keep a simulator result separate from a resident's physical observation. Treat a mismatch as a case to reproduce with a synthetic fixture. Check the manufacturer's model information and the provider's published property before changing a mapping. Keep alert activation, own-device detection, explicit recovery and optional sounder controls as separate capabilities. A report can improve a fixture or a catalog note without granting a device a new command.
+
 ## Reviewed Zigbee2MQTT models
 
 Reviewed 160 candidate model or variant entries using 150 distinct documentation pages from 5,868 index rows. 144 model or variant records passed. Some provide two different alarm types. [Pinned documentation index](https://github.com/Koenkk/zigbee2mqtt.io/tree/92ae15effd6c0c0c2ccdfd9ae5f888c411d3de43/docs/devices)
