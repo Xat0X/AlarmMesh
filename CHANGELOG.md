@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.3-beta.6 — 2026-11-29
 
 - Record voluntary observations per smoke or CO detector function. The panel keeps reports locally and previews exactly what the user can copy.
 
