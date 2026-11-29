@@ -17,6 +17,14 @@ separate from current smoke. See the [five-minute tour and local evidence](alarm
 - An active smoke report has a direct link to current incident details while you browse other pages.
 - In **Settings**, new installations start with detector selection. Once a detector is selected, phone notifications appear first.
 
+## Follow an alarm by floor
+
+In **Overview → Silent practice**, choose a smoke detector and select **Show alarm route**. The dotted lines lead from the simulated source to the detectors and phones selected by your settings. Add a second practice detector to see where routes meet. For a CO practice, choose a CO detector to see its configured phone route. The exercise runs on screen and a live smoke or CO incident interrupts it.
+
+Open an incident from the overview or from its phone alert to follow the recorded route. Start requests, siren feedback and phone notification results come from that incident's records. The phone result shows what Home Assistant processed. Older incidents can have incomplete route history.
+
+Floors come from the current Home Assistant area assignments. Detectors in areas without a floor appear under **No floor assigned**. Phones appear together below the floors.
+
 ## Open and choose sources
 
 After configuring AlarmMesh, administrators see **AlarmMesh** in the HA sidebar

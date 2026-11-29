@@ -274,6 +274,7 @@ class IncidentEffects:
                         "SMOKE_REPORTED",
                         source=source,
                         correlation=old["id"],
+                        route_cycle=self.linking.route_cycle,
                         observed_at=now,
                     )
             old["origins"] = sorted(set(old["origins"]) | active)

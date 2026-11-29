@@ -14,6 +14,184 @@ const action = (text, handler) => {
 };
 const language = panel => (nl, en) => panel._hass.language?.startsWith("nl") ? nl : en;
 
+
+const svgNS = "http://www.w3.org/2000/svg";
+
+// The text on each destination carries the same information as its connector.
+class FloorRouteDiagram extends HTMLElement {
+  connectedCallback() {
+    if (!globalThis.ResizeObserver) return;
+    this.observer = new ResizeObserver(() => this.drawLines());
+    this.observer.observe(this);
+    for (const card of this.querySelectorAll(".route-card")) this.observer.observe(card);
+  }
+  disconnectedCallback() { this.observer?.disconnect(); }
+  drawLines() {
+    const svg = this.querySelector("svg");
+    if (!svg || !this.links) return;
+    svg.replaceChildren();
+    const bounds = this.getBoundingClientRect();
+    if (!bounds.width) return;
+    const point = card => {
+      const rect = card.getBoundingClientRect();
+      return {x:rect.left - bounds.left, y:rect.top + rect.height / 2 - bounds.top};
+    };
+    const origins = [...new Set(this.links.map(link => link.from))];
+    for (const {from, to} of this.links) {
+      const a = point(from), b = point(to);
+      const lane = 5 + 20 * (origins.indexOf(from) + 1) / (origins.length + 1);
+      const path = document.createElementNS(svgNS, "path");
+      path.setAttribute("d", `M ${a.x} ${a.y} H ${lane} V ${b.y} H ${b.x-2} m -5 -3 5 3 -5 3`);
+      svg.append(path);
+    }
+  }
+}
+if (!customElements.get("alarmmesh-floor-routes")) customElements.define("alarmmesh-floor-routes", FloorRouteDiagram);
+
+function routeDiagram(panel, originIds, connections, options = {}) {
+  const say = language(panel), t = panel.t;
+  const data = panel.data, origins = [...new Set(originIds)];
+  if (!origins.length) return null;
+  const known = new Map((options.co ? data.carbon_monoxide?.sources || [] : data.sources)
+    .map(s => [options.co ? s.key : s.entity_id, s]));
+  const phoneName = id => data.automation?.recipients?.find(phone => phone.service === id)?.name || id.replace(/^mobile_app_/, "").replaceAll("_", " ");
+  const sourceName = id => known.get(id)?.name || options.names?.get(id) || id;
+  const wrapper = node("section");
+  wrapper.className = "floor-route-map" + (options.practice ? " is-practice" : "");
+  wrapper.append(node("h3", options.practice ? say("Oefenroute per verdieping", "Practice route by floor") : say("Incidentroute per verdieping", "Incident route by floor")));
+  const diagram = node("alarmmesh-floor-routes");
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("aria-hidden", "true");
+  diagram.append(svg);
+  const rows = new Map(), floors = new Map(), originCards = new Map(), links = [];
+  for (const id of origins) rows.set("source:" + id, {id, origin:true, states:new Set(), from:new Set()});
+  for (const edge of connections) {
+    const parents = (edge.from || []).filter(id => origins.includes(id) && (edge.phone || id !== edge.to));
+    if (!parents.length || !edge.to) continue;
+    const key = (edge.phone ? "phone:" : "source:") + edge.to;
+    const row = rows.get(key) || {id:edge.to, phone:edge.phone, name:edge.name, states:new Set(), from:new Set()};
+    for (const id of parents) row.from.add(id);
+    if (edge.state) row.states.add(edge.state);
+    for (const group of edge.groups || []) {
+      const name = data.groups.find(g => g.id === group)?.name;
+      if (name) (row.groups ??= new Set()).add(name);
+    }
+    rows.set(key, row);
+  }
+  for (const row of rows.values()) {
+    const src = row.phone ? null : known.get(row.id);
+    const floor = src?.floor;
+    const key = row.phone ? "phones" : floor ? "floor:" + floor.id : "unassigned";
+    if (!floors.has(key)) floors.set(key, {
+      name:row.phone ? t.phones || say("Telefoons", "Phones") : floor?.name || say("Verdieping onbekend", "No floor assigned"),
+      order:row.phone ? 2 : floor ? 0 : 1, level:floor?.level, rows:[]
+    });
+    floors.get(key).rows.push(row);
+  }
+  for (const floor of [...floors.values()].sort((a,b) => a.order-b.order ||
+      (a.level ?? Infinity)-(b.level ?? Infinity) || a.name.localeCompare(b.name))) {
+    const group = node("section");
+    group.className = "route-floor";
+    group.append(node("h4", floor.name));
+    for (const row of floor.rows) {
+      const src = known.get(row.id), card = node("div");
+      card.className = "route-card" + (row.origin ? " route-origin" : "");
+      const icon = node("ha-icon");
+      icon.setAttribute("aria-hidden","true");
+      icon.setAttribute("icon","mdi:" + (row.phone ? "cellphone-message" : row.origin ? "access-point" : "volume-high"));
+      const body = node("div");
+      body.append(node("strong", row.phone ? row.name || phoneName(row.id) : sourceName(row.id)));
+      if (!row.phone && (src?.area_name || src?.area)) body.append(node("small", src.area_name || src.area));
+      if (row.origin) {
+        originCards.set(row.id, card);
+        let state = options.co ? say("CO gemeld", "CO reported") : say("Rook gemeld", "Smoke reported");
+        if (options.practice) state = options.co ? say("Oefening met CO", "Simulated CO") : say("Oefening met rook", "Simulated smoke");
+        else if (options.archived) state = options.co ? say("Meldde CO", "Reported CO") : say("Meldde rook", "Reported smoke");
+        else if (options.co && src?.state !== "on") state = t["co_" + (src?.state || "unavailable")] || t.guide_unknown;
+        else if (!options.co && src?.status !== "SMOKE_REPORTED") state = t[src?.status] || t.guide_unknown;
+        body.append(node("span", state));
+        if (src?.capability?.matter?.source_kind === "interconnect_smoke") body.append(node("small", t.forwardedSmoke));
+      }
+      for (const state of row.states) body.append(node("span", state));
+      if (row.from.size) {
+        body.append(node("small", say("Van ", "From ") + [...row.from].map(sourceName).join(" + ")));
+        if (row.groups?.size) body.append(node("small", say("Via ", "Via ") + [...row.groups].join(" · ")));
+        for (const id of row.from) links.push({origin:id, to:card});
+      }
+      card.append(icon, body);
+      group.append(card);
+    }
+    diagram.append(group);
+  }
+  diagram.links = links.map(link => ({from:originCards.get(link.origin), to:link.to}));
+  wrapper.append(diagram);
+  if (!options.practice) {
+    wrapper.append(node("small", say("De kaart gebruikt de huidige ruimte-indeling. Een opdracht bevestigt geen geluid of ontvangst op de telefoon.", "The map uses current room assignments. A request does not confirm audible sound or phone delivery.")));
+    if (!links.length) wrapper.append(node("p", say("Geen doorsturing vastgelegd bij dit incident.", "No outgoing route recorded for this incident.")));
+  }
+  return wrapper;
+}
+
+export function smokeFloorRoute(panel, parent, episode, incidentId = episode?.id) {
+  const data = panel.data, say = language(panel);
+  const events = data.activity?.events || [];
+  const observed = incidentId ? events.filter(e => e.kind === "incident_origin" && e.correlation === incidentId) : [];
+  const origins = episode?.origins || (incidentId ? observed.map(e => e.source) :
+    data.sources.filter(s => s.status === "SMOKE_REPORTED").map(s => s.entity_id));
+  const cycles = new Set(observed.map(e => e.route_cycle).filter(Boolean)), edges = [];
+  if (incidentId) cycles.add(incidentId);
+  else if (data.incident?.route_cycle) cycles.add(data.incident.route_cycle);
+  const starts = events.filter(e => e.kind === "sounder_command" && e.result === "start_requested" && cycles.has(e.route_cycle));
+  const requests = new Set(starts.map(start => start.correlation));
+  const latestByRequest = new Map(), delivery = new Map();
+  for (const event of events) {
+    if (!requests.has(event.correlation)) continue;
+    if (event.kind === "sounder" && !delivery.has(event.correlation)) delivery.set(event.correlation, event);
+    if (cycles.has(event.route_cycle) && ["sounder_command", "sounder_feedback"].includes(event.kind) && !latestByRequest.has(event.correlation)) {
+      latestByRequest.set(event.correlation, event);
+    }
+  }
+  for (const start of starts) {
+    let latest = latestByRequest.get(start.correlation);
+    if (latest?.result === "start_requested" && delivery.has(start.correlation)) latest = delivery.get(start.correlation);
+    const state = latest?.result === "feedback_linked" ? say("Meeklinken teruggemeld", "Linked siren reported active") :
+      latest?.result === "feedback_idle_observed" ? say("Sirene meldt stop", "Siren reported stopped") : panel.activityResult(latest || start);
+    edges.push({from:start.origins, to:start.source, groups:start.groups, state});
+  }
+  for (const receipt of Object.values(episode?.receipts || {})) {
+    if (receipt.kind !== "notification" || receipt.phase !== "start") continue;
+    edges.push({from:receipt.seen, to:receipt.target, phone:true,
+      state:panel.t["delivery_" + receipt.status] || say("Uitkomst onbekend", "Outcome unknown")});
+  }
+  if (!episode && incidentId) {
+    const reported = new Set();
+    for (const event of events) {
+      if (event.kind !== "notification" || event.correlation !== incidentId || !event.origins?.length) continue;
+      const key = JSON.stringify([event.target, ...event.origins]);
+      if (reported.has(key)) continue;
+      reported.add(key);
+      edges.push({from:event.origins, to:event.target, phone:true, state:panel.activityResult(event)});
+    }
+  }
+  const map = routeDiagram(panel, origins, edges, {archived:Boolean(incidentId && episode?.phase !== "start")});
+  if (map) parent.append(map);
+}
+
+export function coFloorRoute(panel, parent, source, incident) {
+  const say = language(panel), co = panel.data.carbon_monoxide;
+  if (!source && !incident) return;
+  const id = incident?.source || source.key;
+  const phones = incident ? Object.entries(incident.phones) : (co.configured_phones || []).map(id => [id, null]);
+  const edges = phones.map(([target, result]) => ({
+    from:[id], to:target, phone:true, state:incident ? panel.t["coPhone_" + result] :
+      panel.data.automation?.recipients?.some(r => r.service === target) ?
+      say("Zou een CO-melding krijgen", "Would be sent a CO alert") : say("Telefoondienst onbeschikbaar", "Phone service unavailable")
+  }));
+  parent.append(routeDiagram(panel, [id], edges, {co:true, practice:!incident, archived:incident && incident.status !== "active",
+    names:new Map([[id, incident?.name]])}));
+  if (!incident && !edges.length) parent.append(node("p", say("Er zijn geen telefoons gekozen voor CO.", "No phones are selected for CO.")));
+}
+
 export function exercise(panel, host, detail, initial) {
   const say = language(panel), t = panel.t;
   const map = node("section");
@@ -87,6 +265,7 @@ export function exercise(panel, host, detail, initial) {
         map.querySelector(".exercise-controls button:last-child")?.focus?.();
       }));
     }
+    if (!phase && sources.size) map.append(routeDiagram(panel, ids, [], {practice:true}));
     if (phase && sources.size) {
       if (!routes.length) map.append(node("p", t.loading));
       else drawRoutes(names, nameOf);
@@ -132,9 +311,12 @@ export function exercise(panel, host, detail, initial) {
       rows.set(id, row);
       return row;
     }
+    const connections = [], ids = [...sources];
     const participating = new Set(sources);
     for (const [i, route] of routes.entries()) {
       for (const target of route.targets) {
+        if (target.eligible) connections.push({from:[ids[i]], to:target.source, groups:target.via.filter(v => v.eligible).map(v => v.group),
+          state:say("Zou meeklinken", "Would sound along")});
         participating.add(target.source);
         for (const via of target.via) {
           const path = [names[i], groupName(via.group), nameOf(target.source)].join(" → ");
@@ -144,6 +326,8 @@ export function exercise(panel, host, detail, initial) {
       }
       for (const phone of route.phones) {
         const name = panel.data.automation?.recipients?.find(r => r.service === phone.target)?.name || phone.name || phone.target;
+        if (phone.selected && phone.eligible) connections.push({from:[ids[i]], to:phone.target, phone:true, name,
+          state:say("Zou een rookmelding krijgen", "Would be sent a smoke alert")});
         if (phone.selected) collect(phones, phone.target, name, phone.eligible, names[i] + " · " + reasonText(phone.reason));
         else excluded.add(name);
       }
@@ -185,7 +369,12 @@ export function exercise(panel, host, detail, initial) {
       flow.append(icon("stop-circle-outline"), node("h3", say("De route stopt hier", "The route ends here")),
         node("p", say("Met deze instellingen zou AlarmMesh geen andere melder laten meeklinken, geen telefoonbericht sturen en geen extra actie starten.", "With these settings AlarmMesh would trigger no additional detector, phone alert or action.")));
     }
-    map.append(flow);
+    map.append(routeDiagram(panel, ids, connections, {practice:true}));
+    if (activeCount) {
+      const details = node("details");
+      details.append(node("summary", say("Routedetails en extra acties", "Route details and additional actions")), flow);
+      map.append(details);
+    } else map.append(flow);
     if (blockedCount) {
       const summary = node("summary", say("Waarom blijven deze acties uit?", "Why would these actions stay off?") + " (" + blockedCount + ")");
       blocked.prepend(summary);
@@ -268,6 +457,8 @@ export function incidentDetail(panel, parent, id) {
     current.append(viewCurrent);
     parent.append(current);
   }
+  const archived = panel.data.automation?.episodes?.find(item => item.id === id && item.group_id === "notifications");
+  smokeFloorRoute(panel, parent, episode || archived, id);
   const history = episode ? node("details") : parent;
   if (episode) {
     history.className = "phone-incident-history";

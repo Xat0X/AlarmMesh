@@ -893,6 +893,12 @@ async def test_quiet_target_during_persistent_smoke_before_and_after_reload(
     commands = [r for r in rows if r["kind"] == "sounder_command"]
     assert [r["result"] for r in commands] == ["start_requested", "start_requested"]
     assert len({r["correlation"] for r in commands}) == 2
+    assert "notifications" not in entry.runtime_data.panel.effects.episodes
+    assert commands[0]["route_cycle"] != commands[1]["route_cycle"]
+    assert (
+        commands[1]["route_cycle"]
+        == entry.runtime_data.panel.snapshot()["incident"]["route_cycle"]
+    )
     assert all(r["origins"] == [origin["source"]] for r in commands)
     assert all(
         r["source"] == other["source"] and r["target"] == other["target"]

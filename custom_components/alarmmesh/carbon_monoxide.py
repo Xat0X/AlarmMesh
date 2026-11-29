@@ -270,6 +270,7 @@ class CarbonMonoxideIncidents:
             )
         return {
             "sources": sources,
+            "configured_phones": list(self.phones),
             "incidents": deepcopy(self.rows),
             "storage_error": self.storage_error,
         }

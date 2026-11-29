@@ -2060,3 +2060,114 @@ test("one detector list filters a combination detector and keeps both live alarm
   assert.deepEqual(calls, []);
   panel.remove();
 });
+
+test("practice connects only eligible destinations, deduplicates floors and keeps phones outside the house", async () => {
+  const {panel, root, transport, calls} = setup("nl"), data = normal();
+  const a = data.sources[0], b = {...source, entity_id:"binary_sensor.sim_upper", name:"Overloop"},
+        c = {...source, entity_id:"binary_sensor.sim_out", name:"Atelier"};
+  a.floor = {id:"ground",name:"Gelijkvloers",level:0};
+  b.floor = {id:"upper",name:"Eerste",level:1};
+  data.sources.push(b,c);
+  transport.callbacks.at(-1)(data);
+  panel._hass.callWS = async m => {
+    calls.push(m);
+    return {readonly:true,revision:0,groups:[],
+      targets:[{target:"select.b",source:b.entity_id,eligible:true,via:[{group:"g",safe_stop:true,reason:"preview_eligible"}]}],
+      phones:[{target:"mobile_app_sim",name:"Gezin",eligible:m.source===a.entity_id,selected:true,reason:"preview_eligible"},
+        {target:"unused",name:"Uitgeschakeld",eligible:false,selected:false,reason:"disabled"}]};
+  };
+  panel.openDialog({kind:"route",id:a.entity_id}); await tick();
+  const map = () => root.querySelector(".exercise alarmmesh-floor-routes");
+  assert.equal(map().querySelectorAll(".route-card").length,1);
+  root.querySelector(".exercise-controls button").click();
+  assert.deepEqual([...map().querySelectorAll("h4")].map(n => n.textContent),["Gelijkvloers","Eerste","Telefoons"]);
+  assert.equal(map().links.length,2);
+  const extra = [...root.querySelectorAll(".exercise details:last-child button")].find(n=>n.textContent.includes("Atelier"));
+  extra.click(); await tick();
+  assert.equal(map().querySelectorAll(".route-origin").length,2);
+  assert.equal(map().links.length,3);
+  assert.equal([...map().querySelectorAll("strong")].filter(n=>n.textContent==="Overloop").length,1);
+  assert.match(map().textContent,/Verdieping onbekend/);
+  assert.doesNotMatch(map().textContent,/Uitgeschakeld/);
+  assert.ok(calls.every(m=>m.type==="alarmmesh/route"));
+  panel.remove();
+});
+
+test("live and archived smoke maps follow recorded requests, even with a newer alarm at the same detector", () => {
+  const {panel,root,transport,calls} = setup(), data = phoneData(), a = data.sources[0];
+  const b={...source,entity_id:"binary_sensor.sim_b",name:"Bedroom",floor:{id:"one",name:"Upper floor",level:1}};
+  data.sources.push(b);
+  data.result.smoke = a.status = "SMOKE_REPORTED";
+  const time="2026-11-28T15:00:00Z", base={category:"alarm",observed_at:time,groups:[]};
+  const origin = (id,cycle)=>({...base,kind:"incident_origin",source:a.entity_id,correlation:id,route_cycle:cycle,result:"SMOKE_REPORTED"});
+  const start = (id,cycle)=>({...base,kind:"sounder_command",correlation:id,route_cycle:cycle,result:"start_requested",source:b.entity_id,origins:[a.entity_id]});
+  const phone="mobile_app_sim";
+  data.activity={events:[
+    origin("current","new"), start("new-command","new"),
+    {...base,kind:"notification",result:"accepted",target:phone,origins:[a.entity_id],correlation:"previous"},
+    origin("previous","old"),start("old-command","old")]};
+  const rec={kind:"notification",target:"mobile_app_current",phase:"start",status:"accepted",seen:[a.entity_id]};
+  data.automation.episodes=[{id:"current",group_id:"notifications",phase:"start",origins:[a.entity_id],started:time,receipts:{a:rec}}];
+  transport.callbacks.at(-1)(data);
+  panel.go("incidents");
+  const map=()=>root.querySelector("alarmmesh-floor-routes");
+  assert.equal(map().links.length,2);
+  assert.match(map().textContent,/Bedroom/);
+  panel.linkedIncident="previous"; panel.go("incidents");
+  assert.equal(map().links.length,2);
+  assert.doesNotMatch(map().textContent,/current/i);
+  data.activity.events=data.activity.events.filter(e=>e.route_cycle!=="old" || e.kind==="incident_origin");
+  transport.callbacks.at(-1)(data);
+  assert.equal(map().links.length,1);
+  assert.doesNotMatch(map().textContent,/Bedroom/);
+  assert.deepEqual(calls,[]); panel.remove();
+});
+
+test("CO practice opens from its detector choice, and simultaneous real CO and smoke show distinct routes", () => {
+  const {panel,root,transport,calls}=setup("nl"), data=normal();
+  const src={key:"sim-co",name:"Ketel",area:"Garage",state:"off",floor:{id:"ground",name:"Beneden",level:0}};
+  data.carbon_monoxide={sources:[src],incidents:[],configured_phones:["mobile_app_co"]};
+  transport.callbacks.at(-1)(data);
+  panel.openDialog({kind:"drill"});
+  [...root.querySelectorAll(".exercise-choices button")].find(n=>n.textContent.includes("Ketel")).click();
+  assert.match(root.querySelector("dialog .floor-route-map").textContent,/Oefening met CO/);
+  src.state="on";
+  data.result.smoke=data.sources[0].status="SMOKE_REPORTED";
+  data.carbon_monoxide.incidents=[{id:"co-sim",source:src.key,name:src.name,area:src.area,status:"active",started:"2026-11-28T15:00:00Z",phones:{mobile_app_co:"failed"}}];
+  transport.callbacks.at(-1)(data);
+  assert.equal(panel.page,"incidents");
+  assert.equal(root.querySelector("dialog"),null);
+  const [co,smoke]=root.querySelectorAll("alarmmesh-floor-routes");
+  assert.match(co.textContent,/Ketel.*Telefoonmelding aanvragen mislukt/);
+  assert.equal(co.links.length,1);
+  assert.match(smoke.textContent,/Detector A/);
+  assert.equal(smoke.links.length,0);
+  assert.deepEqual(calls,[]); panel.remove();
+});
+
+test("live sound routes work with phone notifications disabled", () => {
+  const {panel,root,transport,calls}=setup(), data=normal(), a=data.sources[0];
+  const b={...source,entity_id:"binary_sensor.sim_far",name:"Distant detector"};
+  data.sources.push(b); data.result.smoke=a.status="SMOKE_REPORTED";
+  data.incident={active_sources:[a.entity_id],route_cycle:"now",targets:[]};
+  data.activity={events:[{category:"alarm",observed_at:"2026-11-28T15:00:00Z",kind:"sounder_command",result:"start_requested",route_cycle:"now",correlation:"cmd",source:b.entity_id,origins:[a.entity_id]}]};
+  transport.callbacks.at(-1)(data); panel.go("incidents");
+  assert.equal(root.querySelector("alarmmesh-floor-routes").links.length,1);
+  assert.match(root.querySelector(".floor-route-map").textContent,/Distant detector/);
+  assert.deepEqual(calls,[]); panel.remove();
+});
+
+test("CO by itself takes precedence over a smoke drill without sending any practice output", async () => {
+  const {panel,root,transport,calls}=setup(), data=normal();
+  const co={key:"sim-co",name:"Boiler",state:"off"};
+  data.carbon_monoxide={sources:[co],incidents:[]};
+  transport.callbacks.at(-1)(data);
+  panel.openDialog({kind:"drill"});
+  co.state="on";
+  data.carbon_monoxide.incidents=[{id:"co-only",source:co.key,name:co.name,status:"active",started:"2026-11-28T15:00:00Z",phones:{}}];
+  transport.callbacks.at(-1)(data); await tick();
+  assert.equal(panel.page,"incidents");
+  assert.equal(root.querySelector("dialog"),null);
+  assert.match(root.querySelector(".floor-route-map").textContent,/CO reported/);
+  assert.deepEqual(calls,[]); panel.remove();
+});

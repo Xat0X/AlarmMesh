@@ -5,6 +5,7 @@ from contextlib import suppress
 from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import datetime
+from uuid import uuid4
 
 from homeassistant.core import Context, HomeAssistant, State, callback
 from homeassistant.exceptions import HomeAssistantError
@@ -110,6 +111,8 @@ class LinkingRuntime:
         self.runtime = entry.runtime_data
         self.capabilities = Capabilities(hass)
         self.active: set[str] = set()
+        self.route_cycle = ""
+        self.restored_route = None
         self.previous: dict[str, SourceStatus] = {}
         self.attempted: dict[str, set[str]] = {}
         self.owned: dict[str, Control] = {}
@@ -226,6 +229,14 @@ class LinkingRuntime:
         }
         was_active = bool(self.active)
         self.active = update_incidents(self.active, self.previous, statuses, tests)
+        if self.active and not was_active:
+            self.route_cycle = (
+                self.restored_route["id"]
+                if self.restored_route
+                and self.active.intersection(self.restored_route["origins"])
+                else uuid4().hex
+            )
+        self.restored_route = None
         self.previous = dict(statuses)
         # Suppress each target only for its own continuous incident lifetime.
         # Joining/overlapping origins extend it; unrelated groups do not.
@@ -467,6 +478,7 @@ class LinkingRuntime:
                 return
             record = {
                 "source": activation.binding["source"],
+                "route_cycle": self.route_cycle,
                 "target": target,
                 "origins": sorted(activation.origins),
                 "status": "blocked",
@@ -849,6 +861,7 @@ class LinkingRuntime:
     def snapshot(self):
         return {
             "active_sources": sorted(self.active),
+            "route_cycle": self.route_cycle if self.active else None,
             "targets": list(self.records.values()),
             "physical_confirmed": False,
             "executor_state": "closed"

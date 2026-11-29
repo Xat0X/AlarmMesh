@@ -142,10 +142,24 @@ class Activity:
             for row in data["events"]:
                 if (
                     not isinstance(row, dict)
-                    or (set(row) - {"origins"}) != FIELDS
+                    or (set(row) - {"origins", "route_cycle"}) != FIELDS
+                    or (
+                        "route_cycle" in row
+                        and (
+                            not isinstance(row["route_cycle"], str)
+                            or len(row["route_cycle"]) != 32
+                            or row["kind"]
+                            not in {
+                                "incident_origin",
+                                "sounder_command",
+                                "sounder_feedback",
+                            }
+                        )
+                    )
                     or (
                         "origins" in row
-                        and row["kind"] not in {"sounder_command", "sounder_feedback"}
+                        and row["kind"]
+                        not in {"sounder_command", "sounder_feedback", "notification"}
                     )
                     or not isinstance(row.get("origins", []), list)
                     or len(row.get("origins", [])) > 100
@@ -208,6 +222,7 @@ class Activity:
         correlation="",
         observed_at=None,
         origins=None,
+        route_cycle=None,
     ):
         if self.closed or self.paused:
             return
@@ -225,6 +240,8 @@ class Activity:
             "target": str(target)[:255],
             "correlation": str(correlation)[:255],
         }
+        if route_cycle:
+            row["route_cycle"] = route_cycle
         if origins is not None:
             row["origins"] = list(origins)[:100]
             if len(origins) > 100:
@@ -336,6 +353,7 @@ class Activity:
                 target=row["target"],
                 origins=row["origins"],
                 correlation=self._request(row),
+                route_cycle=row.get("route_cycle"),
                 observed_at=observed_at,
                 groups=[
                     group["id"]
@@ -462,6 +480,9 @@ class Activity:
                         target=row["target"],
                         groups=[] if group == "notifications" else [group],
                         correlation=episode["id"],
+                        origins=row["seen"]
+                        if row["kind"] == "notification" and row["phase"] == "start"
+                        else None,
                     )
             for row in panel.effects.manual_results:
                 add(

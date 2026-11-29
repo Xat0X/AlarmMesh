@@ -19,6 +19,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import floor_registry as fr
 from homeassistant.helpers.event import async_track_state_change_event
 
 from .activity import Activity
@@ -271,19 +272,27 @@ class PanelController:
             self.unsubscribers.append(
                 self.hass.bus.async_listen(event, self._registry_changed)
             )
+        self.unsubscribers.append(
+            self.hass.bus.async_listen(
+                fr.EVENT_FLOOR_REGISTRY_UPDATED, self.hub.publish
+            )
+        )
         await panel_custom.async_register_panel(
             self.hass,
             "alarmmesh",
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=generic-co",
+            module_url=f"{ASSET_URL}/panel.js?v=floor-routes-1",
             require_admin=True,
         )
         self.hub.controller = self
         self._watch_scripts()
         self.activity.capture(self)
         await self.co.start()
+        restored = self.effects.episodes.get("notifications")
+        if restored and restored["phase"] == "start":
+            self.linking.restored_route = restored
         self.linking.start()
         self.maintenance.start()
         self.reminders.start()
@@ -534,6 +543,22 @@ class PanelController:
             review["steps"][-1].update(
                 status="needs_attention", count=len(review["issues"])
             )
+        co = self.co.snapshot()
+        floors = fr.async_get(self.hass)
+        for source in [*sources, *co["sources"]]:
+            area = (
+                areas.async_get_area(source["area_id"]) if source["area_id"] else None
+            )
+            floor = (
+                floors.async_get_floor(area.floor_id)
+                if area and area.floor_id
+                else None
+            )
+            source["floor"] = (
+                {"id": floor.floor_id, "name": floor.name, "level": floor.level}
+                if floor
+                else None
+            )
         return {
             "available": True,
             "entry_id": self.entry.entry_id,
@@ -550,7 +575,7 @@ class PanelController:
             "care_log": deepcopy(self.care.rows),
             "care_error": self.care.damaged,
             "incident": self.linking.snapshot(),
-            "carbon_monoxide": self.co.snapshot(),
+            "carbon_monoxide": co,
             "automation": automation,
             "selftest": deepcopy(self.selftests.record),
             "maintenance": maintenance,

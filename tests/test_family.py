@@ -54,7 +54,15 @@ async def test_mobile_link_activity_survives_reload_and_new_incident(hass, compa
     assert await hass.config_entries.async_reload(entry.entry_id)
     events = entry.runtime_data.panel.activity.snapshot()["events"]
     history = [e for e in events if e["correlation"] == first["url"].split("=")[1]]
-    assert any(e["kind"] == "incident_origin" and e["source"] == A for e in history)
+    assert any(
+        e["kind"] == "incident_origin"
+        and e["source"] == A
+        and len(e["route_cycle"]) == 32
+        for e in history
+    )
+    assert any(e["kind"] == "notification" and e.get("origins") == [A] for e in history)
+    restored = entry.runtime_data.panel.snapshot()["incident"]
+    assert restored["route_cycle"] == second["url"].split("=")[1]
     assert any(e["kind"] == "incident_clear" for e in history)
     with patch.object(
         dt_util, "utcnow", return_value=dt_util.utcnow() + timedelta(days=31)

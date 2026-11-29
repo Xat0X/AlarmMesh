@@ -11,6 +11,7 @@ from homeassistant.components import frontend
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import floor_registry as fr
 
 from custom_components.alarmmesh.const import CONF_SOURCE_ENTITY_IDS, DOMAIN
 from custom_components.alarmmesh.groups import GroupError, GroupStore
@@ -144,6 +145,8 @@ async def test_group_membership_stale_references_and_delete(hass):
 async def test_real_metadata_area_precedence_and_shared_status(hass, panel_entry):
     area1 = ar.async_get(hass).async_create("Downstairs")
     area2 = ar.async_get(hass).async_create("Upstairs")
+    floor = fr.async_get(hass).async_create("Mezzanine", level=1)
+    ar.async_get(hass).async_update(area2.id, floor_id=floor.floor_id)
     source_entry = MockConfigEntry(domain="template", data={})
     source_entry.add_to_hass(hass)
     device = dr.async_get(hass).async_get_or_create(
@@ -175,10 +178,12 @@ async def test_real_metadata_area_precedence_and_shared_status(hass, panel_entry
     assert data["usable"] == 1
     source = data["sources"][0]
     assert source["area_id"] == area2.id and source["name"] == "Custom detector"
+    assert source["floor"] == {"id": floor.floor_id, "name": "Mezzanine", "level": 1}
     assert source["model"] == "Simulated model"
     assert "battery" not in source and "last_seen" not in source
     er.async_get(hass).async_update_entity(A, area_id=None)
     assert panel.snapshot()["sources"][0]["area_id"] == area1.id
+    assert panel.snapshot()["sources"][0]["floor"] is None
     hass.states.async_remove(A)
     await hass.async_block_till_done()
     assert panel.snapshot()["sources"][0]["status"] == "MISSING"

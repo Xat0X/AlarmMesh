@@ -335,3 +335,20 @@ footer .author-credit { display:inline-block; padding-block:8px; color:var(--tea
   .stats { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
   .stat { padding:10px 8px; }
 }
+
+.floor-route-map { margin-block:16px; padding:clamp(12px,2vw,22px); border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--ink); min-width:0 }
+.floor-route-map > h3 { margin:0 0 10px }
+.floor-route-map > small,.floor-route-map > p { color:var(--muted); margin-top:10px }
+alarmmesh-floor-routes { display:block; position:relative; isolation:isolate }
+alarmmesh-floor-routes > svg { overflow:visible; width:100%; height:100%; position:absolute; inset:0; pointer-events:none; z-index:1 }
+alarmmesh-floor-routes > svg > path { fill:none; stroke:var(--teal); stroke-width:1.7; stroke-linejoin:round; stroke-linecap:round }
+.is-practice alarmmesh-floor-routes > svg > path { stroke-dasharray:5 3 }
+.route-floor { padding:9px 4px 9px 36px; min-width:0 }
+.route-floor + .route-floor { border-top:1px solid var(--line) }
+.route-floor h4 { margin:0 0 6px; color:var(--muted); font-size:.88rem }
+.route-card { display:flex; align-items:center; gap:10px; margin-block:5px; padding:8px 12px; border:1px solid var(--line); border-radius:9px; background:var(--surface); overflow-wrap:anywhere }
+.route-card > div { display:grid; min-width:0 }
+.route-card > ha-icon { color:var(--teal) }
+.route-card span,.route-card small { font-size:.88rem; color:var(--muted) }
+.route-origin { background:var(--soft); border-inline-start:3px solid var(--alarm) }
+.is-practice .route-origin { border-inline-start-color:var(--teal) }
