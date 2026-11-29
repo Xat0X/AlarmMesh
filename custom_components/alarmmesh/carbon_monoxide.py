@@ -1,4 +1,4 @@
-"""Observe the local CO alarms of selected detectors, independently of smoke."""
+"""Track independent incidents for selected CO and water leak detectors."""
 
 import asyncio
 import logging
@@ -14,14 +14,19 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .automation import AutomationError, send_notification
-from .const import CONF_CO_PHONES, CONF_CO_SOURCES
+from .const import (
+    CONF_CO_PHONES,
+    CONF_CO_SOURCES,
+    CONF_WATER_PHONES,
+    CONF_WATER_SOURCES,
+)
 from .notification_profiles import ProfileError, build_plan
-from .runtime import is_local_co_alarm
+from .runtime import is_local_co_alarm, is_water_leak_source
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class CarbonMonoxideIncidents:
+class DetectorIncidents:
     """Each local alarm has a durable ID and independently addressed phone alerts."""
 
     def __init__(self, hass, entry, effects, publish):
@@ -32,10 +37,10 @@ class CarbonMonoxideIncidents:
             publish,
         )
         self.store = Store(
-            hass, 1, f"alarmmesh.co.{entry.entry_id}", atomic_writes=True
+            hass, 1, f"alarmmesh.{self.kind}.{entry.entry_id}", atomic_writes=True
         )
-        self.keys = tuple(entry.options.get(CONF_CO_SOURCES, ()))
-        self.phones = tuple(entry.options.get(CONF_CO_PHONES, ()))
+        self.keys = tuple(entry.options.get(self.source_option, ()))
+        self.phones = tuple(entry.options.get(self.phone_option, ()))
         self.rows = []
         self.status = {}
         self.watched = {}
@@ -68,10 +73,10 @@ class CarbonMonoxideIncidents:
                     or row["status"] not in ("active", "cleared", "unmonitored")
                     for row in saved
                 ):
-                    raise ValueError("Invalid saved CO incident")
+                    raise ValueError(f"Invalid saved {self.kind} incident")
                 self.rows = saved
         except ValueError, OSError, HomeAssistantError:
-            _LOGGER.exception("Could not load CO history")
+            _LOGGER.exception("Could not load %s history", self.kind)
             self.storage_error = self.load_error = True
         self.running = True
         now = dt_util.utcnow().isoformat()
@@ -93,7 +98,7 @@ class CarbonMonoxideIncidents:
         watched = {}
         for key in self.keys:
             entity = registry.async_get(key)
-            if is_local_co_alarm(self.hass, entity):
+            if self.matches(self.hass, entity):
                 watched[entity.entity_id] = key
             else:
                 self.status[key] = "unavailable"
@@ -117,7 +122,7 @@ class CarbonMonoxideIncidents:
         if (
             self.running
             and key
-            and is_local_co_alarm(self.hass, entity)
+            and self.matches(self.hass, entity)
             and entity.id == key
         ):
             self._observe(key, source, event.data["new_state"])
@@ -141,7 +146,7 @@ class CarbonMonoxideIncidents:
         if value == "on" and active is None:
             name, area = self.effects.source_label(source)
             row = {
-                "id": "co-" + uuid4().hex,
+                "id": f"{self.kind}-{uuid4().hex}",
                 "source": key,
                 "name": name,
                 "area": area,
@@ -158,7 +163,7 @@ class CarbonMonoxideIncidents:
         self.publish()
 
     def _schedule(self, coro):
-        task = self.hass.async_create_task(coro, "AlarmMesh CO incident")
+        task = self.hass.async_create_task(coro, f"AlarmMesh {self.kind} incident")
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
 
@@ -177,9 +182,9 @@ class CarbonMonoxideIncidents:
                 await self.store.async_save(snapshot)
                 # HA logs some disk errors without raising from async_save.
                 if await self.store.async_load() != snapshot:
-                    raise OSError("CO incident readback mismatch")
+                    raise OSError(f"{self.kind} incident readback mismatch")
             except OSError, HomeAssistantError:
-                _LOGGER.exception("Could not save CO incidents")
+                _LOGGER.exception("Could not save %s incidents", self.kind)
                 self.storage_error = True
                 self.publish()
                 return False
@@ -200,16 +205,16 @@ class CarbonMonoxideIncidents:
         if (
             not self.running
             or self.hass.state is CoreState.stopping
-            or row["source"] not in self.entry.options.get(CONF_CO_SOURCES, ())
-            or target not in self.entry.options.get(CONF_CO_PHONES, ())
-            or not is_local_co_alarm(self.hass, entity)
+            or row["source"] not in self.entry.options.get(self.source_option, ())
+            or target not in self.entry.options.get(self.phone_option, ())
+            or not self.matches(self.hass, entity)
         ):
             row["phones"][target] = "skipped"
             return
         nl = self.hass.config.language.startswith("nl")
         url = f"/alarmmesh?incident={row['id']}"
         name, area = row["name"], row["area"]
-        label = "Koolmonoxide (CO) gemeld" if nl else "Carbon monoxide (CO) reported"
+        label = self.title_nl if nl else self.title_en
         detail = name
         if row["status"] == "cleared":
             detail += " · " + ("Inmiddels vrijgegeven" if nl else "Since cleared")
@@ -228,7 +233,7 @@ class CarbonMonoxideIncidents:
                 target,
                 self.effects.phone_profile(target),
                 message,
-                smoke=row["status"] == "active",
+                smoke=self.use_alarm_profile and row["status"] == "active",
             )
             async with asyncio.timeout(10):
                 await send_notification(self.hass, target, payload)
@@ -238,7 +243,7 @@ class CarbonMonoxideIncidents:
             row["phones"][target] = "failed"
         except Exception:
             # A Companion service can raise its own transport exception.
-            _LOGGER.exception("CO phone request failed")
+            _LOGGER.exception("%s phone request failed", self.kind)
             row["phones"][target] = "failed"
         else:
             row["phones"][target] = "accepted"
@@ -282,3 +287,23 @@ class CarbonMonoxideIncidents:
             self.unsubscribe = None
         if self.tasks:
             await asyncio.gather(*tuple(self.tasks))
+
+
+class CarbonMonoxideIncidents(DetectorIncidents):
+    kind = "co"
+    source_option = CONF_CO_SOURCES
+    phone_option = CONF_CO_PHONES
+    matches = staticmethod(is_local_co_alarm)
+    title_nl = "Koolmonoxide (CO) gemeld"
+    title_en = "Carbon monoxide (CO) reported"
+    use_alarm_profile = True
+
+
+class WaterLeakIncidents(DetectorIncidents):
+    kind = "water"
+    source_option = CONF_WATER_SOURCES
+    phone_option = CONF_WATER_PHONES
+    matches = staticmethod(is_water_leak_source)
+    title_nl = "Waterlekkage gemeld"
+    title_en = "Water leak reported"
+    use_alarm_profile = False

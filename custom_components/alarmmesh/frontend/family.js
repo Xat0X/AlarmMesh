@@ -52,8 +52,8 @@ function routeDiagram(panel, originIds, connections, options = {}) {
   const say = language(panel), t = panel.t;
   const data = panel.data, origins = [...new Set(originIds)];
   if (!origins.length) return null;
-  const known = new Map((options.co ? data.carbon_monoxide?.sources || [] : data.sources)
-    .map(s => [options.co ? s.key : s.entity_id, s]));
+  const known = new Map((options.hazard ? options.sources || [] : data.sources)
+    .map(s => [options.hazard ? s.key : s.entity_id, s]));
   const phoneName = id => data.automation?.recipients?.find(phone => phone.service === id)?.name || id.replace(/^mobile_app_/, "").replaceAll("_", " ");
   const sourceName = id => known.get(id)?.name || options.names?.get(id) || id;
   const wrapper = node("section");
@@ -104,11 +104,12 @@ function routeDiagram(panel, originIds, connections, options = {}) {
       if (!row.phone && (src?.area_name || src?.area)) body.append(node("small", src.area_name || src.area));
       if (row.origin) {
         originCards.set(row.id, card);
-        let state = options.co ? say("CO gemeld", "CO reported") : say("Rook gemeld", "Smoke reported");
-        if (options.practice) state = options.co ? say("Oefening met CO", "Simulated CO") : say("Oefening met rook", "Simulated smoke");
-        else if (options.archived) state = options.co ? say("Meldde CO", "Reported CO") : say("Meldde rook", "Reported smoke");
-        else if (options.co && src?.state !== "on") state = t["co_" + (src?.state || "unavailable")] || t.guide_unknown;
-        else if (!options.co && src?.status !== "SMOKE_REPORTED") state = t[src?.status] || t.guide_unknown;
+        const hazard = options.hazard;
+        let state = hazard ? t[hazard + "_on"] : say("Rook gemeld", "Smoke reported");
+        if (options.practice) state = hazard ? t[hazard + "Practice"] : say("Oefening met rook", "Simulated smoke");
+        else if (options.archived) state = hazard ? t[hazard + "Reported"] : say("Meldde rook", "Reported smoke");
+        else if (hazard && src?.state !== "on") state = t[hazard + "_" + (src?.state || "unavailable")];
+        else if (!hazard && src?.status !== "SMOKE_REPORTED") state = t[src?.status] || t.guide_unknown;
         body.append(node("span", state));
         if (src?.capability?.matter?.source_kind === "interconnect_smoke") body.append(node("small", t.forwardedSmoke));
       }
@@ -177,19 +178,19 @@ export function smokeFloorRoute(panel, parent, episode, incidentId = episode?.id
   if (map) parent.append(map);
 }
 
-export function coFloorRoute(panel, parent, source, incident) {
-  const say = language(panel), co = panel.data.carbon_monoxide;
+export function detectorFloorRoute(panel, parent, source, incident, kind) {
+  const say = language(panel), data = kind === "water" ? panel.data.water_leak : panel.data.carbon_monoxide;
   if (!source && !incident) return;
   const id = incident?.source || source.key;
-  const phones = incident ? Object.entries(incident.phones) : (co.configured_phones || []).map(id => [id, null]);
+  const phones = incident ? Object.entries(incident.phones) : (data.configured_phones || []).map(id => [id, null]);
   const edges = phones.map(([target, result]) => ({
     from:[id], to:target, phone:true, state:incident ? panel.t["coPhone_" + result] :
       panel.data.automation?.recipients?.some(r => r.service === target) ?
-      say("Zou een CO-melding krijgen", "Would be sent a CO alert") : say("Telefoondienst onbeschikbaar", "Phone service unavailable")
+      panel.t[kind + "WouldNotify"] : say("Telefoondienst onbeschikbaar", "Phone service unavailable")
   }));
-  parent.append(routeDiagram(panel, [id], edges, {co:true, practice:!incident, archived:incident && incident.status !== "active",
+  parent.append(routeDiagram(panel, [id], edges, {hazard:kind, sources:data.sources, practice:!incident, archived:incident && incident.status !== "active",
     names:new Map([[id, incident?.name]])}));
-  if (!incident && !edges.length) parent.append(node("p", say("Er zijn geen telefoons gekozen voor CO.", "No phones are selected for CO.")));
+  if (!incident && !edges.length) parent.append(node("p", panel.t[kind + "NoPhones"]));
 }
 
 export function exercise(panel, host, detail, initial) {

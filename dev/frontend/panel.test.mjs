@@ -2172,16 +2172,16 @@ test("CO by itself takes precedence over a smoke drill without sending any pract
   assert.deepEqual(calls,[]); panel.remove();
 });
 
-for (const hazard of ["smoke", "co"]) {
+for (const hazard of ["smoke", "co", "water"]) {
   test("local report via the " + hazard + " detector keeps preview private and reconciles a lost reply", async () => {
     const { panel, root, transport } = setup("nl");
     const data = normal();
-    if (hazard === "co") {
+    if (hazard !== "smoke") {
       data.sources = [];
-      data.carbon_monoxide = {sources:[{key:"private-co-id",name:"Private room",area:null,state:"off"}],incidents:[]};
+      data[hazard === "co" ? "carbon_monoxide" : "water_leak"] = {sources:[{key:"private-co-id",name:"Private room",area:null,state:"off"}],incidents:[]};
     }
     transport.callbacks.at(-1)(data);
-    const features = hazard === "co" ? ["co_alarm", "co_clear"] : ["smoke_alarm", "linked_stop"];
+    const features = hazard === "smoke" ? ["smoke_alarm", "linked_stop"] : [hazard + "_alarm", hazard + "_clear"];
     const profile = {format:1, hazard, model:"unknown", provider:"mqtt", alarmmesh_version:"0.1.3-beta.5", evidence:"user_report"};
     const rows = [], calls = [];
     let lose = true;
@@ -2232,3 +2232,57 @@ for (const hazard of ["smoke", "co"]) {
     panel.remove();
   });
 }
+
+test("water-only installation explains dry, wet and loss of contact and opens the original leak from the phone link", () => {
+  const {panel, root, transport, calls} = setup("nl");
+  const data = normal();
+  data.sources = []; data.rooms = [];
+  const source = {key:"washer", kind:"water", device_id:"aqara", name:"Wasmachine", area:"Bijkeuken", state:"off"};
+  const water = data.water_leak = {sources:[source], incidents:[], configured_phones:["mobile_app_demo"]};
+  const push = () => transport.callbacks.at(-1)(data);
+  push();
+  assert.match(root.querySelector(".water-status").textContent, /Wasmachine.*Bijkeuken.*Droog gemeld/);
+  panel.openDialog({kind:"drill"});
+  [...root.querySelectorAll("dialog button")].find(b => b.textContent.includes("Wasmachine")).click();
+  assert.match(root.querySelector("dialog .floor-route-map").textContent, /Oefening met lekkage/);
+  const row = {id:"water-washer-1",source:source.key,name:source.name,area:source.area,started:"2026-11-29T10:00:00Z",status:"active",phones:{mobile_app_demo:"accepted"}};
+  water.incidents = [row]; source.state = "on"; push();
+  assert.equal(panel.page,"incidents");
+  assert.match(root.querySelector(".water-incident").textContent,/Wasmachine.*Bijkeuken.*Lekincident actief/);
+  source.state = "unavailable"; push();
+  assert.match(root.querySelector(".water-incident").textContent,/Waterlekmelder onbeschikbaar/);
+  row.status = "cleared"; row.ended = "2026-11-29T11:00:00Z"; source.state = "on";
+  water.incidents.unshift({...row,id:"water-washer-2",status:"active",ended:null});
+  panel.linkedIncident = row.id; push();
+  assert.match(root.querySelector(".water-incident").textContent,/Melder heeft droog gemeld/);
+  assert.equal(root.querySelectorAll(".water-incident").length,1);
+  panel.linkedIncident = "water-removed"; panel.go("incidents");
+  assert.ok(root.querySelector("main").textContent.includes(panel.t.waterMissing));
+  assert.deepEqual(calls,[]); panel.remove();
+});
+
+test("filter water by type while separate smoke and CO alarms are active", () => {
+  const {panel, root, transport, calls} = setup("en");
+  const data = normal();
+  data.sources[0].status = data.result.smoke = "SMOKE_REPORTED";
+  for (const [field,kind,name] of [["carbon_monoxide","co","Garage CO"],["water_leak","water","Leak under sink"]]) {
+    const source = {key:kind,name,state:"on"};
+    data[field] = {sources:[source],incidents:[{id:kind+"-sim",source:kind,name,status:"active",phones:{}}]};
+  }
+  transport.callbacks.at(-1)(data);
+  panel.go("devices");
+  const filter = root.querySelector('[name="device-kind"]');
+  [...filter.options].find(option => option.value==="water").selected=true;
+  filter.dispatchEvent(new Event("change"));
+  const result = root.querySelector(".filtered-devices");
+  assert.match(result.textContent,/Leak under sink.*Water leak reported/);
+  assert.doesNotMatch(result.textContent,/Garage CO/);
+  assert.ok(root.querySelector(".page-smoke"));
+  assert.ok(root.querySelector(".co-status button"));
+  result.querySelector("button").click();
+  assert.equal(panel.linkedIncident,"water-sim");
+  assert.match(root.querySelector(".other-incidents").textContent,/Smoke reported/);
+  assert.match(root.querySelector(".other-incidents").textContent,/Garage CO/);
+  assert.equal(root.querySelector(".group-stop"),null);
+  assert.deepEqual(calls,[]); panel.remove();
+});

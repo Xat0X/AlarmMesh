@@ -24,7 +24,7 @@ from homeassistant.helpers.event import async_track_state_change_event
 
 from .activity import Activity
 from .automation import AutomationError
-from .carbon_monoxide import CarbonMonoxideIncidents
+from .carbon_monoxide import CarbonMonoxideIncidents, WaterLeakIncidents
 from .care import CareJournal
 from .catalog import CATALOG
 from .device_reports import FEATURES, READINGS, RESULTS, SETTINGS, DeviceReports
@@ -40,7 +40,7 @@ from .recovery import recover_groups, recovery_plan
 from .reminders import Reminders
 from .runtime import (
     AlarmMeshConfigEntry,
-    incompatible_gas_source,
+    incompatible_smoke_source,
     source_status_from_state,
 )
 from .self_test import SelfTests
@@ -232,6 +232,7 @@ class PanelController:
             hass, entry, self.linking, self.groups, hub.publish
         )
         self.co = CarbonMonoxideIncidents(hass, entry, self.effects, hub.publish)
+        self.water = WaterLeakIncidents(hass, entry, self.effects, hub.publish)
         self.selftests = SelfTests(hass, entry, self.linking, hub.publish)
         self.maintenance = Maintenance(hass, entry, self.linking, hub.publish)
         self.effects.record_activity = self.activity.record
@@ -286,13 +287,14 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=device-reports-1",
+            module_url=f"{ASSET_URL}/panel.js?v=water-leaks-1",
             require_admin=True,
         )
         self.hub.controller = self
         self._watch_scripts()
         self.activity.capture(self)
         await self.co.start()
+        await self.water.start()
         restored = self.effects.episodes.get("notifications")
         if restored and restored["phase"] == "start":
             self.linking.restored_route = restored
@@ -320,7 +322,9 @@ class PanelController:
                     self.runtime.source_statuses[source] = current
                     changed = True
             elif status is not SourceStatus.UNKNOWN and (
-                incompatible_gas_source(self.hass, entity, self.hass.states.get(source))
+                incompatible_smoke_source(
+                    self.hass, entity, self.hass.states.get(source)
+                )
                 or invalid_zwave_source(self.hass, source)
             ):
                 self.runtime.source_statuses[source] = SourceStatus.UNKNOWN
@@ -331,6 +335,7 @@ class PanelController:
             )
             self.runtime.async_notify_observers()
         self.co.refresh()
+        self.water.refresh()
         self.linking.refresh_watch()
         self._watch_scripts()
         self.selftests.check_identity()
@@ -377,6 +382,7 @@ class PanelController:
 
     async def async_pause(self):
         await self.co.pause()
+        await self.water.pause()
         await self.reminders.pause()
         await self.maintenance.pause()
         await self.linking.pause()
@@ -548,8 +554,9 @@ class PanelController:
                 status="needs_attention", count=len(review["issues"])
             )
         co = self.co.snapshot()
+        water = self.water.snapshot()
         floors = fr.async_get(self.hass)
-        for source in [*sources, *co["sources"]]:
+        for source in [*sources, *co["sources"], *water["sources"]]:
             area = (
                 areas.async_get_area(source["area_id"]) if source["area_id"] else None
             )
@@ -580,6 +587,7 @@ class PanelController:
             "care_error": self.care.damaged,
             "incident": self.linking.snapshot(),
             "carbon_monoxide": co,
+            "water_leak": water,
             "automation": automation,
             "selftest": deepcopy(self.selftests.record),
             "maintenance": maintenance,
@@ -633,7 +641,7 @@ async def async_prepare(hass: HomeAssistant) -> PanelHub:
     {
         vol.Required("type"): "alarmmesh/device_report",
         vol.Required("operation"): vol.In(("read", "save", "delete")),
-        vol.Required("kind"): vol.In(("smoke", "co")),
+        vol.Required("kind"): vol.In(("smoke", "co", "water")),
         vol.Required("source"): vol.All(str, vol.Length(min=1, max=255)),
         vol.Optional("identity"): vol.All(str, vol.Match(r"^[0-9a-f]{64}\Z")),
         vol.Optional("context"): vol.All(str, vol.Match(r"^[0-9a-f]{64}\Z")),

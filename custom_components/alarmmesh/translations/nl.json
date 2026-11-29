@@ -4,28 +4,33 @@
     "step": {
       "user": {
         "title": "Melders kiezen",
-        "description": "Volg rookmeldingen, CO-alarmen en de status van melders. Telefoonmeldingen voor CO kies je hieronder. Meeklinken, telefoonmeldingen bij rook en extra acties zijn optioneel en staan standaard uit. Je beheert ze in het AlarmMesh-paneel. Zelftests vereisen ondersteunde apparaten en afzonderlijke bevestiging. Een vrijmelding is geen veiligheidsgarantie.",
+        "description": "Volg rookmeldingen, CO-alarmen, waterlekkage en de status van melders. Kies hieronder apart welke telefoons CO- en lekmeldingen krijgen. Meeklinken, telefoonmeldingen bij rook en extra acties zijn optioneel en staan standaard uit. Je beheert ze in het AlarmMesh-paneel. Zelftests vereisen ondersteunde apparaten en afzonderlijke bevestiging. Een vrijmelding is geen veiligheidsgarantie.",
         "data": {
           "source_entity_ids": "Rookmelders",
           "co_sources": "Koolmonoxidemelders (CO)",
-          "co_phones": "Telefoons voor CO-alarm"
+          "co_phones": "Telefoons voor CO-alarm",
+          "water_sources": "Waterlekmelders",
+          "water_phones": "Telefoons voor waterlekkage"
         },
         "data_description": {
           "source_entity_ids": "Kies de bestaande rookbronnen. Heeft een melder twee rookingangen, kies ze dan beide.",
           "co_sources": "Elke gekozen melder kan een eigen CO-incident openen.",
-          "co_phones": "Optioneel. Alleen deze telefoons krijgen een melding bij een nieuw CO-alarm. Een opgeslagen geluidsprofiel wordt toegepast."
+          "co_phones": "Optioneel. Alleen deze telefoons krijgen een melding bij een nieuw CO-alarm. Een opgeslagen geluidsprofiel wordt toegepast.",
+          "water_sources": "Kies de lekkagesensor van je Aqara SJCGQ11LM via Zigbee2MQTT.",
+          "water_phones": "Optioneel. Deze telefoons krijgen bij een nieuwe lekkage een gewone melding met een link naar het incident."
         }
       }
     },
     "error": {
-      "no_sources": "Kies minstens één rook- of CO-melder.",
+      "no_sources": "Kies minstens één rook-, CO- of waterlekmelder.",
       "invalid_sources": "Kies rookmelders uit de lijst. Vernieuw het scherm als de keuze niet werkt.",
       "duplicate_sources": "Selecteer elke rookmelder slechts Ã©Ã©n keer.",
       "unknown_entity": "Een gekozen melder bestaat niet meer. Controleer hem in Home Assistant of kies een andere.",
       "wrong_domain": "Kies de rookstatus van een melder, geen knop of schakelaar.",
       "wrong_device_class": "Home Assistant herkent deze keuze niet als rookmelder. Controleer de melderinstellingen of kies een andere.",
       "own_source": "Kies een echte rookmelderstatus, niet een overzicht van AlarmMesh.",
-      "invalid_co_phones": "Kies eerst een CO-melder en selecteer beschikbare telefoons."
+      "invalid_co_phones": "Kies eerst een CO-melder en selecteer beschikbare telefoons.",
+      "invalid_water_phones": "Kies eerst een waterlekmelder en selecteer beschikbare telefoons."
     },
     "abort": {
       "already_configured": "AlarmMesh is al geconfigureerd."
@@ -35,28 +40,33 @@
     "step": {
       "init": {
         "title": "Gekozen melders aanpassen",
-        "description": "Volg rookmeldingen, CO-alarmen en de status van melders. Telefoonmeldingen voor CO kies je hieronder. Meeklinken, telefoonmeldingen bij rook en extra acties zijn optioneel en staan standaard uit. Je beheert ze in het AlarmMesh-paneel. Zelftests vereisen ondersteunde apparaten en afzonderlijke bevestiging. Een vrijmelding is geen veiligheidsgarantie.",
+        "description": "Volg rookmeldingen, CO-alarmen, waterlekkage en de status van melders. Kies hieronder apart welke telefoons CO- en lekmeldingen krijgen. Meeklinken, telefoonmeldingen bij rook en extra acties zijn optioneel en staan standaard uit. Je beheert ze in het AlarmMesh-paneel. Zelftests vereisen ondersteunde apparaten en afzonderlijke bevestiging. Een vrijmelding is geen veiligheidsgarantie.",
         "data": {
           "source_entity_ids": "Rookmelders",
           "co_sources": "Koolmonoxidemelders (CO)",
-          "co_phones": "Telefoons voor CO-alarm"
+          "co_phones": "Telefoons voor CO-alarm",
+          "water_sources": "Waterlekmelders",
+          "water_phones": "Telefoons voor waterlekkage"
         },
         "data_description": {
           "source_entity_ids": "Kies de bestaande rookbronnen. Heeft een melder twee rookingangen, kies ze dan beide.",
           "co_sources": "Elke gekozen melder kan een eigen CO-incident openen.",
-          "co_phones": "Optioneel. Alleen deze telefoons krijgen een melding bij een nieuw CO-alarm. Een opgeslagen geluidsprofiel wordt toegepast."
+          "co_phones": "Optioneel. Alleen deze telefoons krijgen een melding bij een nieuw CO-alarm. Een opgeslagen geluidsprofiel wordt toegepast.",
+          "water_sources": "Kies de lekkagesensor van je Aqara SJCGQ11LM via Zigbee2MQTT.",
+          "water_phones": "Optioneel. Deze telefoons krijgen bij een nieuwe lekkage een gewone melding met een link naar het incident."
         }
       }
     },
     "error": {
-      "no_sources": "Kies minstens één rook- of CO-melder.",
+      "no_sources": "Kies minstens één rook-, CO- of waterlekmelder.",
       "invalid_sources": "Kies rookmelders uit de lijst. Vernieuw het scherm als de keuze niet werkt.",
       "duplicate_sources": "Selecteer elke rookmelder slechts Ã©Ã©n keer.",
       "unknown_entity": "Een gekozen melder bestaat niet meer. Controleer hem in Home Assistant of kies een andere.",
       "wrong_domain": "Kies de rookstatus van een melder, geen knop of schakelaar.",
       "wrong_device_class": "Home Assistant herkent deze keuze niet als rookmelder. Controleer de melderinstellingen of kies een andere.",
       "own_source": "Kies een echte rookmelderstatus, niet een overzicht van AlarmMesh.",
-      "invalid_co_phones": "Kies eerst een CO-melder en selecteer beschikbare telefoons."
+      "invalid_co_phones": "Kies eerst een CO-melder en selecteer beschikbare telefoons.",
+      "invalid_water_phones": "Kies eerst een waterlekmelder en selecteer beschikbare telefoons."
     }
   },
   "entity": {

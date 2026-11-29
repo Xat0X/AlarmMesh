@@ -123,6 +123,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: AlarmMeshConfigEntry) -
     for purpose in (
         "receipts",
         "co",
+        "water",
         "selftest",
         "maintenance",
         "activity",

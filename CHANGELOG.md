@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Monitor the Aqara SJCGQ11LM leak sensor through Zigbee2MQTT. Each wet sensor opens a separate incident with an optional standard phone notification. An open leak stays visible during a connection loss and clears when the sensor reports dry.
+
 ## 0.1.3-beta.6 — 2026-11-29
 
 - Record voluntary observations per smoke or CO detector function. The panel keeps reports locally and previews exactly what the user can copy.

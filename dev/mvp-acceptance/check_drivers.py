@@ -402,26 +402,34 @@ async def mqtt_source_checks(
     await hass.async_block_till_done()
 
 
-async def mqtt_co_checks(
-    hass, publish, messages, vendor, model, smoke_source, smoke_payload
+async def mqtt_incident_checks(
+    hass, publish, messages, vendor, model, smoke_source, smoke_payload, *, water=False
 ):
     """Actual HA MQTT discovery and delivery to a local in-memory phone service."""
     from custom_components.alarmmesh.const import (
         CONF_CO_PHONES,
         CONF_CO_SOURCES,
         CONF_SOURCE_ENTITY_IDS,
+        CONF_WATER_PHONES,
+        CONF_WATER_SOURCES,
         DOMAIN,
     )
 
+    prop = "water_leak" if water else "carbon_monoxide"
+    source_option, phone_option = (
+        (CONF_WATER_SOURCES, CONF_WATER_PHONES)
+        if water
+        else (CONF_CO_SOURCES, CONF_CO_PHONES)
+    )
     key = "simulated_" + model.lower().replace("-", "_")
-    uid = f"{key}_carbon_monoxide_alarmmesh_simulation"
+    uid = f"{key}_{prop}_alarmmesh_simulation"
     topic = f"alarmmesh_simulation/{key}"
     await publish(
         f"homeassistant/binary_sensor/{uid}/config",
         {
             "unique_id": uid,
-            "name": f"SIMULATED {model} CO",
-            "device_class": "carbon_monoxide",
+            "name": f"SIMULATED {model} {prop}",
+            "device_class": "moisture" if water else "carbon_monoxide",
             "device": {
                 "identifiers": [f"zigbee2mqtt_{key}"],
                 "manufacturer": vendor,
@@ -430,20 +438,20 @@ async def mqtt_co_checks(
             },
             "availability_topic": topic + "/availability",
             "state_topic": topic,
-            "value_template": "{{ value_json.carbon_monoxide | string | lower }}",
+            "value_template": "{{ value_json." + prop + " | string | lower }}",
             "payload_on": "true",
             "payload_off": "false",
         },
     )
     await publish(topic + "/availability", "online")
-    await publish(topic, {"carbon_monoxide": False})
+    await publish(topic, {prop: False})
     reg = er.async_get(hass)
 
     def source():
         return reg.async_get_entity_id("binary_sensor", "mqtt", uid)
 
     await until_state(hass, lambda: source() and hass.states.is_state(source(), "off"))
-    phone = "mobile_app_simulated_co"
+    phone = "mobile_app_simulated_" + prop
     received = []
 
     async def receive(call):
@@ -456,18 +464,20 @@ async def mqtt_co_checks(
     require(
         any(
             row["value"] == source()
-            for row in flow["data_schema"].schema[CONF_CO_SOURCES].config["options"]
+            for row in flow["data_schema"].schema[source_option].config["options"]
         ),
-        f"Discovered {model} missing from CO picker",
+        f"Discovered {model} missing from {prop} picker",
     )
-    selection = {CONF_CO_SOURCES: [source()], CONF_CO_PHONES: [phone]}
+    selection = {source_option: [source()], phone_option: [phone]}
     if smoke_source:
         selection[CONF_SOURCE_ENTITY_IDS] = [smoke_source]
     flow = await hass.config_entries.flow.async_configure(flow["flow_id"], selection)
-    require(flow["type"] is FlowResultType.CREATE_ENTRY, "CO setup rejected")
+    require(flow["type"] is FlowResultType.CREATE_ENTRY, f"{prop} setup rejected")
     entry = flow["result"]
     await hass.async_block_till_done()
     panel = entry.runtime_data.panel
+
+    incidents = panel.water if water else panel.co
 
     async def set_smoke(active):
         await publish(
@@ -487,29 +497,29 @@ async def mqtt_co_checks(
         (False, True, "off"),
     ]:
         await publish(topic + "/availability", "online" if online else "offline")
-        await publish(topic, {"carbon_monoxide": value})
+        await publish(topic, {prop: value})
         await until_state(
             hass, lambda expected=expected: hass.states.is_state(source(), expected)
         )
         await hass.async_block_till_done()
-        rows = panel.co.snapshot()["incidents"]
+        rows = incidents.snapshot()["incidents"]
         require(
             len(rows) == 1
             and rows[0]["status"] == ("cleared" if expected == "off" else "active"),
-            "Incorrect CO incident lifecycle",
+            f"Incorrect {prop} incident lifecycle",
         )
         require(
             panel.linking.active == ({smoke_source} if smoke_source else set())
             and not panel.effects.settings.value["enabled"]
             and not panel.groups.groups
             and messages.empty(),
-            "CO affected smoke tracking or activated an output",
+            f"{prop} affected smoke tracking or activated an output",
         )
         if smoke_source and expected == "unavailable":
             await set_smoke(False)
             require(
-                not panel.linking.active and panel.co.rows[0]["status"] == "active",
-                "Smoke clearance erased an active but unreachable CO alarm",
+                not panel.linking.active and incidents.rows[0]["status"] == "active",
+                f"Smoke clearance erased an active but unreachable {prop} alarm",
             )
             await set_smoke(True)
     if smoke_source:
@@ -846,10 +856,22 @@ async def main(requested):
                 sources[0],
             ),
         ):
-            await mqtt_co_checks(
+            await mqtt_incident_checks(
                 hass, publish, messages, vendor, model, smoke_source, states[0]
             )
             passed(current)
+        current = "mqtt_aqara_sjcgq11lm_water_and_smoke"
+        await mqtt_incident_checks(
+            hass,
+            publish,
+            messages,
+            "Aqara",
+            "SJCGQ11LM",
+            sources[0],
+            states[0],
+            water=True,
+        )
+        passed(current)
         current = "driver_profiles"
         from custom_components.alarmmesh.capabilities import Capabilities
         from custom_components.alarmmesh.const import CONF_SOURCE_ENTITY_IDS

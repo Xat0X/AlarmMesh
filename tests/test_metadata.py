@@ -46,10 +46,13 @@ def test_translation_keys() -> None:
             assert form["description"]
             assert form["data"]["source_entity_ids"]
             assert form["data_description"]["source_entity_ids"]
+            for key in ("water_sources", "water_phones"):
+                assert form["data"][key] and form["data_description"][key]
             assert set(translated[flow]["error"]) == {
                 "no_sources",
                 "invalid_sources",
                 "invalid_co_phones",
+                "invalid_water_phones",
                 "duplicate_sources",
                 "unknown_entity",
                 "wrong_domain",

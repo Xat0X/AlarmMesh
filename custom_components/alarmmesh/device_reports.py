@@ -15,13 +15,15 @@ from homeassistant.util import dt as dt_util
 from .automation import AutomationError
 from .catalog import CATALOG
 from .diagnostics import PROVIDERS, version
-from .runtime import co_only_mqtt_device, is_local_co_alarm
+from .runtime import co_only_mqtt_device, is_local_co_alarm, is_water_leak_source
 
 FEATURES = {
     "smoke_alarm",
     "smoke_clear",
     "co_alarm",
     "co_clear",
+    "water_alarm",
+    "water_clear",
     "linked_start",
     "linked_stop",
     "self_test",
@@ -31,7 +33,7 @@ READINGS = {"not_checked", "as_expected", "different", "no_feedback"}
 MODELS = {
     entry["model"]
     for entry in [*CATALOG["entries"], *CATALOG.get("matter_entries", [])]
-} | {"E12", "HS1CA-E", "HS1CA-E-PLUS", "unknown"}
+} | {"E12", "HS1CA-E", "HS1CA-E-PLUS", "SJCGQ11LM", "unknown"}
 SETTINGS = {"unspecified", "physical_device", "simulator"}
 MAX_REPORTS = 500
 
@@ -60,7 +62,12 @@ def report_context(panel, kind, ref):
             features.append("linked_stop")
         if panel.selftests.describe(ref)["available"]:
             features.append("self_test")
-    else:
+    elif kind == "water":
+        if ref not in panel.water.keys or not is_water_leak_source(panel.hass, entity):
+            raise AutomationError("report_source")
+        provider, model = "zigbee2mqtt", "SJCGQ11LM"
+        features = ["water_alarm", "water_clear"]
+    elif kind == "co":
         if ref not in panel.co.keys or not is_local_co_alarm(panel.hass, entity):
             raise AutomationError("report_source")
         device = dr.async_get(panel.hass).async_get(entity.device_id)
@@ -79,6 +86,8 @@ def report_context(panel, kind, ref):
                     if raw == m or raw.endswith(f"({m})")
                 )
         features = ["co_alarm", "co_clear"]
+    else:
+        raise AutomationError("report_source")
     identity = hashlib.sha256(
         json.dumps(
             [
@@ -151,7 +160,7 @@ class DeviceReports:
                     or type(share["format"]) is not int
                     or share["format"] != 1
                     or share["evidence"] != "user_report"
-                    or share["hazard"] not in {"smoke", "co"}
+                    or share["hazard"] not in {"smoke", "co", "water"}
                     or share["model"] not in MODELS
                     or share["provider"] not in PROVIDERS | {"unknown"}
                     or version(share["alarmmesh_version"]) != share["alarmmesh_version"]

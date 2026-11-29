@@ -18,11 +18,20 @@ from homeassistant.helpers import selector
 
 from . import matter, zwave
 from .automation import MAX_RECIPIENTS, recipients
-from .const import CONF_CO_PHONES, CONF_CO_SOURCES, CONF_SOURCE_ENTITY_IDS, DOMAIN, NAME
+from .const import (
+    CONF_CO_PHONES,
+    CONF_CO_SOURCES,
+    CONF_SOURCE_ENTITY_IDS,
+    CONF_WATER_PHONES,
+    CONF_WATER_SOURCES,
+    DOMAIN,
+    NAME,
+)
 from .runtime import (
-    incompatible_gas_source,
+    incompatible_smoke_source,
     is_local_co_alarm,
     is_reviewed_mqtt_source,
+    is_water_leak_source,
     source_device_class,
 )
 
@@ -57,72 +66,84 @@ def _source_schema(hass: HomeAssistant) -> vol.Schema:
     excluded = [
         e.entity_id
         for e in registry.entities.values()
-        if incompatible_gas_source(hass, e, hass.states.get(e.entity_id))
+        if incompatible_smoke_source(hass, e, hass.states.get(e.entity_id))
     ]
     if excluded:
         config["exclude_entities"] = excluded
-    co_ids = sorted(
-        e.entity_id for e in registry.entities.values() if is_local_co_alarm(hass, e)
-    )
-    co_choices = []
-    for entity_id in co_ids:
-        state = hass.states.get(entity_id)
-        name = state.name if state else entity_id
-        co_choices.append({"value": entity_id, "label": name})
+
+    def source_choices(matches):
+        choices = []
+        for entity in registry.entities.values():
+            if matches(hass, entity):
+                state = hass.states.get(entity.entity_id)
+                choices.append(
+                    {
+                        "value": entity.entity_id,
+                        "label": state.name if state else entity.entity_id,
+                    }
+                )
+        return sorted(choices, key=lambda row: row["value"])
+
+    def multiple(choices):
+        return selector.SelectSelector(
+            selector.SelectSelectorConfig(multiple=True, options=choices)
+        )
+
+    co = source_choices(is_local_co_alarm)
+    water = source_choices(is_water_leak_source)
+    phones = [
+        {"value": row["service"], "label": row["name"]} for row in recipients(hass)
+    ]
     return vol.Schema(
         {
-            (vol.Optional if co_ids else vol.Required)(
+            (vol.Optional if co or water else vol.Required)(
                 CONF_SOURCE_ENTITY_IDS
             ): selector.EntitySelector(config),
-            vol.Optional(CONF_CO_SOURCES): selector.SelectSelector(
-                selector.SelectSelectorConfig(multiple=True, options=co_choices)
-            ),
-            vol.Optional(CONF_CO_PHONES): selector.SelectSelector(
-                selector.SelectSelectorConfig(
-                    multiple=True,
-                    options=[
-                        {"value": row["service"], "label": row["name"]}
-                        for row in recipients(hass)
-                    ],
-                )
-            ),
+            vol.Optional(CONF_CO_SOURCES): multiple(co),
+            vol.Optional(CONF_CO_PHONES): multiple(phones),
+            vol.Optional(CONF_WATER_SOURCES): multiple(water),
+            vol.Optional(CONF_WATER_PHONES): multiple(phones),
         }
     )
 
 
 def _selection(hass, data):
     smoke = data.get(CONF_SOURCE_ENTITY_IDS, [])
-    co = data.get(CONF_CO_SOURCES, [])
-    phones = data.get(CONF_CO_PHONES, [])
-    if smoke != [] or not co:
+    if smoke != [] or not (data.get(CONF_CO_SOURCES) or data.get(CONF_WATER_SOURCES)):
         if error := _validate_sources(hass, smoke):
             return {}, {CONF_SOURCE_ENTITY_IDS: error}
-    registry = er.async_get(hass)
-    if (
-        not isinstance(co, list)
-        or any(
-            not isinstance(s, str)
-            or not valid_entity_id(s)
-            or not is_local_co_alarm(hass, registry.async_get(s))
-            for s in co
-        )
-        or len(set(co)) != len(co)
-    ):
-        return {}, {CONF_CO_SOURCES: "invalid_sources"}
-    available = {r["service"] for r in recipients(hass)}
-    if (
-        not isinstance(phones, list)
-        or len(phones) > MAX_RECIPIENTS
-        or any(not isinstance(p, str) or p not in available for p in phones)
-        or len(set(phones)) != len(phones)
-        or (phones and not co)
-    ):
-        return {}, {CONF_CO_PHONES: "invalid_co_phones"}
     options = {CONF_SOURCE_ENTITY_IDS: list(smoke)}
-    if co:
-        options[CONF_CO_SOURCES] = [registry.async_get(s).id for s in co]
-    if phones:
-        options[CONF_CO_PHONES] = list(phones)
+    registry = er.async_get(hass)
+    available = {r["service"] for r in recipients(hass)}
+    for sources_key, phones_key, matches in (
+        (CONF_CO_SOURCES, CONF_CO_PHONES, is_local_co_alarm),
+        (CONF_WATER_SOURCES, CONF_WATER_PHONES, is_water_leak_source),
+    ):
+        sources = data.get(sources_key, [])
+        phones = data.get(phones_key, [])
+        if (
+            not isinstance(sources, list)
+            or any(
+                not isinstance(s, str)
+                or not valid_entity_id(s)
+                or not matches(hass, registry.async_get(s))
+                for s in sources
+            )
+            or len(set(sources)) != len(sources)
+        ):
+            return {}, {sources_key: "invalid_sources"}
+        if (
+            not isinstance(phones, list)
+            or len(phones) > MAX_RECIPIENTS
+            or any(not isinstance(p, str) or p not in available for p in phones)
+            or len(set(phones)) != len(phones)
+            or (phones and not sources)
+        ):
+            return {}, {phones_key: "invalid_" + phones_key}
+        if sources:
+            options[sources_key] = [registry.async_get(s).id for s in sources]
+        if phones:
+            options[phones_key] = list(phones)
     return options, {}
 
 
@@ -146,7 +167,7 @@ def _validate_sources(hass: HomeAssistant, sources: Any) -> str | None:
     registry = er.async_get(hass)
     for entity_id in sources:
         registered = registry.async_get(entity_id)
-        if incompatible_gas_source(hass, registered, hass.states.get(entity_id)):
+        if incompatible_smoke_source(hass, registered, hass.states.get(entity_id)):
             return "wrong_device_class"
         if split_entity_id(entity_id)[0] != Platform.BINARY_SENSOR:
             if is_reviewed_mqtt_source(hass, registered):
@@ -245,6 +266,15 @@ class AlarmMeshOptionsFlow(OptionsFlowWithReload):
                         and is_local_co_alarm(self.hass, e)
                     ],
                     CONF_CO_PHONES: self.config_entry.options.get(CONF_CO_PHONES, []),
+                    CONF_WATER_SOURCES: [
+                        e.entity_id
+                        for key in self.config_entry.options.get(CONF_WATER_SOURCES, ())
+                        if (e := er.async_get(self.hass).async_get(key))
+                        and is_water_leak_source(self.hass, e)
+                    ],
+                    CONF_WATER_PHONES: self.config_entry.options.get(
+                        CONF_WATER_PHONES, []
+                    ),
                 },
             ),
             errors=errors,
