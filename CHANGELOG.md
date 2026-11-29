@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3-beta.5 — 2026-11-29
+
+- Follow a smoke or carbon monoxide (CO) report by floor in Silent practice and on the incident screen. Detectors use their Home Assistant floor assignments. Phones appear together below the floors.
+- In a smoke drill, add a second source to see shared destinations. During an incident, the map shows recorded sounder requests, device feedback and phone notification results for that incident. Linked sounding stays off by default.
+
 ## 0.1.3-beta.4 — 2026-11-29
 
 - Choose a device's native carbon monoxide (CO) alarm in Home Assistant. Simulator coverage includes the Heiman HS1CA-E, HS1CA-E-PLUS and Nous E12 via Zigbee2MQTT.
