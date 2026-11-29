@@ -105,7 +105,9 @@ class HouseholdCard extends HTMLElement {
     if (this.ha?.user?.id !== value.user?.id) this.seen=new Map();
     const changed=this.ha?.connection !== value.connection;
     this.ha=value;
-    if (this.waitFresh && value.connection?.connected !== false) { this.down=false; this.waitFresh=false; }
+    if (this.waitFresh && value.connection?.connected !== false && value.states && value.states !== this.beforeOfflineStates) {
+      this.down=false; this.waitFresh=false; this.beforeOfflineStates=null;
+    }
     if(changed && this.isConnected) this.bind();
     this.draw();
   }
@@ -118,7 +120,10 @@ class HouseholdCard extends HTMLElement {
   }
   bind() {
     this.unbind(); this.conn=this.ha?.connection; this.signature=null; this.down=!this.conn || this.conn.connected === false;
-    this.offline=()=>{this.down=true;this.draw();};
+    this.offline=()=>{
+      this.down=true; this.waitFresh=false; this.beforeOfflineStates=this.ha?.states;
+      this.draw();
+    };
     this.ready=()=>{this.down=true;this.signature=null;this.waitFresh=true;this.draw();};
     this.conn?.addEventListener("disconnected",this.offline);
     this.conn?.addEventListener("ready",this.ready);

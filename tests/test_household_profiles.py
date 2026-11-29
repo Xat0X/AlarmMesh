@@ -208,3 +208,48 @@ async def test_phone_uses_chosen_urgency_and_dashboard(hass, factory, urgent):
     assert plan.call_count == 1 and plan.call_args.kwargs["smoke"] == bool(urgent)
     assert len(calls) == 1 and "Private sensor" not in str(calls)
     assert set(calls[0]["data"].values()) == {"/dashboard-home/alarms"}
+
+
+@pytest.mark.parametrize("provider", ["zha", "matter", "zwave_js"])
+async def test_native_leak_routes_need_confirmation_and_a_real_dry_report(
+    hass, factory, provider
+):
+    contact = factory("Fixture", "Leak contact", "water_leak", "native", provider)
+    hass.states.async_set(contact.entity_id, "on")
+    options = {"water_sources": [contact.entity_id]}
+    assert _selection(hass, options)[1]
+    entry = await setup_entry(hass, {**options, "confirm_water": True})
+    water = entry.runtime_data.panel.water
+    assert water.rows[0]["status"] == "active" and not water.rows[0]["phones"]
+    hass.states.async_set(contact.entity_id, "unavailable")
+    await hass.async_block_till_done()
+    assert water.rows[0]["status"] == "active"
+    hass.states.async_set(contact.entity_id, "off")
+    await hass.async_block_till_done()
+    assert water.rows[0]["status"] == "cleared"
+
+
+@pytest.mark.parametrize(
+    ("vendor", "model"), [("Tuya", "JKD-816COM-Z"), ("Oujiabao", "CR701-YZ")]
+)
+async def test_co_and_gas_on_one_registered_detector(hass, factory, vendor, model):
+    co = factory(vendor, model, "carbon_monoxide", "combo")
+    gas = factory(vendor, model, "gas", "combo")
+    assert co.device_id == gas.device_id
+    hass.states.async_set(co.entity_id, "on")
+    hass.states.async_set(gas.entity_id, "on")
+    entry = await setup_entry(
+        hass, {"co_sources": [co.entity_id], "gas_sources": [gas.entity_id]}
+    )
+    panel = entry.runtime_data.panel
+    assert (
+        panel.co.rows[0]["status"] == "active"
+        and panel.hazards["gas"].rows[0]["status"] == "active"
+    )
+    assert panel.co.rows[0]["id"] != panel.hazards["gas"].rows[0]["id"]
+    hass.states.async_set(co.entity_id, "off")
+    await hass.async_block_till_done()
+    assert (
+        panel.co.rows[0]["status"] == "cleared"
+        and panel.hazards["gas"].rows[0]["status"] == "active"
+    )

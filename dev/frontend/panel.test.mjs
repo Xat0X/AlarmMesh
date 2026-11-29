@@ -2174,13 +2174,13 @@ test("CO by itself takes precedence over a smoke drill without sending any pract
   assert.deepEqual(calls,[]); panel.remove();
 });
 
-for (const hazard of ["smoke", "co", "water"]) {
+for (const hazard of ["smoke", "co", "water", "heat", "gas", "manual", "level"]) {
   test("local report via the " + hazard + " detector keeps preview private and reconciles a lost reply", async () => {
     const { panel, root, transport } = setup("nl");
     const data = normal();
     if (hazard !== "smoke") {
       data.sources = [];
-      data[hazard === "co" ? "carbon_monoxide" : "water_leak"] = {sources:[{key:"private-co-id",name:"Private room",area:null,state:"off"}],incidents:[]};
+      data[{co:"carbon_monoxide",water:"water_leak"}[hazard] || hazard] = {sources:[{key:"private-co-id",name:"Private room",area:null,state:"off"}],incidents:[]};
     }
     transport.callbacks.at(-1)(data);
     const features = hazard === "smoke" ? ["smoke_alarm", "linked_stop"] : [hazard + "_alarm", hazard + "_clear"];
@@ -2215,6 +2215,16 @@ for (const hazard of ["smoke", "co", "water"]) {
     assert.equal(JSON.parse(shown).feature, features[1]);
     assert.equal(JSON.parse(shown).reading, "no_feedback");
     assert.doesNotMatch(shown,/private|binary_sensor|2026-11-29/i);
+    find(panel.t.observe).click();
+    assert.match(root.querySelector("dialog ol").textContent,/0 s/);
+    find(panel.t.observeStop).click();
+    const originalURL = URL.createObjectURL;
+    let savedBlob;
+    URL.createObjectURL = blob => { savedBlob=blob; return "blob:local-test"; };
+    try { find(panel.t.reportDownload).click(); }
+    finally { URL.createObjectURL = originalURL; }
+    assert.equal(await savedBlob.text(), shown);
+    assert.deepEqual(calls.map(c=>c.operation), ["read"]);
     transport.callbacks.at(-1)(data);
     assert.equal(form.querySelector("textarea").value,shown);
     assert.deepEqual(calls.map(c=>c.operation),["read"]);
@@ -2325,6 +2335,7 @@ test("household reads HA-visible states and marking seen never sends a command",
   update("off","clear");update("on","second");assert.ok(!card.querySelector("button").disabled);
   view.transport.event("disconnected");assert.doesNotMatch(card.textContent,/Hall heat/);
   view.transport.event("ready");assert.doesNotMatch(card.textContent,/Hall heat/);
+  card.hass={...card.ha};assert.doesNotMatch(card.textContent,/Hall heat/);
   update("unavailable","offline","other-reader");assert.match(card.textContent,/unavailable/i);
   assert.deepEqual(view.calls,[]);card.remove();view.panel.remove();
 });
