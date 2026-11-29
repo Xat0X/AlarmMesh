@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3-beta.4 — 2026-11-29
+
+- Choose a device's native carbon monoxide (CO) alarm in Home Assistant. Simulator coverage includes the Heiman HS1CA-E, HS1CA-E-PLUS and Nous E12 via Zigbee2MQTT.
+- Use **All**, **Smoke** or **Carbon monoxide (CO)** under **Detectors**. A combination detector shows both readings together. Simultaneous smoke and CO incidents clear independently.
+
 ## 0.1.3-beta.3 — 2026-11-28
 
 - Monitor a **Nous E12** through Zigbee2MQTT as a carbon monoxide (CO) detector. Each detector has its own CO incident. Select Companion App phones to receive a CO alert that opens that incident.
