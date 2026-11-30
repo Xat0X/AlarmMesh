@@ -66,8 +66,39 @@ const server=http.createServer((req,res)=>{
    await panel.getByRole("button", {name:lang==="nl" ? "Nieuwe waterlekgroep" : "New water leak group"}).click();
    await panel.locator("dialog form input[type=text]").fill("Wasruimte");
    for (const check of await panel.locator("dialog input[type=checkbox]").all()) await check.check();
+   const preview = panel.locator("dialog .routing-preview [role=status]");
+   assert.match(await preview.innerText(), /Family phone|Gezinstelefoon/);
    const fits = await panel.locator("dialog").evaluate(node => node.scrollWidth <= node.clientWidth + 2 && node.getBoundingClientRect().right <= innerWidth);
+   const mode = await panel.locator("dialog").evaluate(node => getComputedStyle(node).backgroundColor);
+   assert.equal(mode, dark ? "rgb(23, 39, 54)" : "rgb(255, 255, 255)");
    assert.ok(fits, key + " group editor"); await check("water-group");
+   await panel.locator("dialog > button").first().click();
+   await page.evaluate(async () => {
+    const snapshot = structuredClone(window.panel.data), hass = window.panel._hass;
+    for (const [key, id] of [["water_leak","water-demo"], ["heat","heat-demo"]]) {
+      const source = snapshot[key].sources[0];
+      source.state = "on";
+      snapshot[key].incidents = [{id, source:source.key, name:source.name, area:source.area, status:"active"}];
+    }
+    snapshot.level.sources[0].state = "unavailable";
+    await import("/alarmmesh-assets/dashboard.js");
+    const card = document.createElement("alarmmesh-family-card");
+    document.documentElement.style.colorScheme = hass.themes.darkMode ? "dark" : "light";
+    card.hass = {...hass, connection:{addEventListener(){}, removeEventListener(){},
+      async subscribeMessage(update){update(snapshot); return () => {};}}};
+    document.body.replaceChildren(card);
+   });
+   const dashboard = page.locator("alarmmesh-family-card");
+   const links = dashboard.getByRole("link");
+   assert.equal(await links.count(), 3);
+   const heat = dashboard.locator('a[href="/alarmmesh?incident=heat-demo"]');
+   await heat.focus(); await page.keyboard.press("Tab");
+   const leak = dashboard.locator('a[href="/alarmmesh?incident=water-demo"]');
+   assert.ok(await leak.evaluate(el => document.activeElement === el));
+   assert.ok(await links.evaluateAll(items => items.every(el => el.getBoundingClientRect().height >= 44 &&
+     el.getBoundingClientRect().right <= innerWidth)));
+   if (lang === "nl") await page.screenshot({path:path.join(out,key+"-alarm-links.png")});
+   result.push({key,view:"dashboard-alarm-links"});
    assert.deepEqual(errors,[]);await page.close();
  }
  if (process.argv[2]) result.push(...await require("./check-family-phones.cjs")(browser, origin, path.resolve(process.argv[2]), out));

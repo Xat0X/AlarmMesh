@@ -88,7 +88,7 @@ test("empty, unloaded and disconnected data never retain an old current status",
   const { panel, root, transport, listeners } = setup();
   const data = normal(); data.sources = []; data.rooms = []; data.result = { smoke: "INDETERMINATE", availability: "NOT_CONFIGURED" }; data.usable = 0;
   transport.callbacks.at(-1)(data);
-  assert.ok([...root.childNodes].map(n => n.textContent).join("").includes("Choose a smoke detector already available in Home Assistant"));
+  assert.ok(root.querySelector(".welcome").textContent.includes("Choose a detector already in Home Assistant"));
   transport.event("disconnected"); assert.equal(panel.data, null);
   assert.ok([...root.childNodes].map(n => n.textContent).join("").includes("Connection lost"));
   const old = transport.callbacks.at(-1); old(normal()); assert.equal(panel.data, null);
@@ -2362,6 +2362,103 @@ test("household reads HA-visible states and marking seen never sends a command",
   card.hass={...card.ha};assert.doesNotMatch(card.textContent,/Hall heat/);
   update("unavailable","offline","other-reader");assert.match(card.textContent,/unavailable/i);
   assert.deepEqual(view.calls,[]);card.remove();view.panel.remove();
+});
+
+test("admin card links each live incident and keeps unavailable detectors visible", async () => {
+  await import("../../custom_components/alarmmesh/frontend/dashboard.js");
+  const view = setup("nl"), card = document.createElement("alarmmesh-family-card");
+  card.hass = view.panel._hass;
+  document.body.append(card);
+  const push = view.transport.callbacks.at(-1), data = normal();
+  data.sources = [];
+  data.water_leak = {sources:[{key:"wet", name:"Wasmachine", state:"off"}], incidents:[]};
+  push(data);
+  assert.match(card.textContent, /Geen gekozen melder meldt alarm/);
+  data.water_leak.sources[0].state = "on";
+  data.water_leak.incidents = [{id:"water-first", source:"wet", name:"Wasmachine", status:"active"}];
+  data.carbon_monoxide = {sources:[{key:"boiler", name:"Ketel", state:"unavailable"}],
+    incidents:[{id:"co-second", source:"boiler", name:"Ketel", status:"active"}]};
+  push(data);
+  const links = [...card.querySelectorAll("a")];
+  assert.deepEqual(links.map(a => a.getAttribute("href")), ["/alarmmesh?incident=co-second", "/alarmmesh?incident=water-first", "/alarmmesh?view=devices"]);
+  assert.match(links[0].textContent, /Ketel/);
+  assert.match(links[1].textContent, /Wasmachine/);
+  assert.match(links[2].textContent, /Controleer melders.*Ketel/);
+  push(data);
+  assert.equal(card.querySelector("a"), links[0]);
+  data.water_leak.incidents = []; data.water_leak.sources[0].state = "off";
+  data.carbon_monoxide.incidents = [];
+  push(data);
+  assert.match(card.textContent, /Broninformatie onvolledig/);
+  view.transport.event("disconnected");
+  assert.equal(card.querySelector("a"), null);
+  assert.deepEqual(view.calls, []);
+  card.remove(); view.panel.remove();
+});
+
+test("non-smoke installations have overview navigation and a usable detector count", () => {
+  const {panel, root, transport} = setup("en"), data = featureData();
+  data.sources = []; data.rooms = [];
+  data.result = {smoke:"INDETERMINATE", availability:"NOT_CONFIGURED"};
+  data.water_leak = {sources:[{key:"wet", name:"Laundry", state:"unknown"}], incidents:[]};
+  transport.callbacks.at(-1)(data);
+  assert.equal(root.querySelector("#stat-count-devices").textContent, "0 / 1");
+  assert.ok(root.querySelector('[data-task="drill"]'));
+  data.level = {sources:[{key:"tank", state:"on", name:"Tank"}], incidents:[{id:"level-first", source:"tank", status:"active", name:"Tank"}]};
+  data.gas = {sources:[{key:"gas", state:"on", name:"Garage"}], incidents:[{id:"gas-second", source:"gas", status:"active", name:"Garage"}]};
+  data.carbon_monoxide = {sources:[{key:"boiler", state:"off", name:"Boiler"}], incidents:[]};
+  transport.callbacks.at(-1)(data);
+  const cards = [...root.querySelectorAll("main .hazard-status")];
+  assert.deepEqual(cards.map(c => c.getAttribute("role")), ["alert", "alert", null, null]);
+  assert.ok(cards[2].classList.contains("water-status"));
+  delete data.level; delete data.gas; delete data.carbon_monoxide;
+  transport.callbacks.at(-1)(data);
+  panel.go("settings");
+  assert.match(root.querySelector('[data-setting="detectors"] p').textContent, /0 \/ 1/);
+  data.water_leak.sources[0].state = "off";
+  transport.callbacks.at(-1)(data);
+  assert.match(root.querySelector('[data-setting="detectors"] p').textContent, /1 \/ 1/);
+  panel.remove();
+});
+
+test("group edit previews overlapping recipients, deliberate silence and defaults before saving", () => {
+  const {panel, root, transport, calls} = setup("en"), data = normal();
+  const local = "mobile_app_local", shared = "mobile_app_shared", fallback = "mobile_app_default";
+  data.automation = {recipients:[{service:local, name:"Local phone"}, {service:shared, name:"Shared phone"}, {service:fallback, name:"Default phone"}]};
+  const group = {id:"current", name:"Gas group", kind:"gas", members:["boiler","stove"], phones:[local,shared]};
+  data.hazard_groups = [group, {id:"other", name:"Other", kind:"gas", members:["boiler"], phones:[shared]}];
+  data.gas = {sources:[{key:"boiler",name:"Boiler",state:"off"}, {key:"stove",name:"Stove",state:"off"}],
+    configured_phones:[fallback], incidents:[]};
+  panel.go("groups"); transport.callbacks.at(-1)(data);
+  assert.ok([...root.querySelectorAll("main button")].some(b => b.textContent === "New gas group"));
+  panel.openDialog({kind:"hazardRouting", mode:"group", hazard:"gas", group});
+  const form = root.querySelector("dialog form");
+  const rows = () => [...form.querySelectorAll(".routing-preview li")].map(li => li.textContent);
+  assert.deepEqual(rows(), ["BoilerShared phone, Local phone","StoveLocal phone, Shared phone"]);
+  const uncheck = value => {
+    const input = form.querySelector('input[value="' + value + '"]');
+    input.checked = false; input.dispatchEvent(new Event("change", {bubbles:true}));
+  };
+  uncheck(local); uncheck(shared);
+  assert.match(rows()[0], /Shared phone$/);
+  assert.match(rows()[1], /No phones/);
+  uncheck("stove");
+  assert.match(rows()[1], /Default phones · Default phone/);
+  data.gas.sources[0].state = "on";
+  data.gas.incidents = [{id:"gas-incident", source:"boiler", name:"Boiler", status:"active", phones:{}, started:"2026-11-30T12:00:00Z"}];
+  data.water_leak = {sources:[{key:"washer", name:"Laundry", state:"unavailable"}],
+    incidents:[{id:"water-incident", source:"washer", name:"Laundry", status:"active", phones:{}, started:"2026-11-30T12:00:00Z"}]};
+  transport.callbacks.at(-1)(data);
+  const warning = root.querySelector("dialog .recovery-smoke");
+  assert.match(warning.textContent, /Boiler/);
+  assert.match(warning.textContent, /Laundry/);
+  assert.equal(root.querySelector("dialog form"), form);
+  assert.equal(rows()[1], "StoveDefault phones · Default phone");
+  warning.querySelector("button").click();
+  assert.equal(panel.page, "incidents");
+  assert.equal(root.querySelector("dialog"), null);
+  assert.deepEqual(calls, []);
+  panel.remove();
 });
 
 test("the offline profile catalogue filters the model and the alarm independently", () => {

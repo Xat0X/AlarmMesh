@@ -309,7 +309,7 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=hazard-groups",
+            module_url=f"{ASSET_URL}/panel.js?v=family-routes",
             require_admin=True,
         )
         self.hub.controller = self
@@ -1344,8 +1344,6 @@ def routing_changes(hass, options, msg):
     )
     if op in ("update", "delete") and group is None:
         raise ValueError("routing_changed")
-    if op != "defaults" and kind not in ("co", "water"):
-        raise ValueError("invalid_group")
     if op == "delete":
         return {"hazard_groups": [g for g in groups if g["id"] != group["id"]]}
     previous = (

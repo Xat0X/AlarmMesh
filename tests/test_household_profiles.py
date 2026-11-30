@@ -65,6 +65,68 @@ async def test_every_pinned_model_matches_only_its_alarm_properties(hass, factor
             assert mqtt_profile(hass, invalid, kind) is None
 
 
+@pytest.mark.parametrize(
+    ("kind", "vendor", "model", "prop", "idle", "active"),
+    [
+        ("heat", "Develco", "HESZB-120", "smoke", "off", "on"),
+        ("gas", "Heiman", "HS1CG-M", "gas", "off", "on"),
+        ("level", "Tuya", "TLC2206", "liquid_state", "low", "high"),
+        ("manual", "OWON", "PB206", "sos", "off", "on"),
+    ],
+)
+async def test_phone_groups_for_each_household_alarm(
+    hass, factory, kind, vendor, model, prop, idle, active
+):
+    from custom_components.alarmmesh.panel import save_hazard_routing
+
+    detector = factory(vendor, model, prop, "grouped")
+    default, chosen = "mobile_app_default", "mobile_app_chosen"
+    calls = []
+
+    async def receive(call):
+        calls.append(call.service)
+
+    for phone in (default, chosen):
+        hass.services.async_register("notify", phone, receive)
+    hass.states.async_set(detector.entity_id, idle)
+    entry = await setup_entry(
+        hass, {kind + "_sources": [detector.entity_id], kind + "_phones": [default]}
+    )
+    group = {
+        "operation": "create",
+        "kind": kind,
+        "members": [detector.id],
+        "phones": [chosen],
+        "name": "Simulated group",
+        "revision": entry.options["routing_revision"],
+    }
+    save_hazard_routing(hass, entry, group)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    panel = entry.runtime_data.panel
+    monitor = panel.hazards[kind]
+    assert monitor.snapshot()["sources"][0]["phones"] == [chosen]
+    assert not calls and not panel.linking.active
+    hass.states.async_set(detector.entity_id, active)
+    await hass.async_block_till_done()
+    assert calls == [chosen]
+    save_hazard_routing(
+        hass,
+        entry,
+        {
+            "operation": "delete",
+            "kind": kind,
+            "group_id": entry.options["hazard_groups"][0]["id"],
+            "revision": entry.options["routing_revision"],
+        },
+    )
+    assert monitor.snapshot()["sources"][0]["phones"] == [default]
+    assert list(monitor.rows[0]["phones"]) == [chosen]
+    for state in (idle, active):
+        hass.states.async_set(detector.entity_id, state)
+        await hass.async_block_till_done()
+    assert calls == [chosen, default] and not panel.linking.active
+
+
 async def test_explicit_heat_transfer_and_native_moisture_consent(hass, factory):
     heat = factory("Develco", "HESZB-120", "smoke", "thermal")
     prior = {"source_entity_ids": [heat.entity_id]}

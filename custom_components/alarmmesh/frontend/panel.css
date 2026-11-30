@@ -28,7 +28,8 @@ dialog{color:var(--primary-text-color,#15324b);background:var(--card-background-
 @media(max-width:620px){.setup-guide,.group-checks{padding:16px}.setup-steps{padding-left:20px}.check-item{gap:9px}}
 
 .message-preview{white-space:pre-line;overflow-wrap:anywhere}.action-row>small{flex-basis:100%;min-width:0;overflow-wrap:anywhere}.binding-row select,.action-row select{min-width:0;text-overflow:ellipsis}.setup-guide>summary{min-height:44px}.request-status{overflow-wrap:anywhere}
-dialog{--warn:#825410;--alarm:#ae263b;overflow-x:hidden;min-width:0}dialog.dark{--warn:#ffcf7c;--alarm:#ff95a1}
+dialog{--warn:#825410;--alarm:#ae263b;overflow-x:hidden;min-width:0}
+dialog.dark{--warn:#ffcf7c;--alarm:#ff95a1;--surface:var(--card-background-color,#172736);--ink:var(--primary-text-color,#e6f0f5);--muted:var(--secondary-text-color,#afc3d2);--line:var(--divider-color,#304658);--soft:var(--secondary-background-color,#1c3741);--teal:var(--primary-color,#54d5cf);background:var(--surface);color:var(--ink);border-color:var(--line);color-scheme:dark}
 
 .incident-episode .execution-row{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px 12px}.incident-episode .execution-row ha-icon{width:22px;height:22px;--mdc-icon-size:22px}.incident-episode .execution-row small{grid-column:2;width:auto}
 
@@ -81,7 +82,7 @@ dialog .recovery-smoke {
   border: 2px solid var(--alarm);
   max-height: min(40dvh, 260px);
 }
-dialog .recovery-smoke span { overflow: auto; }
+dialog .recovery-smoke span { overflow: auto; white-space: pre-line; }
 dialog .recovery-smoke .incident-link { justify-self: start; margin: 0; }
 @media (max-width: 620px) {
   main { padding: 20px 16px; }
@@ -376,3 +377,8 @@ dialog .report-preview textarea { display:block; font:0.85rem/1.45 monospace; ma
 .hazard-routing input[type="text"] { display: block; box-sizing: border-box; width: 100%; margin: .4rem 0 1rem; padding: .7rem; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; }
 .hazard-routing .check { overflow-wrap: anywhere; }
 .group-choices { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.routing-preview { margin-block: 1rem; padding: 1rem; border-inline-start: 3px solid var(--teal, var(--primary-color, #007d88)); background: var(--surface); overflow-wrap: anywhere; }
+.routing-preview h3, .routing-preview ul, .routing-preview p { margin: 0; }
+.routing-preview ul { padding-inline-start: 1.25rem; }
+.routing-preview li, .routing-preview p { margin-block-start: .5rem; }
+.routing-preview li span { display: block; }

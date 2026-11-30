@@ -32,42 +32,74 @@ class FamilyCard extends HTMLElement {
       .then(stop=>{if(token===this.token)this.stop=stop;else Promise.resolve(stop()).catch(()=>{});}).catch(()=>{if(token===this.token)this.offline();});
   }
   draw() {
-    const nl=this.ha?.language?.startsWith("nl"), data=this.data;
-    const card=document.createElement("ha-card"),content=document.createElement("div");
-    content.style.padding="16px";card.header="AlarmMesh";
-    let href;
-    if(!this.admin)content.textContent=nl?"Beheerderstoegang vereist":"Administrator access required";
-    else if(!data) content.textContent=nl?"Actuele situatie onbekend":"Current situation unknown";
+    const say = (en, nl) => householdText(this.ha, en, nl);
+    const data = this.data, links = [];
+    let summary;
+    if (!this.admin) summary = say("Administrator access required", "Beheerderstoegang vereist");
+    else if (!data) summary = say("Current situation unknown", "Actuele situatie onbekend");
     else {
-      const smoke=data.sources.filter(s=>s.status==="SMOKE_REPORTED");
-      const missing=data.sources.filter(s=>!["SMOKE_REPORTED","NO_SMOKE_REPORTED"].includes(s.status));
-      const names=items=>items.map(s=>[s.name,s.area_name].filter(Boolean).join(" · ")).join(", ");
-      if(smoke.length){content.textContent=(nl?"Rook gemeld · ":"Smoke reported · ")+names(smoke);
-        const episode=data.automation?.episodes.find(e=>e.group_id==="notifications" && e.phase==="start" && e.origins.some(id=>smoke.some(s=>s.entity_id===id)));
-        const origin=data.activity?.events.find(e=>e.kind==="source" && e.result==="SMOKE_REPORTED" && data.activity.source_incidents?.[e.source]===e.correlation && smoke.some(s=>s.entity_id===e.source));
-        href=episode || origin?.correlation ? "/alarmmesh?incident="+encodeURIComponent(episode?.id || origin.correlation) : "/alarmmesh?view=incidents";
+      const smoke = data.sources.filter(s => s.status === "SMOKE_REPORTED");
+      const location = (name, area) => [...new Set([name, area].filter(Boolean))].join(" · ");
+      const missingSmoke = data.sources.filter(s => s.identity_changed || !["SMOKE_REPORTED","NO_SMOKE_REPORTED"].includes(s.status));
+      const missing = missingSmoke.map(s => location(s.name || s.entity_id, s.area_name));
+      const incidentUrl = id => "/alarmmesh?incident=" + encodeURIComponent(id);
+      if (smoke.length) {
+        const episode=data.automation?.episodes?.find(e=>e.group_id==="notifications" && e.phase==="start" && e.origins.some(id=>smoke.some(s=>s.entity_id===id)));
+        const origin=data.activity?.events?.find(e=>e.kind==="source" && e.result==="SMOKE_REPORTED" && data.activity.source_incidents?.[e.source]===e.correlation && smoke.some(s=>s.entity_id===e.source));
+        const id = episode?.id || origin?.correlation;
+        links.push([say("Smoke reported", "Rook gemeld") + " · " + smoke.map(s => location(s.name || s.entity_id, s.area_name)).join(", "),
+          id ? incidentUrl(id) : "/alarmmesh?view=incidents", "fire"]);
       }
-      const activeHazards = [];
-      for (const [key,en,nlName] of [["carbon_monoxide","CO","CO"],["heat","Heat","Hitte"],["gas","Combustible gas","Brandbaar gas"],["manual","Manual alarm","Handalarm"],["water_leak","Water leak","Waterlekkage"],["level","High water","Hoog waterpeil"]]) {
-        for (const row of data[key]?.incidents || []) if (row.status === "active")
-          activeHazards.push({label:(nl ? nlName : en)+" · "+row.name,id:row.id});
+      let hazardCount = 0;
+      for (const [kind, labels] of Object.entries(householdTypes)) {
+        if (kind === "smoke") continue;
+        const key = {co:"carbon_monoxide", water:"water_leak"}[kind] || kind;
+        const hazard = data[key];
+        if (!hazard) continue;
+        const active = hazard.incidents.filter(row => row.status === "active");
+        const label = say(...labels);
+        const symbol = {co:"molecule-co", heat:"thermometer-alert", gas:"gas-cylinder", water:"water-alert", level:"waves-arrow-up", manual:"gesture-tap-button"}[kind];
+        for (const row of active) links.push([location(label, location(row.name, row.area)), incidentUrl(row.id), symbol]);
+        for (const source of hazard.sources) {
+          hazardCount++;
+          const description = location(label, location(source.name, source.area));
+          if (source.state === "on" && !active.some(row => row.source === source.key))
+            links.push([description, "/alarmmesh", symbol]);
+          if (!["on", "off"].includes(source.state)) missing.push(description);
+        }
       }
-      if (activeHazards.length) {
-        if (smoke.length) content.textContent += " / ";
-        content.textContent += activeHazards.map(item=>item.label).join(" / ");
-        href ||= "/alarmmesh?incident="+encodeURIComponent(activeHazards[0].id);
-      } else if (!smoke.length && missing.length){content.textContent=names(missing)+(nl?" · broninformatie ontbreekt":" · source information missing");href="/alarmmesh?source="+encodeURIComponent(missing[0].entity_id);}
-      else if(!smoke.length) {content.textContent=data.sources.length ? data.sources.length+(nl?" melders · geen rook gemeld":" detectors · no smoke reported") : (nl?"Nog geen melders gekozen":"No detectors selected");href="/alarmmesh";}
+      if (links.length) summary = say("Active alarms", "Actieve alarmen");
+      else if (missing.length) summary = say("Source information incomplete", "Broninformatie onvolledig");
+      else if (hazardCount) summary = say("No selected detector reports an alarm", "Geen gekozen melder meldt alarm");
+      else if (data.sources.length) summary = data.sources.length + say(" · no smoke reported", " · geen rook gemeld");
+      else summary = say("No detectors selected", "Nog geen melders gekozen");
+      if (missing.length) {
+        links.push([say("Check readings", "Controleer melders") + " · " + missing.join(", "),
+          missing.length === 1 && missingSmoke.length ? "/alarmmesh?source=" + encodeURIComponent(missingSmoke[0].entity_id) : "/alarmmesh?view=devices", "alert-circle-outline"]);
+      }
+      if (!links.length) links.push([say("Open overview", "Open overzicht"), "/alarmmesh", "view-dashboard-outline"]);
     }
-    if(href){const link=document.createElement("a");link.href=href;link.style.cssText="display:block;color:inherit";link.append(content);card.append(link);}else card.append(content);
+    const signature = JSON.stringify([summary, links]);
+    if (signature === this.signature) return;
+    this.signature = signature;
+    const card = node("ha-card"), content = node("div");
+    card.header = "AlarmMesh";
+    content.style.cssText = "padding:0 16px 16px;overflow-wrap:anywhere";
+    content.append(node("strong", summary));
+    for (const [label, href, symbol] of links) {
+      const link = node("a"), icon = node("ha-icon");
+      icon.setAttribute("icon", "mdi:" + symbol);
+      icon.setAttribute("aria-hidden", "true");
+      icon.style.flex = "0 0 24px";
+      link.href = href;
+      link.style.cssText = "display:flex;align-items:center;gap:12px;min-height:44px;padding-block:2px;color:var(--primary-text-color,inherit);border-bottom:1px solid var(--divider-color,#8593a044);text-underline-offset:3px";
+      link.append(icon, node("span", label));
+      content.append(link);
+    }
+    card.append(content);
     this.replaceChildren(card);
   }
 }
-if(!customElements.get("alarmmesh-family-card")){
-  customElements.define("alarmmesh-family-card",FamilyCard);
-  (window.customCards ||= []).push({type:"alarmmesh-family-card",name:"AlarmMesh",description:"AlarmMesh · Melders / Detectors",preview:true});
-}
-
 // Household dashboard card. Reads only the states that HA supplies to this user.
 const householdTypes = {
   smoke: ["Smoke","Rook"], co:["Carbon monoxide","Koolmonoxide"], heat:["Heat","Hitte"],
@@ -76,6 +108,10 @@ const householdTypes = {
 };
 const householdText = (ha,en,nl) => ha?.language?.startsWith("nl") ? nl : en;
 const node = (tag, value) => { const el = document.createElement(tag); if(value) el.textContent=value; return el; };
+if(!customElements.get("alarmmesh-family-card")){
+  customElements.define("alarmmesh-family-card",FamilyCard);
+  (window.customCards ||= []).push({type:"alarmmesh-family-card",name:"AlarmMesh",description:"AlarmMesh · Melders / Detectors",preview:true});
+}
 class HouseholdEditor extends HTMLElement {
   set hass(value) { const first = !this.ha; this.ha=value; if(first) this.draw(); }
   setConfig(config) { this.config=config; this.draw(); }

@@ -1,6 +1,6 @@
 # AlarmMesh household alarm blueprint
 
-AlarmMesh monitors the seven alarm types below. In 0.1.3-beta.10, water leak and carbon monoxide groups can each notify their own phones. Silent practice shows the route for the selected detector.
+AlarmMesh monitors the seven alarm types below. Silent practice shows the route for the selected detector. The administrator dashboard card gives each active incident its own link and identifies sources that have lost contact, including during another alarm.
 
 | Alarm | What opens an incident | What clears it |
 | --- | --- | --- |
@@ -56,11 +56,17 @@ A physical helper test, mute control or siren command is never inferred from a r
 
 These checks exercise the software. A household usability review should separately record whether a resident finds the source, location and next action unaided. Physical confirmation belongs to a specific device, firmware, function and provider.
 
-## Water leak and CO groups
+## Choose who gets each alarm
 
-In **AlarmMesh → Groups**, choose **New water leak group** or **New CO group**, name it, select its detectors and choose its phones. For example, put the kitchen leak detector and basement leak detector in different groups to notify different people. Detectors outside any group use the default phones for their alarm type, including phones saved in earlier versions. A grouped detector uses the combined recipients of its groups. Each phone receives one request per incident. A group can have an empty recipient list. Deleting the detector’s last group restores the default recipients for future incidents. Taking a detector out of monitoring pauses its route. Selecting the same registered detector again restores its group membership.
+In **AlarmMesh → Groups**, choose a new group for an alarm type you monitor. Choose from water leak, carbon monoxide, heat, combustible gas, high water or help buttons. Give the group a name, select its detectors and choose its phones.
+
+The preview shows the phone route for each detector affected by your edit. For example, a basement leak might alert both a household member and a caretaker. If the same phone belongs to two of that detector’s groups, it appears once. Removing the detector from its last group restores that alarm type’s default phones for future incidents. Leaving all of its groups without phones gives it an empty phone route. The incident still appears in AlarmMesh.
+
+Detectors outside any group use the default phones for their alarm type, including phones saved in earlier versions. Taking a detector out of monitoring pauses its route. Selecting the same registered detector again restores its group membership.
 
 Open **Silent practice** next to a detector in the group to see its room, groups and planned recipients. The exercise only runs on screen. New groups send phone alerts when their detectors report a real incident. They do not operate sirens.
+
+While you edit a group, an incoming alarm appears at the top of the form. You can open the incident list or continue editing. The preview updates as you change the selected detectors and phones. It uses a status region so assistive technology can announce a change without moving keyboard focus. The administrator dashboard gives simultaneous incidents separate links with their detector names and rooms. [W3C guidance on status messages](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA22) · [W3C guidance on link purpose](https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html)
 
 ## Two alerts on a family phone
 
