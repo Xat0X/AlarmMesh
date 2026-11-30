@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3-beta.8 — 2026-11-30
+
+- Show a self-test started outside AlarmMesh in Activity for selected Heiman HS1SA-E-PLUS and S1-M smoke detectors on Zigbee2MQTT. When the test sensor changes from off to on, AlarmMesh records the detector name and time. The test alone sends no phone notification or linked sounder command.
+
 ## 0.1.3-beta.7 — 2026-11-29
 
 - Monitor the Aqara SJCGQ11LM leak sensor through Zigbee2MQTT. Each wet sensor opens a separate incident with an optional standard phone notification. An open leak stays visible during a connection loss and clears when the sensor reports dry.
