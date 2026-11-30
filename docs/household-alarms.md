@@ -1,6 +1,6 @@
 # AlarmMesh household alarm blueprint
 
-The local 0.1.3-beta.9 family build combines the seven alarm types below with the external Heiman self-test history from beta.8.
+The 0.1.3-beta.9 family prerelease combines the seven alarm types below with the external Heiman self-test history from beta.8.
 
 | Alarm | What opens an incident | What clears it |
 | --- | --- | --- |

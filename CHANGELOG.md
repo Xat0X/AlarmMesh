@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.3-beta.9 (local family test)
+## 0.1.3-beta.9 — 2026-11-30
 
 - Add read-only heat, gas, high-water and manual help incidents, expanded leak profiles and confirmed native moisture inputs.
 - Add per-hazard phones, lock-screen privacy, household dashboard selection, a searchable model matrix and downloadable local test reports.
