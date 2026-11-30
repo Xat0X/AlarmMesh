@@ -2377,3 +2377,69 @@ test("the offline profile catalogue filters the model and the alarm independentl
   const search=host.querySelector("input");search.value="SJCG";search.dispatchEvent(new Event("input"));
   assert.match(host.querySelector("[role=status]").textContent,/No matching models/);assert.deepEqual(calls,[]);panel.remove();
 });
+
+
+test("water and CO group drills show the route of the chosen detector without sending a command", async () => {
+  const {panel, root, calls, transport} = setup("nl");
+  const data = normal();
+  data.hazard_groups = [];
+  data.routing_revision = 3;
+  data.automation = {recipients:[{service:"mobile_app_group", name:"Group phone"}]};
+  for (const [kind, field, name] of [["water","water_leak","Keuken"], ["co","carbon_monoxide","Ketel"]]) {
+    const group = {id:"group-" + kind, kind, name:"Groep " + name, members:[kind], phones:["mobile_app_group"]};
+    data.hazard_groups.push(group);
+    data[field] = {configured_phones:["mobile_app_fallback"], incidents:[], sources:[
+      {key:kind, kind, name, state:"off", groups:[group.id], phones:group.phones}
+    ]};
+  }
+  panel.go("groups");
+  transport.callbacks.at(-1)(data);
+  for (const name of ["Keuken", "Ketel"]) {
+    [...root.querySelectorAll("main button")].find(b => b.textContent === "Stille oefening · " + name).click();
+    const text = root.querySelector("dialog").textContent;
+    assert.ok(text.includes("Groep " + name));
+    assert.ok(text.includes("Group phone"));
+    assert.ok(!text.includes("fallback"));
+    panel.closeDialog();
+  }
+  assert.deepEqual(calls, []);
+  [...root.querySelectorAll("main button")].find(b => b.textContent === "Nieuwe waterlekgroep").click();
+  const form = root.querySelector("dialog form");
+  form.querySelector('input[type="text"]').value = "Wasruimte";
+  const choices = [...form.querySelectorAll('input[type="checkbox"]')];
+  assert.deepEqual(choices.map(c => c.value), ["water","mobile_app_group"]);
+  choices.forEach(c => {c.checked = true;});
+  form.dispatchEvent(new Event("submit", {cancelable:true}));
+  await tick();
+  assert.deepEqual(calls, [{type:"alarmmesh/hazard_routing", revision:3, operation:"create", kind:"water",
+    name:"Wasruimte", members:["water"], phones:["mobile_app_group"]}]);
+  panel.remove();
+});
+
+
+test("settings edit the default phones and keep the saved lock-screen and urgency choices", async () => {
+  const {panel, root, calls, transport} = setup("en");
+  const data = featureData();
+  data.water_leak = {sources:[{key:"sink", name:"Sink", state:"off"}], incidents:[], configured_phones:["mobile_app_simulated_phone"]};
+  data.phone_preferences = {private_alerts:true, urgent_kinds:["co"], phone_dashboard:"/dashboard-home/alerts"};
+  data.routing_revision = 7;
+  transport.callbacks.at(-1)(data);
+  panel.go("settings");
+  const routing = root.querySelector('[data-setting="hazard-phones"]');
+  [...routing.querySelectorAll("button")].find(b => b.textContent.includes("Default phones")).click();
+  let form = root.querySelector("dialog form");
+  const phone = form.querySelector('input[type="checkbox"]');
+  assert.equal(phone.checked, true);
+  phone.checked = false;
+  form.dispatchEvent(new Event("submit", {cancelable:true}));
+  await tick();
+  assert.deepEqual(calls.pop(), {type:"alarmmesh/hazard_routing", revision:7, operation:"defaults", kind:"water", phones:[]});
+  routing.querySelector("button").click();
+  form = root.querySelector("dialog form");
+  assert.equal(form.querySelector('input[type="text"]').value, "/dashboard-home/alerts");
+  form.dispatchEvent(new Event("submit", {cancelable:true}));
+  await tick();
+  assert.deepEqual(calls.pop(), {type:"alarmmesh/hazard_routing", revision:7, operation:"preferences",
+    private_alerts:true, phone_dashboard:"/dashboard-home/alerts", urgent_kinds:["co"]});
+  panel.remove();
+});

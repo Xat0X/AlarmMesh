@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Choose detectors",
-        "description": "Follow smoke reports and detector status. Choose which detectors to follow and who receives alerts for each hazard. Optional linked sounding, smoke phone alerts and extra actions are off by default and managed in the AlarmMesh panel. Self-tests need supported devices and separate confirmation. A clear report is not a guarantee of safety.",
+        "description": "Follow smoke reports and detector status. Choose the detectors to monitor here. In AlarmMesh, open Groups to choose phones for each water leak or CO group. Open Settings for the default phones per alarm type. Optional linked sounding, smoke phone alerts and extra actions are off by default and managed in the AlarmMesh panel. Self-tests need supported devices and separate confirmation. A clear report is not a guarantee of safety.",
         "data": {
           "source_entity_ids": "Smoke detectors",
           "co_sources": "Carbon monoxide (CO) detectors",
@@ -73,7 +73,7 @@
     "step": {
       "init": {
         "title": "Change selected detectors",
-        "description": "Follow smoke reports and detector status. Choose which detectors to follow and who receives alerts for each hazard. Optional linked sounding, smoke phone alerts and extra actions are off by default and managed in the AlarmMesh panel. Self-tests need supported devices and separate confirmation. A clear report is not a guarantee of safety.",
+        "description": "Follow smoke reports and detector status. Choose the detectors to monitor here. In AlarmMesh, open Groups to choose phones for each water leak or CO group. Open Settings for the default phones per alarm type. Optional linked sounding, smoke phone alerts and extra actions are off by default and managed in the AlarmMesh panel. Self-tests need supported devices and separate confirmation. A clear report is not a guarantee of safety.",
         "data": {
           "source_entity_ids": "Smoke detectors",
           "co_sources": "Carbon monoxide (CO) detectors",

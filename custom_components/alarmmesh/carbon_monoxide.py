@@ -25,8 +25,10 @@ from .hazards import (
     PHONES,
     SOURCES,
     alert_destination,
+    groups_for_source,
     mqtt_profile,
     observed_state,
+    routed_phones,
 )
 from .notification_profiles import ProfileError, build_plan
 from .runtime import is_local_co_alarm, is_water_leak_source
@@ -48,7 +50,6 @@ class DetectorIncidents:
             hass, 1, f"alarmmesh.{self.kind}.{entry.entry_id}", atomic_writes=True
         )
         self.keys = tuple(entry.options.get(self.source_option, ()))
-        self.phones = tuple(entry.options.get(self.phone_option, ()))
         self.rows = []
         self.status = {}
         self.watched = {}
@@ -155,7 +156,10 @@ class DetectorIncidents:
                 "started": now,
                 "ended": None,
                 "status": "active",
-                "phones": {target: "unconfirmed" for target in self.phones},
+                "phones": {
+                    target: "unconfirmed"
+                    for target in routed_phones(self.entry.options, self.kind, key)
+                },
             }
             self.rows.insert(0, row)
             self._schedule(self._announce(row))
@@ -208,7 +212,7 @@ class DetectorIncidents:
             not self.running
             or self.hass.state is CoreState.stopping
             or row["source"] not in self.entry.options.get(self.source_option, ())
-            or target not in self.entry.options.get(self.phone_option, ())
+            or target not in routed_phones(self.entry.options, self.kind, row["source"])
             or not self.matches(self.hass, entity)
         ):
             row["phones"][target] = "skipped"
@@ -275,6 +279,11 @@ class DetectorIncidents:
             sources.append(
                 {
                     "key": key,
+                    "phones": routed_phones(self.entry.options, self.kind, key),
+                    "groups": [
+                        g["id"]
+                        for g in groups_for_source(self.entry.options, self.kind, key)
+                    ],
                     "name": name,
                     "area": area,
                     "area_id": (entity.area_id if entity else None)
@@ -286,7 +295,7 @@ class DetectorIncidents:
             )
         return {
             "sources": sources,
-            "configured_phones": list(self.phones),
+            "configured_phones": list(self.entry.options.get(self.phone_option, ())),
             "incidents": deepcopy(self.rows),
             "storage_error": self.storage_error,
         }

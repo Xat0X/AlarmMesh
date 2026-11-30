@@ -906,7 +906,7 @@ Object.assign(TEXT.nl, {
   "optionalActions": "Optionele acties bij rook",
   "incidentSources": "Welke melders mogen de acties starten?",
   "incidentSourceNote": "Alleen gekozen melders starten de groepsacties. Hun rookmeldingen blijven altijd zichtbaar.",
-  "groupIntro": "Bundel melders, bijvoorbeeld per verdieping. Samen afgaan en extra acties zet je afzonderlijk aan.",
+  "groupIntro": "Kies welke telefoons je bij een waterlek of CO-alarm wilt waarschuwen. In rookgroepen kun je ook melders laten meeklinken.",
   "scriptConsequences": "Een script voert uit wat je in Home Assistant hebt ingesteld. Controleer dat eerst. AlarmMesh bevestigt niet dat een lamp, deur of ander apparaat echt heeft gereageerd.",
   "runScriptTest": "Script aanvragen",
   "invalid_actions": "Kies minstens een bestaand script. Kies ieder script maar eenmaal per moment en controleer gewijzigde scripts opnieuw. Maximaal 20 per moment.",
@@ -1026,7 +1026,7 @@ Object.assign(TEXT.en, {
   "optionalActions": "Optional smoke actions",
   "incidentSources": "Which detectors may start the actions?",
   "incidentSourceNote": "Only selected detectors start the group actions. Their smoke reports always remain visible.",
-  "groupIntro": "Organize detectors, for example by floor. Sounding together and extra actions are enabled separately.",
+  "groupIntro": "Choose which phones to alert for a water leak or CO alarm. Smoke groups can also sound their detectors together.",
   "scriptConsequences": "A script performs what you configured in Home Assistant. Review it first. AlarmMesh does not confirm that a light, door or other device actually responded.",
   "runScriptTest": "Request script run",
   "invalid_actions": "Choose at least one existing script. Choose each only once per stage and review changed scripts again. Maximum 20 per stage.",
@@ -1210,7 +1210,7 @@ Object.assign(TEXT.nl, {
  linkIntro:'Laat ondersteunde melders in deze groep meeklinken wanneer een andere melder rook meldt. Kies hieronder welke melders mogen meeklinken. Dit staat standaard uit.',
  groupNote:'Kies welke melders mogen meeklinken bij rook elders. Samen afgaan staat standaard uit.',
  setupGroups:'Groepen en acties instellen', settingsGroups:'Groepen en acties',
- groupSetupNote:'Deel melders in per verdieping of zone. Binnen een groep kun je ook samen afgaan en extra acties instellen. Beide zijn optioneel.',
+ groupSetupNote:'Kies eigen telefoons voor elke waterlek- of CO-groep. Bij rookgroepen kun je ook meeklinken en extra acties instellen.',
  guidanceNote:'Stel in wat je nodig hebt. Groepen en extra acties zijn optioneel. De status hieronder volgt je opgeslagen instellingen.',
  setupNotificationsNote:'Kies welke telefoons een rookmelding krijgen en stel per telefoon het geluid in.',
  setupCheck:'Problemen controleren', setupCheckNote:'Bekijk ontbrekende melders, batterijwaarschuwingen en instellingen die aandacht vragen.',
@@ -1237,7 +1237,7 @@ Object.assign(TEXT.en, {
  linkIntro:'Let supported detectors in this group sound when another detector reports smoke. Choose which detectors may sound along below. This is off by default.',
  groupNote:'Choose which detectors may sound when smoke is detected elsewhere. Linked sounding is off by default.',
  setupGroups:'Set up groups and actions', settingsGroups:'Groups and actions',
- groupSetupNote:'Organize detectors by floor or zone. Within a group you can also set up linked sounding and extra actions. Both are optional.',
+ groupSetupNote:'Choose phones for each water leak or CO group. Smoke groups can also use linked sounding and extra actions.',
  guidanceNote:'Set up what you need. Groups and extra actions are optional. The status below follows your saved settings.',
  setupNotificationsNote:'Choose which phones receive smoke alerts and set the sound for each phone.',
  setupCheck:'Check problems', setupCheckNote:'Review missing detectors, battery warnings and settings needing attention.', savedCount:'Count',
@@ -1283,13 +1283,13 @@ Object.assign(TEXT.nl, {
   groupSingular: "groep", groupActionsOn: "groep met extra acties aan", phoneChosen: "telefoon gekozen",
   detectorView: "Melders weergeven", allDetectors: "Alle melders", byRoom: "Per ruimte", allRooms: "Alle ruimtes",
   overviewActions: "Alarm bekijken en oefenen", alarmSettingsHint: "Bekijk wie een melding krijgt en welke melders meeklinken.",
-  practiceHint: "Volg een rookmelding stap voor stap op het scherm.", historyHint: "Bekijk eerdere meldingen en acties."
+  practiceHint: "Kies een melder en bekijk wie bij dat alarm een melding krijgt.", historyHint: "Bekijk eerdere meldingen en acties."
 });
 Object.assign(TEXT.en, {
   groupSingular: "group", groupActionsOn: "group with extra actions enabled", phoneChosen: "phone selected",
   detectorView: "Detector view", allDetectors: "All detectors", byRoom: "By room", allRooms: "All rooms",
   overviewActions: "Alarm routes and practice", alarmSettingsHint: "See who gets notified and which detectors can sound together.",
-  practiceHint: "Follow a smoke report step by step on screen.", historyHint: "Review earlier reports and actions."
+  practiceHint: "Choose a detector and see who would receive its alert.", historyHint: "Review earlier reports and actions."
 });
 
 Object.assign(TEXT.nl, {
@@ -1573,3 +1573,56 @@ TEXT.nl.hazardOpened = "Eerste alarmmelding";
 
 Object.assign(TEXT.en, {shelly: "Shelly", homekit_controller: "HomeKit Device"});
 Object.assign(TEXT.nl, {shelly: "Shelly", homekit_controller: "HomeKit-apparaat"});
+
+Object.assign(TEXT.en, {
+  "routingUnselected": "Previously selected detector, no longer monitored",
+  "newSmokeGroup": "New smoke group",
+  "noSourcePhones": "No phones would receive an alert from this detector.",
+  "waterNewGroup": "New water leak group",
+  "coNewGroup": "New CO group",
+  "noGroupPhones": "No phones selected for this group",
+  "hazardPhones": "Phone recipients",
+  "hazardPhoneHelp": "Choose the default phones for each alarm type. Water leak and CO groups can have their own recipients.",
+  "phoneOptions": "Phone alert preferences",
+  "defaultPhones": "Default phones",
+  "urgentKinds": "Use the phone’s alarm profile for",
+  "lockScreen": "Lock screen",
+  "hideDetails": "Hide detector names and rooms",
+  "dashboardPath": "Shared dashboard path (optional)",
+  "groupPhoneHelp": "Select the detectors and phones for this group. If a detector belongs to several groups, each selected phone receives one alert per incident.",
+  "defaultPhoneHelp": "These phones receive alerts from detectors of this type that have no group.",
+  "typePhoneHelp": "These phones receive alerts when a detector of this type reports an alarm.",
+  "noCompanionPhones": "Home Assistant has no Companion App phones available.",
+  "removeGroupHelp": "Delete this group? Detectors without another group will use the default phones for this alarm type.",
+  "routing_changed": "The configuration has changed. Close this form and reopen it to see the current settings.",
+  "invalid_group": "Enter a group name and select at least one detector of this type.",
+  "too_many_groups": "The group limit has been reached.",
+  "invalid_dashboard": "Enter a local dashboard path, for example /dashboard-home/alarms.",
+  "practiceOnly": "On-screen exercise. No phone alerts or sounder commands are sent."
+});
+Object.assign(TEXT.nl, {
+  "routingUnselected": "Eerder gekozen melder die niet meer wordt gevolgd",
+  "newSmokeGroup": "Nieuwe rookgroep",
+  "noSourcePhones": "Bij een alarm van deze melder krijgt geen enkele telefoon een melding.",
+  "waterNewGroup": "Nieuwe waterlekgroep",
+  "coNewGroup": "Nieuwe CO-groep",
+  "noGroupPhones": "Geen telefoons gekozen voor deze groep",
+  "hazardPhones": "Telefoons voor meldingen",
+  "hazardPhoneHelp": "Kies per alarmsoort de standaardtelefoons. Waterlek- en CO-groepen kunnen eigen ontvangers hebben.",
+  "phoneOptions": "Voorkeuren voor telefoonmeldingen",
+  "defaultPhones": "Standaardtelefoons",
+  "urgentKinds": "Gebruik het alarmprofiel van de telefoon voor",
+  "lockScreen": "Vergrendelscherm",
+  "hideDetails": "Verberg namen van melders en ruimtes",
+  "dashboardPath": "Pad naar gedeeld dashboard (optioneel)",
+  "groupPhoneHelp": "Kies de melders en telefoons voor deze groep. Zit een melder in meerdere groepen, dan krijgt elke gekozen telefoon één melding per incident.",
+  "defaultPhoneHelp": "Deze telefoons krijgen meldingen van melders van deze soort die in geen enkele groep zitten.",
+  "typePhoneHelp": "Deze telefoons krijgen een melding wanneer een melder van deze soort alarm slaat.",
+  "noCompanionPhones": "Home Assistant heeft geen telefoons met de Companion-app beschikbaar.",
+  "removeGroupHelp": "Deze groep verwijderen? Melders zonder andere groep gebruiken daarna de standaardtelefoons voor deze alarmsoort.",
+  "routing_changed": "De instellingen zijn intussen gewijzigd. Sluit dit venster en open het opnieuw om de actuele instellingen te zien.",
+  "invalid_group": "Geef de groep een naam en kies minstens één melder van deze soort.",
+  "too_many_groups": "Het maximumaantal groepen is bereikt.",
+  "invalid_dashboard": "Vul een lokaal dashboardpad in, bijvoorbeeld /dashboard-home/alarmen.",
+  "practiceOnly": "Oefening op het scherm. Er wordt geen telefoonmelding of sireneopdracht verstuurd."
+});

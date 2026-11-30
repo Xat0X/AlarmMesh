@@ -369,3 +369,10 @@ dialog .report-preview textarea { display:block; font:0.85rem/1.45 monospace; ma
 .hero + .hazard-status, .hazard-status + .hazard-status { margin-block-start: .75rem; }
 .quiet-sources > summary { min-height: 44px; display: list-item; align-content: center; cursor: pointer; }
 .quiet-sources .hazard-status { margin-block: .5rem; }
+
+.hazard-routing fieldset { min-inline-size: 0; border: 0; padding: 0; margin: 0 0 1rem; }
+.hazard-routing legend, .hazard-routing fieldset > label:not(.check) { display: block; font-weight: 600; }
+.hazard-routing legend { margin-bottom: .35rem; padding: 0; }
+.hazard-routing input[type="text"] { display: block; box-sizing: border-box; width: 100%; margin: .4rem 0 1rem; padding: .7rem; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; }
+.hazard-routing .check { overflow-wrap: anywhere; }
+.group-choices { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }

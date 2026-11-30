@@ -23,7 +23,7 @@ Open **Detectors**, select a smoke detector and choose **What works on my device
 
 ## Follow an alarm by floor
 
-In **Overview → Silent practice**, choose a smoke detector and select **Show alarm route**. The dotted lines lead from the simulated source to the detectors and phones selected by your settings. Add a second practice detector to see where routes meet. For a CO practice, choose a CO detector to see its configured phone route. The exercise runs on screen and a live smoke or CO incident interrupts it.
+In **Overview → Silent practice**, choose a smoke detector and select **Show alarm route**. The dotted lines lead from the simulated source to the detectors and phones selected by your settings. Add a second practice detector to see where routes meet. For a water leak or CO exercise, choose a detector here or start **Silent practice** beside its name in **Groups**. The map shows the phones for that detector’s groups, or the default phones if it has no group. The exercise runs on screen. Any active alarm takes priority.
 
 Open an incident from the overview or from its phone alert to follow the recorded route. Start requests, siren feedback and phone notification results come from that incident's records. The phone result shows what Home Assistant processed. Older incidents can have incomplete route history.
 

@@ -17,18 +17,14 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
 from . import matter, zwave
-from .automation import MAX_RECIPIENTS, recipients
 from .const import (
     CONF_SOURCE_ENTITY_IDS,
     DOMAIN,
     NAME,
 )
 from .hazards import (
-    DEFAULT_URGENT,
     KINDS,
-    PHONES,
     SOURCES,
-    dashboard_path,
     mqtt_profile,
     native_water,
 )
@@ -105,44 +101,18 @@ def _source_schema(hass: HomeAssistant, previous=None, groups=()) -> vol.Schema:
         )
 
     choices = {kind: source_choices(kind) for kind in KINDS}
-    phones = [
-        {"value": row["service"], "label": row["name"]} for row in recipients(hass)
-    ]
     fields = {
         (vol.Optional if any(choices.values()) else vol.Required)(
             CONF_SOURCE_ENTITY_IDS
         ): selector.EntitySelector(config)
     }
     for kind, options in choices.items():
-        if (
-            not options
-            and not previous.get(SOURCES[kind])
-            and not previous.get(PHONES[kind])
-        ):
-            continue
-        fields[vol.Optional(SOURCES[kind])] = multiple(options)
-        fields[vol.Optional(PHONES[kind])] = multiple(phones)
-    if any(choices.values()) and phones:
-        fields[
-            vol.Optional(
-                "urgent_kinds",
-                default=list(previous.get("urgent_kinds", DEFAULT_URGENT)),
-            )
-        ] = selector.SelectSelector(
-            selector.SelectSelectorConfig(
-                multiple=True, options=list(KINDS), translation_key="urgent_kinds"
-            )
-        )
+        if options or previous.get(SOURCES[kind]):
+            fields[vol.Optional(SOURCES[kind])] = multiple(options)
     if any(native_water(hass, e) for e in registry.entities.values()):
         fields[vol.Optional("confirm_water")] = selector.BooleanSelector()
     if any(mqtt_profile(hass, registry.async_get(ref), "heat") for ref in legacy):
         fields[vol.Optional("confirm_heat_move")] = selector.BooleanSelector()
-    fields[
-        vol.Optional("private_alerts", default=bool(previous.get("private_alerts")))
-    ] = selector.BooleanSelector()
-    fields[
-        vol.Optional("phone_dashboard", default=previous.get("phone_dashboard", ""))
-    ] = selector.TextSelector()
     return vol.Schema(fields)
 
 
@@ -161,13 +131,12 @@ def _selection(hass, data, previous=None):
     if smoke != [] or not any(data.get(key) for key in SOURCES.values()):
         if error := _validate_sources(hass, smoke, legacy):
             return {}, {CONF_SOURCE_ENTITY_IDS: error}
-    options = {CONF_SOURCE_ENTITY_IDS: list(smoke)}
+    options = {k: v for k, v in previous.items() if k not in SOURCES.values()}
+    options[CONF_SOURCE_ENTITY_IDS] = list(smoke)
     registry = er.async_get(hass)
-    available = {r["service"] for r in recipients(hass)}
     for kind in KINDS:
-        sources_key, phones_key = SOURCES[kind], PHONES[kind]
+        sources_key = SOURCES[kind]
         sources = data.get(sources_key, [])
-        phones = data.get(phones_key, [])
         if (
             not isinstance(sources, list)
             or any(
@@ -179,14 +148,6 @@ def _selection(hass, data, previous=None):
             or len(set(sources)) != len(sources)
         ):
             return {}, {sources_key: "invalid_sources"}
-        if (
-            not isinstance(phones, list)
-            or len(phones) > MAX_RECIPIENTS
-            or any(not isinstance(p, str) or p not in available for p in phones)
-            or len(set(phones)) != len(phones)
-            or (phones and not sources)
-        ):
-            return {}, {phones_key: "invalid_" + phones_key}
         if kind == "heat" and set(sources).intersection(smoke):
             return {}, {sources_key: "heat_overlap"}
         if (
@@ -207,24 +168,13 @@ def _selection(hass, data, previous=None):
             return {}, {sources_key: "confirm_water"}
         if sources:
             options[sources_key] = [registry.async_get(s).id for s in sources]
-        if phones:
-            options[phones_key] = list(phones)
-    if data.get("private_alerts") is True:
-        options["private_alerts"] = True
-    urgency = data.get(
-        "urgent_kinds", previous.get("urgent_kinds", list(DEFAULT_URGENT))
-    )
-    if not isinstance(urgency, list) or any(
-        not isinstance(k, str) or k not in KINDS for k in urgency
+    revision = previous.get("routing_revision", 0)
+    if previous and any(
+        set(options.get(k, ())) != set(previous.get(k, ())) for k in SOURCES.values()
     ):
-        return {}, {"urgent_kinds": "invalid_urgency"}
-    if set(urgency) != set(DEFAULT_URGENT):
-        options["urgent_kinds"] = [k for k in KINDS if k in urgency]
-    destination = data.get("phone_dashboard", "")
-    if destination:
-        if not dashboard_path(destination):
-            return {}, {"phone_dashboard": "invalid_dashboard"}
-        options["phone_dashboard"] = destination
+        revision += 1
+    if revision:
+        options["routing_revision"] = revision
     return options, {}
 
 
@@ -354,10 +304,6 @@ class AlarmMeshOptionsFlow(OptionsFlowWithReload):
                             if (e := er.async_get(self.hass).async_get(key))
                             and _matches(self.hass, e, kind)
                         ]
-                        for kind in KINDS
-                    },
-                    **{
-                        PHONES[kind]: self.config_entry.options.get(PHONES[kind], [])
                         for kind in KINDS
                     },
                 },

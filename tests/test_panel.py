@@ -339,6 +339,14 @@ async def test_non_admin_websocket_is_denied(hass, panel_entry, hass_ws_client):
             "name": "Denied",
             "members": [A],
         },
+        {
+            "id": 3,
+            "type": "alarmmesh/hazard_routing",
+            "operation": "defaults",
+            "revision": 0,
+            "kind": "water",
+            "phones": [],
+        },
     ):
         await client.send_json(message)
         result = await client.receive_json()

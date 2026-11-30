@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3-beta.10 — 2026-11-30
+
+- Create water leak and carbon monoxide (CO) groups with their own Companion App phones. A detector in overlapping groups sends each chosen phone one alert per incident.
+- Use Silent practice beside a detector to see its groups and planned recipients on screen. Linked sounding remains off by default.
+- Detector setup now asks only which inputs to monitor. Existing phone selections remain the defaults for ungrouped detectors. Manage default recipients and phone alert preferences in AlarmMesh Settings.
+
 ## 0.1.3-beta.9 — 2026-11-30
 
 - Add read-only heat, gas, high-water and manual help incidents, expanded leak profiles and confirmed native moisture inputs.

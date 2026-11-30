@@ -46,6 +46,28 @@ const server=http.createServer((req,res)=>{
    await panel.locator("main .heat-status button").focus();await page.keyboard.press("Enter");
    await panel.locator(".heat-incident .floor-route-map").waitFor();await check("incident");
    await page.evaluate(async()=>{await panel.go("devices");});await panel.locator('[name="device-kind"]').selectOption("gas");await check("detectors");
+   await page.evaluate(() => {
+    const data = structuredClone(window.panel.data);
+    data.result.smoke = data.sources[0].status = "NO_SMOKE_REPORTED";
+    data.heat.incidents = []; data.heat.sources[0].state = "off";
+    const source = data.water_leak.sources[0];
+    const nl = window.panel.hass?.language?.startsWith("nl") || window.panel._hass.language.startsWith("nl");
+    source.name = nl ? "Wasmachine" : "Washer"; source.area = nl ? "Wasruimte" : "Laundry";
+    data.automation = {recipients:[{service:"mobile_app_fixture", name:nl ? "Gezinstelefoon" : "Family phone"}]};
+    source.groups = ["leaks"]; source.phones = ["mobile_app_fixture"];
+    data.hazard_groups = [{id:"leaks", name:"Laundry", kind:"water", members:[source.key], phones:source.phones}];
+    window.sendMock(data); window.panel.go("groups");
+   });
+   await panel.getByRole("button", {name:/Washer|Wasmachine/}).click();
+   await panel.locator("dialog .floor-route-map").waitFor();
+   assert.ok((await panel.locator("dialog").innerText()).includes("Laundry"));
+   await check("water-practice");
+   await panel.locator("dialog > button").first().click();
+   await panel.getByRole("button", {name:lang==="nl" ? "Nieuwe waterlekgroep" : "New water leak group"}).click();
+   await panel.locator("dialog form input[type=text]").fill("Wasruimte");
+   for (const check of await panel.locator("dialog input[type=checkbox]").all()) await check.check();
+   const fits = await panel.locator("dialog").evaluate(node => node.scrollWidth <= node.clientWidth + 2 && node.getBoundingClientRect().right <= innerWidth);
+   assert.ok(fits, key + " group editor"); await check("water-group");
    assert.deepEqual(errors,[]);await page.close();
  }
  if (process.argv[2]) result.push(...await require("./check-family-phones.cjs")(browser, origin, path.resolve(process.argv[2]), out));

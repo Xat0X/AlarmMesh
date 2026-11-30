@@ -148,20 +148,25 @@ async def test_simultaneous_alarm_types_privacy_and_positive_clear(hass, factory
 
 async def test_shared_dashboard_phone_destination_is_local_and_optional(hass, factory):
     from custom_components.alarmmesh.hazards import alert_destination
+    from custom_components.alarmmesh.panel import routing_changes
 
-    gas = factory("Heiman", "HS1CG-M", "gas", "destination")
-    base_options = {"gas_sources": [gas.entity_id]}
+    base_options = {
+        "operation": "preferences",
+        "revision": 0,
+        "private_alerts": False,
+        "urgent_kinds": [],
+    }
     for invalid in [
         "https://example.org/alarms",
         "//example.org",
         "/config/users",
         "/lovelace/../config",
     ]:
-        assert _selection(hass, {**base_options, "phone_dashboard": invalid})[1]
-    options, errors = _selection(
-        hass, {**base_options, "phone_dashboard": "/dashboard-home/alarms"}
+        with pytest.raises(ValueError, match="invalid_dashboard"):
+            routing_changes(hass, {}, {**base_options, "phone_dashboard": invalid})
+    options = routing_changes(
+        hass, {}, {**base_options, "phone_dashboard": "/dashboard-home/alarms"}
     )
-    assert not errors
     assert alert_destination(options, "gas-simulated") == "/dashboard-home/alarms"
     assert alert_destination({}, "gas-simulated") == "/alarmmesh?incident=gas-simulated"
 
@@ -170,9 +175,18 @@ async def test_urgency_defaults_and_explicit_standard_only(hass, factory):
     gas = factory("Heiman", "HS1CG-M", "gas", "urgent")
     selection = {"gas_sources": [gas.entity_id]}
     assert "urgent_kinds" not in _selection(hass, selection)[0]
-    options, errors = _selection(hass, {**selection, "urgent_kinds": []})
-    assert not errors and options["urgent_kinds"] == []
-    assert _selection(hass, {**selection, "urgent_kinds": ["temperature"]})[1]
+    from custom_components.alarmmesh.panel import routing_changes
+
+    edit = {
+        "operation": "preferences",
+        "revision": 0,
+        "private_alerts": False,
+        "phone_dashboard": "",
+        "urgent_kinds": [],
+    }
+    assert routing_changes(hass, {}, edit)["urgent_kinds"] == []
+    with pytest.raises(ValueError, match="invalid_preferences"):
+        routing_changes(hass, {}, {**edit, "urgent_kinds": ["temperature"]})
 
 
 @pytest.mark.parametrize("urgent", [[], ["gas"]])

@@ -182,7 +182,13 @@ export function detectorFloorRoute(panel, parent, source, incident, kind) {
   const say = language(panel), data = panel.data[{water: "water_leak", co: "carbon_monoxide"}[kind] || kind];
   if (!source && !incident) return;
   const id = incident?.source || source.key;
-  const phones = incident ? Object.entries(incident.phones) : (data.configured_phones || []).map(id => [id, null]);
+  const phones = incident ? Object.entries(incident.phones) : (source.phones ?? data.configured_phones ?? []).map(id => [id, null]);
+  if (!incident) {
+    parent.append(node("p", panel.t.practiceOnly));
+    const groups = (panel.data.hazard_groups || []).filter(g => source.groups?.includes(g.id));
+    const route = groups.length ? groups.map(g => g.name).join(", ") : panel.t.defaultPhones;
+    parent.append(node("p", [panel.t[kind + "Title"], source.name, source.area, route].filter(Boolean).join(" · ")));
+  }
   const edges = phones.map(([target, result]) => ({
     from:[id], to:target, phone:true, state:incident ? panel.t["coPhone_" + result] :
       panel.data.automation?.recipients?.some(r => r.service === target) ?
@@ -190,7 +196,7 @@ export function detectorFloorRoute(panel, parent, source, incident, kind) {
   }));
   parent.append(routeDiagram(panel, [id], edges, {hazard:kind, sources:data.sources, practice:!incident, archived:incident && incident.status !== "active",
     names:new Map([[id, incident?.name]])}));
-  if (!incident && !edges.length) parent.append(node("p", panel.t[kind + "NoPhones"]));
+  if (!incident && !edges.length) parent.append(node("p", panel.t.noSourcePhones));
 }
 
 export function exercise(panel, host, detail, initial) {

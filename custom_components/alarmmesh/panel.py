@@ -5,6 +5,7 @@ import re
 from collections.abc import Callable
 from copy import deepcopy
 from pathlib import Path
+from uuid import uuid4
 
 import voluptuous as vol
 
@@ -23,7 +24,7 @@ from homeassistant.helpers import floor_registry as fr
 from homeassistant.helpers.event import async_track_state_change_event
 
 from .activity import Activity
-from .automation import AutomationError
+from .automation import MAX_RECIPIENTS, AutomationError, recipients
 from .carbon_monoxide import (
     CarbonMonoxideIncidents,
     ProfileIncidents,
@@ -36,7 +37,14 @@ from .diagnostics import support_report
 from .effects import IncidentEffects
 from .groups import GroupError, GroupStore
 from .hazard_profiles import PROFILES, REVISION
-from .hazards import KINDS, SNAPSHOT_KEYS
+from .hazards import (
+    DEFAULT_URGENT,
+    KINDS,
+    PHONES,
+    SNAPSHOT_KEYS,
+    SOURCES,
+    dashboard_path,
+)
 from .linking_runtime import LinkingRuntime
 from .maintenance import Maintenance
 from .matter import MatterSources
@@ -301,7 +309,7 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=family-beta9",
+            module_url=f"{ASSET_URL}/panel.js?v=hazard-groups",
             require_admin=True,
         )
         self.hub.controller = self
@@ -601,6 +609,15 @@ class PanelController:
             "sources": sources,
             "rooms": list(rooms.values()),
             "groups": groups,
+            "hazard_groups": deepcopy(self.entry.options.get("hazard_groups", [])),
+            "routing_revision": self.entry.options.get("routing_revision", 0),
+            "phone_preferences": {
+                "private_alerts": self.entry.options.get("private_alerts", False),
+                "urgent_kinds": list(
+                    self.entry.options.get("urgent_kinds", DEFAULT_URGENT)
+                ),
+                "phone_dashboard": self.entry.options.get("phone_dashboard", ""),
+            },
             "revision": self.groups.revision,
             "group_creation_id": True,
             "care_log": deepcopy(self.care.rows),
@@ -635,6 +652,7 @@ async def async_prepare(hass: HomeAssistant) -> PanelHub:
         hass.data[DATA_HUB] = PanelHub()
         websocket_api.async_register_command(hass, ws_subscribe)
         websocket_api.async_register_command(hass, ws_group)
+        websocket_api.async_register_command(hass, ws_hazard_routing)
         websocket_api.async_register_command(hass, ws_group_stop)
         websocket_api.async_register_command(hass, ws_catalog)
         websocket_api.async_register_command(hass, ws_settings)
@@ -1254,3 +1272,112 @@ async def ws_care(hass, connection, msg):
         return
     hub.publish()
     connection.send_result(msg["id"], {"saved": msg["record"]["id"]})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "alarmmesh/hazard_routing",
+        vol.Required("operation"): vol.In(
+            ("create", "update", "delete", "defaults", "preferences")
+        ),
+        vol.Required("revision"): vol.All(int, vol.Range(min=0)),
+        vol.Optional("kind"): vol.In(KINDS),
+        vol.Optional("group_id"): vol.All(str, vol.Length(min=32, max=32)),
+        vol.Optional("name"): vol.All(str, vol.Length(max=64)),
+        vol.Optional("members"): vol.All([str], vol.Length(max=256)),
+        vol.Optional("phones"): vol.All([str], vol.Length(max=MAX_RECIPIENTS)),
+        vol.Optional("private_alerts"): bool,
+        vol.Optional("phone_dashboard"): str,
+        vol.Optional("urgent_kinds"): [vol.In(KINDS)],
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_hazard_routing(hass, connection, msg):
+    hub = hass.data[DATA_HUB]
+    if (panel := hub.controller) is None:
+        connection.send_error(msg["id"], "not_loaded", "AlarmMesh is not loaded")
+        return
+    try:
+        revision = save_hazard_routing(hass, panel.entry, msg)
+    except ValueError as err:
+        connection.send_error(msg["id"], str(err), str(err))
+        return
+    connection.send_result(msg["id"], {"revision": revision})
+    hub.publish()
+
+
+def save_hazard_routing(hass, entry, msg):
+    changes = routing_changes(hass, entry.options, msg)
+    revision = msg["revision"] + 1
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, **changes, "routing_revision": revision}
+    )
+    return revision
+
+
+def routing_changes(hass, options, msg):
+    """Validate a single edit against the current configuration before applying it."""
+    if msg["revision"] != options.get("routing_revision", 0):
+        raise ValueError("routing_changed")
+    op = msg["operation"]
+    if op == "preferences":
+        if not {"private_alerts", "urgent_kinds", "phone_dashboard"} <= msg.keys():
+            raise ValueError("invalid_preferences")
+        if not set(msg["urgent_kinds"]) <= set(KINDS):
+            raise ValueError("invalid_preferences")
+        path = msg["phone_dashboard"].strip()
+        if path and not dashboard_path(path):
+            raise ValueError("invalid_dashboard")
+        return {
+            "phone_dashboard": path,
+            "urgent_kinds": list(dict.fromkeys(msg["urgent_kinds"])),
+            "private_alerts": msg["private_alerts"],
+        }
+    kind = msg.get("kind")
+    if kind not in KINDS:
+        raise ValueError("invalid_group")
+    groups = list(options.get("hazard_groups", ()))
+    group = next(
+        (g for g in groups if g["id"] == msg.get("group_id") and g["kind"] == kind),
+        None,
+    )
+    if op in ("update", "delete") and group is None:
+        raise ValueError("routing_changed")
+    if op != "defaults" and kind not in ("co", "water"):
+        raise ValueError("invalid_group")
+    if op == "delete":
+        return {"hazard_groups": [g for g in groups if g["id"] != group["id"]]}
+    previous = (
+        options.get(PHONES[kind], ())
+        if op == "defaults"
+        else (group or {}).get("phones", ())
+    )
+    valid_phones = {p["service"] for p in recipients(hass)}.union(previous)
+    if "phones" in msg and set(msg["phones"]) <= valid_phones:
+        phones = list(dict.fromkeys(msg["phones"]))
+    else:
+        raise ValueError("recipient_unavailable")
+    if op == "defaults":
+        return {PHONES[kind]: phones}
+    members = list(dict.fromkeys(msg.get("members", ())))
+    name = msg.get("name", "").strip()
+    allowed_members = set(options.get(SOURCES[kind], ())).union(
+        (group or {}).get("members", ())
+    )
+    if not name or not members or not set(members) <= allowed_members:
+        raise ValueError("invalid_group")
+    if not group and len(groups) >= 128:
+        raise ValueError("too_many_groups")
+    saved = {
+        "id": group["id"] if group else uuid4().hex,
+        "kind": kind,
+        "name": name,
+        "members": members,
+        "phones": phones,
+    }
+    if group:
+        groups[groups.index(group)] = saved
+    else:
+        groups.append(saved)
+    return {"hazard_groups": groups}

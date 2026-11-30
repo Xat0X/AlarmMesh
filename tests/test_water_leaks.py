@@ -43,13 +43,39 @@ def devices(hass):
 
 
 async def setup_entry(hass, options):
+    from custom_components.alarmmesh.hazards import DEFAULT_URGENT, PHONES
+    from custom_components.alarmmesh.panel import save_hazard_routing
+
+    sources = {
+        k: v
+        for k, v in options.items()
+        if k.endswith("_sources")
+        or k in ("source_entity_ids", "confirm_water", "confirm_heat_move")
+    }
     form = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
     )
-    result = await hass.config_entries.flow.async_configure(form["flow_id"], options)
+    result = await hass.config_entries.flow.async_configure(form["flow_id"], sources)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
-    return result["result"]
+    entry = result["result"]
+    edits = [
+        {"operation": "defaults", "kind": kind, "phones": options[field]}
+        for kind, field in PHONES.items()
+        if field in options
+    ]
+    if any(k in options for k in ("phone_dashboard", "urgent_kinds", "private_alerts")):
+        edits.append(
+            {
+                "operation": "preferences",
+                "phone_dashboard": options.get("phone_dashboard", ""),
+                "urgent_kinds": options.get("urgent_kinds", list(DEFAULT_URGENT)),
+                "private_alerts": options.get("private_alerts", False),
+            }
+        )
+    for revision, edit in enumerate(edits):
+        save_hazard_routing(hass, entry, {**edit, "revision": revision})
+    return entry
 
 
 @pytest.mark.parametrize("notify", [True, False])
@@ -277,3 +303,156 @@ async def test_two_phone_alarms(hass, devices, tmp_path, platform, household):
             {"links": links, "inputs": inputs, "active": active, "dry": capture()}
         )
     )
+
+
+async def test_group_phone_routes_follow_source_and_survive_reconfiguration(
+    hass, devices, hass_ws_client
+):
+    leaks = [
+        devices(place, "SJCGQ11LM", "water_leak", "moisture")
+        for place in ("kitchen", "cellar")
+    ]
+    co = devices("boiler", "E12", "carbon_monoxide", "carbon_monoxide", "Nous")
+    for detector in [*leaks, co]:
+        hass.states.async_set(detector.entity_id, "off")
+    home, plumber, caretaker = [
+        "mobile_app_sim_" + who for who in ("home", "plumber", "caretaker")
+    ]
+    calls = []
+
+    async def receive(call):
+        calls.append((call.service, call.data["title"]))
+
+    for phone in (home, plumber, caretaker):
+        hass.services.async_register("notify", phone, receive)
+    selection = {
+        "co_sources": [co.entity_id],
+        "water_sources": [d.entity_id for d in leaks],
+    }
+    entry = await setup_entry(hass, selection)
+    # A beta.9 installation already has global recipients and phone preferences.
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            **entry.options,
+            "water_phones": [home],
+            "co_phones": [plumber],
+            "private_alerts": True,
+            "urgent_kinds": [],
+            "phone_dashboard": "/dashboard-home/alarms",
+        },
+    )
+    client = await hass_ws_client(hass)
+    sequence = 0
+
+    async def command(**msg):
+        nonlocal sequence
+        sequence += 1
+        await client.send_json(
+            {
+                "id": sequence,
+                "type": "alarmmesh/hazard_routing",
+                "revision": entry.options.get("routing_revision", 0),
+                **msg,
+            }
+        )
+        return await client.receive_json()
+
+    group = {
+        "operation": "create",
+        "kind": "water",
+        "name": "Kitchen",
+        "members": [leaks[0].id],
+        "phones": [plumber],
+    }
+    assert (await command(**group))["success"]
+    assert (
+        await command(
+            **{**group, "name": "Maintenance", "phones": [plumber, caretaker]}
+        )
+    )["success"]
+    assert (
+        await command(
+            operation="create",
+            kind="co",
+            name="Boiler room",
+            members=[co.id],
+            phones=[home],
+        )
+    )["success"]
+    assert (await command(**{**group, "members": [co.id]}))["error"][
+        "code"
+    ] == "invalid_group"
+    assert (await command(**{**group, "revision": 0}))["error"][
+        "code"
+    ] == "routing_changed"
+    assert (await command(**{**group, "phones": ["arbitrary_script"]}))["error"][
+        "code"
+    ] == "recipient_unavailable"
+    options = await hass.config_entries.options.async_init(entry.entry_id)
+    fields = options["data_schema"].schema
+    assert (
+        "water_phones" not in fields
+        and "co_phones" not in fields
+        and "phone_dashboard" not in fields
+    )
+    await hass.config_entries.options.async_configure(options["flow_id"], selection)
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    panel = entry.runtime_data.panel
+    assert entry.options["private_alerts"] and entry.options["urgent_kinds"] == []
+    assert entry.options["phone_dashboard"] == "/dashboard-home/alarms"
+    assert [s["phones"] for s in panel.water.snapshot()["sources"]] == [
+        [plumber, caretaker],
+        [home],
+    ]
+    assert panel.co.snapshot()["sources"][0]["phones"] == [home]
+    assert not calls and not panel.linking.active and not panel.groups.groups
+    for detector in [*leaks, co]:
+        hass.states.async_set(detector.entity_id, "on")
+    await hass.async_block_till_done()
+    assert sorted(calls) == sorted(
+        [
+            (plumber, "Water leak reported"),
+            (caretaker, "Water leak reported"),
+            (home, "Water leak reported"),
+            (home, "Carbon monoxide (CO) reported"),
+        ]
+    )
+    before = len(calls)
+    kitchen, maintenance, _ = entry.options["hazard_groups"]
+    assert (
+        await command(operation="delete", kind="water", group_id=maintenance["id"])
+    )["success"]
+    assert (
+        await command(
+            operation="update",
+            kind="water",
+            group_id=kitchen["id"],
+            name="Kitchen",
+            members=[leaks[0].id],
+            phones=[],
+        )
+    )["success"]
+    assert panel.water.snapshot()["sources"][0]["phones"] == []
+    assert set(
+        next(row["phones"] for row in panel.water.rows if row["source"] == leaks[0].id)
+    ) == {plumber, caretaker}
+    for state in ("off", "on"):
+        hass.states.async_set(leaks[0].entity_id, state)
+        await hass.async_block_till_done()
+    assert len(calls) == before and not panel.water.rows[0]["phones"]
+    assert (await command(operation="delete", kind="water", group_id=kitchen["id"]))[
+        "success"
+    ]
+    assert panel.water.snapshot()["sources"][0]["phones"] == [home]
+    assert len(calls) == before and not panel.linking.active
+    for co_selection in ([], [co.entity_id]):
+        form = await hass.config_entries.options.async_init(entry.entry_id)
+        await hass.config_entries.options.async_configure(
+            form["flow_id"], {**selection, "co_sources": co_selection}
+        )
+        await hass.async_block_till_done()
+        assert entry.options["hazard_groups"][0]["members"] == [co.id]
+        sources = entry.runtime_data.panel.co.snapshot()["sources"]
+        assert [s["phones"] for s in sources] == ([[home]] if co_selection else [])

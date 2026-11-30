@@ -4,9 +4,10 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from test_water_leaks import setup_entry as configure
 
 from homeassistant.config_entries import SOURCE_USER
-from homeassistant.data_entry_flow import FlowResultType, InvalidData
+from homeassistant.data_entry_flow import InvalidData
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -54,16 +55,6 @@ def e12(hass):
     alarm = add("binary_sensor", "carbon_monoxide", "carbon_monoxide")
     hass.states.async_set(alarm.entity_id, "off", {"friendly_name": "Simulated E12"})
     return alarm, add
-
-
-async def configure(hass, selection):
-    form = await hass.config_entries.flow.async_init(
-        DOMAIN, context={"source": SOURCE_USER}
-    )
-    result = await hass.config_entries.flow.async_configure(form["flow_id"], selection)
-    assert result["type"] == FlowResultType.CREATE_ENTRY
-    await hass.async_block_till_done()
-    return result["result"]
 
 
 @pytest.mark.parametrize("opt_in", [False, True])

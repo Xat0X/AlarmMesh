@@ -1,6 +1,6 @@
 # AlarmMesh household alarm blueprint
 
-The 0.1.3-beta.9 family prerelease combines the seven alarm types below with the external Heiman self-test history from beta.8.
+AlarmMesh monitors the seven alarm types below. In 0.1.3-beta.10, water leak and carbon monoxide groups can each notify their own phones. Silent practice shows the route for the selected detector.
 
 | Alarm | What opens an incident | What clears it |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ Each non-smoke input owns its incident, time, notification recipients and link. 
 
 ## Set up the household
 
-1. In **Settings → Devices & services → AlarmMesh → Configure**, select the input for each detector. Select phones separately for each kind of alert. Leave a phone list empty to monitor that type without sending a notification. **Use the phone’s alarm profile for** chooses urgency by hazard. The default uses the phone alarm profile for CO, heat and gas, and standard notifications for water, high water and manual help. Actual sound depends on Companion App settings and the phone’s permissions. Linked sounding remains opt-in for its supported smoke pairs.
+1. In **Settings → Devices & services → AlarmMesh → Configure**, select the input for each detector. In the AlarmMesh panel, open **Settings → Phone recipients** to choose default phones for each alarm type. Open **Phone alert preferences** for urgency, lock-screen privacy and dashboard settings. **Use the phone’s alarm profile for** chooses urgency by hazard. The default uses the phone alarm profile for CO, heat and gas, and standard notifications for water, high water and manual help. Actual sound depends on Companion App settings and the phone’s permissions. Linked sounding remains opt-in for its supported smoke pairs.
 2. For a Develco HESZB-120 or its Frient 94431 variant, Zigbee2MQTT calls the heat alarm property `smoke`. New setups offer it as heat. An existing smoke selection continues working until its owner removes it from smoke, selects it under heat and confirms the move. Review smoke groups and choose heat recipients after moving it.
 3. Use **Detectors** to filter by alarm type, and **Silent practice** to inspect a source and its planned phone route. A notification for a supported incident opens the incident directly in the administrator panel. Enable **Hide detector names and rooms in phone alerts** to keep those details off the lock screen.
 4. On a shared dashboard, register the existing AlarmMesh dashboard module as described in the installation guide. Add **AlarmMesh · Household / Huisgenoten** and choose which Home Assistant inputs to show. Each signed-in viewer sees current readings available to that account. A missing reading stays visible as unavailable. “Mark as seen” is local to that card, user and alarm activation. It makes no device or service call. The existing administrator dashboard card still links to incident details.
@@ -55,6 +55,12 @@ A physical helper test, mute control or siren command is never inferred from a r
 4. In the administrator panel, open a device report, observe a transition and choose the outcome. Inspect its share preview, download the JSON and delete the local report. The file contains the chosen result and model information. The observation timeline stays in the open view.
 
 These checks exercise the software. A household usability review should separately record whether a resident finds the source, location and next action unaided. Physical confirmation belongs to a specific device, firmware, function and provider.
+
+## Water leak and CO groups
+
+In **AlarmMesh → Groups**, choose **New water leak group** or **New CO group**, name it, select its detectors and choose its phones. For example, put the kitchen leak detector and basement leak detector in different groups to notify different people. Detectors outside any group use the default phones for their alarm type, including phones saved in earlier versions. A grouped detector uses the combined recipients of its groups. Each phone receives one request per incident. A group can have an empty recipient list. Deleting the detector’s last group restores the default recipients for future incidents. Taking a detector out of monitoring pauses its route. Selecting the same registered detector again restores its group membership.
+
+Open **Silent practice** next to a detector in the group to see its room, groups and planned recipients. The exercise only runs on screen. New groups send phone alerts when their detectors report a real incident. They do not operate sirens.
 
 ## Two alerts on a family phone
 
@@ -221,4 +227,4 @@ Water 86 | CO 20 | Gas 30 | Heat 5 | Level 4 | Manual 1
 | Yandex | YNDX-00521 | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SJCGQ12LM.html) |
 | Yandex | YNDX_00527 | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/YNDX_00527.html) |
 
-For one-tap access by household members, enter the local **Shared dashboard for phone alerts** path in AlarmMesh configuration (for example `/dashboard-home/alarms`). The phone opens that dashboard with its current readings. Leave the field empty to keep incident-specific links to the administrator panel.
+For one-tap access by household members, enter the local **Shared dashboard for phone alerts** path under **AlarmMesh → Settings → Phone alert preferences** (for example `/dashboard-home/alarms`). The phone opens that dashboard with its current readings. Leave the field empty to keep incident-specific links to the administrator panel.

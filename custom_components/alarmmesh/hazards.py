@@ -130,3 +130,20 @@ def alert_destination(options, incident):
     return (
         f"/alarmmesh?incident={incident}" if incident else "/alarmmesh?view=incidents"
     )
+
+
+def groups_for_source(options, kind, key):
+    return [
+        g
+        for g in options.get("hazard_groups", ())
+        if g["kind"] == kind and key in g["members"]
+    ]
+
+
+def routed_phones(options, kind, key):
+    groups = groups_for_source(options, kind, key)
+    if groups:
+        return list(
+            dict.fromkeys(target for group in groups for target in group["phones"])
+        )
+    return list(options.get(PHONES[kind], ()))

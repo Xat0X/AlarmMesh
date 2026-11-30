@@ -407,6 +407,7 @@ async def mqtt_incident_checks(
 ):
     """Actual HA MQTT discovery and delivery to a local in-memory phone service."""
     from custom_components.alarmmesh.const import CONF_SOURCE_ENTITY_IDS, DOMAIN
+    from custom_components.alarmmesh.panel import save_hazard_routing
 
     prop, device_class = {
         "co": ("carbon_monoxide", "carbon_monoxide"),
@@ -417,7 +418,7 @@ async def mqtt_incident_checks(
         "manual": ("sos", "safety"),
     }[kind]
     domain = "sensor" if kind == "level" else "binary_sensor"
-    source_option, phone_option = kind + "_sources", kind + "_phones"
+    source_option = kind + "_sources"
     key = "simulated_" + model.lower().replace("-", "_")
     uid = f"{key}_{prop}_alarmmesh_simulation"
     topic = f"alarmmesh_simulation/{key}"
@@ -474,7 +475,7 @@ async def mqtt_incident_checks(
         ),
         f"Discovered {model} missing from {prop} picker",
     )
-    selection = {source_option: [source()], phone_option: [phone]}
+    selection = {source_option: [source()]}
     if smoke_source:
         selection[CONF_SOURCE_ENTITY_IDS] = [smoke_source]
     flow = await hass.config_entries.flow.async_configure(flow["flow_id"], selection)
@@ -483,7 +484,19 @@ async def mqtt_incident_checks(
     await hass.async_block_till_done()
     panel = entry.runtime_data.panel
 
+    route = {"revision": 0, "kind": kind, "operation": "defaults", "phones": [phone]}
+    if kind in ("co", "water"):
+        route.update(
+            operation="create",
+            name="Simulation",
+            members=list(entry.options[source_option]),
+        )
+    save_hazard_routing(hass, entry, route)
     incidents = panel.hazards[kind]
+    require(
+        incidents.snapshot()["sources"][0]["phones"] == [phone],
+        "Unexpected practice route",
+    )
 
     async def set_smoke(active):
         await publish(

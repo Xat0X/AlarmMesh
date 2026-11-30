@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Melders kiezen",
-        "description": "Volg rookmeldingen en de status van melders. Kies per soort alarm welke melders je volgt en welke telefoons een melding krijgen. Meeklinken, telefoonmeldingen bij rook en extra acties zijn optioneel en staan standaard uit. Je beheert ze in het AlarmMesh-paneel. Zelftests vereisen ondersteunde apparaten en afzonderlijke bevestiging. Een vrijmelding is geen veiligheidsgarantie.",
+        "description": "Volg rookmeldingen en de status van melders. Kies hier de melders die je volgt. In AlarmMesh kies je onder Groepen de telefoons voor elke waterlek- of CO-groep en onder Instellingen de standaardtelefoons per alarmsoort. Meeklinken, telefoonmeldingen bij rook en extra acties zijn optioneel en staan standaard uit. Je beheert ze in het AlarmMesh-paneel. Zelftests vereisen ondersteunde apparaten en afzonderlijke bevestiging. Een vrijmelding is geen veiligheidsgarantie.",
         "data": {
           "source_entity_ids": "Rookmelders",
           "co_sources": "Koolmonoxidemelders (CO)",
@@ -73,7 +73,7 @@
     "step": {
       "init": {
         "title": "Gekozen melders aanpassen",
-        "description": "Volg rookmeldingen en de status van melders. Kies per soort alarm welke melders je volgt en welke telefoons een melding krijgen. Meeklinken, telefoonmeldingen bij rook en extra acties zijn optioneel en staan standaard uit. Je beheert ze in het AlarmMesh-paneel. Zelftests vereisen ondersteunde apparaten en afzonderlijke bevestiging. Een vrijmelding is geen veiligheidsgarantie.",
+        "description": "Volg rookmeldingen en de status van melders. Kies hier de melders die je volgt. In AlarmMesh kies je onder Groepen de telefoons voor elke waterlek- of CO-groep en onder Instellingen de standaardtelefoons per alarmsoort. Meeklinken, telefoonmeldingen bij rook en extra acties zijn optioneel en staan standaard uit. Je beheert ze in het AlarmMesh-paneel. Zelftests vereisen ondersteunde apparaten en afzonderlijke bevestiging. Een vrijmelding is geen veiligheidsgarantie.",
         "data": {
           "source_entity_ids": "Rookmelders",
           "co_sources": "Koolmonoxidemelders (CO)",
