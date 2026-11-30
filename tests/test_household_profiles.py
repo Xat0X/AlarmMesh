@@ -1,0 +1,259 @@
+"""Cross-provider identities, model-specific polarity and independent hazards."""
+
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+from test_water_leaks import setup_entry
+
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+
+from custom_components.alarmmesh.config_flow import _selection
+from custom_components.alarmmesh.device_reports import report_context
+from custom_components.alarmmesh.hazard_profiles import PROFILES
+from custom_components.alarmmesh.hazards import mqtt_profile
+
+CLASSES = {
+    "carbon_monoxide": "carbon_monoxide",
+    "smoke": "smoke",
+    "heat": None,
+    "gas": "gas",
+    "water_leak": "moisture",
+    "liquid_state": None,
+    "sos": "safety",
+}
+
+
+@pytest.fixture
+def factory(hass):
+    owners = {}
+
+    def create(vendor, model, prop, suffix, provider="mqtt", device_class=None):
+        if provider not in owners:
+            owner = MockConfigEntry(domain=provider)
+            owner.add_to_hass(hass)
+            owners[provider] = owner
+        owner = owners[provider]
+        ident = "simulated_" + str(suffix)
+        device = dr.async_get(hass).async_get_or_create(
+            config_entry_id=owner.entry_id,
+            identifiers={(provider, "zigbee2mqtt_" + ident)},
+            manufacturer=vendor,
+            model_id=model,
+        )
+        return er.async_get(hass).async_get_or_create(
+            "sensor" if prop == "liquid_state" else "binary_sensor",
+            provider,
+            f"{ident}_{prop}_sim",
+            config_entry=owner,
+            device_id=device.id,
+            original_device_class=device_class or CLASSES.get(prop),
+            suggested_object_id=ident + "_" + prop,
+        )
+
+    return create
+
+
+async def test_every_pinned_model_matches_only_its_alarm_properties(hass, factory):
+    assert len(PROFILES) >= 140
+    for i, (vendor, model, _, _, props) in enumerate(PROFILES):
+        for kind, prop in props.items():
+            e = factory(vendor, model, prop, i)
+            assert mqtt_profile(hass, e, kind)[1] == model
+            invalid = factory(
+                vendor, model, "battery_low", i, device_class=CLASSES[prop]
+            )
+            assert mqtt_profile(hass, invalid, kind) is None
+
+
+async def test_explicit_heat_transfer_and_native_moisture_consent(hass, factory):
+    heat = factory("Develco", "HESZB-120", "smoke", "thermal")
+    prior = {"source_entity_ids": [heat.entity_id]}
+    assert _selection(hass, prior)[1]
+    assert not _selection(hass, prior, prior)[1]
+    assert _selection(hass, {**prior, "heat_sources": [heat.entity_id]}, prior)[1]
+    select = {"heat_sources": [heat.entity_id]}
+    assert _selection(hass, select, prior)[1]
+    assert not _selection(hass, {**select, "confirm_heat_move": True}, prior)[1]
+    wet = factory("Simulation", "Local contact", "water_leak", "native", "zha")
+    options = {"water_sources": [wet.entity_id]}
+    assert _selection(hass, options)[1]
+    saved, errors = _selection(hass, {**options, "confirm_water": True})
+    assert not errors and saved["water_sources"] == [wet.id]
+    assert not _selection(hass, options, saved)[1]
+    assert _selection(hass, {"source_entity_ids": [wet.entity_id]})[1]
+
+
+async def test_simultaneous_alarm_types_privacy_and_positive_clear(hass, factory):
+    units = {}
+    rows = [
+        ("heat", "Develco", "HESZB-120", "smoke"),
+        ("gas", "Heiman", "HS1CG-M", "gas"),
+        ("level", "Tuya", "TLC2206", "liquid_state"),
+        ("manual", "OWON", "PB206", "sos"),
+    ]
+    calls = []
+
+    async def receive(call):
+        calls.append(call.data)
+
+    target = "mobile_app_simulated"
+    hass.services.async_register("notify", target, receive)
+    options = {"private_alerts": True}
+    for kind, vendor, model, prop in rows:
+        e = factory(vendor, model, prop, kind)
+        units[kind] = e
+        options[kind + "_sources"] = [e.entity_id]
+        options[kind + "_phones"] = [target]
+        hass.states.async_set(e.entity_id, "low" if kind == "level" else "off")
+    entry = await setup_entry(hass, options)
+    panel = entry.runtime_data.panel
+    for kind, unit in units.items():
+        hass.states.async_set(
+            unit.entity_id,
+            "high" if kind == "level" else "on",
+            {"friendly_name": "Private fixture"},
+        )
+    await hass.async_block_till_done()
+    assert len(calls) == len(rows)
+    assert all("Private fixture" not in str(call) for call in calls)
+    assert len({call["data"]["url"] for call in calls}) == len(rows)
+    smoke_preview = panel.effects.message(example=True)
+    assert smoke_preview["title"] == "AlarmMesh · Smoke reported"
+    assert "Open AlarmMesh" in smoke_preview["message"]
+    for kind, unit in units.items():
+        _, profile, features = report_context(panel, kind, unit.id)
+        assert profile["hazard"] == kind and features == [
+            kind + "_alarm",
+            kind + "_clear",
+        ]
+        hass.states.async_set(unit.entity_id, "unknown")
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    panel = entry.runtime_data.panel
+    assert all(panel.hazards[k].rows[0]["status"] == "active" for k in units)
+    hass.states.async_set(units["level"].entity_id, "unexpected")
+    await hass.async_block_till_done()
+    assert panel.hazards["level"].rows[0]["status"] == "active"
+    hass.states.async_set(units["level"].entity_id, "normal")
+    await hass.async_block_till_done()
+    assert panel.hazards["level"].rows[0]["status"] == "cleared"
+    assert panel.hazards["gas"].rows[0]["status"] == "active"
+    assert (
+        not panel.linking.active
+        and not panel.groups.groups
+        and not panel.effects.settings.value["enabled"]
+    )
+
+
+async def test_shared_dashboard_phone_destination_is_local_and_optional(hass, factory):
+    from custom_components.alarmmesh.hazards import alert_destination
+
+    gas = factory("Heiman", "HS1CG-M", "gas", "destination")
+    base_options = {"gas_sources": [gas.entity_id]}
+    for invalid in [
+        "https://example.org/alarms",
+        "//example.org",
+        "/config/users",
+        "/lovelace/../config",
+    ]:
+        assert _selection(hass, {**base_options, "phone_dashboard": invalid})[1]
+    options, errors = _selection(
+        hass, {**base_options, "phone_dashboard": "/dashboard-home/alarms"}
+    )
+    assert not errors
+    assert alert_destination(options, "gas-simulated") == "/dashboard-home/alarms"
+    assert alert_destination({}, "gas-simulated") == "/alarmmesh?incident=gas-simulated"
+
+
+async def test_urgency_defaults_and_explicit_standard_only(hass, factory):
+    gas = factory("Heiman", "HS1CG-M", "gas", "urgent")
+    selection = {"gas_sources": [gas.entity_id]}
+    assert "urgent_kinds" not in _selection(hass, selection)[0]
+    options, errors = _selection(hass, {**selection, "urgent_kinds": []})
+    assert not errors and options["urgent_kinds"] == []
+    assert _selection(hass, {**selection, "urgent_kinds": ["temperature"]})[1]
+
+
+@pytest.mark.parametrize("urgent", [[], ["gas"]])
+async def test_phone_uses_chosen_urgency_and_dashboard(hass, factory, urgent):
+    from unittest.mock import patch
+
+    from custom_components.alarmmesh.notification_profiles import build_plan
+
+    gas = factory("Heiman", "HS1CG-M", "gas", "sim_phone")
+    calls = []
+
+    async def receive(call):
+        calls.append(call.data)
+
+    target = "mobile_app_simulated_priority"
+    hass.services.async_register("notify", target, receive)
+    hass.states.async_set(gas.entity_id, "off")
+    await setup_entry(
+        hass,
+        {
+            "gas_sources": [gas.entity_id],
+            "gas_phones": [target],
+            "urgent_kinds": urgent,
+            "phone_dashboard": "/dashboard-home/alarms",
+            "private_alerts": True,
+        },
+    )
+    with patch(
+        "custom_components.alarmmesh.carbon_monoxide.build_plan", wraps=build_plan
+    ) as plan:
+        hass.states.async_set(gas.entity_id, "on", {"friendly_name": "Private sensor"})
+        await hass.async_block_till_done()
+    assert plan.call_count == 1 and plan.call_args.kwargs["smoke"] == bool(urgent)
+    assert len(calls) == 1 and "Private sensor" not in str(calls)
+    assert set(calls[0]["data"].values()) == {"/dashboard-home/alarms"}
+
+
+@pytest.mark.parametrize(
+    "provider", ["zha", "matter", "zwave_js", "shelly", "homekit_controller"]
+)
+async def test_native_leak_routes_need_confirmation_and_a_real_dry_report(
+    hass, factory, provider
+):
+    contact = factory("Fixture", "Leak contact", "water_leak", "native", provider)
+    hass.states.async_set(contact.entity_id, "on")
+    options = {"water_sources": [contact.entity_id]}
+    assert _selection(hass, options)[1]
+    entry = await setup_entry(hass, {**options, "confirm_water": True})
+    water = entry.runtime_data.panel.water
+    _, profile, _ = report_context(entry.runtime_data.panel, "water", contact.id)
+    assert profile["provider"] == provider
+    assert water.rows[0]["status"] == "active" and not water.rows[0]["phones"]
+    hass.states.async_set(contact.entity_id, "unavailable")
+    await hass.async_block_till_done()
+    assert water.rows[0]["status"] == "active"
+    hass.states.async_set(contact.entity_id, "off")
+    await hass.async_block_till_done()
+    assert water.rows[0]["status"] == "cleared"
+
+
+@pytest.mark.parametrize(
+    ("vendor", "model"), [("Tuya", "JKD-816COM-Z"), ("Oujiabao", "CR701-YZ")]
+)
+async def test_co_and_gas_on_one_registered_detector(hass, factory, vendor, model):
+    co = factory(vendor, model, "carbon_monoxide", "combo")
+    gas = factory(vendor, model, "gas", "combo")
+    assert co.device_id == gas.device_id
+    hass.states.async_set(co.entity_id, "on")
+    hass.states.async_set(gas.entity_id, "on")
+    entry = await setup_entry(
+        hass, {"co_sources": [co.entity_id], "gas_sources": [gas.entity_id]}
+    )
+    panel = entry.runtime_data.panel
+    assert (
+        panel.co.rows[0]["status"] == "active"
+        and panel.hazards["gas"].rows[0]["status"] == "active"
+    )
+    assert panel.co.rows[0]["id"] != panel.hazards["gas"].rows[0]["id"]
+    hass.states.async_set(co.entity_id, "off")
+    await hass.async_block_till_done()
+    assert (
+        panel.co.rows[0]["status"] == "cleared"
+        and panel.hazards["gas"].rows[0]["status"] == "active"
+    )

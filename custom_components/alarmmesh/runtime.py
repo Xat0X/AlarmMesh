@@ -18,6 +18,7 @@ from homeassistant.helpers import entity_registry as er
 
 from . import matter
 from .catalog_data import CATALOG
+from .hazards import is_water_leak_source as is_water_leak_source
 from .status import SourceStatus, StatusResult
 
 if TYPE_CHECKING:
@@ -179,45 +180,16 @@ def is_local_co_alarm(hass, entity) -> bool:
     return True
 
 
-def is_water_leak_source(hass, entity) -> bool:
-    """Match the Aqara leak input by its Zigbee2MQTT discovery identity."""
-    if (
-        not entity
-        or entity.disabled_by
-        or entity.platform != "mqtt"
-        or entity.domain != "binary_sensor"
-        or entity.original_device_class != "moisture"
-        or entity.entity_category is not None
-        or not entity.device_id
-        or not entity.config_entry_id
-    ):
-        return False
-    device = dr.async_get(hass).async_get(entity.device_id)
-    owner = hass.config_entries.async_get_entry(entity.config_entry_id)
-    if (
-        not device
-        or not owner
-        or owner.domain != "mqtt"
-        or owner.entry_id not in device.config_entries
-        or (device.manufacturer or "").casefold() != "aqara"
-        or (device.model_id or device.model or "").casefold()
-        not in {"sjcgq11lm", "water leak sensor (sjcgq11lm)"}
-    ):
-        return False
-    ids = [
-        v.removeprefix("zigbee2mqtt_")
-        for d, v in device.identifiers
-        if d == "mqtt" and v.startswith("zigbee2mqtt_")
-    ]
-    if len(ids) != 1 or not ids[0]:
-        return False
-    prefix = f"{ids[0]}_water_leak_"
-    return entity.unique_id.startswith(prefix) and len(entity.unique_id) > len(prefix)
-
-
 def incompatible_smoke_source(hass, entity, state):
     """Non-smoke identity survives user overrides and old saved smoke selections."""
-    excluded = {"carbon_monoxide", "carbon_dioxide", "moisture"}
+    excluded = {
+        "carbon_monoxide",
+        "carbon_dioxide",
+        "moisture",
+        "heat",
+        "gas",
+        "safety",
+    }
     return bool(
         (
             entity

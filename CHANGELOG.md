@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3-beta.9 (local family test)
+
+- Add read-only heat, gas, high-water and manual help incidents, expanded leak profiles and confirmed native moisture inputs.
+- Add per-hazard phones, lock-screen privacy, household dashboard selection, a searchable model matrix and downloadable local test reports.
+
 ## 0.1.3-beta.8 — 2026-11-30
 
 - Show a self-test started outside AlarmMesh in Activity for selected Heiman HS1SA-E-PLUS and S1-M smoke detectors on Zigbee2MQTT. When the test sensor changes from off to on, AlarmMesh records the detector name and time. The test alone sends no phone notification or linked sounder command.

@@ -13,6 +13,31 @@ export function deviceReportView(panel, dialog, detail, el, button) {
     type: "alarmmesh/device_report", operation, kind: detail.hazard, source: detail.id, ...fields,
   });
   const label = code => t["report_" + code];
+  const observe = el("button", t.observe), note = el("p"), readings = el("ol");
+  observe.type = "button"; note.setAttribute("role","status");
+  dialog.append(observe,note,readings);
+  let endTimer, started, last;
+  function finish() {
+    clearTimeout(endTimer); started = null;
+    observe.textContent = t.observe; note.textContent = t.observeEnded;
+  }
+  detail.dispose = () => { clearTimeout(endTimer); started = null; };
+  detail.observeReading = snapshot => {
+    if (started == null || !active()) return;
+    const key = {water:"water_leak",co:"carbon_monoxide"}[detail.hazard] || detail.hazard;
+    const value = detail.hazard === "smoke" ? snapshot.sources.find(s => s.entity_id === detail.id)?.status :
+      snapshot[key]?.sources.find(s => s.key === detail.id)?.state;
+    if (!value || value === last) return;
+    last = value;
+    readings.append(el("li", Math.floor((Date.now()-started)/1000)+" s · "+(t[detail.hazard === "smoke" ? value : detail.hazard+"_"+value] || t.unknown)));
+    if (readings.children.length >= 120) finish();
+  };
+  observe.addEventListener("click", () => {
+    if (started != null) { finish(); return; }
+    readings.replaceChildren(); last = null; started = Date.now();
+    note.textContent = t.observeWaiting; observe.textContent = t.observeStop;
+    endTimer = setTimeout(finish,120000); detail.observeReading(panel.data);
+  });
   let data;
   let pending;
   let draft;
@@ -45,12 +70,19 @@ export function deviceReportView(panel, dialog, detail, el, button) {
         status.textContent = t.reportManual;
       }
     });
-    box.append(el("summary", t.deviceReportPreview), el("p", t.reportPrivacy), area, copy);
+    const download = button(t.reportDownload, () => {
+      if (!area.value) return;
+      const url = URL.createObjectURL(new Blob([area.value], {type:"application/json"}));
+      const link = el("a");
+      link.href = url; link.download = "alarmmesh-device-report.json"; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    box.append(el("summary", t.deviceReportPreview), el("p", t.reportPrivacy), area, copy, download);
     parent.append(box);
     const refresh = () => {
       const share = getShare();
       area.value = share ? JSON.stringify(share, null, 2) : "";
-      copy.disabled = !share;
+      copy.disabled = download.disabled = !share;
     };
     refresh();
     return refresh;

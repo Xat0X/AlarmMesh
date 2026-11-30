@@ -1,5 +1,8 @@
 # Proposed next steps — no implementation authorization
 
+The current [household alarm blueprint and model matrix](household-alarms.md) records the multi-hazard work, local reporting and validation boundaries.
+
+
 The proposal below records the earlier read-only planning boundary. A subsequent
 explicit assignment now implements default-off notifications/group scripts and
 reviewed device-test requests in the unpublished working tree; see the

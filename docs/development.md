@@ -54,7 +54,7 @@ phone/tablet layout, contrast or native keyboard focus. Use the separate
 The Python fixture substitutes only the missing upstream UI-wheel filesystem
 root in the pip HA harness; real HTTP routes, panel registration, WebSocket auth,
 HA registries and group storage remain in use. Official image runs use their
-real bundled frontend and now check **30 runtime + 31 driver** scenarios, including authenticated
+real bundled frontend and now check **30 runtime + 35 driver** scenarios, including authenticated
 panel subscription/group mutations, asset serving, persistent groups, verified
 mock control profiles, mixed-provider failure isolation and linking cleanup.
 The [linking simulation](linked-sounding.md#reproduce-the-simulation) uses mock
@@ -249,3 +249,7 @@ mock phone/script/self-test regressions and preserving all pre-existing tests.
 counts, ignored local reports and current UI-host limitation; DOM tests are not
 visual acceptance. Use `-Mode Incidents -Port 8131` with the existing panel launcher
 for the separate event-only/mock-phone instance. No product dependencies changed.
+
+## Household incident layout
+
+From the repository root, run `node dev/frontend/check-household-layout.cjs` with Playwright and Chromium available. Optionally set `ALARMMESH_PLAYWRIGHT` to an installed Playwright module and `ALARMMESH_CHROMIUM` to the local browser executable. This fixture binds only to loopback, blocks external browser requests, and uses synthetic readings. It checks navigation, page errors and width in Dutch and English, light and dark, at 390 and 1280 pixels. It writes results under `config/screens`.

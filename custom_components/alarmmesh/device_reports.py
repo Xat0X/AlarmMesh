@@ -7,7 +7,6 @@ import re
 from datetime import datetime
 from uuid import UUID
 
-from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
@@ -15,9 +14,11 @@ from homeassistant.util import dt as dt_util
 from .automation import AutomationError
 from .catalog import CATALOG
 from .diagnostics import PROVIDERS, version
-from .runtime import co_only_mqtt_device, is_local_co_alarm, is_water_leak_source
+from .hazard_profiles import PROFILES
+from .hazards import KINDS, mqtt_profile
 
 FEATURES = {
+    *(f"{k}_{phase}" for k in KINDS for phase in ("alarm", "clear")),
     "smoke_alarm",
     "smoke_clear",
     "co_alarm",
@@ -30,10 +31,14 @@ FEATURES = {
 }
 RESULTS = {"worked", "partial", "failed", "untested"}
 READINGS = {"not_checked", "as_expected", "different", "no_feedback"}
-MODELS = {
-    entry["model"]
-    for entry in [*CATALOG["entries"], *CATALOG.get("matter_entries", [])]
-} | {"E12", "HS1CA-E", "HS1CA-E-PLUS", "SJCGQ11LM", "unknown"}
+MODELS = (
+    {
+        entry["model"]
+        for entry in [*CATALOG["entries"], *CATALOG.get("matter_entries", [])]
+    }
+    | {row[1] for row in PROFILES}
+    | {"unknown"}
+)
 SETTINGS = {"unspecified", "physical_device", "simulator"}
 MAX_REPORTS = 500
 
@@ -62,30 +67,14 @@ def report_context(panel, kind, ref):
             features.append("linked_stop")
         if panel.selftests.describe(ref)["available"]:
             features.append("self_test")
-    elif kind == "water":
-        if ref not in panel.water.keys or not is_water_leak_source(panel.hass, entity):
+    elif kind in KINDS:
+        engine = panel.hazards[kind]
+        if ref not in engine.keys or not engine.matches(panel.hass, entity):
             raise AutomationError("report_source")
-        provider, model = "zigbee2mqtt", "SJCGQ11LM"
-        features = ["water_alarm", "water_clear"]
-    elif kind == "co":
-        if ref not in panel.co.keys or not is_local_co_alarm(panel.hass, entity):
-            raise AutomationError("report_source")
-        device = dr.async_get(panel.hass).async_get(entity.device_id)
-        provider = entity.platform
-        model = "unknown"
-        if provider == "mqtt" and any(
-            domain == "mqtt" and value.startswith("zigbee2mqtt_")
-            for domain, value in device.identifiers
-        ):
-            provider = "zigbee2mqtt"
-            if co_only_mqtt_device(panel.hass, entity):
-                raw = (device.model_id or device.model).upper()
-                model = next(
-                    m
-                    for m in ("E12", "HS1CA-E", "HS1CA-E-PLUS")
-                    if raw == m or raw.endswith(f"({m})")
-                )
-        features = ["co_alarm", "co_clear"]
+        profile = mqtt_profile(panel.hass, entity, kind)
+        model = profile[1] if profile else "unknown"
+        provider = "zigbee2mqtt" if profile else entity.platform
+        features = [kind + "_alarm", kind + "_clear"]
     else:
         raise AutomationError("report_source")
     identity = hashlib.sha256(
@@ -160,7 +149,7 @@ class DeviceReports:
                     or type(share["format"]) is not int
                     or share["format"] != 1
                     or share["evidence"] != "user_report"
-                    or share["hazard"] not in {"smoke", "co", "water"}
+                    or share["hazard"] not in {"smoke", *KINDS}
                     or share["model"] not in MODELS
                     or share["provider"] not in PROVIDERS | {"unknown"}
                     or version(share["alarmmesh_version"]) != share["alarmmesh_version"]

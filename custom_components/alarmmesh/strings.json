@@ -4,25 +4,49 @@
     "step": {
       "user": {
         "title": "Choose detectors",
-        "description": "Follow smoke reports, CO alarms, water leaks and detector status. Choose phones for CO and water leaks separately. Optional linked sounding, smoke phone alerts and extra actions are off by default and managed in the AlarmMesh panel. Self-tests need supported devices and separate confirmation. A clear report is not a guarantee of safety.",
+        "description": "Follow smoke reports and detector status. Choose which detectors to follow and who receives alerts for each hazard. Optional linked sounding, smoke phone alerts and extra actions are off by default and managed in the AlarmMesh panel. Self-tests need supported devices and separate confirmation. A clear report is not a guarantee of safety.",
         "data": {
           "source_entity_ids": "Smoke detectors",
           "co_sources": "Carbon monoxide (CO) detectors",
           "co_phones": "Phones for CO alerts",
           "water_sources": "Water leak detectors",
-          "water_phones": "Phones for water leaks"
+          "water_phones": "Phones for water leaks",
+          "heat_sources": "Heat",
+          "heat_phones": "Phones for Heat",
+          "gas_sources": "Combustible gas",
+          "gas_phones": "Phones for Combustible gas",
+          "manual_sources": "Manual alarm",
+          "manual_phones": "Phones for Manual alarm",
+          "level_sources": "High water level",
+          "level_phones": "Phones for High water level",
+          "confirm_water": "Wet means a leak for these moisture contacts",
+          "confirm_heat_move": "Move the selected smoke input to heat",
+          "private_alerts": "Hide detector names and rooms in phone alerts",
+          "phone_dashboard": "Shared dashboard for phone alerts (optional)",
+          "urgent_kinds": "Use the phone’s alarm profile for"
         },
         "data_description": {
           "source_entity_ids": "Choose existing smoke sources. If a detector has two smoke inputs, select both.",
           "co_sources": "Each selected detector can open its own CO incident.",
           "co_phones": "Optional. Only these phones receive a new CO alarm. A saved sound profile is applied when available.",
-          "water_sources": "Choose the leak sensor of your Aqara SJCGQ11LM on Zigbee2MQTT.",
-          "water_phones": "Optional. These phones receive a standard notification with a link to each new leak incident."
+          "water_sources": "Choose leak contacts. Confirm that wet means a leak for generic moisture inputs.",
+          "water_phones": "Optional. These phones receive a standard notification with a link to each new leak incident.",
+          "heat_sources": "Each alarm opens its own incident.",
+          "heat_phones": "Optional. Only the selected phones receive this alert.",
+          "gas_sources": "Each alarm opens its own incident.",
+          "gas_phones": "Optional. Only the selected phones receive this alert.",
+          "manual_sources": "Each alarm opens its own incident.",
+          "manual_phones": "Optional. Only the selected phones receive this alert.",
+          "level_sources": "Each alarm opens its own incident.",
+          "level_phones": "Optional. Only the selected phones receive this alert.",
+          "confirm_heat_move": "Remove this detector from your smoke selection. Smoke groups will stop responding to this input.",
+          "phone_dashboard": "Leave empty to open the incident in the admin panel. For household members, enter a local dashboard with the household card, for example /dashboard-home/alarms. It shows current readings.",
+          "urgent_kinds": "Other alarm types use standard notifications. Sound and priority depend on the selected phone and permissions on that device."
         }
       }
     },
     "error": {
-      "no_sources": "Select at least one smoke, CO or water leak detector.",
+      "no_sources": "Choose at least one alarm source.",
       "invalid_sources": "Choose detectors from the list. Refresh the page if selection does not work.",
       "duplicate_sources": "Select each smoke detector only once.",
       "unknown_entity": "A selected detector no longer exists. Check it in Home Assistant or choose another.",
@@ -30,7 +54,16 @@
       "wrong_device_class": "Home Assistant does not identify this choice as a smoke detector. Check the detector settings or choose another.",
       "own_source": "Choose a detector smoke status, not an AlarmMesh overview.",
       "invalid_co_phones": "Choose a CO detector and select available phones.",
-      "invalid_water_phones": "Choose a water leak detector and select available phones."
+      "invalid_water_phones": "Choose a water leak detector and select available phones.",
+      "invalid_heat_phones": "Choose a detector and an available phone.",
+      "invalid_gas_phones": "Choose a detector and an available phone.",
+      "invalid_manual_phones": "Choose a detector and an available phone.",
+      "invalid_level_phones": "Choose a detector and an available phone.",
+      "heat_overlap": "Choose smoke or heat for this input.",
+      "heat_move": "Confirm moving the existing smoke input to heat.",
+      "confirm_water": "Wet means a leak for these moisture contacts",
+      "invalid_dashboard": "Use a local dashboard path such as /dashboard-home/alarms.",
+      "invalid_urgency": "Select alarm types from the list."
     },
     "abort": {
       "already_configured": "AlarmMesh is already configured."
@@ -40,25 +73,49 @@
     "step": {
       "init": {
         "title": "Change selected detectors",
-        "description": "Follow smoke reports, CO alarms, water leaks and detector status. Choose phones for CO and water leaks separately. Optional linked sounding, smoke phone alerts and extra actions are off by default and managed in the AlarmMesh panel. Self-tests need supported devices and separate confirmation. A clear report is not a guarantee of safety.",
+        "description": "Follow smoke reports and detector status. Choose which detectors to follow and who receives alerts for each hazard. Optional linked sounding, smoke phone alerts and extra actions are off by default and managed in the AlarmMesh panel. Self-tests need supported devices and separate confirmation. A clear report is not a guarantee of safety.",
         "data": {
           "source_entity_ids": "Smoke detectors",
           "co_sources": "Carbon monoxide (CO) detectors",
           "co_phones": "Phones for CO alerts",
           "water_sources": "Water leak detectors",
-          "water_phones": "Phones for water leaks"
+          "water_phones": "Phones for water leaks",
+          "heat_sources": "Heat",
+          "heat_phones": "Phones for Heat",
+          "gas_sources": "Combustible gas",
+          "gas_phones": "Phones for Combustible gas",
+          "manual_sources": "Manual alarm",
+          "manual_phones": "Phones for Manual alarm",
+          "level_sources": "High water level",
+          "level_phones": "Phones for High water level",
+          "confirm_water": "Wet means a leak for these moisture contacts",
+          "confirm_heat_move": "Move the selected smoke input to heat",
+          "private_alerts": "Hide detector names and rooms in phone alerts",
+          "phone_dashboard": "Shared dashboard for phone alerts (optional)",
+          "urgent_kinds": "Use the phone’s alarm profile for"
         },
         "data_description": {
           "source_entity_ids": "Choose existing smoke sources. If a detector has two smoke inputs, select both.",
           "co_sources": "Each selected detector can open its own CO incident.",
           "co_phones": "Optional. Only these phones receive a new CO alarm. A saved sound profile is applied when available.",
-          "water_sources": "Choose the leak sensor of your Aqara SJCGQ11LM on Zigbee2MQTT.",
-          "water_phones": "Optional. These phones receive a standard notification with a link to each new leak incident."
+          "water_sources": "Choose leak contacts. Confirm that wet means a leak for generic moisture inputs.",
+          "water_phones": "Optional. These phones receive a standard notification with a link to each new leak incident.",
+          "heat_sources": "Each alarm opens its own incident.",
+          "heat_phones": "Optional. Only the selected phones receive this alert.",
+          "gas_sources": "Each alarm opens its own incident.",
+          "gas_phones": "Optional. Only the selected phones receive this alert.",
+          "manual_sources": "Each alarm opens its own incident.",
+          "manual_phones": "Optional. Only the selected phones receive this alert.",
+          "level_sources": "Each alarm opens its own incident.",
+          "level_phones": "Optional. Only the selected phones receive this alert.",
+          "confirm_heat_move": "Remove this detector from your smoke selection. Smoke groups will stop responding to this input.",
+          "phone_dashboard": "Leave empty to open the incident in the admin panel. For household members, enter a local dashboard with the household card, for example /dashboard-home/alarms. It shows current readings.",
+          "urgent_kinds": "Other alarm types use standard notifications. Sound and priority depend on the selected phone and permissions on that device."
         }
       }
     },
     "error": {
-      "no_sources": "Select at least one smoke, CO or water leak detector.",
+      "no_sources": "Choose at least one alarm source.",
       "invalid_sources": "Choose detectors from the list. Refresh the page if selection does not work.",
       "duplicate_sources": "Select each smoke detector only once.",
       "unknown_entity": "A selected detector no longer exists. Check it in Home Assistant or choose another.",
@@ -66,7 +123,16 @@
       "wrong_device_class": "Home Assistant does not identify this choice as a smoke detector. Check the detector settings or choose another.",
       "own_source": "Choose a detector smoke status, not an AlarmMesh overview.",
       "invalid_co_phones": "Choose a CO detector and select available phones.",
-      "invalid_water_phones": "Choose a water leak detector and select available phones."
+      "invalid_water_phones": "Choose a water leak detector and select available phones.",
+      "invalid_heat_phones": "Choose a detector and an available phone.",
+      "invalid_gas_phones": "Choose a detector and an available phone.",
+      "invalid_manual_phones": "Choose a detector and an available phone.",
+      "invalid_level_phones": "Choose a detector and an available phone.",
+      "heat_overlap": "Choose smoke or heat for this input.",
+      "heat_move": "Confirm moving the existing smoke input to heat.",
+      "confirm_water": "Wet means a leak for these moisture contacts",
+      "invalid_dashboard": "Use a local dashboard path such as /dashboard-home/alarms.",
+      "invalid_urgency": "Select alarm types from the list."
     }
   },
   "entity": {
@@ -83,6 +149,18 @@
           "incomplete": "Source information incomplete",
           "not_configured": "No sources configured"
         }
+      }
+    }
+  },
+  "selector": {
+    "urgent_kinds": {
+      "options": {
+        "co": "Carbon monoxide (CO)",
+        "water": "Water leak",
+        "heat": "Heat alarm",
+        "gas": "Gas alarm",
+        "level": "High water level",
+        "manual": "Manual help"
       }
     }
   }

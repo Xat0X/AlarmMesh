@@ -403,33 +403,30 @@ async def mqtt_source_checks(
 
 
 async def mqtt_incident_checks(
-    hass, publish, messages, vendor, model, smoke_source, smoke_payload, *, water=False
+    hass, publish, messages, vendor, model, smoke_source, smoke_payload, *, kind="co"
 ):
     """Actual HA MQTT discovery and delivery to a local in-memory phone service."""
-    from custom_components.alarmmesh.const import (
-        CONF_CO_PHONES,
-        CONF_CO_SOURCES,
-        CONF_SOURCE_ENTITY_IDS,
-        CONF_WATER_PHONES,
-        CONF_WATER_SOURCES,
-        DOMAIN,
-    )
+    from custom_components.alarmmesh.const import CONF_SOURCE_ENTITY_IDS, DOMAIN
 
-    prop = "water_leak" if water else "carbon_monoxide"
-    source_option, phone_option = (
-        (CONF_WATER_SOURCES, CONF_WATER_PHONES)
-        if water
-        else (CONF_CO_SOURCES, CONF_CO_PHONES)
-    )
+    prop, device_class = {
+        "co": ("carbon_monoxide", "carbon_monoxide"),
+        "water": ("water_leak", "moisture"),
+        "heat": ("smoke", "smoke"),
+        "gas": ("gas", "gas"),
+        "level": ("liquid_state", None),
+        "manual": ("sos", "safety"),
+    }[kind]
+    domain = "sensor" if kind == "level" else "binary_sensor"
+    source_option, phone_option = kind + "_sources", kind + "_phones"
     key = "simulated_" + model.lower().replace("-", "_")
     uid = f"{key}_{prop}_alarmmesh_simulation"
     topic = f"alarmmesh_simulation/{key}"
     await publish(
-        f"homeassistant/binary_sensor/{uid}/config",
+        f"homeassistant/{domain}/{uid}/config",
         {
             "unique_id": uid,
             "name": f"SIMULATED {model} {prop}",
-            "device_class": "moisture" if water else "carbon_monoxide",
+            **({"device_class": device_class} if device_class else {}),
             "device": {
                 "identifiers": [f"zigbee2mqtt_{key}"],
                 "manufacturer": vendor,
@@ -439,18 +436,27 @@ async def mqtt_incident_checks(
             "availability_topic": topic + "/availability",
             "state_topic": topic,
             "value_template": "{{ value_json." + prop + " | string | lower }}",
-            "payload_on": "true",
-            "payload_off": "false",
+            **(
+                {"payload_on": "true", "payload_off": "false"}
+                if domain == "binary_sensor"
+                else {}
+            ),
         },
     )
     await publish(topic + "/availability", "online")
-    await publish(topic, {prop: False})
+    await publish(topic, {prop: "normal" if kind == "level" else False})
     reg = er.async_get(hass)
 
     def source():
-        return reg.async_get_entity_id("binary_sensor", "mqtt", uid)
+        return reg.async_get_entity_id(domain, "mqtt", uid)
 
-    await until_state(hass, lambda: source() and hass.states.is_state(source(), "off"))
+    await until_state(
+        hass,
+        lambda: (
+            source()
+            and hass.states.is_state(source(), "normal" if kind == "level" else "off")
+        ),
+    )
     phone = "mobile_app_simulated_" + prop
     received = []
 
@@ -477,7 +483,7 @@ async def mqtt_incident_checks(
     await hass.async_block_till_done()
     panel = entry.runtime_data.panel
 
-    incidents = panel.water if water else panel.co
+    incidents = panel.hazards[kind]
 
     async def set_smoke(active):
         await publish(
@@ -497,9 +503,17 @@ async def mqtt_incident_checks(
         (False, True, "off"),
     ]:
         await publish(topic + "/availability", "online" if online else "offline")
-        await publish(topic, {prop: value})
+        await publish(
+            topic, {prop: ("high" if value else "normal") if kind == "level" else value}
+        )
         await until_state(
-            hass, lambda expected=expected: hass.states.is_state(source(), expected)
+            hass,
+            lambda expected=expected: hass.states.is_state(
+                source(),
+                {"on": "high", "off": "normal"}.get(expected, expected)
+                if kind == "level"
+                else expected,
+            ),
         )
         await hass.async_block_till_done()
         rows = incidents.snapshot()["incidents"]
@@ -869,9 +883,20 @@ async def main(requested):
             "SJCGQ11LM",
             sources[0],
             states[0],
-            water=True,
+            kind="water",
         )
         passed(current)
+        for kind, vendor, model in (
+            ("heat", "Develco", "HESZB-120"),
+            ("gas", "Heiman", "HS1CG-M"),
+            ("manual", "OWON", "PB206"),
+            ("level", "Tuya", "TLC2206"),
+        ):
+            current = "mqtt_" + kind + "_and_smoke"
+            await mqtt_incident_checks(
+                hass, publish, messages, vendor, model, sources[0], states[0], kind=kind
+            )
+            passed(current)
         current = "driver_profiles"
         from custom_components.alarmmesh.capabilities import Capabilities
         from custom_components.alarmmesh.const import CONF_SOURCE_ENTITY_IDS

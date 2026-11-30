@@ -101,7 +101,7 @@ function routeDiagram(panel, originIds, connections, options = {}) {
       icon.setAttribute("icon","mdi:" + (row.phone ? "cellphone-message" : row.origin ? "access-point" : "volume-high"));
       const body = node("div");
       body.append(node("strong", row.phone ? row.name || phoneName(row.id) : sourceName(row.id)));
-      if (!row.phone && (src?.area_name || src?.area)) body.append(node("small", src.area_name || src.area));
+      if (!row.phone && (src?.area_name || src?.area) && (src.area_name || src.area) !== sourceName(row.id)) body.append(node("small", src.area_name || src.area));
       if (row.origin) {
         originCards.set(row.id, card);
         const hazard = options.hazard;
@@ -127,8 +127,8 @@ function routeDiagram(panel, originIds, connections, options = {}) {
   diagram.links = links.map(link => ({from:originCards.get(link.origin), to:link.to}));
   wrapper.append(diagram);
   if (!options.practice) {
-    wrapper.append(node("small", say("De kaart gebruikt de huidige ruimte-indeling. Een opdracht bevestigt geen geluid of ontvangst op de telefoon.", "The map uses current room assignments. A request does not confirm audible sound or phone delivery.")));
-    if (!links.length) wrapper.append(node("p", say("Geen doorsturing vastgelegd bij dit incident.", "No outgoing route recorded for this incident.")));
+    wrapper.append(node("small", options.hazard ? say("De kaart toont de huidige ruimte-indeling.", "The map shows current room assignments.") : say("De kaart gebruikt de huidige ruimte-indeling. Een opdracht bevestigt geen geluid of ontvangst op de telefoon.", "The map uses current room assignments. A request does not confirm audible sound or phone delivery.")));
+    if (!links.length) wrapper.append(node("p", options.hazard ? say("Bij dit incident was geen telefoonmelding gepland.", "No phone notification was planned for this incident.") : say("Geen doorsturing vastgelegd bij dit incident.", "No outgoing route recorded for this incident.")));
   }
   return wrapper;
 }
@@ -179,7 +179,7 @@ export function smokeFloorRoute(panel, parent, episode, incidentId = episode?.id
 }
 
 export function detectorFloorRoute(panel, parent, source, incident, kind) {
-  const say = language(panel), data = kind === "water" ? panel.data.water_leak : panel.data.carbon_monoxide;
+  const say = language(panel), data = panel.data[{water: "water_leak", co: "carbon_monoxide"}[kind] || kind];
   if (!source && !incident) return;
   const id = incident?.source || source.key;
   const phones = incident ? Object.entries(incident.phones) : (data.configured_phones || []).map(id => [id, null]);

@@ -1,4 +1,4 @@
-"""Track independent incidents for selected CO and water leak detectors."""
+"""Track independent incidents and phone alerts for each non-smoke alarm input."""
 
 import asyncio
 import logging
@@ -19,6 +19,14 @@ from .const import (
     CONF_CO_SOURCES,
     CONF_WATER_PHONES,
     CONF_WATER_SOURCES,
+)
+from .hazards import (
+    DEFAULT_URGENT,
+    PHONES,
+    SOURCES,
+    alert_destination,
+    mqtt_profile,
+    observed_state,
 )
 from .notification_profiles import ProfileError, build_plan
 from .runtime import is_local_co_alarm, is_water_leak_source
@@ -128,13 +136,7 @@ class DetectorIncidents:
             self._observe(key, source, event.data["new_state"])
 
     def _observe(self, key, source, state):
-        value = (
-            state.state
-            if state and not state.attributes.get("restored")
-            else "unavailable"
-        )
-        if value not in {"on", "off", "unavailable"}:
-            value = "unknown"
+        value = observed_state(self.kind, state)
         if self.status.get(key) == value:
             return
         self.status[key] = value
@@ -212,7 +214,7 @@ class DetectorIncidents:
             row["phones"][target] = "skipped"
             return
         nl = self.hass.config.language.startswith("nl")
-        url = f"/alarmmesh?incident={row['id']}"
+        url = alert_destination(self.entry.options, row["id"])
         name, area = row["name"], row["area"]
         label = self.title_nl if nl else self.title_en
         detail = name
@@ -227,13 +229,22 @@ class DetectorIncidents:
             "message": detail,
             "data": {"url": url, "clickAction": url},
         }
+        if self.entry.options.get("private_alerts"):
+            message["title"] = label
+            message["message"] = (
+                "Open het incident in AlarmMesh."
+                if nl
+                else "Open the incident in AlarmMesh."
+            )
         try:
             payload = build_plan(
                 self.hass,
                 target,
                 self.effects.phone_profile(target),
                 message,
-                smoke=self.use_alarm_profile and row["status"] == "active",
+                smoke=self.kind
+                in self.entry.options.get("urgent_kinds", DEFAULT_URGENT)
+                and row["status"] == "active",
             )
             async with asyncio.timeout(10):
                 await send_notification(self.hass, target, payload)
@@ -296,7 +307,6 @@ class CarbonMonoxideIncidents(DetectorIncidents):
     matches = staticmethod(is_local_co_alarm)
     title_nl = "Koolmonoxide (CO) gemeld"
     title_en = "Carbon monoxide (CO) reported"
-    use_alarm_profile = True
 
 
 class WaterLeakIncidents(DetectorIncidents):
@@ -306,4 +316,22 @@ class WaterLeakIncidents(DetectorIncidents):
     matches = staticmethod(is_water_leak_source)
     title_nl = "Waterlekkage gemeld"
     title_en = "Water leak reported"
-    use_alarm_profile = False
+
+
+class ProfileIncidents(DetectorIncidents):
+    """Independent histories and phone destinations for explicit alarm inputs."""
+
+    def __init__(self, hass, entry, effects, publish, kind):
+        self.kind = kind
+        self.source_option = SOURCES[kind]
+        self.phone_option = PHONES[kind]
+        self.title_nl, self.title_en = {
+            "heat": ("Hittealarm gemeld", "Heat alarm reported"),
+            "gas": ("Brandbaar gas gemeld", "Combustible gas reported"),
+            "level": ("Hoog waterpeil gemeld", "High water level reported"),
+            "manual": ("Handalarm geactiveerd", "Manual alarm activated"),
+        }[kind]
+        super().__init__(hass, entry, effects, publish)
+
+    def matches(self, hass, entity):
+        return mqtt_profile(hass, entity, self.kind) is not None

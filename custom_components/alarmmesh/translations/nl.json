@@ -4,25 +4,49 @@
     "step": {
       "user": {
         "title": "Melders kiezen",
-        "description": "Volg rookmeldingen, CO-alarmen, waterlekkage en de status van melders. Kies hieronder apart welke telefoons CO- en lekmeldingen krijgen. Meeklinken, telefoonmeldingen bij rook en extra acties zijn optioneel en staan standaard uit. Je beheert ze in het AlarmMesh-paneel. Zelftests vereisen ondersteunde apparaten en afzonderlijke bevestiging. Een vrijmelding is geen veiligheidsgarantie.",
+        "description": "Volg rookmeldingen en de status van melders. Kies per soort alarm welke melders je volgt en welke telefoons een melding krijgen. Meeklinken, telefoonmeldingen bij rook en extra acties zijn optioneel en staan standaard uit. Je beheert ze in het AlarmMesh-paneel. Zelftests vereisen ondersteunde apparaten en afzonderlijke bevestiging. Een vrijmelding is geen veiligheidsgarantie.",
         "data": {
           "source_entity_ids": "Rookmelders",
           "co_sources": "Koolmonoxidemelders (CO)",
           "co_phones": "Telefoons voor CO-alarm",
           "water_sources": "Waterlekmelders",
-          "water_phones": "Telefoons voor waterlekkage"
+          "water_phones": "Telefoons voor waterlekkage",
+          "heat_sources": "Hittemelders",
+          "heat_phones": "Telefoons voor hittealarm",
+          "gas_sources": "Gasmelders",
+          "gas_phones": "Telefoons voor gasalarm",
+          "manual_sources": "Handmelders",
+          "manual_phones": "Telefoons voor handalarm",
+          "level_sources": "Hoogwatermelders",
+          "level_phones": "Telefoons voor hoog waterpeil",
+          "confirm_water": "Nat betekent voor deze contacten waterlekkage",
+          "confirm_heat_move": "Verplaats de gekozen rookbron naar hitte",
+          "private_alerts": "Verberg namen en ruimtes op telefoonmeldingen",
+          "phone_dashboard": "Gedeeld dashboard voor telefoonmeldingen (optioneel)",
+          "urgent_kinds": "Gebruik het alarmprofiel van de telefoon voor"
         },
         "data_description": {
           "source_entity_ids": "Kies de bestaande rookbronnen. Heeft een melder twee rookingangen, kies ze dan beide.",
           "co_sources": "Elke gekozen melder kan een eigen CO-incident openen.",
           "co_phones": "Optioneel. Alleen deze telefoons krijgen een melding bij een nieuw CO-alarm. Een opgeslagen geluidsprofiel wordt toegepast.",
-          "water_sources": "Kies de lekkagesensor van je Aqara SJCGQ11LM via Zigbee2MQTT.",
-          "water_phones": "Optioneel. Deze telefoons krijgen bij een nieuwe lekkage een gewone melding met een link naar het incident."
+          "water_sources": "Kies lekcontacten. Bevestig bij een generiek vochtcontact dat nat een lek betekent.",
+          "water_phones": "Optioneel. Deze telefoons krijgen bij een nieuwe lekkage een gewone melding met een link naar het incident.",
+          "heat_sources": "Een melding opent een eigen incident.",
+          "heat_phones": "Optioneel. Alleen de gekozen telefoons krijgen deze melding.",
+          "gas_sources": "Een melding opent een eigen incident.",
+          "gas_phones": "Optioneel. Alleen de gekozen telefoons krijgen deze melding.",
+          "manual_sources": "Een melding opent een eigen incident.",
+          "manual_phones": "Optioneel. Alleen de gekozen telefoons krijgen deze melding.",
+          "level_sources": "Een melding opent een eigen incident.",
+          "level_phones": "Optioneel. Alleen de gekozen telefoons krijgen deze melding.",
+          "confirm_heat_move": "Verwijder deze melder ook uit je rookselectie. Rookgroepen reageren daarna niet meer op deze bron.",
+          "phone_dashboard": "Leeg opent het incident in het beheerderspaneel. Voor huisgenoten kun je een lokaal dashboard met de huishoudenkaart invullen, bijvoorbeeld /dashboard-home/alarmen. Dat toont de actuele situatie.",
+          "urgent_kinds": "De overige alarmsoorten gebruiken een gewone melding. Geluid en prioriteit hangen af van de gekozen telefoon en de toestemming op het toestel."
         }
       }
     },
     "error": {
-      "no_sources": "Kies minstens één rook-, CO- of waterlekmelder.",
+      "no_sources": "Kies minstens één meldbron.",
       "invalid_sources": "Kies rookmelders uit de lijst. Vernieuw het scherm als de keuze niet werkt.",
       "duplicate_sources": "Selecteer elke rookmelder slechts Ã©Ã©n keer.",
       "unknown_entity": "Een gekozen melder bestaat niet meer. Controleer hem in Home Assistant of kies een andere.",
@@ -30,7 +54,16 @@
       "wrong_device_class": "Home Assistant herkent deze keuze niet als rookmelder. Controleer de melderinstellingen of kies een andere.",
       "own_source": "Kies een echte rookmelderstatus, niet een overzicht van AlarmMesh.",
       "invalid_co_phones": "Kies eerst een CO-melder en selecteer beschikbare telefoons.",
-      "invalid_water_phones": "Kies eerst een waterlekmelder en selecteer beschikbare telefoons."
+      "invalid_water_phones": "Kies eerst een waterlekmelder en selecteer beschikbare telefoons.",
+      "invalid_heat_phones": "Kies een melder en een beschikbare telefoon.",
+      "invalid_gas_phones": "Kies een melder en een beschikbare telefoon.",
+      "invalid_manual_phones": "Kies een melder en een beschikbare telefoon.",
+      "invalid_level_phones": "Kies een melder en een beschikbare telefoon.",
+      "heat_overlap": "Kies voor deze ingang rook of hitte.",
+      "heat_move": "Bevestig dat je de bestaande rookbron naar hitte verplaatst.",
+      "confirm_water": "Nat betekent voor deze contacten waterlekkage",
+      "invalid_dashboard": "Gebruik een lokaal dashboardpad zoals /dashboard-home/alarmen.",
+      "invalid_urgency": "Kies alarmsoorten uit de lijst."
     },
     "abort": {
       "already_configured": "AlarmMesh is al geconfigureerd."
@@ -40,25 +73,49 @@
     "step": {
       "init": {
         "title": "Gekozen melders aanpassen",
-        "description": "Volg rookmeldingen, CO-alarmen, waterlekkage en de status van melders. Kies hieronder apart welke telefoons CO- en lekmeldingen krijgen. Meeklinken, telefoonmeldingen bij rook en extra acties zijn optioneel en staan standaard uit. Je beheert ze in het AlarmMesh-paneel. Zelftests vereisen ondersteunde apparaten en afzonderlijke bevestiging. Een vrijmelding is geen veiligheidsgarantie.",
+        "description": "Volg rookmeldingen en de status van melders. Kies per soort alarm welke melders je volgt en welke telefoons een melding krijgen. Meeklinken, telefoonmeldingen bij rook en extra acties zijn optioneel en staan standaard uit. Je beheert ze in het AlarmMesh-paneel. Zelftests vereisen ondersteunde apparaten en afzonderlijke bevestiging. Een vrijmelding is geen veiligheidsgarantie.",
         "data": {
           "source_entity_ids": "Rookmelders",
           "co_sources": "Koolmonoxidemelders (CO)",
           "co_phones": "Telefoons voor CO-alarm",
           "water_sources": "Waterlekmelders",
-          "water_phones": "Telefoons voor waterlekkage"
+          "water_phones": "Telefoons voor waterlekkage",
+          "heat_sources": "Hittemelders",
+          "heat_phones": "Telefoons voor hittealarm",
+          "gas_sources": "Gasmelders",
+          "gas_phones": "Telefoons voor gasalarm",
+          "manual_sources": "Handmelders",
+          "manual_phones": "Telefoons voor handalarm",
+          "level_sources": "Hoogwatermelders",
+          "level_phones": "Telefoons voor hoog waterpeil",
+          "confirm_water": "Nat betekent voor deze contacten waterlekkage",
+          "confirm_heat_move": "Verplaats de gekozen rookbron naar hitte",
+          "private_alerts": "Verberg namen en ruimtes op telefoonmeldingen",
+          "phone_dashboard": "Gedeeld dashboard voor telefoonmeldingen (optioneel)",
+          "urgent_kinds": "Gebruik het alarmprofiel van de telefoon voor"
         },
         "data_description": {
           "source_entity_ids": "Kies de bestaande rookbronnen. Heeft een melder twee rookingangen, kies ze dan beide.",
           "co_sources": "Elke gekozen melder kan een eigen CO-incident openen.",
           "co_phones": "Optioneel. Alleen deze telefoons krijgen een melding bij een nieuw CO-alarm. Een opgeslagen geluidsprofiel wordt toegepast.",
-          "water_sources": "Kies de lekkagesensor van je Aqara SJCGQ11LM via Zigbee2MQTT.",
-          "water_phones": "Optioneel. Deze telefoons krijgen bij een nieuwe lekkage een gewone melding met een link naar het incident."
+          "water_sources": "Kies lekcontacten. Bevestig bij een generiek vochtcontact dat nat een lek betekent.",
+          "water_phones": "Optioneel. Deze telefoons krijgen bij een nieuwe lekkage een gewone melding met een link naar het incident.",
+          "heat_sources": "Een melding opent een eigen incident.",
+          "heat_phones": "Optioneel. Alleen de gekozen telefoons krijgen deze melding.",
+          "gas_sources": "Een melding opent een eigen incident.",
+          "gas_phones": "Optioneel. Alleen de gekozen telefoons krijgen deze melding.",
+          "manual_sources": "Een melding opent een eigen incident.",
+          "manual_phones": "Optioneel. Alleen de gekozen telefoons krijgen deze melding.",
+          "level_sources": "Een melding opent een eigen incident.",
+          "level_phones": "Optioneel. Alleen de gekozen telefoons krijgen deze melding.",
+          "confirm_heat_move": "Verwijder deze melder ook uit je rookselectie. Rookgroepen reageren daarna niet meer op deze bron.",
+          "phone_dashboard": "Leeg opent het incident in het beheerderspaneel. Voor huisgenoten kun je een lokaal dashboard met de huishoudenkaart invullen, bijvoorbeeld /dashboard-home/alarmen. Dat toont de actuele situatie.",
+          "urgent_kinds": "De overige alarmsoorten gebruiken een gewone melding. Geluid en prioriteit hangen af van de gekozen telefoon en de toestemming op het toestel."
         }
       }
     },
     "error": {
-      "no_sources": "Kies minstens één rook-, CO- of waterlekmelder.",
+      "no_sources": "Kies minstens één meldbron.",
       "invalid_sources": "Kies rookmelders uit de lijst. Vernieuw het scherm als de keuze niet werkt.",
       "duplicate_sources": "Selecteer elke rookmelder slechts Ã©Ã©n keer.",
       "unknown_entity": "Een gekozen melder bestaat niet meer. Controleer hem in Home Assistant of kies een andere.",
@@ -66,7 +123,16 @@
       "wrong_device_class": "Home Assistant herkent deze keuze niet als rookmelder. Controleer de melderinstellingen of kies een andere.",
       "own_source": "Kies een echte rookmelderstatus, niet een overzicht van AlarmMesh.",
       "invalid_co_phones": "Kies eerst een CO-melder en selecteer beschikbare telefoons.",
-      "invalid_water_phones": "Kies eerst een waterlekmelder en selecteer beschikbare telefoons."
+      "invalid_water_phones": "Kies eerst een waterlekmelder en selecteer beschikbare telefoons.",
+      "invalid_heat_phones": "Kies een melder en een beschikbare telefoon.",
+      "invalid_gas_phones": "Kies een melder en een beschikbare telefoon.",
+      "invalid_manual_phones": "Kies een melder en een beschikbare telefoon.",
+      "invalid_level_phones": "Kies een melder en een beschikbare telefoon.",
+      "heat_overlap": "Kies voor deze ingang rook of hitte.",
+      "heat_move": "Bevestig dat je de bestaande rookbron naar hitte verplaatst.",
+      "confirm_water": "Nat betekent voor deze contacten waterlekkage",
+      "invalid_dashboard": "Gebruik een lokaal dashboardpad zoals /dashboard-home/alarmen.",
+      "invalid_urgency": "Kies alarmsoorten uit de lijst."
     }
   },
   "entity": {
@@ -83,6 +149,18 @@
           "incomplete": "Broninformatie onvolledig",
           "not_configured": "Geen bronnen ingesteld"
         }
+      }
+    }
+  },
+  "selector": {
+    "urgent_kinds": {
+      "options": {
+        "co": "Koolmonoxide (CO)",
+        "water": "Waterlekkage",
+        "heat": "Hittealarm",
+        "gas": "Gasalarm",
+        "level": "Hoog waterpeil",
+        "manual": "Handalarm"
       }
     }
   }

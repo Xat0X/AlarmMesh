@@ -4,7 +4,16 @@ import re
 
 from .catalog import CATALOG
 
-PROVIDERS = {"zigbee2mqtt", "mqtt", "zha", "matter", "zwave_js", "unknown_origin"}
+PROVIDERS = {
+    "zigbee2mqtt",
+    "mqtt",
+    "zha",
+    "matter",
+    "zwave_js",
+    "shelly",
+    "homekit_controller",
+    "unknown_origin",
+}
 ASSESSMENTS = {"linkable", "detection_only", "not_confirmed", "setting_needed"}
 REASONS = {
     "zwave_observation_only",
