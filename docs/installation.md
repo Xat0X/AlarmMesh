@@ -68,6 +68,6 @@ For developer installation in a disposable instance, see the [development guide]
 
 For heat, gas, high water, manual help and expanded leak support, follow the [device selection, heat migration and household dashboard guide](household-alarms.md). Use **Configure** to change recipients per alarm or hide location details on the lock screen. The household card reads the viewer’s Home Assistant states. Choose the detector’s alarm input in the card editor. Use the per-device report view to preview and download a local observation.
 
-To register the dashboard cards, enable **Advanced mode** in your profile. Open **Settings → Dashboards → ⋮ → Resources**, add `/alarmmesh-assets/dashboard.js?v=household-1` as a **JavaScript module**, and refresh the dashboard. If this module already exists, update its URL in place. Add the household card to a dashboard visible to its intended readers.
+To register the dashboard cards, enable **Advanced mode** in your profile. Open **Settings → Dashboards → ⋮ → Resources**, add `/alarmmesh-assets/dashboard.js?v=family-beta9` as a **JavaScript module**, and refresh the dashboard. If this module already exists, update its URL in place. Add the household card to a dashboard visible to its intended readers.
 
 For one-tap access by household members, enter the local **Shared dashboard for phone alerts** path in AlarmMesh configuration (for example `/dashboard-home/alarms`). The phone opens that dashboard with its current readings. Leave the field empty to keep incident-specific links to the administrator panel.

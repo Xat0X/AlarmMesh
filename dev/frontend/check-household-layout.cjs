@@ -4,7 +4,7 @@ const base=path.resolve("custom_components/alarmmesh/frontend"), out=path.resolv
 fs.mkdirSync(out,{recursive:true});
 const server=http.createServer((req,res)=>{
  const resource=new URL(req.url,"http://localhost").pathname;
- if(resource==="/"){res.setHeader("Content-Type","text/html");res.end('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;font:16px system-ui}ha-icon{display:inline-block;width:24px;height:24px}</style></head><body></body></html>');return}
+ if(["/", "/alarmmesh", "/dashboard-family/alarms"].includes(resource)){res.setHeader("Content-Type","text/html");res.end('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;font:16px system-ui}ha-icon{display:inline-block;width:24px;height:24px}</style></head><body></body></html>');return}
  if(resource==="/alarmmesh-brand/icon.png"){res.setHeader("Content-Type","image/png");res.end(fs.readFileSync(path.resolve("custom_components/alarmmesh/brand/icon.png")));return}
  const basename=path.basename(resource), file=path.join(base,basename);
  if(!/\.(css|js)$/.test(basename)||!fs.existsSync(file)){res.writeHead(404).end();return}
@@ -48,6 +48,7 @@ const server=http.createServer((req,res)=>{
    await page.evaluate(async()=>{await panel.go("devices");});await panel.locator('[name="device-kind"]').selectOption("gas");await check("detectors");
    assert.deepEqual(errors,[]);await page.close();
  }
+ if (process.argv[2]) result.push(...await require("./check-family-phones.cjs")(browser, origin, path.resolve(process.argv[2]), out));
  fs.writeFileSync(path.join(out,"results.json"),JSON.stringify(result,null,2));console.log(result.length+" layout and interaction checks passed");
  } finally {await browser?.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

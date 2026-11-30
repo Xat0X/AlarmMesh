@@ -26,12 +26,61 @@ async def settle(hass, entry):
     raise AssertionError("Mock outputs did not settle")
 
 
+async def check_family_history(panel, source, phase, root, helper, require, checks):
+    """Keep beta.8 self-test evidence and the user's voluntary report across changes."""
+    baseline = root / "family-history.json"
+    read = {"operation": "read", "kind": "smoke", "source": source}
+    if phase == "seed" and panel.integration_version == "0.1.3-beta.8":
+        await helper("catalog_test", True)
+        await helper("catalog_test", False)
+        view = await panel.device_reports.request(panel, read)
+        saved = await panel.device_reports.request(
+            panel,
+            {
+                **read,
+                "operation": "save",
+                "context": view["context"],
+                "identity": view["identity"],
+                "report_id": "b" * 32,
+                "feature": "smoke_alarm",
+                "result": "worked",
+                "reading": "as_expected",
+                "test_setting": "simulator",
+            },
+        )
+        events = [
+            row
+            for row in panel.activity.snapshot()["events"]
+            if row["source"] == source and row["result"] == "test_observed"
+        ]
+        require(
+            len(events) == len(saved["reports"]) == 1, "Missing beta.8 seed history"
+        )
+        baseline.write_text(json.dumps([events[0], saved["reports"]]), encoding="utf-8")
+    elif baseline.exists():
+        event, reports = json.loads(baseline.read_text(encoding="utf-8"))
+        view = await panel.device_reports.request(panel, read)
+        hits = [
+            row
+            for row in panel.activity.snapshot()["events"]
+            if row["id"] == event["id"]
+        ]
+        if phase == "fresh":
+            require(not hits and not view["reports"], "History leaked into fresh data")
+        else:
+            require(
+                hits == [event] and view["reports"] == reports, "Family history changed"
+            )
+        checks.append("beta8_external_selftest_and_voluntary_report_" + phase)
+
+
 async def check_features(hass, entry, phase, root, helper, require, checks):
     from custom_components.alarmmesh.capabilities import Capabilities
 
     panel = entry.runtime_data.panel
     fixtures = hass.data["alarmmesh_simulation"]["fixtures"]
     a, b = (fixtures[n]["source"] for n in "ab")
+    await check_family_history(panel, a, phase, root, helper, require, checks)
     saved_path = root / "published-groups.json"
     journal_path = root / "baseline-journal.json"
     if phase == "seed" and hasattr(panel, "care"):

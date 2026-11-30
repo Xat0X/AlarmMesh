@@ -182,3 +182,98 @@ async def test_water_picker_rejects_auxiliary_entities_and_overrides(hass, devic
     assert _selection(hass, {"source_entity_ids": [wet.entity_id]})[1]
     assert _selection(hass, {"co_sources": [wet.entity_id]})[1]
     assert not _selection(hass, {"water_sources": [wet.entity_id]})[1]
+
+
+@pytest.mark.parametrize("platform", ["ios", "android"])
+@pytest.mark.parametrize("household", [True, False], ids=["household", "incident"])
+async def test_two_phone_alarms(hass, devices, tmp_path, platform, household):
+    """Export the actual local phone links and HA readings for phone-width replay."""
+    from test_incident_features import settle
+    from test_phone_profiles import phone
+
+    from homeassistant.helpers import area_registry as ar
+    from homeassistant.helpers.json import json_bytes
+
+    smoke = devices("landing", "HS1SA-E-PLUS", "smoke", "smoke", vendor="Heiman")
+    water = devices("washer", "SJCGQ11LM", "water_leak", "moisture")
+    inputs = {"smoke": smoke.entity_id, "water": water.entity_id}
+    for entity, area, name, cls in (
+        (smoke, "Nachthal", "Plafondmelder", "smoke"),
+        (water, "Wasplaats", "Wasmachine", "moisture"),
+    ):
+        room = ar.async_get(hass).async_get_or_create(area)
+        dr.async_get(hass).async_update_device(entity.device_id, area_id=room.id)
+        hass.states.async_set(
+            entity.entity_id, "off", {"friendly_name": name, "device_class": cls}
+        )
+
+    delivered = []
+    target = "mobile_app_simulation_family"
+
+    async def receive(call):
+        delivered.append(dict(call.data))
+
+    hass.services.async_register("notify", target, receive)
+    profile, _ = phone(hass, target, platform)
+    dashboard = "/dashboard-family/alarms"
+    options = {
+        "source_entity_ids": [smoke.entity_id],
+        "water_sources": [water.entity_id],
+        "water_phones": [target],
+    }
+    if household:
+        options.update(phone_dashboard=dashboard, private_alerts=True)
+    entry = await setup_entry(hass, options)
+    panel = entry.runtime_data.panel
+    assert not panel.groups.groups and not panel.effects.settings.value["enabled"]
+    await panel.effects.settings.save(
+        {
+            "enabled": True,
+            "recovery": False,
+            "recipients": [{"service": target, "enabled": True, "profile": profile}],
+        },
+        0,
+        True,
+    )
+
+    def reading(entity, state):
+        hass.states.async_set(entity, state, hass.states.get(entity).attributes)
+
+    def capture():
+        return {
+            "panel": panel.snapshot(),
+            "states": {key: hass.states.get(key).as_dict() for key in inputs.values()},
+        }
+
+    for entity in inputs.values():
+        reading(entity, "on")
+    await settle(hass, entry)
+    assert len(delivered) == 2
+    ids = {
+        "smoke": panel.effects.episodes["notifications"]["id"],
+        "water": panel.water.rows[0]["id"],
+    }
+    assert len(set(ids.values())) == 2
+    links = {}
+    for kind, prefix in (("smoke", "Smoke"), ("water", "Water")):
+        (message,) = [row for row in delivered if prefix in row["title"]]
+        link = message["data"]["url" if platform == "ios" else "clickAction"]
+        assert link == (dashboard if household else "/alarmmesh?incident=" + ids[kind])
+        links[kind] = link
+        if household:
+            assert not any(
+                word in (message["title"] + message["message"])
+                for word in ("Nachthal", "Plafondmelder", "Wasplaats", "Wasmachine")
+            )
+    active = capture()
+    reading(water.entity_id, "off")
+    await settle(hass, entry)
+    assert panel.water.rows[0]["status"] == "cleared"
+    assert panel.linking.active == {smoke.entity_id}
+    assert not panel.linking.snapshot()["targets"] and len(delivered) == 2
+    audience = "household" if household else "incident"
+    (tmp_path / f"family-{platform}-{audience}.json").write_bytes(
+        json_bytes(
+            {"links": links, "inputs": inputs, "active": active, "dry": capture()}
+        )
+    )

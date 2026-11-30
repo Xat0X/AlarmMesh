@@ -1,6 +1,6 @@
 # AlarmMesh household alarm blueprint
 
-This branch builds on 0.1.3-beta.7. It extends the local Home Assistant integration to seven kinds of alarm. The installed version in HACS changes only when a release is published.
+The local 0.1.3-beta.9 family build combines the seven alarm types below with the external Heiman self-test history from beta.8.
 
 | Alarm | What opens an incident | What clears it |
 | --- | --- | --- |
@@ -55,6 +55,10 @@ A physical helper test, mute control or siren command is never inferred from a r
 4. In the administrator panel, open a device report, observe a transition and choose the outcome. Inspect its share preview, download the JSON and delete the local report. The file contains the chosen result and model information. The observation timeline stays in the open view.
 
 These checks exercise the software. A household usability review should separately record whether a resident finds the source, location and next action unaided. Physical confirmation belongs to a specific device, firmware, function and provider.
+
+## Two alerts on a family phone
+
+In the simulator, smoke starts in the upstairs hall while the washing machine reports a leak. Open each notification while both alerts are active. On the administrator’s phone, each notification opens its own detector and lists the other active alarm. With the optional household dashboard selected, both notifications open the same dashboard. Ask a household member to identify both detectors and mark one as seen. When the simulated leak clears, the smoke alarm should still be visible.
 
 ## Simulator validation
 
