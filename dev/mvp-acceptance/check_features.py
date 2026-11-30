@@ -338,6 +338,27 @@ async def check_features(hass, entry, registry, fixtures, ws_request, require, p
         )
         passed("maintenance_default_off_dedup_recovery_reload_failure_isolation")
 
+        def observed_tests():
+            return [
+                row
+                for row in panel.activity.snapshot()["events"]
+                if row["source"] == a and row["result"] == "test_observed"
+            ]
+
+        before_external = len(observed_tests())
+        outputs_before = (len(calls), list(actions))
+        hass.states.async_set("input_boolean.catalog_test", "on")
+        await settle()
+        hass.states.async_set("input_boolean.catalog_test", "off")
+        await settle()
+        require(
+            len(observed_tests()) == before_external + 1
+            and observed_tests()[0]["category"] == "selftest"
+            and not panel.linking.active
+            and (len(calls), actions) == outputs_before,
+            "Expected one external self-test in Activity and no incident outputs",
+        )
+
         button = registry.async_get_or_create(
             "button",
             "mqtt",
@@ -382,6 +403,10 @@ async def check_features(hass, entry, registry, fixtures, ws_request, require, p
         )
         require(
             panel.selftests.record["status"] == "test_active", "Test active feedback"
+        )
+        require(
+            len(observed_tests()) == before_external + 1,
+            "Requested self-test was also attributed to an external start",
         )
         hass.states.async_set("input_boolean.catalog_a_smoke", "on")
         await settle()

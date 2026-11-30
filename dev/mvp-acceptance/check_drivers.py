@@ -993,9 +993,29 @@ async def main(requested):
         )
         passed("real_mqtt_selftest_button_and_feedback")
 
+        previous_tests = {
+            row["id"]
+            for row in panel.activity.snapshot()["events"]
+            if row["source"] == sources[0] and row["result"] == "test_observed"
+        }
         states[0]["test"] = True
         await publish("alarmmesh_simulation/synthetic0", states[0])
         await wait_state(lambda: cap.test_blocked(sources[0]))
+        await settle()
+        new_tests = [
+            row
+            for row in panel.activity.snapshot()["events"]
+            if row["source"] == sources[0]
+            and row["result"] == "test_observed"
+            and row["id"] not in previous_tests
+        ]
+        require(
+            len(new_tests) == 1
+            and new_tests[0]["category"] == "selftest"
+            and not panel.linking.active
+            and messages.empty(),
+            "External MQTT test should only appear in Activity",
+        )
         states[0]["smoke"] = True
         await publish("alarmmesh_simulation/synthetic0", states[0])
         await wait_state(lambda: hass.states.is_state(sources[0], "on"))

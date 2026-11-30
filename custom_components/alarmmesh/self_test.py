@@ -112,6 +112,8 @@ class SelfTests:
         self.requests = set()
         self.request_ids = set()
         self.separate_smoke = {}
+        self.external_flags = {}
+        self.unsubscribe_external = None
 
     async def load(self):
         record = await self.store.async_load()
@@ -277,6 +279,87 @@ class SelfTests:
             "has_explicit_result": bool(results),
             "sounders": sounders,
         }
+
+    def _heiman_test_flag(self, source):
+        entity, device, origin, _, _, catalog = self.cap.metadata(source)
+        if (
+            origin != "zigbee2mqtt"
+            or not catalog
+            or catalog["model"] not in {"HS1SA-E-PLUS", "S1-M"}
+            or entity.domain != "binary_sensor"
+            or entity not in self.cap.mqtt_property(source, "smoke")
+            or entity.config_entry_id != device.config_entry_id
+            or self.cap.source_identity_changed(source)
+        ):
+            return None
+        flags = [
+            row
+            for row in self.cap.mqtt_property(source, "test")
+            if row.domain == "binary_sensor"
+        ]
+        return flags[0] if len(flags) == 1 else None
+
+    @callback
+    def watch_external(self, record):
+        """Observe selected detectors even when no self-test button is available."""
+        if self.stopping or self.closed:
+            return
+        flags = {
+            flag.entity_id: (source, flag.id)
+            for source in self.entry.runtime_data.source_entity_ids
+            if (flag := self._heiman_test_flag(source)) is not None
+        }
+        if flags == self.external_flags:
+            return
+        if self.unsubscribe_external:
+            self.unsubscribe_external()
+        self.external_flags = flags
+        self.unsubscribe_external = (
+            async_track_state_change_event(
+                self.hass, list(flags), partial(self._external_test, record=record)
+            )
+            if flags
+            else None
+        )
+
+    @callback
+    def _external_test(self, event, *, record):
+        old, new = event.data.get("old_state"), event.data.get("new_state")
+        if (
+            self.stopping
+            or self.closed
+            or not old
+            or old.state != "off"
+            or old.attributes.get("restored")
+            or not new
+            or new.state != "on"
+            or new.attributes.get("restored")
+        ):
+            return
+        binding = self.external_flags.get(new.entity_id)
+        if not binding:
+            return
+        source, flag_id = binding
+        flag = self._heiman_test_flag(source)
+        if flag is None or (flag.entity_id, flag.id) != (new.entity_id, flag_id):
+            return
+        request = self._request
+        if (
+            request
+            and request.dispatched
+            and self._live(request)
+            and request.record["source"] == source
+            and new.entity_id in request.control["flags"]
+        ):
+            return  # The explicit request already has its own activity timeline.
+        record(
+            "selftest",
+            "selftest",
+            "test_observed",
+            source=source,
+            observed_at=new.last_updated.isoformat(),
+        )
+        self.publish()
 
     def independent_source(self, source, *, cache=True):
         # These contracts expose smoke separately from self-test/linkage status.
@@ -545,6 +628,10 @@ class SelfTests:
 
     async def pause(self):
         self.stopping = True
+        if self.unsubscribe_external:
+            self.unsubscribe_external()
+            self.unsubscribe_external = None
+        self.external_flags.clear()
         current = self._request
         if current is not None:
             self._status(current, "outcome_unknown")

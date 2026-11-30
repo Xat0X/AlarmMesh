@@ -1,5 +1,5 @@
 import { exercise, incidentDetail, careView, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=household-1";
-import { TEXT } from "./translations.js?v=household-1";
+import { TEXT } from "./translations.js?v=external-test-1";
 import { deviceReportView } from "./device-reports.js?v=household-1";
 import { Drafts } from "./drafts.js?v=alecto-source";
 
