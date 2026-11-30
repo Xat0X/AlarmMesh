@@ -86,6 +86,7 @@ RESULTS = {
     "already_active",
     "request_sent",
     "test_active",
+    "test_observed",
     "device_success",
     "device_failed",
     "storage_error",

@@ -287,10 +287,11 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=water-leaks-1",
+            module_url=f"{ASSET_URL}/panel.js?v=heiman-selftest-beta8",
             require_admin=True,
         )
         self.hub.controller = self
+        self.selftests.watch_external(self.activity.record)
         self._watch_scripts()
         self.activity.capture(self)
         await self.co.start()
@@ -339,6 +340,7 @@ class PanelController:
         self.linking.refresh_watch()
         self._watch_scripts()
         self.selftests.check_identity()
+        self.selftests.watch_external(self.activity.record)
         self.reminders.changed()
         self.hub.publish()
 

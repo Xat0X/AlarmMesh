@@ -615,6 +615,145 @@ async def test_reviewed_selftest_routes_send_exact_ha_request_not_sounder(
     await tests.close()
 
 
+def observed_selftests(panel):
+    return [
+        row
+        for row in panel.activity.snapshot()["events"]
+        if row["category"] == "selftest" and row["result"] == "test_observed"
+    ]
+
+
+@pytest.mark.parametrize("model", ["HS1SA-E-PLUS", "S1-M"])
+async def test_external_heiman_selftest_only_logs_activity(
+    hass, catalog_devices, outputs, model
+):
+    add, sounder_calls = catalog_devices
+    detector = add(model, "Heiman")
+    target = add("HS1SA-E-PLUS", "Heiman")
+    smoke = detector["source"]
+    flag = detector["register"]("binary_sensor", "test", "off", {})
+    link = detector["register"]("sensor", "link_available", "inactive", {})
+    interconnect = detector["register"]("binary_sensor", "interconnectable", "off", {})
+    entry = await setup(hass, [smoke, target["source"]])
+    panel = entry.runtime_data.panel
+    await notifications(entry)
+    await configure(hass, entry, [smoke, target["source"]], [target])
+
+    # The button lives outside AlarmMesh. Linkage and LED activity alone prove nothing.
+    hass.states.async_set(link, "smoke_active")
+    hass.states.async_set(interconnect, "on")
+    await settle(hass, entry)
+    assert not observed_selftests(panel)
+    hass.states.async_set(flag, "on")
+    observed_at = hass.states.get(flag).last_updated.isoformat()
+    hass.states.async_set(flag, "on", {"friendly_name": "Updated label"})
+    await settle(hass, entry)
+    rows = observed_selftests(panel)
+    assert [(r["source"], r["kind"], r["observed_at"]) for r in rows] == [
+        (smoke, "selftest", observed_at)
+    ]
+    assert panel.selftests.record is None
+    assert not panel.linking.active and not panel.effects.episodes
+    assert not outputs[0] and not sounder_calls
+
+    hass.states.async_set(flag, "off")
+    await settle(hass, entry)
+    assert len(observed_selftests(panel)) == 1
+    assert not panel.linking.active and not outputs[0] and not sounder_calls
+
+
+async def test_external_heiman_selftest_does_not_hide_independent_smoke(
+    hass, catalog_devices, outputs
+):
+    add, _ = catalog_devices
+    detector = add_test_device(add)
+    smoke, flag = detector["source"], detector["flag"]
+    press = AsyncMock()
+    hass.services.async_register("button", "press", press)
+    entry = await setup(hass, [smoke])
+    panel = entry.runtime_data.panel
+    await notifications(entry)
+    assert panel.selftests.resolve(smoke) is not None
+    hass.states.async_set(flag, "on")
+    await settle(hass, entry)
+    assert not outputs[0] and not panel.linking.active
+    await source(hass, entry, smoke, "on")
+    assert panel.linking.active == {smoke}
+    assert [c[0] for c in outputs[0]] == ["notify", "notify"]
+    hass.states.async_set(flag, "off")
+    await settle(hass, entry)
+    assert panel.linking.active == {smoke}
+    assert len(observed_selftests(panel)) == 1
+    await source(hass, entry, smoke, "off")
+    assert not panel.linking.active
+    press.assert_not_awaited()
+
+
+async def test_passive_heiman_recovery_reload_and_device_identity(
+    hass, catalog_devices
+):
+    add, calls = catalog_devices
+    selected = add_test_device(add)
+    outsider = add_test_device(add)
+    other_model = add_test_device(add, "JY-GZ-01AQ", "Aqara")
+    entry = await setup(hass, [selected["source"], other_model["source"]])
+    panel = entry.runtime_data.panel
+    for device in [outsider, other_model]:
+        hass.states.async_set(device["flag"], "on")
+    flag = selected["flag"]
+    for state in ["unavailable", "on", "unknown", "on"]:
+        hass.states.async_set(flag, state)
+    await settle(hass, entry)
+    assert not observed_selftests(panel)
+    hass.states.async_set(flag, "off")
+    hass.states.async_set(flag, "on")
+    await settle(hass, entry)
+    rows = observed_selftests(panel)
+    assert len(rows) == 1
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await settle(hass, entry)
+    panel = entry.runtime_data.panel
+    assert observed_selftests(panel) == rows
+    registry = er.async_get(hass)
+    new_flag = "binary_sensor.simulated_renamed_test"
+    registry.async_update_entity(flag, new_entity_id=new_flag)
+    await settle(hass, entry)
+    hass.states.async_set(flag, "off")
+    hass.states.async_set(flag, "on")
+    hass.states.async_set(new_flag, "off")
+    hass.states.async_set(new_flag, "on")
+    await settle(hass, entry)
+    assert len(observed_selftests(panel)) == 2
+    assert all(row["source"] == selected["source"] for row in observed_selftests(panel))
+    assert not calls and not panel.linking.active
+
+
+async def test_requested_heiman_selftest_is_not_also_external(hass, catalog_devices):
+    add, calls = catalog_devices
+    detector, second = add_test_device(add), add_test_device(add)
+
+    async def press(call):
+        calls.append(call.data["entity_id"])
+        hass.states.async_set(detector["flag"], "on")
+        hass.states.async_set(second["flag"], "on")
+
+    hass.services.async_register("button", "press", press)
+    entry = await setup(hass, [detector["source"], second["source"]])
+    panel = entry.runtime_data.panel
+    control = panel.selftests.resolve(detector["source"])
+    await panel.selftests.start(
+        detector["source"],
+        control["identity"],
+        True,
+        request_id=uuid4().hex,
+    )
+    await settle(hass, entry)
+    assert calls == [detector["test_target"]]
+    assert panel.selftests.record["status"] == "test_active"
+    assert [r["source"] for r in observed_selftests(panel)] == [second["source"]]
+    assert not panel.linking.active
+
+
 async def test_selftest_explicit_result_timeout_restart_and_real_smoke_are_separate(
     hass, catalog_devices, outputs
 ):

@@ -1,5 +1,5 @@
 import { exercise, incidentDetail, careView, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=water-leaks-1";
-import { TEXT } from "./translations.js?v=water-leaks-1";
+import { TEXT } from "./translations.js?v=heiman-selftest-beta8";
 import { deviceReportView } from "./device-reports.js?v=device-reports-1";
 import { Drafts } from "./drafts.js?v=alecto-source";
 

@@ -19,6 +19,16 @@ release: only explicit off can release a previously involved source. Acceptance 
 HA does not establish sound, phone delivery or external script effects. An explicit
 device-test result does not establish physical smoke detection.
 
+For a selected HEIMAN HS1SA-E-PLUS or S1-M connected through Zigbee2MQTT,
+**Activity → Self-test** records the detector name and time when its registered
+**Test** sensor changes from off to on outside an AlarmMesh request. You can
+start the test in Home Assistant or on the device if its button reports this
+transition. The entry records observed test activity. A pass result and the
+identity of the person or automation that started it are unknown. This event
+has no alarm actions. With the reviewed HS1SA-E-PLUS self-test controls, a
+separate **Smoke** report during the test still opens a smoke incident and
+follows the configured notification settings.
+
 The separate version-1/schema-1 HA Store `alarmmesh.activity.<entry_id>` keeps at
 most **30 days / 1,000 events**. The pending queue holds at most 128 observations;
 one background worker writes it. Retention prunes only this journal, including on

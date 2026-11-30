@@ -1035,6 +1035,30 @@ test("combined detector filters retain global smoke and survive pushes", () => {
   assert.ok(root.querySelector('.filter-alarm').textContent.includes('Smoke reported'));panel.remove();
 });
 
+test("externally observed self-test is a labelled, read-only activity", () => {
+  for (const [locale, title, result] of [
+    ["nl", "Zelftest", "De melder meldt een zelftest"],
+    ["en", "Device self-test", "The detector reported a self-test"],
+  ]) {
+    const {panel, root, transport, calls} = setup(locale);
+    const data = normal();
+    data.activity = {events: [{
+      id: "external", observed_at: "2026-11-30T18:11:54Z", category: "selftest",
+      kind: "selftest", result: "test_observed", source: source.entity_id,
+      groups: [], target: "", correlation: "",
+    }], incomplete: false};
+    transport.callbacks.at(-1)(data);
+    panel.go("activity");
+    const row = root.querySelector(".activity-row");
+    assert.ok(row.textContent.includes(title + " · " + result));
+    assert.ok(row.textContent.includes(source.name));
+    row.click();
+    assert.equal(root.querySelector("dialog h2").textContent, title);
+    assert.deepEqual(calls, []);
+    panel.remove();
+  }
+});
+
 test("activity empty state, filters and detail are read-only and retained",()=>{
  const {panel,root,transport,calls}=setup('nl');const data=normal();data.activity={events:[],incomplete:false};transport.callbacks.at(-1)(data);panel.go('activity');assert.ok(root.querySelector('main').textContent.includes('Nog geen gebeurtenissen'));
  data.activity.events=[{id:'observed',observed_at:'2026-11-15T12:00:00Z',category:'alarm',kind:'source',result:'SMOKE_REPORTED',source:source.entity_id,groups:[],target:'',correlation:'incident-observation'}];transport.callbacks.at(-1)(data);
