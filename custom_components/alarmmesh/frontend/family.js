@@ -419,7 +419,7 @@ export function exercise(panel, host, detail, initial) {
   draw();
 }
 
-export function incidentDetail(panel, parent, id) {
+export function incidentDetail(panel, parent, id, other = null) {
   const say=language(panel), events=(panel.data.activity?.events || []).filter(e=>e.category==="alarm" && e.correlation===id);
   const viewCurrent = action(say("Bekijk de huidige situatie","View current situation"),()=>{panel.linkedIncident=null;panel.go("incidents");});
   const episode = panel.data.automation?.episodes?.find(item =>
@@ -464,6 +464,7 @@ export function incidentDetail(panel, parent, id) {
     current.append(viewCurrent);
     parent.append(current);
   }
+  if (other) parent.append(other);
   const archived = panel.data.automation?.episodes?.find(item => item.id === id && item.group_id === "notifications");
   smokeFloorRoute(panel, parent, episode || archived, id);
   const history = episode ? node("details") : parent;

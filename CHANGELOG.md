@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3-beta.11 — Local test candidate
+
+- Preview which phones receive a detector’s alert as you edit its group. Groups and silent practice now cover heat, gas, high water and manual help as well as smoke, CO and leaks.
+- Open another active incident directly from a phone alert and use Back to return to the original detector.
+- The household dashboard shows active detectors first and groups unavailable readings under one count. After a connection or account change it waits for fresh readings.
+
 ## 0.1.3-beta.10 — 2026-11-30
 
 - Create water leak and carbon monoxide (CO) groups with their own Companion App phones. A detector in overlapping groups sends each chosen phone one alert per incident.

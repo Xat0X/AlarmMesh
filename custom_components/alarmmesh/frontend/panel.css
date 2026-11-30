@@ -316,6 +316,9 @@ footer .author-credit { display:inline-block; padding-block:8px; color:var(--tea
 .phone-incident-sources strong { font-size:clamp(1.3rem, 4vw, 1.75rem); line-height:1.2; }
 .phone-incident-sources span, .phone-incident small { color:var(--muted); }
 .phone-incident-history { margin-block:16px; }
+.other-incidents { display:grid; gap:4px; overflow-wrap:anywhere; }
+.other-incidents a { display:flex; align-items:center; min-height:44px; color:var(--teal); text-underline-offset:3px; }
+.other-incidents a:focus-visible { outline:3px solid var(--teal); outline-offset:2px; }
 .group-stop { overflow-wrap:anywhere; }
 .stop-feedback { font-weight:600; }
 @media (max-width:620px) {

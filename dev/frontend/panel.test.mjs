@@ -2364,6 +2364,41 @@ test("household reads HA-visible states and marking seen never sends a command",
   assert.deepEqual(view.calls,[]);card.remove();view.panel.remove();
 });
 
+test("household card drops cached readings on reconnect and account changes", async () => {
+  await import("../../custom_components/alarmmesh/frontend/dashboard.js");
+  const view=setup("en"), card=document.createElement("alarmmesh-household-card");
+  const heat="binary_sensor.simulated_heat", states={
+    [heat]:{state:"on", last_changed:"first", attributes:{friendly_name:"Hall heat"}}
+  };
+  card.setConfig({heat:[heat]});
+  card.hass={...view.panel._hass,user:{id:"first"},states};
+  document.body.append(card);
+  card.querySelector("button").click();
+  view.transport.event("disconnected");
+  const offlineSnapshot={...states};
+  card.hass={...card.ha,states:offlineSnapshot};
+  view.transport.event("ready");
+  card.hass={...card.ha};
+  assert.doesNotMatch(card.textContent,/Hall heat/);
+  card.hass={...card.ha,states:{...states}};
+  assert.match(card.textContent,/Hall heat/);
+  card.hass={...card.ha,user:{id:"second"}};
+  assert.doesNotMatch(card.textContent,/Hall heat|Seen on this screen/);
+  card.hass={...card.ha,states:{}};
+  assert.match(card.textContent,/unavailable/i);
+  assert.doesNotMatch(card.textContent,/Hall heat|simulated_heat/);
+  card.hass={...card.ha,states:{...states}};
+  assert.equal(card.querySelector("button").disabled,false);
+  const replacement=setup("en");
+  card.hass={...card.ha,connection:replacement.panel._hass.connection};
+  assert.doesNotMatch(card.textContent,/Hall heat/);
+  view.transport.event("ready");
+  card.hass={...card.ha,states:{...states}};
+  assert.match(card.textContent,/Hall heat/);
+  assert.deepEqual(view.calls,[]); assert.deepEqual(replacement.calls,[]);
+  card.remove();view.panel.remove();replacement.panel.remove();
+});
+
 test("admin card links each live incident and keeps unavailable detectors visible", async () => {
   await import("../../custom_components/alarmmesh/frontend/dashboard.js");
   const view = setup("nl"), card = document.createElement("alarmmesh-family-card");

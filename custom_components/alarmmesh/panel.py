@@ -309,7 +309,7 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=family-routes",
+            module_url=f"{ASSET_URL}/panel.js?v=household-navigation",
             require_admin=True,
         )
         self.hub.controller = self

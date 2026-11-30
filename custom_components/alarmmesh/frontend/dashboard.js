@@ -138,29 +138,49 @@ class HouseholdCard extends HTMLElement {
   getCardSize() { return 3; }
   setConfig(config) { this.config=config; this.signature=null; this.draw(); }
   set hass(value) {
-    if (this.ha?.user?.id !== value.user?.id) this.seen=new Map();
-    const changed=this.ha?.connection !== value.connection;
+    const previous = this.ha;
+    const changed = previous?.connection !== value.connection;
+    const userChanged = previous?.user?.id !== value.user?.id;
+    if (previous && (changed || userChanged)) {
+      this.beforeOfflineStates = previous.states;
+      this.waitFresh = true;
+      this.down = true;
+      this.seen?.clear();
+      this.signature = null;
+    }
     this.ha=value;
-    if (this.waitFresh && value.connection?.connected !== false && value.states && value.states !== this.beforeOfflineStates) {
+    if(changed && this.isConnected) this.bind();
+    if (!value.connection || value.connection.connected === false) {
+      this.down = true;
+      this.beforeOfflineStates = value.states;
+      this.waitFresh = true;
+    } else if (this.waitFresh && !this.offlineEvent && value.states && value.states !== this.beforeOfflineStates) {
       this.down=false; this.waitFresh=false; this.beforeOfflineStates=null;
     }
-    if(changed && this.isConnected) this.bind();
     this.draw();
   }
   connectedCallback() { this.bind(); this.draw(); }
-  disconnectedCallback() { this.unbind(); this.seen?.clear(); }
+  disconnectedCallback() {
+    this.unbind(); this.seen?.clear();
+    this.down=true; this.waitFresh=true; this.beforeOfflineStates=this.ha?.states;
+  }
   unbind() {
     this.conn?.removeEventListener("disconnected",this.offline);
     this.conn?.removeEventListener("ready",this.ready);
     this.conn=null;
   }
   bind() {
-    this.unbind(); this.conn=this.ha?.connection; this.signature=null; this.down=!this.conn || this.conn.connected === false;
+    this.unbind(); this.conn=this.ha?.connection; this.signature=null;
+    this.offlineEvent=this.conn?.connected === false;
+    this.down=!this.conn || this.offlineEvent || this.waitFresh;
     this.offline=()=>{
-      this.down=true; this.waitFresh=false; this.beforeOfflineStates=this.ha?.states;
+      this.down=true; this.offlineEvent=true; this.waitFresh=true; this.beforeOfflineStates=this.ha?.states;
       this.draw();
     };
-    this.ready=()=>{this.down=true;this.signature=null;this.waitFresh=true;this.draw();};
+    this.ready=()=>{
+      this.offlineEvent=false; this.down=true; this.waitFresh=true;
+      this.beforeOfflineStates=this.ha?.states; this.draw();
+    };
     this.conn?.addEventListener("disconnected",this.offline);
     this.conn?.addEventListener("ready",this.ready);
   }
@@ -168,7 +188,7 @@ class HouseholdCard extends HTMLElement {
     if(!this.config || !this.ha) return;
     const say=(en,nl)=>householdText(this.ha,en,nl);
     const rows=[];
-    for (const [kind,[en,nl]] of Object.entries(householdTypes)) {
+    for (const [kind,[en,nl]] of Object.entries(this.down ? {} : householdTypes)) {
       for (const id of Array.isArray(this.config[kind]) ? this.config[kind] : []) {
         const entity=this.ha.states?.[id];
         if(!entity || entity.attributes?.restored) { rows.push({state:"missing"});continue; }
@@ -179,37 +199,66 @@ class HouseholdCard extends HTMLElement {
       }
     }
     this.seen ||= new Map();
-    const signature=JSON.stringify([this.ha.language,this.down,rows,[...this.seen]]);
+    const active=rows.filter(row=>row.state==="on");
+    if (!this.down) {
+      const current = new Map(active.map(row => [row.id, row.stamp]));
+      for (const [id, stamp] of this.seen) if (current.get(id) !== stamp) this.seen.delete(id);
+    }
+    const signature=JSON.stringify([this.ha.language,Boolean(this.down),rows,[...this.seen]]);
     if(this.signature===signature) return;
     this.signature=signature;
+    const focused = this.getRootNode()?.activeElement;
+    const focusRow = focused && this.contains(focused) ? focused.closest("li")?.dataset.input : null;
+    const focusSummary = focused?.tagName === "SUMMARY" && this.contains(focused);
+    const wasOpen = this.querySelector("details")?.open;
     const card=node("ha-card"); card.header=say("Household alarms","Alarmen in huis");
-    const body=node("div"); body.style.padding="0 16px 16px"; card.append(body);
+    const body=node("div"); body.style.cssText="padding:0 16px 16px;overflow-wrap:anywhere"; card.append(body);
     this.replaceChildren(card);
     if(this.down){body.append(node("p",say("Connection lost. Waiting for current readings.","Verbinding verbroken. Wachten op actuele meldingen.")));return;}
     if(!rows.length){body.append(node("p",say("Choose alarm inputs in the card editor.","Kies alarmingangen in de kaarteditor.")));return;}
-    const active=rows.filter(r=>r.state==="on");
-    const missing=rows.filter(r=>r.state==="missing").length;
+    const missing=rows.filter(r=>r.state==="missing");
     const summary=node("strong",active.length ? say("Active alarms","Actieve alarmen")+" · "+active.length :
-      missing ? say("Some readings are unavailable","Sommige meldingen zijn onbeschikbaar") : say("No selected detector reports an alarm","Geen gekozen melder meldt alarm"));
+      missing.length ? say("Some readings are unavailable","Sommige meldingen zijn onbeschikbaar") : say("No selected detector reports an alarm","Geen gekozen melder meldt alarm"));
     summary.setAttribute("role","status");body.append(summary);
-    if(missing) body.append(node("p",say("Unavailable readings","Onbeschikbare meldingen")+" · "+missing));
-    for (const row of rows.filter(r=>r.state!=="on")) this.seen.delete(row.id);
-    for (const row of rows.filter(r=>r.state==="missing" && r.name)) {
-      body.append(node("p",row.name+" · "+say("Reading unavailable","Melding onbeschikbaar")));
-    }
-    const list=node("ul");list.style.paddingInlineStart="1.25rem";
-    for(const row of [...active,...rows.filter(r=>r.state==="off")]) {
-      const item=node("li");item.style.marginBlock=".65rem";
-      item.append(node("strong",row.name),node("span"," · "+row.label+" · "+(row.state==="on" ? say("Alarm","Alarm") : say("Clear","Vrij gemeld"))));
-      if(row.state==="on" && row.stamp) {
-        const seen=this.seen.get(row.id)===row.stamp;
-        const button=node("button",seen?say("Seen on this screen","Gezien op dit scherm"):say("Mark as seen","Markeer als gezien"));
-        button.style.cssText="display:block;min-height:44px;margin-top:4px";button.disabled=seen;
-        button.addEventListener("click",()=>{this.seen.set(row.id,row.stamp);this.draw();});item.append(button);
+    const renderRows = readings => {
+      if (!readings.length) return;
+      const list=node("ul");list.style.paddingInlineStart="1.25rem";
+      for(const row of readings) {
+        const item=node("li");item.style.marginBlock=".65rem";
+        item.dataset.input=row.id;
+        item.append(node("strong",row.name),node("span"," · "+row.label+" · "+(row.state==="on" ? say("Alarm","Alarm") : say("Clear","Vrij gemeld"))));
+        if(row.state==="on" && row.stamp) {
+          const seen=this.seen.get(row.id)===row.stamp;
+          const button=node("button",seen?say("Seen on this screen","Gezien op dit scherm"):say("Mark as seen","Markeer als gezien"));
+          button.style.cssText="display:block;min-height:44px;margin-top:4px";button.disabled=seen;
+          button.addEventListener("click",()=>{this.seen.set(row.id,row.stamp);this.draw();});item.append(button);
+        }
+        list.append(item);
       }
-      list.append(item);
+      body.append(list);
+    };
+    renderRows(active);
+    if (missing.length) {
+      const title = say("Unavailable readings","Onbeschikbare meldingen")+" · "+missing.length;
+      const named = missing.filter(row=>row.name);
+      if (named.length) {
+        const details = node("details"), toggle = node("summary", title);
+        toggle.style.cssText="min-height:44px;align-content:center;cursor:pointer";
+        details.append(toggle);
+        details.open = Boolean(wasOpen);
+        const list = node("ul");
+        for (const row of named) list.append(node("li",row.name+" · "+row.label));
+        details.append(list); body.append(details);
+      } else body.append(node("p",title));
     }
-    body.append(list);
+    renderRows(rows.filter(r=>r.state==="off"));
+    if (focusSummary || focusRow) {
+      const item = [...body.querySelectorAll("li")].find(li=>li.dataset.input===focusRow);
+      const target = focusSummary ? body.querySelector("summary") : item?.querySelector("button:not(:disabled)") || item;
+      const next = target || summary;
+      if (!["BUTTON","SUMMARY"].includes(next.tagName)) next.tabIndex=-1;
+      next.focus({preventScroll:true});
+    }
   }
 }
 if(!customElements.get("alarmmesh-household-card")){

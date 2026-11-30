@@ -1,4 +1,4 @@
-import { exercise, incidentDetail, careView, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=hazard-groups";
+import { exercise, incidentDetail, careView, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=household-navigation";
 import { TEXT } from "./translations.js?v=family-routes";
 import { deviceReportView } from "./device-reports.js?v=family-beta9";
 import { Drafts } from "./drafts.js?v=alecto-source";
@@ -34,6 +34,7 @@ const mainPages = [
 ];
 const parentPage = { rooms: "devices", activity: "overview", incidents: "overview",
   matterHelp: "settings", catalog: "settings", diagnostics: "settings" };
+const panelViews = new Set([...mainPages.map(([page]) => page), ...Object.keys(parentPage)]);
 
 export class AlarmMeshPanel extends HTMLElement {
   constructor() {
@@ -52,16 +53,13 @@ export class AlarmMeshPanel extends HTMLElement {
       if (this.data) this.lastReading = {at:this.lastUpdate, smoke:this.data.sources.filter(s => s.status === "SMOKE_REPORTED").map(s => this.sourceName(s.entity_id)), count:this.data.sources.length + otherSources(this.data).length, hazards:otherSources(this.data).filter(source => source.state === "on").map(source => this.t[source.kind + "_on"] + " · " + source.name)};
       this.generation++; this.unsubscribe?.()?.catch?.(() => {}); this.unsubscribe = null; this.data = null; this.diagnostics = null; this.transport = "offline"; this.offlineDraft(); this.updateTestResult(); this.render(); };
     this.onReady = () => this.subscribe();
-    this.onIncidentLocation = () => {
-      const location = window.location;
-      if (location?.pathname.replace(/\/$/, "") !== "/alarmmesh") return;
-      const id = new URLSearchParams(location.search).get("incident");
-      if (id) {
-        this.linkedSource = null;
-        this.returnSource = null;
-        this.linkedIncident = id;
-        this.go("incidents");
-      }
+    this.onIncidentLocation = event => {
+      if (event === this.ownNavigationEvent) return;
+      if (window.location?.pathname.replace(/\/$/, "") !== "/alarmmesh") return;
+      this.readLocation();
+      this.returnSource = null;
+      this.go(this.page, false);
+      this.openLinkedSource();
     };
   }
   set hass(value) {
@@ -76,12 +74,21 @@ export class AlarmMeshPanel extends HTMLElement {
   set narrow(value) { this._narrow = value; }
   set panel(value) { this._panel = value; }
   get t() { return TEXT[this._hass?.language?.startsWith("nl") ? "nl" : "en"]; }
-  connectedCallback() {
+  readLocation() {
     const query = new URLSearchParams(window.location?.search || "");
     this.linkedIncident = query.get("incident");
     this.linkedSource = this.linkedIncident ? null : query.get("source");
-    if (this.linkedIncident) this.page = "incidents";
-    else if (["incidents", "maintenance", "devices"].includes(query.get("view"))) this.page = query.get("view");
+    const view = query.get("view");
+    this.page = this.linkedIncident ? "incidents" : panelViews.has(view) ? view : "overview";
+  }
+  openLinkedSource() {
+    if (!this.data || !this.linkedSource) return;
+    const id = this.linkedSource;
+    this.linkedSource = null;
+    if (this.data.sources.some(s => s.entity_id === id)) this.openDialog({kind:"source", id});
+  }
+  connectedCallback() {
+    this.readLocation();
     window.addEventListener("location-changed", this.onIncidentLocation);
     window.addEventListener("popstate", this.onIncidentLocation);
     if (this._hass) this.bindConnection();
@@ -117,10 +124,12 @@ export class AlarmMeshPanel extends HTMLElement {
     try {
       const unsubscribe = await this.connection.subscribeMessage((data) => {
         if (generation !== this.generation || !this.isConnected) return;
+        const firstReading = !this.data && data.available;
         this.lastUpdate = Date.now();
         this.lastReading = null;
         this.data = data.available ? data : null;
         this.transport = data.available ? "ready" : "notLoaded";
+        if (firstReading) this.loadPageData(this.page);
         if (data.available && ["route","drill","coDrill"].includes(this.detail?.kind) && this.hasLiveAlarm(data)) {
           this.linkedIncident=null; this.go("incidents");
         }
@@ -131,7 +140,7 @@ export class AlarmMeshPanel extends HTMLElement {
           if (!exists) this.closeDialog();
           else if (this.hasLiveAlarm(data) && !report.alarmAtOpen) this.go("incidents");
         }
-        if(data.available && this.linkedSource){const id=this.linkedSource;this.linkedSource=null;if(data.sources.some(s=>s.entity_id===id))this.openDialog({kind:"source",id});}
+        this.openLinkedSource();
         if (!data.available) this.offlineDraft();
         else if (this.shadowRoot.querySelector(".offline-draft")) { this.shadowRoot.querySelector(".offline-draft").remove(); for (const b of this.shadowRoot.querySelectorAll('dialog button[type="submit"],dialog .confirm-execute,dialog .confirm-linking')) if (!b.dataset.started && !b.dataset.confirmLocked && !b.dataset.reopenRequired) b.disabled = false; }
         if (data.available && this.detail?.pendingRecovery?.interrupted) this.detail.showMemberships();
@@ -151,18 +160,37 @@ export class AlarmMeshPanel extends HTMLElement {
       else this.unsubscribe = unsubscribe;
     } catch { if (generation === this.generation) { this.transport = "error"; this.render(); } }
   }
-  async go(page) {
-    if (page !== "incidents") this.returnSource = null;
+  async go(page, updateHistory = true) {
+    if (page !== "incidents") { this.returnSource = null; this.linkedIncident = null; }
+    if (updateHistory && window.location?.pathname.replace(/\/$/, "") === "/alarmmesh") {
+      this.linkedSource = null;
+      const url = new URL(window.location.href);
+      for (const key of ["source", "incident", "view"]) url.searchParams.delete(key);
+      if (this.linkedIncident) url.searchParams.set("incident", this.linkedIncident);
+      else if (page !== "overview") url.searchParams.set("view", page);
+      if (url.href !== window.location.href) {
+        const from = window.location.pathname + window.location.search + window.location.hash;
+        window.history.pushState({from}, "", url);
+        this.ownNavigationEvent = new CustomEvent("location-changed", {detail:{replace:false}});
+        window.dispatchEvent(this.ownNavigationEvent);
+        this.ownNavigationEvent = null;
+      }
+    }
     this.closeDialog(); this.page = page; this.render();
     this.shadowRoot.querySelector("main h1")?.focus({preventScroll:true});
-    if (page === "diagnostics") this.loadDiagnostics();
     this.shadowRoot.querySelector(".shell")?.scrollIntoView?.({ block: "start", behavior: "instant" });
-    if (page === "catalog" && !this.catalog && this._hass?.user?.is_admin) {
+    await this.loadPageData(page);
+  }
+  async loadPageData(page) {
+    if (!this.data || !this._hass?.user?.is_admin) return;
+    if (page === "diagnostics") return this.loadDiagnostics();
+    if (page === "catalog" && !this.catalog) {
       const connection = this.connection;
+      const generation = this.generation;
       try {
         const data = await this._hass.callWS({ type: "alarmmesh/catalog" });
-        if (this.isConnected && this.connection === connection && this._hass?.user?.is_admin && data?.entries) { this.catalog = data; this.render(); }
-      } catch { this.catalogError = true; this.render(); }
+        if (this.isConnected && this.connection === connection && generation === this.generation && this._hass?.user?.is_admin && data?.entries) { this.catalog = data; this.render(); }
+      } catch { if (generation === this.generation) { this.catalogError = true; this.render(); } }
     }
   }
   capabilityLabel(cap) {
@@ -229,7 +257,7 @@ export class AlarmMeshPanel extends HTMLElement {
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=family-routes";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=household-navigation";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const side = el("aside");
@@ -2148,7 +2176,45 @@ export class AlarmMeshPanel extends HTMLElement {
     after.after(card);
   }
 
-  renderDetectorIncident(parent, row, kind) {
+  otherIncidents() {
+    const data = this.data, notice = el("section", undefined, "notice other-incidents");
+    const routes = new Map();
+    const add = (id, label) => {
+      if (id === this.linkedIncident) return;
+      if (!routes.has(id)) routes.set(id, new Set());
+      routes.get(id).add(label);
+    };
+    const selectedHazard = Object.keys(hazardKeys).some(kind => this.linkedIncident.startsWith(kind + "-"));
+    for (const source of data.sources.filter(s => s.status === "SMOKE_REPORTED")) {
+      const episode = data.automation?.episodes?.find(e => e.phase === "start" &&
+        e.group_id === "notifications" && e.origins.includes(source.entity_id));
+      const correlation = data.activity?.source_incidents?.[source.entity_id];
+      const id = episode?.id || correlation || null;
+      if (this.linkedIncident !== correlation && (id || selectedHazard))
+        add(id, this.t.SMOKE_REPORTED + " · " + this.sourceName(source.entity_id));
+    }
+    for (const kind of Object.keys(hazardKeys)) {
+      for (const row of hazardData(data, kind)?.incidents || []) {
+        if (row.status === "active") add(row.id, [...new Set([this.t[kind + "_active"], row.name, row.area].filter(Boolean))].join(" · "));
+      }
+    }
+    if (!routes.size) return null;
+    notice.append(el("h3", this.t.otherActiveIncidents));
+    for (const [id, labels] of routes) {
+      const link = el("a", [...labels].join(", "));
+      link.href = id ? "/alarmmesh?incident=" + encodeURIComponent(id) : "/alarmmesh?view=incidents";
+      link.dataset.sticky = "other-incident-" + (id || "current");
+      link.addEventListener("click", event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button > 0) return;
+        event.preventDefault();
+        this.linkedIncident = id;
+        this.go("incidents");
+      });
+      notice.append(link);
+    }
+    return notice;
+  }
+  renderDetectorIncident(parent, row, kind, other = null) {
     const t = this.t;
     const card = el("section", undefined, "notice " + kind + "-incident");
     if (this.linkedIncident === row.id) {
@@ -2161,31 +2227,21 @@ export class AlarmMeshPanel extends HTMLElement {
     if (row.ended) card.append(el("p", t[kind + "_" + row.status] + " · " + this.formatTime(row.ended)));
     const source = hazardData(this.data, kind).sources.find(s => s.key === row.source);
     if (source && source.state !== "on" && row.status === "active") card.append(el("p", t[kind + "_" + source.state]));
+    if (other) card.append(other);
     detectorFloorRoute(this, card, source, row, kind);
     parent.append(card);
   }
   renderIncidents(parent) {
-    if (this.linkedIncident) {
-      const active = Object.keys(hazardKeys).flatMap(kind =>
-        (hazardData(this.data, kind)?.incidents || [])
-          .filter(row => row.status === "active" && row.id !== this.linkedIncident)
-          .map(row => this.t[kind + "_on"] + " · " + row.name));
-      if (Object.keys(hazardKeys).some(k => this.linkedIncident.startsWith(k + "-"))) {
-        active.unshift(...this.data.sources.filter(s => s.status === "SMOKE_REPORTED")
-          .map(s => this.t.SMOKE_REPORTED + " · " + this.sourceName(s.entity_id)));
-      }
-      if (active.length) {
-        const notice = el("section", undefined, "notice other-incidents");
-        notice.append(el("strong", this.t.otherActiveIncidents), el("p", active.join(", ")), this.incidentButton());
-        parent.append(notice);
-      }
-    }
+    const other = this.linkedIncident ? this.otherIncidents() : null;
     for (const kind of Object.keys(hazardKeys)) {
       const hazard = hazardData(this.data, kind);
       if (this.linkedIncident?.startsWith(kind + "-")) {
         const row = hazard?.incidents.find(r => r.id === this.linkedIncident);
-        if (row) this.renderDetectorIncident(parent, row, kind);
-        else parent.append(el("p", this.t[kind + "Missing"], "notice"));
+        if (row) this.renderDetectorIncident(parent, row, kind, other);
+        else {
+          parent.append(el("p", this.t[kind + "Missing"], "notice"));
+          if (other) parent.append(other);
+        }
         return;
       }
       if (this.linkedIncident || !hazard?.incidents.length) continue;
@@ -2210,7 +2266,7 @@ export class AlarmMeshPanel extends HTMLElement {
         this.openDialog({kind:"source", id});
       }, "button return-detector"));
     }
-    if(this.linkedIncident){incidentDetail(this,parent,this.linkedIncident);parent.append(button(this.t.traceTitle,()=>this.go("activity")));return;}
+    if(this.linkedIncident){incidentDetail(this,parent,this.linkedIncident,other);parent.append(button(this.t.traceTitle,()=>this.go("activity")));return;}
     parent.append(button(this.t.activity,()=>this.go("activity")));
     const t = this.t, data = this.data;
     const current=el('section',undefined,'notice incident-now');current.append(el('h2',t.currentSituation),this.badge(data.result),el('p',t[data.result.availability]));parent.append(current);
