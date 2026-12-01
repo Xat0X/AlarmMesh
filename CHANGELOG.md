@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.3-beta.12 — Unreleased
+## 0.1.3-beta.12 — 2026-12-01
 
 - See active alarms and incomplete readings at the top of Overview. Expand the readings by alarm type to inspect detectors reporting clear.
 - Reach Activity from the header and browse events by day. Open **New group** in Groups to choose an alarm type.
