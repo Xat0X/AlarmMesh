@@ -6,10 +6,10 @@ class FamilyCard extends HTMLElement {
   setConfig() { this.draw(); }
   set hass(value) {
     const changed=this.ha?.connection!==value.connection || this.ha?.user?.id!==value.user?.id || this.admin!==value.user?.is_admin;
-    const languageChanged=this.ha?.language!==value.language;
+    const appearanceChanged=this.ha?.language!==value.language || this.ha?.themes?.darkMode!==value.themes?.darkMode;
     this.ha=value; this.admin=value.user?.is_admin;
     if(changed && this.isConnected)this.bind();
-    else if(languageChanged)this.draw();
+    else if(appearanceChanged)this.draw();
   }
   connectedCallback() { this.bind(); }
   disconnectedCallback() { this.unbind(); }
@@ -34,7 +34,7 @@ class FamilyCard extends HTMLElement {
   draw() {
     const say = (en, nl) => householdText(this.ha, en, nl);
     const data = this.data, links = [];
-    let summary;
+    let summary, tone = "attention";
     if (!this.admin) summary = say("Administrator access required", "Beheerderstoegang vereist");
     else if (!data) summary = say("Current situation unknown", "Actuele situatie onbekend");
     else {
@@ -58,7 +58,7 @@ class FamilyCard extends HTMLElement {
         if (!hazard) continue;
         const active = hazard.incidents.filter(row => row.status === "active");
         const label = say(...labels);
-        const symbol = {co:"molecule-co", heat:"thermometer-alert", gas:"gas-cylinder", water:"water-alert", level:"waves-arrow-up", manual:"gesture-tap-button"}[kind];
+        const symbol = cardSymbols[kind];
         for (const row of active) links.push([location(label, location(row.name, row.area)), incidentUrl(row.id), symbol]);
         for (const source of hazard.sources) {
           hazardCount++;
@@ -68,6 +68,7 @@ class FamilyCard extends HTMLElement {
           if (!["on", "off"].includes(source.state)) missing.push(description);
         }
       }
+      tone = links.length ? "alarm" : missing.length || !(data.sources.length + hazardCount) ? "attention" : "quiet";
       if (links.length) summary = say("Active alarms", "Actieve alarmen");
       else if (missing.length) summary = say("Source information incomplete", "Broninformatie onvolledig");
       else if (hazardCount) summary = say("No selected detector reports an alarm", "Geen gekozen melder meldt alarm");
@@ -79,24 +80,18 @@ class FamilyCard extends HTMLElement {
       }
       if (!links.length) links.push([say("Open overview", "Open overzicht"), "/alarmmesh", "view-dashboard-outline"]);
     }
-    const signature = JSON.stringify([summary, links]);
+    const signature = JSON.stringify([summary, links, this.ha?.themes?.darkMode]);
     if (signature === this.signature) return;
     this.signature = signature;
-    const card = node("ha-card"), content = node("div");
-    card.header = "AlarmMesh";
-    content.style.cssText = "padding:0 16px 16px;overflow-wrap:anywhere";
-    content.append(node("strong", summary));
+    const {card, body: content} = dashboardFrame(this.ha, "AlarmMesh", tone);
+    content.append(statusLine(summary, tone));
     for (const [label, href, symbol] of links) {
-      const link = node("a"), icon = node("ha-icon");
-      icon.setAttribute("icon", "mdi:" + symbol);
-      icon.setAttribute("aria-hidden", "true");
-      icon.style.flex = "0 0 24px";
+      const link = node("a");
       link.href = href;
-      link.style.cssText = "display:flex;align-items:center;gap:12px;min-height:44px;padding-block:2px;color:var(--primary-text-color,inherit);border-bottom:1px solid var(--divider-color,#8593a044);text-underline-offset:3px";
-      link.append(icon, node("span", label));
+      link.className = "am-route";
+      link.append(cardIcon(symbol), node("span", label), cardIcon("chevron-right"));
       content.append(link);
     }
-    card.append(content);
     this.replaceChildren(card);
   }
 }
@@ -108,6 +103,51 @@ const householdTypes = {
 };
 const householdText = (ha,en,nl) => ha?.language?.startsWith("nl") ? nl : en;
 const node = (tag, value) => { const el = document.createElement(tag); if(value) el.textContent=value; return el; };
+const cardSymbols = {smoke:"smoke-detector-outline",co:"molecule-co",heat:"thermometer-alert",gas:"gas-cylinder",water:"water-alert",level:"waves-arrow-up",manual:"gesture-tap-button"};
+const cardIcon = symbol => {
+  const icon = node("ha-icon");
+  icon.setAttribute("icon", "mdi:" + symbol);
+  icon.setAttribute("aria-hidden", "true");
+  return icon;
+};
+// Lovelace hosts these cards in light DOM. Scope every selector to our own card.
+const dashboardStyles = `
+.am-dash { --am-ink:var(--primary-text-color,#172e37); --am-muted:var(--secondary-text-color,#4e666a); --am-surface:var(--ha-card-background,var(--card-background-color,#fff)); --am-line:var(--divider-color,#cfddda); --am-teal:#08675f; --am-alert:#9c2536; --am-warn:#765218; display:block; min-width:0; border:1px solid var(--am-line); border-radius:var(--ha-card-border-radius,16px); background:var(--am-surface); color:var(--am-ink); overflow-wrap:anywhere; }
+.am-dash.am-dark { --am-ink:var(--primary-text-color,#edf5f2); --am-muted:var(--secondary-text-color,#b0c5c6); --am-surface:var(--ha-card-background,var(--card-background-color,#192b32)); --am-line:var(--divider-color,#354b50); --am-teal:#73ddd0; --am-alert:#ffabb2; --am-warn:#f1c178; }
+.am-dash .am-body { padding:clamp(12px,3vw,20px); font-family:var(--ha-font-family-body,system-ui),sans-serif; line-height:1.45; }
+.am-dash .am-title { display:flex; align-items:center; gap:9px; margin:0 0 12px; color:var(--am-ink); font-size:1.05rem; font-weight:650; letter-spacing:-.02em; }
+.am-dash .am-title img { width:32px; height:32px; border-radius:9px; }
+.am-dash .am-status { --am-tone:var(--am-teal); display:flex; align-items:center; gap:10px; padding:12px 14px; border-radius:10px; color:var(--am-tone); background:color-mix(in srgb,var(--am-tone) 10%,var(--am-surface)); font-size:1.1rem; }
+.am-dash[data-tone=alarm] .am-status { --am-tone:var(--am-alert); }
+.am-dash[data-tone=attention] .am-status { --am-tone:var(--am-warn); }
+.am-dash .am-route,.am-dash .am-reading { display:grid; grid-template-columns:24px minmax(0,1fr) auto; gap:4px 10px; align-items:center; padding:10px 0; }
+.am-dash .am-route { box-sizing:border-box; min-height:48px; color:var(--am-ink); text-decoration:none; }
+.am-dash .am-route:hover span { text-decoration:underline; }
+.am-dash .am-route + .am-route,.am-dash .am-reading + .am-reading { border-top:1px solid var(--am-line); }
+.am-dash .am-route ha-icon,.am-dash .am-reading ha-icon { color:var(--am-teal); }
+.am-dash .am-reading[data-state=on] ha-icon { color:var(--am-alert); }
+.am-dash .am-reading span { display:block; color:var(--am-muted); font-size:.9rem; }
+.am-dash .am-readings { list-style:none; padding:0; margin:8px 0; }
+.am-dash .am-reading button { grid-column:2/-1; justify-self:start; min-height:44px; margin:4px 0; padding:5px 12px; font:inherit; font-weight:600; color:var(--am-teal); background:var(--am-surface); border:1px solid var(--am-line); border-radius:8px; cursor:pointer; }
+.am-dash .am-reading button:disabled { color:var(--am-muted); cursor:default; }
+.am-dash summary { min-height:44px; align-content:center; cursor:pointer; color:var(--am-warn); }
+.am-dash :focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+@media(forced-colors:active) { .am-dash .am-status { border:1px solid CanvasText; } }`;
+function dashboardFrame(ha, title, tone) {
+  const card = node("ha-card"), body = node("div"), heading = node("h2", title), brand = node("img");
+  card.className = ha?.themes?.darkMode ? "am-dash am-dark" : "am-dash";
+  card.dataset.tone = tone;
+  body.className = "am-body"; heading.className = "am-title";
+  brand.src = "/alarmmesh-brand/icon.png"; brand.alt = ""; heading.prepend(brand);
+  body.append(heading); card.append(node("style", dashboardStyles), body);
+  return {card, body};
+}
+function statusLine(text, tone) {
+  const line = node("strong", text);
+  line.className = "am-status"; line.setAttribute("role","status");
+  line.prepend(cardIcon(tone === "alarm" ? "bell-alert-outline" : tone === "attention" ? "alert-circle-outline" : "home-outline"));
+  return line;
+}
 if(!customElements.get("alarmmesh-family-card")){
   customElements.define("alarmmesh-family-card",FamilyCard);
   (window.customCards ||= []).push({type:"alarmmesh-family-card",name:"AlarmMesh",description:"AlarmMesh · Melders / Detectors",preview:true});
@@ -204,33 +244,35 @@ class HouseholdCard extends HTMLElement {
       const current = new Map(active.map(row => [row.id, row.stamp]));
       for (const [id, stamp] of this.seen) if (current.get(id) !== stamp) this.seen.delete(id);
     }
-    const signature=JSON.stringify([this.ha.language,Boolean(this.down),rows,[...this.seen]]);
+    const signature=JSON.stringify([this.ha.language,this.ha.themes?.darkMode,Boolean(this.down),rows,[...this.seen]]);
     if(this.signature===signature) return;
     this.signature=signature;
     const focused = this.getRootNode()?.activeElement;
     const focusRow = focused && this.contains(focused) ? focused.closest("li")?.dataset.input : null;
     const focusSummary = focused?.tagName === "SUMMARY" && this.contains(focused);
     const wasOpen = this.querySelector("details")?.open;
-    const card=node("ha-card"); card.header=say("Household alarms","Alarmen in huis");
-    const body=node("div"); body.style.cssText="padding:0 16px 16px;overflow-wrap:anywhere"; card.append(body);
-    this.replaceChildren(card);
-    if(this.down){body.append(node("p",say("Connection lost. Waiting for current readings.","Verbinding verbroken. Wachten op actuele meldingen.")));return;}
-    if(!rows.length){body.append(node("p",say("Choose alarm inputs in the card editor.","Kies alarmingangen in de kaarteditor.")));return;}
     const missing=rows.filter(r=>r.state==="missing");
-    const summary=node("strong",active.length ? say("Active alarms","Actieve alarmen")+" · "+active.length :
-      missing.length ? say("Some readings are unavailable","Sommige meldingen zijn onbeschikbaar") : say("No selected detector reports an alarm","Geen gekozen melder meldt alarm"));
-    summary.setAttribute("role","status");body.append(summary);
+    const tone=active.length ? "alarm" : missing.length || !rows.length ? "attention" : "quiet";
+    const {card, body}=dashboardFrame(this.ha,say("Household alarms","Alarmen in huis"),tone);
+    this.replaceChildren(card);
+    if(this.down){body.append(statusLine(say("Connection lost. Waiting for current readings.","Verbinding verbroken. Wachten op actuele meldingen."),tone));return;}
+    if(!rows.length){body.append(node("p",say("Choose alarm inputs in the card editor.","Kies alarmingangen in de kaarteditor.")));return;}
+    const summary=statusLine(active.length ? say("Active alarms","Actieve alarmen")+" · "+active.length :
+      missing.length ? say("Some readings are unavailable","Sommige meldingen zijn onbeschikbaar") : say("No selected detector reports an alarm","Geen gekozen melder meldt alarm"),tone);
+    body.append(summary);
     const renderRows = readings => {
       if (!readings.length) return;
-      const list=node("ul");list.style.paddingInlineStart="1.25rem";
+      const list=node("ul");list.className="am-readings";
       for(const row of readings) {
-        const item=node("li");item.style.marginBlock=".65rem";
+        const item=node("li"), description=node("div");
+        item.className="am-reading"; item.dataset.state=row.state;
         item.dataset.input=row.id;
-        item.append(node("strong",row.name),node("span"," · "+row.label+" · "+(row.state==="on" ? say("Alarm","Alarm") : say("Clear","Vrij gemeld"))));
+        description.append(node("strong",row.name),node("span",row.label+" · "+(row.state==="on" ? say("Alarm","Alarm") : say("Clear","Vrij gemeld"))));
+        item.append(cardIcon(cardSymbols[row.kind]),description);
         if(row.state==="on" && row.stamp) {
           const seen=this.seen.get(row.id)===row.stamp;
           const button=node("button",seen?say("Seen on this screen","Gezien op dit scherm"):say("Mark as seen","Markeer als gezien"));
-          button.style.cssText="display:block;min-height:44px;margin-top:4px";button.disabled=seen;
+          button.disabled=seen;
           button.addEventListener("click",()=>{this.seen.set(row.id,row.stamp);this.draw();});item.append(button);
         }
         list.append(item);
@@ -243,7 +285,6 @@ class HouseholdCard extends HTMLElement {
       const named = missing.filter(row=>row.name);
       if (named.length) {
         const details = node("details"), toggle = node("summary", title);
-        toggle.style.cssText="min-height:44px;align-content:center;cursor:pointer";
         details.append(toggle);
         details.open = Boolean(wasOpen);
         const list = node("ul");

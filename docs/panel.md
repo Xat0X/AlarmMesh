@@ -13,7 +13,9 @@ separate from current smoke. See the [five-minute tour and local evidence](alarm
 
 - Open **Maintenance** in the main menu for battery readings, connectivity problems and reminders.
 - Open **Detectors → By room** to browse the same detectors by their Home Assistant room.
-- Choose **Overview → Silent practice** to walk through a smoke report on screen, or **Overview → Activity** to review earlier events.
+- Open **Overview** for current alarms and incomplete readings. Expand **Readings by alarm type** to inspect detectors reporting clear.
+- Choose **Overview → Silent practice** to follow a detector's route on screen. **Activity** in the header shows earlier events by day. Open an event for its details.
+- In **Groups**, open **New group** to choose an alarm type when several types are available. Water leak and CO groups list their selected phones alongside their detectors.
 - An active smoke report has a direct link to current incident details while you browse other pages.
 - In **Settings**, new installations start with detector selection. Once a detector is selected, phone notifications appear first.
 

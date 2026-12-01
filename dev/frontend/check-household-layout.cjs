@@ -1,10 +1,25 @@
 const {chromium}=require(process.env.ALARMMESH_PLAYWRIGHT || "playwright");
 const fs=require("fs"), http=require("http"), path=require("path"), assert=require("assert/strict");
 const base=path.resolve("custom_components/alarmmesh/frontend"), out=path.resolve("config/screens");
+// Optional local path dictionary from the simulator's Home Assistant frontend.
+const paths=process.env.ALARMMESH_SIM_ICONS ? JSON.parse(fs.readFileSync(process.env.ALARMMESH_SIM_ICONS,"utf8")) : null;
 fs.mkdirSync(out,{recursive:true});
 const server=http.createServer((req,res)=>{
  const resource=new URL(req.url,"http://localhost").pathname;
- if(["/", "/alarmmesh", "/dashboard-family/alarms"].includes(resource)){res.setHeader("Content-Type","text/html");res.end('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;font:16px system-ui}ha-icon{display:inline-block;width:24px;height:24px}</style></head><body></body></html>');return}
+ if(["/", "/alarmmesh", "/dashboard-family/alarms"].includes(resource)){res.setHeader("Content-Type","text/html");res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;font:16px system-ui}ha-icon{display:inline-block;width:24px;height:24px}</style>'+(paths?'<script src="/sim-icons.js"></script>':'')+'</head><body></body></html>');return}
+ if(resource==="/sim-icons.js" && paths){
+   res.setHeader("Content-Type","text/javascript");
+   res.end(`const mdiPaths=${JSON.stringify(paths)};
+     customElements.define("ha-icon",class extends HTMLElement {
+       static observedAttributes=["icon"];
+       constructor(){super();this.attachShadow({mode:"open"});}
+       attributeChangedCallback(name,oldValue,value){
+         const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+         svg.setAttribute("viewBox","0 0 24 24");svg.style.cssText="width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px);fill:currentColor";
+         const path=document.createElementNS(svg.namespaceURI,"path");path.setAttribute("d",mdiPaths[value?.replace(/^mdi:/,"")]||"");svg.append(path);this.shadowRoot.replaceChildren(svg);
+       }
+     });`);return;
+ }
  if(resource==="/alarmmesh-brand/icon.png"){res.setHeader("Content-Type","image/png");res.end(fs.readFileSync(path.resolve("custom_components/alarmmesh/brand/icon.png")));return}
  const basename=path.basename(resource), file=path.join(base,basename);
  if(!/\.(css|js)$/.test(basename)||!fs.existsSync(file)){res.writeHead(404).end();return}
@@ -15,7 +30,7 @@ const server=http.createServer((req,res)=>{
  let browser; try {
  browser=await chromium.launch({executablePath:process.env.ALARMMESH_CHROMIUM || undefined,headless:true,args:["--disable-background-networking"]});
  const result=[];
- for(const lang of ["nl","en"])for(const dark of [false,true])for(const width of [390,1280]){
+ for(const lang of ["nl","en"])for(const dark of [false,true])for(const width of [320,390,768,1280]){
   const page=await browser.newPage({viewport:{width,height:width===390?844:860},locale:lang});
   const errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.route("**/*",r=>r.request().url().startsWith(origin+"/")?r.continue():r.abort());
@@ -25,10 +40,11 @@ const server=http.createServer((req,res)=>{
     const conn={addEventListener(){},removeEventListener(){},async subscribeMessage(cb){window.sendMock=cb;return ()=>{};}};
     panel.hass={language:lang,user:{is_admin:true,id:"fixture"},themes:{darkMode:dark},connection:conn,callWS(){throw Error("Unexpected service call");}};
     document.body.append(panel);
-    const sources=[{entity_id:"binary_sensor.demo",name:lang==="nl"?"Hal boven":"Upstairs landing",area_name:"Hall",area_id:"hall",status:"SMOKE_REPORTED",ha_state:"on",groups:[]}];
-    const data={available:true,title:lang==="nl"?"Voorbeeldwoning":"Example home",sources,rooms:[{id:"hall",name:"Hall",members:["binary_sensor.demo"],result:{smoke:"SMOKE_REPORTED",availability:"COMPLETE"}}],groups:[],usable:1,result:{smoke:"SMOKE_REPORTED",availability:"COMPLETE"}};
-    for(const [kind,name,state] of [["heat","Garage","on"],["gas","Boiler room","off"],["water_leak","Washer","off"],["level","Tank","off"]]){
-      const src={key:kind,name,state,area:name,floor:{id:"ground",name:"Ground floor",level:0}};
+    const hallway=lang==="nl"?"Overloop":"Upstairs landing";
+    const sources=[{entity_id:"binary_sensor.demo",name:lang==="nl"?"Plafondmelder":"Ceiling detector",area_name:hallway,area_id:"hall",status:"SMOKE_REPORTED",ha_state:"on",groups:[]}];
+    const data={available:true,title:lang==="nl"?"Voorbeeldwoning":"Example home",sources,rooms:[{id:"hall",name:hallway,members:["binary_sensor.demo"],result:{smoke:"SMOKE_REPORTED",availability:"COMPLETE"}}],groups:[],usable:1,result:{smoke:"SMOKE_REPORTED",availability:"COMPLETE"}};
+    for(const [kind,name,state] of [["heat","Garage","on"],["gas",lang==="nl"?"Stookruimte":"Boiler room","off"],["water_leak",lang==="nl"?"Wasmachine":"Washer","off"],["level","Tank","off"]]){
+      const src={key:kind,name,state,area_id:"room-"+kind,area:name,floor:{id:"ground",name:lang==="nl"?"Begane grond":"Ground floor",level:0}};
       data[kind]={sources:[src],configured_phones:[],incidents:state==="on"?[{id:kind+"-demo",source:kind,name,status:"active",started:"2026-11-30T02:15:00Z",phones:{}}]:[]};
     }
     window.sendMock(data);
@@ -39,30 +55,63 @@ const server=http.createServer((req,res)=>{
    async function check(view){
     const size=await page.evaluate(()=>({window:innerWidth,body:document.documentElement.scrollWidth,main:panel.shadowRoot.querySelector("main").scrollWidth,client:panel.shadowRoot.querySelector("main").clientWidth, missing:panel.shadowRoot.querySelector("main").innerText.includes("undefined")}));
     assert.ok(size.body<=size.window+2 && size.main<=size.client+2 && !size.missing,JSON.stringify(size));
-    if(lang==="nl") await page.screenshot({path:path.join(out,key+"-"+view+".png")});
+    if(lang==="nl" || (width===1280 && !dark && view==="quiet")) await page.screenshot({path:path.join(out,key+"-"+view+".png")});
     result.push({key,view,...size});
    }
    await check("overview");
+   assert.equal(await panel.locator(".status-board").getAttribute("data-state"),"alarm");
+   assert.ok(await panel.locator(".status-board .heat-status button").isVisible());
    await panel.locator("main .heat-status button").focus();await page.keyboard.press("Enter");
    await panel.locator(".heat-incident .floor-route-map").waitFor();await check("incident");
    await page.evaluate(async()=>{await panel.go("devices");});await panel.locator('[name="device-kind"]').selectOption("gas");await check("detectors");
    await page.evaluate(() => {
     const data = structuredClone(window.panel.data);
     data.result.smoke = data.sources[0].status = "NO_SMOKE_REPORTED";
+    data.rooms[0].result.smoke = data.result.smoke; data.sources[0].ha_state = "off";
     data.heat.incidents = []; data.heat.sources[0].state = "off";
     const source = data.water_leak.sources[0];
     const nl = window.panel.hass?.language?.startsWith("nl") || window.panel._hass.language.startsWith("nl");
     source.name = nl ? "Wasmachine" : "Washer"; source.area = nl ? "Wasruimte" : "Laundry";
-    data.automation = {recipients:[{service:"mobile_app_fixture", name:nl ? "Gezinstelefoon" : "Family phone"}]};
+    data.automation = {settings:{enabled:false,recipients:[]}, episodes:[],scripts:[],missing_recipients:[],recipients:[{service:"mobile_app_fixture", name:nl ? "Gezinstelefoon" : "Family phone"}]};
+    data.review = {issues:[],steps:[]};
+    data.activity = {events:["2026-11-30T12:05:11Z","2026-11-30T12:00:04Z","2026-11-29T11:16:10Z"].map((observed_at,i)=>({
+       id:"demo-"+i, observed_at, kind:"source", source:data.sources[0].entity_id,
+       result:i===1?"SMOKE_REPORTED":"NO_SMOKE_REPORTED",groups:[],category:"alarm"}))};
     source.groups = ["leaks"]; source.phones = ["mobile_app_fixture"];
-    data.hazard_groups = [{id:"leaks", name:"Laundry", kind:"water", members:[source.key], phones:source.phones}];
-    window.sendMock(data); window.panel.go("groups");
+    data.hazard_groups = [{id:"leaks", name:nl ? "Wasruimte" : "Laundry", kind:"water", members:[source.key], phones:source.phones}];
+    window.sendMock(data); window.panel.go("overview");
    });
+   assert.equal(await panel.locator(".status-board").getAttribute("data-state"),"quiet");
+   // Capture the resting page after checking keyboard navigation to an incident.
+   await panel.locator("main h1").evaluate(el=>el.blur());
+   await check("quiet");
+   await panel.locator(".quiet-sources summary").click();
+   assert.ok(await panel.locator(".status-board .water-status").isVisible());
+   await page.evaluate(()=>{const data=structuredClone(window.panel.data);data.water_leak.sources[0].state="unavailable";window.sendMock(data);});
+   assert.ok(await panel.locator(".status-board > .water-status").isVisible());
+   assert.equal(await panel.locator(".status-board").getAttribute("data-state"),"attention");
+   if(width===1280){
+     // Home Assistant can leave only part of a desktop window for its panel.
+     await panel.evaluate(el=>{el.style.width="640px";el.style.marginInlineStart="140px";});
+     assert.equal(await panel.locator("nav").evaluate(el=>getComputedStyle(el).position),"fixed");
+     for(const selector of ["nav","header .header-activity"]){
+       const rect=await panel.locator(selector).boundingBox();
+       assert.ok(rect && rect.x>=139 && rect.x+rect.width<=781,selector+" covers the host sidebar");
+     }
+     await panel.evaluate(el=>{el.style.removeProperty("width");el.style.removeProperty("margin-inline-start");});
+   }
+   await page.evaluate(()=>{const data=structuredClone(window.panel.data);data.water_leak.sources[0].state="off";window.sendMock(data);});
+   await panel.locator("header .header-activity").click();
+   assert.equal(await panel.locator(".activity-day").count(),2);await check("activity");
+   for(const view of ["maintenance","settings","groups"]){
+     await panel.locator("nav [data-page="+view+"]").click(); await check(view);
+   }
    await panel.getByRole("button", {name:/Washer|Wasmachine/}).click();
    await panel.locator("dialog .floor-route-map").waitFor();
-   assert.ok((await panel.locator("dialog").innerText()).includes("Laundry"));
+   assert.match(await panel.locator("dialog").innerText(),/Wasruimte|Laundry/);
    await check("water-practice");
    await panel.locator("dialog > button").first().click();
+   await panel.locator(".group-create summary").click();
    await panel.getByRole("button", {name:lang==="nl" ? "Nieuwe waterlekgroep" : "New water leak group"}).click();
    await panel.locator("dialog form input[type=text]").fill("Wasruimte");
    for (const check of await panel.locator("dialog input[type=checkbox]").all()) await check.check();

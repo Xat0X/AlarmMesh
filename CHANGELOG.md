@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3-beta.12 — Unreleased
+
+- See active alarms and incomplete readings at the top of Overview. Expand the readings by alarm type to inspect detectors reporting clear.
+- Reach Activity from the header and browse events by day. Open **New group** in Groups to choose an alarm type.
+- The panel and household dashboard cards use a shared visual hierarchy across phone and desktop, with distinct text and icons for alarms, incomplete readings and quiet conditions.
+
 ## 0.1.3-beta.11 — 2026-12-01
 
 - Preview which phones receive a detector’s alert as you edit its group. Groups and silent practice now cover heat, gas, high water and manual help as well as smoke, CO and leaks.

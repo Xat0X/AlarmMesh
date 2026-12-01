@@ -1572,6 +1572,14 @@ TEXT.en.hazardOpened = "First alarm report";
 TEXT.nl.hazardOpened = "Eerste alarmmelding";
 
 Object.assign(TEXT.en, {shelly: "Shelly", homekit_controller: "HomeKit Device"});
+Object.assign(TEXT.en, {
+  activeAlarms: "Active alarms", noActiveAlarm: "No alarm reported", checkReadings: "Check detector readings",
+  detectorReadings: "Readings by alarm type", quickAccess: "Quick access"
+});
+Object.assign(TEXT.nl, {
+  activeAlarms: "Actieve alarmen", noActiveAlarm: "Geen alarm gemeld", checkReadings: "Controleer de melderstatus",
+  detectorReadings: "Status per alarmsoort", quickAccess: "Snel naar"
+});
 Object.assign(TEXT.nl, {shelly: "Shelly", homekit_controller: "HomeKit-apparaat"});
 
 Object.assign(TEXT.en, {

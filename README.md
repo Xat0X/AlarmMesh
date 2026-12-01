@@ -14,7 +14,7 @@ AlarmMesh brings the smoke detectors you already have in Home Assistant into one
 > [!IMPORTANT]
 > **AlarmMesh is a supplementary tool, provided as is, without warranty.** It cannot replace certified smoke alarms or a certified fire alarm system. During a fire, a detector, Home Assistant or the network can fail, and an alert may arrive late or never arrive. Never rely on AlarmMesh alone for your safety. “No smoke reported” only describes the readings available to Home Assistant.
 
-<img src="assets/screenshots/overview.png" alt="AlarmMesh Overview in a simulated home. Four detectors are reporting a status, and the shortcuts open alarm settings, silent practice and activity." width="860">
+<img src="assets/screenshots/overview.png" alt="AlarmMesh Overview in a simulated home. Five detectors are reporting a status, and the shortcuts open alarm settings, silent practice and activity." width="860">
 
 ## Get started
 
