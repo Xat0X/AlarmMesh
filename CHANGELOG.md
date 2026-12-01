@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.3-beta.11 — Local test candidate
+## 0.1.3-beta.11 — 2026-12-01
 
 - Preview which phones receive a detector’s alert as you edit its group. Groups and silent practice now cover heat, gas, high water and manual help as well as smoke, CO and leaks.
 - Open another active incident directly from a phone alert and use Back to return to the original detector.
