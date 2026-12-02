@@ -1574,10 +1574,14 @@ TEXT.nl.hazardOpened = "Eerste alarmmelding";
 Object.assign(TEXT.en, {shelly: "Shelly", homekit_controller: "HomeKit Device"});
 Object.assign(TEXT.en, {
   activeAlarms: "Active alarms", noActiveAlarm: "No alarm reported", checkReadings: "Check detector readings",
+  pastIncidents: "Previous incidents", olderIncidents: "Show older incidents", noArchived: "No previous incidents available.",
+  incidentTools: "Event log and tests", waitingClear: "Waiting for a clear report", readingsCount: "Detector readings · {usable} of {total} available",
   detectorReadings: "Readings by alarm type", quickAccess: "Quick access"
 });
 Object.assign(TEXT.nl, {
   activeAlarms: "Actieve alarmen", noActiveAlarm: "Geen alarm gemeld", checkReadings: "Controleer de melderstatus",
+  pastIncidents: "Eerdere incidenten", olderIncidents: "Toon oudere incidenten", noArchived: "Geen eerdere incidenten beschikbaar.",
+  incidentTools: "Gebeurtenissen en tests", waitingClear: "Wachten op vrijmelding", readingsCount: "Melderstatus · {usable} van {total} beschikbaar",
   detectorReadings: "Status per alarmsoort", quickAccess: "Snel naar"
 });
 Object.assign(TEXT.nl, {shelly: "Shelly", homekit_controller: "HomeKit-apparaat"});

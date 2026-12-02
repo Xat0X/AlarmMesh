@@ -63,6 +63,12 @@ const server=http.createServer((req,res)=>{
    assert.ok(await panel.locator(".status-board .heat-status button").isVisible());
    await panel.locator("main .heat-status button").focus();await page.keyboard.press("Enter");
    await panel.locator(".heat-incident .floor-route-map").waitFor();await check("incident");
+   await panel.locator(".back-link").click();
+   const incidentSummary = panel.locator(".incident-summary");
+   assert.equal(await incidentSummary.getAttribute("data-state"),"alarm");
+   assert.equal(await incidentSummary.locator(".incident-signal").count(),2);
+   assert.match(await incidentSummary.innerText(),/Garage/);
+   await check("incident-simultaneous");
    await page.evaluate(async()=>{await panel.go("devices");});await panel.locator('[name="device-kind"]').selectOption("gas");await check("detectors");
    await page.evaluate(() => {
     const data = structuredClone(window.panel.data);
@@ -82,6 +88,8 @@ const server=http.createServer((req,res)=>{
        id:"demo-"+i, observed_at, kind:"source", source:data.sources[0].entity_id,
        result:i===1?"SMOKE_REPORTED":"NO_SMOKE_REPORTED",groups:[],category:"alarm"}))};
     source.groups = ["leaks"]; source.phones = ["mobile_app_fixture"];
+    data.water_leak.incidents = [{id:"water-washer",source:source.key,name:source.name,area:source.area,
+      status:"cleared",started:"2026-11-30T12:00:00Z",ended:"2026-11-30T12:05:11Z",phones:{}}];
     data.hazard_groups = [{id:"leaks", name:nl ? "Wasruimte" : "Laundry", kind:"water", members:[source.key], phones:source.phones}];
     window.sendMock(data); window.panel.go("overview");
    });
@@ -89,6 +97,24 @@ const server=http.createServer((req,res)=>{
    // Capture the resting page after checking keyboard navigation to an incident.
    await panel.locator("main h1").evaluate(el=>el.blur());
    await check("quiet");
+   await panel.locator(".quiet-sources summary").click();
+   await panel.locator(".water-status button").click();
+   assert.equal(await incidentSummary.getAttribute("data-state"),"quiet");
+   const historyRow = panel.locator(".incident-archive .archive-row").first();
+   assert.ok(await historyRow.isVisible());
+   assert.ok(await historyRow.evaluate(el=>el.getBoundingClientRect().bottom < innerHeight-70));
+   await check("incident-after-leak");
+   await historyRow.focus(); await page.keyboard.press("Enter");
+   await panel.locator(".water-incident .floor-route-map").waitFor();
+   await panel.locator(".back-link").click();
+   await panel.locator(".incident-tools > summary").click();
+   await panel.evaluate(el=>{const data=structuredClone(el.data);data.water_leak.sources[0].state="unavailable";window.sendMock(data);});
+   assert.ok(await panel.locator(".incident-tools").evaluate(el=>el.open));
+   assert.equal(await incidentSummary.getAttribute("data-state"),"attention");
+   assert.match(await incidentSummary.innerText(),/Wasmachine|Washer/);
+   await panel.locator(".incident-tools > summary").click();
+   await check("incident-incomplete");
+   await panel.evaluate(el=>{const data=structuredClone(el.data);data.water_leak.sources[0].state="off";window.sendMock(data);el.go("overview");});
    await panel.locator(".quiet-sources summary").click();
    assert.ok(await panel.locator(".status-board .water-status").isVisible());
    await page.evaluate(()=>{const data=structuredClone(window.panel.data);data.water_leak.sources[0].state="unavailable";window.sendMock(data);});

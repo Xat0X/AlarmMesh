@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3-beta.15 — 2026-12-02
+
+- The **Incidents** screen puts active alarms and missing detector readings at the top. During simultaneous alarms you can see both sources and their rooms before the route maps.
+- The three most recent previous incidents are visible in a compact list. Select a row to open the original incident, including the dry report after a water leak. Older incidents, event details and test results remain accessible from the same screen.
+
 ## 0.1.3-beta.14 — 2026-12-02
 
 - Open **Silent practice** from a CO or water leak group with a single button. A group with one detector opens its route immediately. For larger groups, choose which detector to practise with.

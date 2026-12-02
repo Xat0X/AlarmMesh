@@ -2297,6 +2297,49 @@ test("water-only installation explains dry, wet and loss of contact and opens th
   assert.deepEqual(calls,[]); panel.remove();
 });
 
+test("incident overview orders retained smoke and leak incidents by time and opens the original record", () => {
+  const {panel, root, transport, calls} = setup("nl"), data = normal();
+  const at = day => `2026-11-${day}T08:00:00Z`;
+  data.activity = {events:[
+    {kind:"incident_clear", category:"alarm", correlation:"smoke-old", result:"NO_SMOKE_REPORTED", observed_at:at(12)},
+    {kind:"incident_origin", category:"alarm", correlation:"smoke-old", source:source.entity_id, result:"SMOKE_REPORTED", observed_at:at(10)}
+  ]};
+  data.water_leak = {sources:[{key:"washer", name:"Wasmachine", state:"off"}],incidents:[11,13,14].map(day=>({
+    id:"water-"+day, source:"washer", name:"Wasmachine", area:"Wasruimte", started:at(10), ended:at(day),
+    status:day===13?"unmonitored":"cleared", phones:{}
+  }))};
+  transport.callbacks.at(-1)(data); panel.go("incidents");
+  assert.equal(root.querySelector(".incident-summary").dataset.state,"quiet");
+  const recent = [...root.querySelectorAll(".incident-archive > .archive-row")];
+  assert.deepEqual(recent.map(r=>r.dataset.sticky),["archive-water-14","archive-water-13","archive-smoke-old"]);
+  assert.match(recent[1].textContent,/zonder droogmelding/);
+  assert.match(recent[2].textContent,/Detector A/);
+  assert.equal(root.querySelector(".incident-older .archive-row").dataset.sticky,"archive-water-11");
+  assert.equal(root.querySelector("main").textContent.includes(panel.t.noIncidents),false);
+  recent[2].click(); assert.equal(panel.linkedIncident,"smoke-old");
+  root.querySelector(".back-link").click(); assert.equal(panel.linkedIncident,null);
+  assert.equal(panel.page,"incidents"); assert.deepEqual(calls,[]); panel.remove();
+});
+
+test("incident overview distinguishes a missing reading, pending smoke clearance and a water alarm without a saved incident", () => {
+  const {panel, root, transport, calls} = setup("en"), data = normal();
+  data.sources=[]; data.rooms=[]; data.water_leak={sources:[],incidents:[]};
+  const push=()=>transport.callbacks.at(-1)(data);
+  push(); panel.go("incidents");
+  const summary=()=>root.querySelector(".incident-summary");
+  assert.equal(summary().dataset.state,"attention");
+  assert.match(summary().textContent,/No sources configured/);
+  data.water_leak.sources=[{key:"washer",name:"Washer",state:"unavailable"}]; push();
+  assert.equal(summary().dataset.state,"attention"); assert.match(summary().textContent,/Washer/);
+  data.water_leak.sources[0].state="on"; data.water_leak.storage_error=true; push();
+  assert.equal(summary().dataset.state,"alarm"); assert.match(summary().textContent,/Washer/);
+  assert.ok(summary().textContent.includes(panel.t.waterStoredError));
+  data.water_leak.sources[0].state="off"; data.water_leak.storage_error=false;
+  data.sources=[{...source,status:"UNREACHABLE"}]; data.incident={active_sources:[source.entity_id],targets:[]}; push();
+  assert.equal(summary().dataset.state,"attention"); assert.ok(summary().textContent.includes(panel.t.waitingClear));
+  assert.deepEqual(calls,[]); panel.remove();
+});
+
 test("filter water by type while separate smoke and CO alarms are active", () => {
   const {panel, root, transport, calls} = setup("en");
   const data = normal();
