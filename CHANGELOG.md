@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3-beta.13 — 2026-12-02
+
+- Choose recipients, priority and sound together when editing a detector group. The route preview shows the alert each phone will receive, including when groups overlap.
+- New water leaks request a critical alert on selected iPhones by default. An explicit ordinary water preference is preserved. Choose the standard sound, an English Alexa water announcement or an imported sound, and adjust critical volume per phone.
+
 ## 0.1.3-beta.12 — 2026-12-01
 
 - See active alarms and incomplete readings at the top of Overview. Expand the readings by alarm type to inspect detectors reporting clear.

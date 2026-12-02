@@ -48,6 +48,7 @@ from .hazards import (
 from .linking_runtime import LinkingRuntime
 from .maintenance import Maintenance
 from .matter import MatterSources
+from .notification_profiles import check_profile, inherited_profile, sound_matches_kind
 from .phone_evidence import PhoneEvidence
 from .preview import alarm_settings, group_preview, source_preview
 from .recovery import recover_groups, recovery_plan
@@ -309,7 +310,7 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=visual-beta12",
+            module_url=f"{ASSET_URL}/panel.js?v=group-alerts-1",
             require_admin=True,
         )
         self.hub.controller = self
@@ -612,6 +613,22 @@ class PanelController:
             "hazard_groups": deepcopy(self.entry.options.get("hazard_groups", [])),
             "routing_revision": self.entry.options.get("routing_revision", 0),
             "phone_preferences": {
+                "profiles": deepcopy(
+                    self.entry.options.get("hazard_phone_profiles", {})
+                ),
+                "inherited": {
+                    kind: {
+                        target: inherited_profile(
+                            self.entry.options,
+                            kind,
+                            self.effects.phone_profile(target),
+                            meta,
+                        )
+                        for target, meta in automation.get("phone_metadata", {}).items()
+                    }
+                    for kind in KINDS
+                    if hazards[SNAPSHOT_KEYS[kind]]["sources"]
+                },
                 "private_alerts": self.entry.options.get("private_alerts", False),
                 "urgent_kinds": list(
                     self.entry.options.get("urgent_kinds", DEFAULT_URGENT)
@@ -1286,6 +1303,9 @@ async def ws_care(hass, connection, msg):
         vol.Optional("name"): vol.All(str, vol.Length(max=64)),
         vol.Optional("members"): vol.All([str], vol.Length(max=256)),
         vol.Optional("phones"): vol.All([str], vol.Length(max=MAX_RECIPIENTS)),
+        vol.Optional("phone_profiles"): vol.All(
+            {str: dict}, vol.Length(max=MAX_RECIPIENTS)
+        ),
         vol.Optional("private_alerts"): bool,
         vol.Optional("phone_dashboard"): str,
         vol.Optional("urgent_kinds"): [vol.In(KINDS)],
@@ -1356,8 +1376,28 @@ def routing_changes(hass, options, msg):
         phones = list(dict.fromkeys(msg["phones"]))
     else:
         raise ValueError("recipient_unavailable")
+    defaults = options.get("hazard_phone_profiles", {})
+    old_profiles = (
+        defaults.get(kind, {})
+        if op == "defaults"
+        else (group or {}).get("phone_profiles", {})
+    )
+    profiles = {target: p for target, p in old_profiles.items() if target in phones}
+    if "phone_profiles" in msg:
+        profiles = msg["phone_profiles"]
+        if not isinstance(profiles, dict) or not profiles.keys() <= set(phones):
+            raise ValueError("invalid_phone_profile")
+        for target, profile in profiles.items():
+            if profile == old_profiles.get(target) and target in old_profiles:
+                continue
+            check_profile(hass, target, profile)
+            if not sound_matches_kind(profile, kind):
+                raise ValueError("invalid_phone_sound")
     if op == "defaults":
-        return {PHONES[kind]: phones}
+        changes = {PHONES[kind]: phones}
+        if profiles or kind in defaults:
+            changes["hazard_phone_profiles"] = {**defaults, kind: profiles}
+        return changes
     members = list(dict.fromkeys(msg.get("members", ())))
     name = msg.get("name", "").strip()
     allowed_members = set(options.get(SOURCES[kind], ())).union(
@@ -1374,6 +1414,8 @@ def routing_changes(hass, options, msg):
         "members": members,
         "phones": phones,
     }
+    if profiles:
+        saved["phone_profiles"] = profiles
     if group:
         groups[groups.index(group)] = saved
     else:

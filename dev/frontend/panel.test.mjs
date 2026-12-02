@@ -1459,7 +1459,7 @@ test("phone wizard keeps legacy ordinary choice until explicit edit and preserve
   critical.checked=true;critical.dispatchEvent(new Event('change',{bubbles:true}));
   v.transport.callbacks.at(-1)(data);assert.equal(root.querySelector('[name=phone-critical]'),critical);assert.equal(critical.checked,true);
   form.dispatchEvent(new Event('submit',{cancelable:true}));await tick();assert.equal(v.calls.length,0);
-  assert.match(root.querySelector('.request-confirmation').textContent,/Critical smoke alert/);
+  assert.match(root.querySelector('.request-confirmation').textContent,/Critical alert/);
   root.querySelector('[name=confirm-request]').checked=true;root.querySelector('.confirm-execute').click();await tick();
   assert.equal(v.calls.length,1);assert.equal(v.calls[0].type,'alarmmesh/settings');
   assert.equal(v.calls[0].notifications.enabled,false);assert.equal(v.calls[0].notifications.recipients[0].profile.critical,true);
@@ -2468,7 +2468,7 @@ test("group edit previews overlapping recipients, deliberate silence and default
   assert.ok([...root.querySelectorAll("main button")].some(b => b.textContent === "New gas group"));
   panel.openDialog({kind:"hazardRouting", mode:"group", hazard:"gas", group});
   const form = root.querySelector("dialog form");
-  const rows = () => [...form.querySelectorAll(".routing-preview li")].map(li => li.textContent);
+  const rows = () => [...form.querySelectorAll(".routing-preview li")].map(li => li.querySelector("strong").textContent + li.querySelector("span").textContent);
   assert.deepEqual(rows(), ["BoilerShared phone, Local phone","StoveLocal phone, Shared phone"]);
   const uncheck = value => {
     const input = form.querySelector('input[value="' + value + '"]');

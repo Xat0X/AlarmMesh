@@ -227,7 +227,7 @@ async def test_reviewed_sound_and_volume_bounds(hass, companion, sound, source, 
         "mobile_app_simulation_phone",
         profile,
         {"message": "simulation"},
-        smoke=True,
+        apply_sound=True,
     )
     assert plan["data"]["push"]["sound"] == {
         "name": sound,

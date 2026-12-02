@@ -1,16 +1,21 @@
-# Telefoonmeldingen bij rook
+# Telefoonmeldingen bij rook en waterlekkage
 
-Lokale wijziging bovenop 0.1.0-beta.11; manifestversie blijft gelijk.
-Gewone meldingen komen volgens de gebruiker aan, maar zijn niet hoorbaar in de
-stille stand. Dit is gebruikersrapportage, geen live inspectie van een telefoon.
+Open **Groepen**, kies een waterlekgroep en vink de gewenste telefoons aan.
+Open de geluidsinstellingen van een telefoon. Een herkende iPhone krijgt bij een
+nieuw lek standaard een kritieke melding op 100%. Een eerder opgeslagen keuze
+voor gewone watermeldingen kun je hier per groep aanpassen. Kies een geluid,
+bijvoorbeeld de Engelse Alexa-stem voor water, en controleer het voorbeeld.
+Bij overlappende groepen krijgt de telefoon één melding per incident. Kritiek
+gaat voor gewoon. Bij gelijke prioriteit gaat een eigen groepskeuze voor de
+standaard en geldt vervolgens de volgorde waarin de groepen zijn aangemaakt.
 
-## Instellen in vijf minuten
+## Telefoonmeldingen bij rook instellen
 
 1. Open **Instellingen > Telefoonmeldingen instellen** in AlarmMesh. Kies de telefoons.
 2. Open hun geluidsinstellingen. Controleer iPhone of Android. AlarmMesh gebruikt
    een unieke Companion-registratie wanneer beschikbaar, nooit een gok op basis
    van de naam. Zonder zulke metadata kies je zelf het platform.
-3. Kies desgewenst **Kritieke melding bij rook**. Op iPhone kun je geluid en volume
+3. Kies desgewenst **Kritieke melding**. Op iPhone kun je geluid en volume
    kiezen. `Default` is het standaard telefoongeluid; 0% volume is stil.
 4. Open **Waarom hoor ik niets?** en controleer de afzonderlijke telefoonstappen.
 5. Controleer de samenvatting en sla op. Opslaan en de tekstpreview verzenden niets.
@@ -18,8 +23,8 @@ stille stand. Dit is gebruikersrapportage, geen live inspectie van een telefoon.
    bevestigde knop **Testmelding versturen** vraagt een bericht aan.
    Een test kan geluid maken. Deze ontwikkelopdracht heeft alleen mocks gebruikt.
 
-Automatische incidentmeldingen en ontvangerkeuzes zijn afzonderlijk. Nieuwe
-kritieke profielen worden nooit automatisch ingeschakeld. Bewaar voor een
+Automatische rookmeldingen en ontvangerkeuzes zijn afzonderlijk. Bij rook kiest
+de gebruiker per telefoon voor een kritieke melding. Bewaar voor een
 terugkeer naar beta.11 een pre-updatebackup: beta.11 kent de nieuwe profielvelden
 niet en mag ze niet als gewone melding herinterpreteren. Bestaande gewone
 meldingen behouden hun instellingen. Opslaan tijdens bestaande rook verstuurt

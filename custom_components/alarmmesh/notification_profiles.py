@@ -12,11 +12,17 @@ from copy import deepcopy
 
 from homeassistant.util import slugify
 
+from .hazards import DEFAULT_URGENT, groups_for_source
+
 IOS_SOUNDS = {
     "default": "sound_default",
     "US-EN-Alexa-Smoke-Detected-Generic.wav": "sound_smoke",
     "US-EN-Alexa-Smoke-Detected-In-Kitchen.wav": "sound_kitchen",
     "US-EN-Alexa-Smoke-Detected-In-Garage.wav": "sound_garage",
+    "US-EN-Alexa-Water-Detected-Generic.wav": "sound_water",
+    "US-EN-Alexa-Water-Detected-In-Basement.wav": "sound_water_basement",
+    "US-EN-Alexa-Water-Detected-In-Garage.wav": "sound_water_garage",
+    "US-EN-Alexa-Water-Detected-In-Kitchen.wav": "sound_water_kitchen",
 }
 
 
@@ -110,7 +116,73 @@ def check_profile(hass, target, profile):
         raise ProfileError("phone_platform_changed")
 
 
-def build_plan(hass, target, profile, message, *, smoke):
+def sound_matches_kind(profile, kind):
+    sound = profile.get("sound", "default")
+    if sound not in IOS_SOUNDS or sound == "default":
+        return True
+    return kind == ("water" if IOS_SOUNDS[sound].startswith("sound_water") else "smoke")
+
+
+def inherited_profile(options, kind, shared, meta):
+    """Resolve the default without rebinding a saved phone to a new device."""
+    urgent = kind in options.get("urgent_kinds", DEFAULT_URGENT)
+    if shared:
+        profile = dict(shared)
+    elif meta.get("identity"):
+        profile = {
+            "version": 1,
+            "platform": meta["platform"],
+            "identity": meta["identity"],
+            "origin": meta["origin"],
+            "critical": False,
+        }
+        if profile["platform"] == "ios":
+            profile.update(sound="default", sound_source="bundled", volume=1.0)
+    else:
+        return None
+    if kind == "water" and profile["platform"] == "ios":
+        profile.update(
+            critical=urgent, sound="default", sound_source="bundled", volume=1.0
+        )
+    elif not urgent:
+        profile["critical"] = False
+    if profile["platform"] == "ios" and (
+        not urgent or not sound_matches_kind(profile, kind)
+    ):
+        profile.update(sound="default", sound_source="bundled")
+    return profile
+
+
+def routed_profile(hass, options, kind, source, target, shared):
+    """Prefer urgency, then explicit group choices, then group creation order."""
+    options_by_group = [
+        group.get("phone_profiles", {}).get(target)
+        for group in groups_for_source(options, kind, source)
+        if target in group["phones"]
+    ] or [None]
+    default = options.get("hazard_phone_profiles", {}).get(kind, {}).get(target)
+    use_default_sound = bool(default) or kind in options.get(
+        "urgent_kinds", DEFAULT_URGENT
+    )
+    if None in options_by_group and default is None:
+        default = inherited_profile(
+            options, kind, shared, receiver_metadata(hass, target)
+        )
+    winner = max(
+        options_by_group,
+        key=lambda p: (bool((p or default or {}).get("critical")), p is not None),
+    )
+    profile, use_sound = (winner, True) if winner else (default, use_default_sound)
+    if (
+        profile
+        and options.get("private_alerts")
+        and profile.get("sound", "").startswith("US-EN-Alexa-Water-Detected-In-")
+    ):
+        profile = {**profile, "sound": "US-EN-Alexa-Water-Detected-Generic.wav"}
+    return profile, use_sound
+
+
+def build_plan(hass, target, profile, message, *, apply_sound):
     """One side-effect-free plan for preview, explicit test and incident dispatch."""
     payload = deepcopy(message)
     if profile is None:
@@ -119,8 +191,8 @@ def build_plan(hass, target, profile, message, *, smoke):
     data = payload.setdefault("data", {})
     if profile["platform"] == "android" and "url" in data:
         data["clickAction"] = data.pop("url")
-    if not smoke:
-        return payload  # Recovery is ordinary, including default sound.
+    if not apply_sound:
+        return payload
     if profile["platform"] == "ios":
         sound = profile["sound"]
         if profile["critical"]:

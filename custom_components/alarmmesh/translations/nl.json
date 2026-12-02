@@ -30,7 +30,7 @@
           "co_sources": "Elke gekozen melder kan een eigen CO-incident openen.",
           "co_phones": "Optioneel. Alleen deze telefoons krijgen een melding bij een nieuw CO-alarm. Een opgeslagen geluidsprofiel wordt toegepast.",
           "water_sources": "Kies lekcontacten. Bevestig bij een generiek vochtcontact dat nat een lek betekent.",
-          "water_phones": "Optioneel. Deze telefoons krijgen bij een nieuwe lekkage een gewone melding met een link naar het incident.",
+          "water_phones": "Kies de telefoons, de prioriteit en het geluid voor waterlekkage bij de groepsinstellingen in AlarmMesh.",
           "heat_sources": "Een melding opent een eigen incident.",
           "heat_phones": "Optioneel. Alleen de gekozen telefoons krijgen deze melding.",
           "gas_sources": "Een melding opent een eigen incident.",
@@ -41,7 +41,7 @@
           "level_phones": "Optioneel. Alleen de gekozen telefoons krijgen deze melding.",
           "confirm_heat_move": "Verwijder deze melder ook uit je rookselectie. Rookgroepen reageren daarna niet meer op deze bron.",
           "phone_dashboard": "Leeg opent het incident in het beheerderspaneel. Voor huisgenoten kun je een lokaal dashboard met de huishoudenkaart invullen, bijvoorbeeld /dashboard-home/alarmen. Dat toont de actuele situatie.",
-          "urgent_kinds": "De overige alarmsoorten gebruiken een gewone melding. Geluid en prioriteit hangen af van de gekozen telefoon en de toestemming op het toestel."
+          "urgent_kinds": "Stelt de standaardprioriteit per alarmsoort in. Je kunt in een groep per telefoon een andere prioriteit kiezen."
         }
       }
     },
@@ -99,7 +99,7 @@
           "co_sources": "Elke gekozen melder kan een eigen CO-incident openen.",
           "co_phones": "Optioneel. Alleen deze telefoons krijgen een melding bij een nieuw CO-alarm. Een opgeslagen geluidsprofiel wordt toegepast.",
           "water_sources": "Kies lekcontacten. Bevestig bij een generiek vochtcontact dat nat een lek betekent.",
-          "water_phones": "Optioneel. Deze telefoons krijgen bij een nieuwe lekkage een gewone melding met een link naar het incident.",
+          "water_phones": "Kies de telefoons, de prioriteit en het geluid voor waterlekkage bij de groepsinstellingen in AlarmMesh.",
           "heat_sources": "Een melding opent een eigen incident.",
           "heat_phones": "Optioneel. Alleen de gekozen telefoons krijgen deze melding.",
           "gas_sources": "Een melding opent een eigen incident.",
@@ -110,7 +110,7 @@
           "level_phones": "Optioneel. Alleen de gekozen telefoons krijgen deze melding.",
           "confirm_heat_move": "Verwijder deze melder ook uit je rookselectie. Rookgroepen reageren daarna niet meer op deze bron.",
           "phone_dashboard": "Leeg opent het incident in het beheerderspaneel. Voor huisgenoten kun je een lokaal dashboard met de huishoudenkaart invullen, bijvoorbeeld /dashboard-home/alarmen. Dat toont de actuele situatie.",
-          "urgent_kinds": "De overige alarmsoorten gebruiken een gewone melding. Geluid en prioriteit hangen af van de gekozen telefoon en de toestemming op het toestel."
+          "urgent_kinds": "Stelt de standaardprioriteit per alarmsoort in. Je kunt in een groep per telefoon een andere prioriteit kiezen."
         }
       }
     },

@@ -21,7 +21,6 @@ from .const import (
     CONF_WATER_SOURCES,
 )
 from .hazards import (
-    DEFAULT_URGENT,
     PHONES,
     SOURCES,
     alert_destination,
@@ -30,7 +29,7 @@ from .hazards import (
     observed_state,
     routed_phones,
 )
-from .notification_profiles import ProfileError, build_plan
+from .notification_profiles import ProfileError, build_plan, routed_profile
 from .runtime import is_local_co_alarm, is_water_leak_source
 
 _LOGGER = logging.getLogger(__name__)
@@ -241,14 +240,22 @@ class DetectorIncidents:
                 else "Open the incident in AlarmMesh."
             )
         try:
+            profile, use_sound = routed_profile(
+                self.hass,
+                self.entry.options,
+                self.kind,
+                row["source"],
+                target,
+                self.effects.phone_profile(target),
+            )
             payload = build_plan(
                 self.hass,
                 target,
-                self.effects.phone_profile(target),
+                profile,
                 message,
-                smoke=self.kind
-                in self.entry.options.get("urgent_kinds", DEFAULT_URGENT)
-                and row["status"] == "active",
+                apply_sound=use_sound
+                and row["status"] == "active"
+                and self.status.get(row["source"]) == "on",
             )
             async with asyncio.timeout(10):
                 await send_notification(self.hass, target, payload)

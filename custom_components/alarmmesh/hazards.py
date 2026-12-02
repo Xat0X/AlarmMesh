@@ -9,7 +9,7 @@ from .hazard_profiles import PROFILES
 KINDS = ("co", "water", "heat", "gas", "level", "manual")
 SOURCES = {k: f"{k}_sources" for k in KINDS}
 PHONES = {k: f"{k}_phones" for k in KINDS}
-DEFAULT_URGENT = ("co", "heat", "gas")
+DEFAULT_URGENT = ("co", "water", "heat", "gas")
 SNAPSHOT_KEYS = {
     "co": "carbon_monoxide",
     "water": "water_leak",

@@ -10,7 +10,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 
-from .notification_profiles import ProfileError, check_profile, validate_profile
+from .notification_profiles import (
+    ProfileError,
+    check_profile,
+    sound_matches_kind,
+    validate_profile,
+)
 
 MAX_RECIPIENTS = 20
 MAX_SCRIPTS = 20
@@ -195,6 +200,10 @@ def validate_notifications(value: object, *, profiles=True) -> None:
         if profiles and "profile" in row:
             try:
                 validate_profile(row["profile"])
+                if row["profile"].get(
+                    "sound_source"
+                ) == "bundled" and not sound_matches_kind(row["profile"], "smoke"):
+                    raise ProfileError("invalid_phone_sound")
             except ProfileError as err:
                 raise AutomationError(str(err)) from err
 

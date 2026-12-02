@@ -78,6 +78,83 @@ async def setup_entry(hass, options):
     return entry
 
 
+async def test_group_water_sound_override_overlap_and_inheritance(hass, devices):
+    from test_phone_profiles import phone
+
+    from custom_components.alarmmesh.panel import save_hazard_routing
+
+    leak = devices("laundry", "SJCGQ11LM", "water_leak", "moisture")
+    target = "mobile_app_fixture"
+    delivered = []
+
+    async def receive(call):
+        delivered.append(call.data["data"])
+
+    hass.services.async_register("notify", target, receive)
+    profile, _ = phone(hass, target, "ios")
+    voice = "US-EN-Alexa-Water-Detected-Generic.wav"
+    hass.states.async_set(leak.entity_id, "off")
+    entry = await setup_entry(
+        hass, {"water_sources": [leak.entity_id], "water_phones": [target]}
+    )
+
+    async def alarm():
+        count = len(delivered)
+        hass.states.async_set(leak.entity_id, "on")
+        await hass.async_block_till_done()
+        hass.states.async_set(leak.entity_id, "off")
+        await hass.async_block_till_done()
+        assert len(delivered) == count + 1
+        return delivered[-1].get("push", {}).get("sound")
+
+    def save(operation, **fields):
+        save_hazard_routing(
+            hass,
+            entry,
+            {
+                "revision": entry.options["routing_revision"],
+                "kind": "water",
+                "operation": operation,
+                **fields,
+            },
+        )
+
+    assert await alarm() == {"name": "default", "critical": 1, "volume": 1}
+    save("preferences", urgent_kinds=[], phone_dashboard="", private_alerts=False)
+    assert await alarm() is None
+    fields = {"name": "Laundry", "members": [leak.id], "phones": [target]}
+    save(
+        "defaults",
+        phones=[target],
+        phone_profiles={target: {**profile, "critical": False}},
+    )
+    save("create", **fields)
+    assert await alarm() == "default"
+    for bad, reason in [
+        (
+            {**profile, "sound": "US-EN-Alexa-Smoke-Detected-Generic.wav"},
+            "invalid_phone_sound",
+        ),
+        ({**profile, "identity": "f" * 64}, "phone_identity_changed"),
+        ({**profile, "volume": 2}, "invalid_phone_sound"),
+    ]:
+        with pytest.raises(ValueError, match=reason):
+            save("create", **fields, phone_profiles={target: bad})
+    chosen = {**profile, "sound": voice, "volume": 0.8}
+    save("create", **fields, phone_profiles={target: chosen})
+    last = entry.options["hazard_groups"][-1]["id"]
+    save("update", group_id=last, **fields)  # Existing editor omitting profiles.
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert await alarm() == {"name": voice, "critical": 1, "volume": 0.8}
+    room_voice = {**chosen, "sound": "US-EN-Alexa-Water-Detected-In-Kitchen.wav"}
+    save("update", group_id=last, **fields, phone_profiles={target: room_voice})
+    save("preferences", urgent_kinds=["water"], phone_dashboard="", private_alerts=True)
+    assert await alarm() == {"name": voice, "critical": 1, "volume": 0.8}
+    save("update", group_id=last, **fields, phone_profiles={})
+    assert await alarm() == "default"
+
+
 @pytest.mark.parametrize("notify", [True, False])
 async def test_water_only_offline_reload_recurrence(hass, devices, notify):
     leak = devices("leak01", "Water leak sensor (SJCGQ11LM)", "water_leak", "moisture")
@@ -241,6 +318,8 @@ async def test_two_phone_alarms(hass, devices, tmp_path, platform, household):
 
     hass.services.async_register("notify", target, receive)
     profile, _ = phone(hass, target, platform)
+    if platform == "ios":
+        profile.update(sound="US-EN-Alexa-Smoke-Detected-Generic.wav", volume=0.65)
     dashboard = "/dashboard-family/alarms"
     options = {
         "source_entity_ids": [smoke.entity_id],
@@ -284,6 +363,12 @@ async def test_two_phone_alarms(hass, devices, tmp_path, platform, household):
     for kind, prefix in (("smoke", "Smoke"), ("water", "Water")):
         (message,) = [row for row in delivered if prefix in row["title"]]
         link = message["data"]["url" if platform == "ios" else "clickAction"]
+        if platform == "ios":
+            assert message["data"]["push"]["sound"] == {
+                "name": profile["sound"] if kind == "smoke" else "default",
+                "volume": 0.65 if kind == "smoke" else 1.0,
+                "critical": 1,
+            }
         assert link == (dashboard if household else "/alarmmesh?incident=" + ids[kind])
         links[kind] = link
         if household:

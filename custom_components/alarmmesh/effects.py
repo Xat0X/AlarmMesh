@@ -648,7 +648,7 @@ class IncidentEffects:
                 target,
                 profile,
                 self.message(episode, test=test, include_time=include_time),
-                smoke=test or not episode or episode["phase"] == "start",
+                apply_sound=test or not episode or episode["phase"] == "start",
             )
         except ProfileError as err:
             raise AutomationError(str(err)) from err

@@ -1644,3 +1644,30 @@ Object.assign(TEXT.nl, {
   "invalid_dashboard": "Vul een lokaal dashboardpad in, bijvoorbeeld /dashboard-home/alarmen.",
   "practiceOnly": "Oefening op het scherm. Er wordt geen telefoonmelding of sireneopdracht verstuurd."
 });
+
+Object.assign(TEXT.nl, {
+  phoneCritical: "Kritieke melding", phoneSound: "Meldingsgeluid",
+  groupSoundSettings: "Geluid en prioriteit", groupPhoneDefaults: "Standaardtelefoons per alarmsoort",
+  overlappingAlertGroups: "Bij overlap krijgt elke telefoon één melding. Kritiek heeft voorrang.",
+  smokePhoneSettings: "Telefoons voor alle rookgroepen", useAlarmDefault: "Standaard voor deze alarmsoort gebruiken",
+  iosCriticalPermission: "Sta kritieke meldingen toe bij Instellingen → Meldingen → Home Assistant op je iPhone.",
+  sound_water: "Alexa-stem · water gedetecteerd (Engels)",
+  sound_water_basement: "Alexa-stem · water in de kelder (Engels)",
+  sound_water_garage: "Alexa-stem · water in de garage (Engels)",
+  sound_water_kitchen: "Alexa-stem · water in de keuken (Engels)",
+  groupPhoneHelp: "Geef de groep een naam en kies de melders. Open een gekozen telefoon om het geluid en de prioriteit te wijzigen.",
+  urgentKinds: "Alarmprofiel als standaard gebruiken voor"
+});
+Object.assign(TEXT.en, {
+  phoneCritical: "Critical alert", phoneSound: "Alert sound",
+  groupSoundSettings: "Sound and priority", groupPhoneDefaults: "Default phones by alarm type",
+  overlappingAlertGroups: "Each phone gets one alert across these groups. Critical alerts take priority.",
+  smokePhoneSettings: "Phones for all smoke groups", useAlarmDefault: "Use the default for this alarm type",
+  iosCriticalPermission: "On your iPhone, allow Critical Alerts under Settings → Notifications → Home Assistant.",
+  sound_water: "Alexa voice · water detected (English)",
+  sound_water_basement: "Alexa voice · water in the basement (English)",
+  sound_water_garage: "Alexa voice · water in the garage (English)",
+  sound_water_kitchen: "Alexa voice · water in the kitchen (English)",
+  groupPhoneHelp: "Name the group and select its detectors. Open a selected phone to change its sound and priority.",
+  urgentKinds: "Use the alarm profile by default for"
+});

@@ -73,6 +73,10 @@ const server=http.createServer((req,res)=>{
     const nl = window.panel.hass?.language?.startsWith("nl") || window.panel._hass.language.startsWith("nl");
     source.name = nl ? "Wasmachine" : "Washer"; source.area = nl ? "Wasruimte" : "Laundry";
     data.automation = {settings:{enabled:false,recipients:[]}, episodes:[],scripts:[],missing_recipients:[],recipients:[{service:"mobile_app_fixture", name:nl ? "Gezinstelefoon" : "Family phone"}]};
+    const meta = {identity:"a".repeat(64), origin:"metadata", platform:"ios"};
+    data.automation.phone_metadata = {mobile_app_fixture:meta};
+    data.automation.ios_sounds = {default:"sound_default","US-EN-Alexa-Water-Detected-Generic.wav":"sound_water","US-EN-Alexa-Smoke-Detected-Generic.wav":"sound_smoke"};
+    data.phone_preferences = {profiles:{}, inherited:{water:{mobile_app_fixture:{...meta, version:1, critical:true, volume:1, sound_source:"bundled", sound:"default"}}}};
     data.review = {issues:[],steps:[]};
     data.activity = {events:["2026-11-30T12:05:11Z","2026-11-30T12:00:04Z","2026-11-29T11:16:10Z"].map((observed_at,i)=>({
        id:"demo-"+i, observed_at, kind:"source", source:data.sources[0].entity_id,
@@ -114,14 +118,44 @@ const server=http.createServer((req,res)=>{
    await panel.locator(".group-create summary").click();
    await panel.getByRole("button", {name:lang==="nl" ? "Nieuwe waterlekgroep" : "New water leak group"}).click();
    await panel.locator("dialog form input[type=text]").fill("Wasruimte");
-   for (const check of await panel.locator("dialog input[type=checkbox]").all()) await check.check();
+   for (const check of await panel.locator('dialog input[type=checkbox]:not(.phone-profile input)').all()) await check.check();
    const preview = panel.locator("dialog .routing-preview [role=status]");
    assert.match(await preview.innerText(), /Family phone|Gezinstelefoon/);
+   assert.match(await preview.innerText(), /Kritieke melding|Critical alert/);
+   await panel.locator("dialog .phone-profile > summary").click();
+   const sound = panel.locator("dialog [name=phone-sound]");
+   assert.equal(await sound.locator('option[value*="Smoke-Detected"]').count(), 0);
+   await sound.selectOption("US-EN-Alexa-Water-Detected-Generic.wav");
+   await panel.locator("dialog [name=phone-volume]").fill("80");
+   assert.match(await preview.innerText(), /Alexa/);
+   assert.match(await preview.innerText(), /80%/);
+   if (lang==="nl" && width===390) {
+     await sound.scrollIntoViewIfNeeded();
+     await page.screenshot({path:path.join(out,key+"-water-sound.png")});
+   }
+   await panel.getByRole("button",{name:lang==="nl"?"Standaard voor deze alarmsoort gebruiken":"Use the default for this alarm type"}).click();
+   assert.doesNotMatch(await preview.innerText(), /Alexa/);
    const fits = await panel.locator("dialog").evaluate(node => node.scrollWidth <= node.clientWidth + 2 && node.getBoundingClientRect().right <= innerWidth);
    const mode = await panel.locator("dialog").evaluate(node => getComputedStyle(node).backgroundColor);
    assert.equal(mode, dark ? "rgb(23, 39, 54)" : "rgb(255, 255, 255)");
    assert.ok(fits, key + " group editor"); await check("water-group");
-   await panel.locator("dialog > button").first().click();
+   await panel.locator("dialog .phone-profile > summary").click();
+   await sound.selectOption("US-EN-Alexa-Water-Detected-Generic.wav");
+   await page.evaluate(() => {
+     window.originalCall = window.panel._hass.callWS;
+     window.panel._hass.callWS = async msg => {
+       if (msg.type !== "alarmmesh/hazard_routing") throw Error("Unexpected request");
+       window.savedGroup = msg;
+     };
+   });
+   await panel.locator('dialog button[type="submit"]').click();
+   const saved = await page.evaluate(() => {
+     window.panel._hass.callWS = window.originalCall;
+     return window.savedGroup;
+   });
+   assert.deepEqual(saved.phones, ["mobile_app_fixture"]);
+   assert.equal(saved.phone_profiles.mobile_app_fixture.sound, "US-EN-Alexa-Water-Detected-Generic.wav");
+   assert.equal(saved.phone_profiles.mobile_app_fixture.critical, true);
    await page.evaluate(async () => {
     const snapshot = structuredClone(window.panel.data), hass = window.panel._hass;
     for (const [key, id] of [["water_leak","water-demo"], ["heat","heat-demo"]]) {

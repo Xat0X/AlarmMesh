@@ -281,7 +281,7 @@ async def test_phone_uses_chosen_urgency_and_dashboard(hass, factory, urgent):
     ) as plan:
         hass.states.async_set(gas.entity_id, "on", {"friendly_name": "Private sensor"})
         await hass.async_block_till_done()
-    assert plan.call_count == 1 and plan.call_args.kwargs["smoke"] == bool(urgent)
+    assert plan.call_count == 1 and plan.call_args.kwargs["apply_sound"] == bool(urgent)
     assert len(calls) == 1 and "Private sensor" not in str(calls)
     assert set(calls[0]["data"].values()) == {"/dashboard-home/alarms"}
 

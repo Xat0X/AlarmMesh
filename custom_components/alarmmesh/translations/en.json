@@ -30,7 +30,7 @@
           "co_sources": "Each selected detector can open its own CO incident.",
           "co_phones": "Optional. Only these phones receive a new CO alarm. A saved sound profile is applied when available.",
           "water_sources": "Choose leak contacts. Confirm that wet means a leak for generic moisture inputs.",
-          "water_phones": "Optional. These phones receive a standard notification with a link to each new leak incident.",
+          "water_phones": "Choose the phones, priority and sound for a water leak in the AlarmMesh group settings.",
           "heat_sources": "Each alarm opens its own incident.",
           "heat_phones": "Optional. Only the selected phones receive this alert.",
           "gas_sources": "Each alarm opens its own incident.",
@@ -41,7 +41,7 @@
           "level_phones": "Optional. Only the selected phones receive this alert.",
           "confirm_heat_move": "Remove this detector from your smoke selection. Smoke groups will stop responding to this input.",
           "phone_dashboard": "Leave empty to open the incident in the admin panel. For household members, enter a local dashboard with the household card, for example /dashboard-home/alarms. It shows current readings.",
-          "urgent_kinds": "Other alarm types use standard notifications. Sound and priority depend on the selected phone and permissions on that device."
+          "urgent_kinds": "Sets the default priority for each alarm type. You can choose a different priority for an individual phone in a group."
         }
       }
     },
@@ -99,7 +99,7 @@
           "co_sources": "Each selected detector can open its own CO incident.",
           "co_phones": "Optional. Only these phones receive a new CO alarm. A saved sound profile is applied when available.",
           "water_sources": "Choose leak contacts. Confirm that wet means a leak for generic moisture inputs.",
-          "water_phones": "Optional. These phones receive a standard notification with a link to each new leak incident.",
+          "water_phones": "Choose the phones, priority and sound for a water leak in the AlarmMesh group settings.",
           "heat_sources": "Each alarm opens its own incident.",
           "heat_phones": "Optional. Only the selected phones receive this alert.",
           "gas_sources": "Each alarm opens its own incident.",
@@ -110,7 +110,7 @@
           "level_phones": "Optional. Only the selected phones receive this alert.",
           "confirm_heat_move": "Remove this detector from your smoke selection. Smoke groups will stop responding to this input.",
           "phone_dashboard": "Leave empty to open the incident in the admin panel. For household members, enter a local dashboard with the household card, for example /dashboard-home/alarms. It shows current readings.",
-          "urgent_kinds": "Other alarm types use standard notifications. Sound and priority depend on the selected phone and permissions on that device."
+          "urgent_kinds": "Sets the default priority for each alarm type. You can choose a different priority for an individual phone in a group."
         }
       }
     },
