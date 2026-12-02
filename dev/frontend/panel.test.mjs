@@ -2527,7 +2527,7 @@ test("water and CO group drills show the route of the chosen detector without se
   panel.go("groups");
   transport.callbacks.at(-1)(data);
   for (const name of ["Keuken", "Ketel"]) {
-    [...root.querySelectorAll("main button")].find(b => b.textContent === "Stille oefening · " + name).click();
+    root.querySelector('[aria-label="Stille oefening · Groep ' + name + '"]').click();
     const text = root.querySelector("dialog").textContent;
     assert.ok(text.includes("Groep " + name));
     assert.ok(text.includes("Group phone"));

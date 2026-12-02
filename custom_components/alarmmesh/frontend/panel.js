@@ -258,7 +258,7 @@ export class AlarmMeshPanel extends HTMLElement {
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=group-alerts-1";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=compact-lists";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const side = el("aside");
@@ -319,7 +319,10 @@ export class AlarmMeshPanel extends HTMLElement {
           if (page === this.page) item.setAttribute("aria-current", "page");
           views.append(item);
         }
-        main.append(views);
+        const toolbar = el("div", undefined, "detector-toolbar");
+        toolbar.append(views);
+        if (this.page === "devices") toolbar.append(button(t.choose, () => this.choose()));
+        main.append(toolbar);
       }
       if (this.page === "overview") {
         this.renderOverview(main);
@@ -333,7 +336,6 @@ export class AlarmMeshPanel extends HTMLElement {
       if (this.page === "activity") this.renderActivity(main);
       if (this.page === "matterHelp") this.renderMatterHelp(main);
       if (this.page === "devices") {
-        main.append(this.section(t.selected, button(t.choose, () => this.choose())));
         this.renderDevices(main);
       }
       if (this.page === "rooms") this.roomCards(main, this.detectorRooms());
@@ -355,12 +357,12 @@ export class AlarmMeshPanel extends HTMLElement {
           chooser.append(summary, create); main.append(chooser);
         } else main.append(create);
         if (!data.groups.length && !hazardGroups.length) main.append(el("p", t.noGroups, "notice"));
-        const cards = el("div", undefined, "cards");
+        const cards = el("div", undefined, "cards group-cards");
         for (const group of data.groups) {
           const card = button("", () => this.openDialog({ kind: "group", id: group.id }), "card room-card");
           card.append(icon("select-group"), el("h3", group.name), this.badge(group.result), el("p", t[group.result.availability]), el("p", this.detectorCount(group.members.length)));
           if (group.unselected.length) card.append(el("p", `${group.unselected.length} · ${t.stale}`, "warning-text"));
-          card.append(el("p", `${t.linkTogether}: ${t[group.linking_status || "disabled"]}`),el("p",`${t.incidentActions}: ${t[group.actions?.enabled ? "enabled":"disabled"]}`));
+          card.append(el("p", [`${t.linkTogether}: ${t[group.linking_status || "disabled"]}`, `${t.incidentActions}: ${t[group.actions?.enabled ? "enabled":"disabled"]}`].join(" · ")));
           cards.append(card);
         }
         for (const group of hazardGroups) {
@@ -369,17 +371,24 @@ export class AlarmMeshPanel extends HTMLElement {
           const kind = el("span", t[group.kind + "Title"], "group-kind"); kind.prepend(icon(hazardIcons[group.kind]));
           const recipients = el("p", group.phones.map(id => this.routingPhoneName(id)).join(", ") || t.noGroupPhones, "group-recipients");
           recipients.prepend(icon("cellphone"));
-          card.append(kind, el("h3", group.name), recipients,
-            button(t.edit, () => this.openDialog({kind:"hazardRouting", mode:"group", hazard:group.kind, group})));
+          card.append(kind, el("h3", group.name), recipients);
+          const actions = el("div", undefined, "group-card-actions");
+          actions.append(button(t.edit, () => this.openDialog({kind:"hazardRouting", mode:"group", hazard:group.kind, group})));
           const sources = hazardData(data, group.kind)?.sources || [];
           const missing = group.members.filter(id => !sources.some(s => s.key === id));
           if (missing.length) card.append(el("p", missing.length + " · " + t.routingUnselected, "warning-text"));
-          for (const source of sources.filter(s => group.members.includes(s.key))) {
-            const label = [source.name || source.key, source.area].filter(Boolean).join(" · ");
-            if (this.hasLiveAlarm(data)) card.append(el("p", label));
-            else card.append(button(t.silentDrill + " · " + label,
-              () => this.openDialog({kind:"coDrill", hazard:group.kind, id:source.key})));
+          const members = sources.filter(s => group.members.includes(s.key));
+          if (this.hasLiveAlarm(data)) {
+            for (const s of members) card.append(el("p", [s.name || s.key, s.area].filter(Boolean).join(" · ")));
+          } else if (members.length) {
+            const practice = button(t.silentDrill, () => this.openDialog(members.length === 1
+              ? {kind:"coDrill", hazard:group.kind, id:members[0].key}
+              : {kind:"drill", groupId:group.id}));
+            practice.setAttribute("aria-label", t.silentDrill + " · " + group.name);
+            practice.dataset.sticky = "practice-" + group.id;
+            actions.append(practice);
           }
+          card.append(actions);
           cards.append(card);
         }
         main.append(cards);
@@ -768,11 +777,15 @@ export class AlarmMeshPanel extends HTMLElement {
   }
   sourceList(parent, sources, other = []) {
     const list = el("div", undefined, "source-list");
+    const compact = parent.classList.contains("filtered-devices");
     const entries = new Map();
     for (const source of sources) {
       const row = button("", () => this.openDialog({ kind: "source", id: source.entity_id }), "source");
-      const name = el("span", undefined, "source-name"); name.append(el("strong", source.name), el("small", [source.area_name || this.t.noRoom, source.manufacturer, source.model].filter(Boolean).join(" · ")));
-      if (source.capability) name.append(el("small", `${this.providerLabel(source.capability)} · ${this.capabilityLabel(source.capability)}`));
+      const name = el("span", undefined, "source-name");
+      const room = source.area_name || this.t.noRoom;
+      const metadata = compact ? [room, source.capability && this.providerLabel(source.capability)] : [room, source.manufacturer, source.model];
+      name.append(el("strong", source.name), el("small", metadata.filter(Boolean).join(" · ")));
+      if (!compact && source.capability) name.append(el("small", `${this.providerLabel(source.capability)} · ${this.capabilityLabel(source.capability)}`));
       if (this.data.sources.filter(s => s.name === source.name && s.area_id === source.area_id).length > 1) name.append(el("small", source.entity_id, "source-identity"));
       const health = source.capability?.details?.maintenance;
       const percent = health?.battery_percent;
@@ -780,11 +793,21 @@ export class AlarmMeshPanel extends HTMLElement {
       const low = !source.identity_changed && (health?.battery_low === true || valid && percent <= 20);
       const battery = el("span", valid ? `${this.t.battery}: ${percent}%${low ? ` · ${this.t.lowBatteryShort}` : ''}` : low ? this.t.batteryLowShort : this.t.batteryUnknown, `source-battery${low ? ' warning-text' : ''}`);
       battery.prepend(icon(low ? "battery-alert-variant-outline" : valid ? "battery-outline" : "battery-unknown"));
-      name.append(battery);
-      row.append(icon("smoke-detector"), name, this.badge(source), icon("chevron-right"));
+      if (!compact) name.append(battery);
+      row.append(icon("smoke-detector"), name);
+      if (compact) {
+        const readings = el("span", undefined, "source-readings");
+        readings.append(battery, this.badge(source));
+        row.append(readings);
+      } else row.append(this.badge(source));
+      row.append(icon("chevron-right"));
       const item = el("section", undefined, "source-entry");
       const route = button(this.t.alarmRoute, () => this.openDialog({kind:"route", id:source.entity_id}), "button source-route");
       route.setAttribute("aria-label", `${this.t.alarmRoute} · ${source.name}`);
+      if (compact) {
+        route.replaceChildren(icon("routes"), el("span", "Route"));
+        route.title = this.t.alarmRoute;
+      }
       item.append(row, route);
       if (source.device_id && !entries.has(source.device_id)) entries.set(source.device_id, item);
       list.append(item);
@@ -961,12 +984,18 @@ export class AlarmMeshPanel extends HTMLElement {
     else if (detail.kind === "settings") this.notificationForm(dialog);
     else if (detail.kind === "maintenance") this.maintenanceForm(dialog);
     else if(detail.kind==="drill") {
-      const other = otherSources(this.data);
-      dialog.append(el("h2",t.silentDrill),el("p", other.length ? (this._hass.language?.startsWith("nl") ? "Met welke melder wil je oefenen?" : "Which detector would you like to practise with?") : t.chooseDrillSource));
-      if (!this.data.sources.length && !other.length) dialog.append(el("p",t.noSources || t.NOT_CONFIGURED));
+      const group = detail.groupId && this.data.hazard_groups?.find(g => g.id === detail.groupId);
+      if (detail.groupId && !group) { this.closeDialog(); return; }
+      const smoke = group ? [] : this.data.sources;
+      const other = otherSources(this.data).filter(s => !group || (group.kind === s.kind && group.members.includes(s.key)));
+      dialog.append(el("h2",group ? t.silentDrill + " · " + group.name : t.silentDrill),el("p", other.length ? (this._hass.language?.startsWith("nl") ? "Met welke melder wil je oefenen?" : "Which detector would you like to practise with?") : t.chooseDrillSource));
+      if (!smoke.length && !other.length) dialog.append(el("p",t.noSources || t.NOT_CONFIGURED));
       const choices=el("div",undefined,"exercise-choices");
-      for(const source of this.data.sources)choices.append(button(this.sourceName(source.entity_id),()=>this.openDialog({kind:"route",id:source.entity_id})));
-      for (const src of other) choices.append(button(t[src.kind + "Title"] + " · " + (src.name || src.key), () => this.openDialog({kind:"coDrill",hazard:src.kind,id:src.key})));
+      for(const source of smoke)choices.append(button(this.sourceName(source.entity_id),()=>this.openDialog({kind:"route",id:source.entity_id})));
+      for (const src of other) {
+        const label = group ? [src.name || src.key, src.area].filter(Boolean).join(" · ") : t[src.kind + "Title"] + " · " + (src.name || src.key);
+        choices.append(button(label, () => this.openDialog({kind:"coDrill",hazard:src.kind,id:src.key})));
+      }
       dialog.append(choices);
     } else if (detail.kind === "coDrill") {
       dialog.append(el("h2",t.silentDrill));

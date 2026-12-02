@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3-beta.14 — 2026-12-02
+
+- Open **Silent practice** from a CO or water leak group with a single button. A group with one detector opens its route immediately. For larger groups, choose which detector to practise with.
+- Scan detector names, rooms, battery levels and alarm states in a compact list. Select a smoke detector for details or use **Route** to preview what happens when it reports smoke.
+
 ## 0.1.3-beta.13 — 2026-12-02
 
 - Choose recipients, priority and sound together when editing a detector group. The route preview shows the alert each phone will receive, including when groups overlap.

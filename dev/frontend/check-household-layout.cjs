@@ -110,7 +110,45 @@ const server=http.createServer((req,res)=>{
    for(const view of ["maintenance","settings","groups"]){
      await panel.locator("nav [data-page="+view+"]").click(); await check(view);
    }
-   await panel.getByRole("button", {name:/Washer|Wasmachine/}).click();
+   const compactFixture = await page.evaluate(() => structuredClone(window.panel.data));
+   await panel.evaluate((el, lang) => {
+     const data = structuredClone(el.data), nl = lang === "nl";
+     const rooms = nl ? ["Overloop","Hal","Werkkamer","Zolder"] : ["Landing","Hallway","Study","Attic"];
+     data.sources = rooms.map((area,i) => ({...data.sources[0], entity_id:"binary_sensor.demo_"+i,
+       name:(nl ? "Rookmelder " : "Smoke detector · ") + area, area_name:area,
+       capability:{origin:"mqtt",status:"detection_only",details:{maintenance:{battery_percent:[100,96,92,18][i]}}}}));
+     data.groups = [{id:"smoke-group",name:nl?"Rookmelders boven":"Upstairs smoke detectors",
+       members:data.sources.map(s=>s.entity_id),unselected:[],result:data.result}];
+     const sink = {...data.water_leak.sources[0],key:"sink",name:nl?"Spoelbak":"Kitchen sink",area:nl?"Keuken":"Kitchen"};
+     data.water_leak.sources.push(sink);
+     data.hazard_groups[0].members.push(sink.key);
+     const basement = nl ? "Kelder" : "Basement";
+     const co = {key:"co-demo",name:nl?"CO-melder":"CO detector",area:basement,state:"off",groups:["basement"]};
+     data.carbon_monoxide = {sources:[co],incidents:[],configured_phones:[]};
+     data.hazard_groups.unshift({id:"basement",kind:"co",name:"CO · " + basement,members:[co.key],phones:sink.phones});
+     window.sendMock(data);
+   },lang);
+   await check("compact-groups");
+   const group = panel.locator(".hazard-group").filter({has:page.getByRole("heading",{name:lang==="nl"?"Wasruimte":"Laundry",exact:true})});
+   const practice = group.getByRole("button",{name:lang==="nl"?"Stille oefening · Wasruimte":"Silent practice · Laundry",exact:true});
+   assert.equal(await group.locator(".group-card-actions button").count(),2);
+   await practice.focus(); await page.keyboard.press("Enter");
+   const choices = panel.locator("dialog .exercise-choices button");
+   assert.equal(await choices.count(),2);
+   await choices.last().click();
+   await panel.locator("dialog .floor-route-map").waitFor();
+   assert.match(await panel.locator("dialog").innerText(),/Spoelbak|Kitchen sink/);
+   await panel.locator("dialog > button").first().click();
+   await panel.locator('nav [data-page="devices"]').click();
+   await panel.locator('[name="device-kind"]').selectOption("");
+   await check("compact-detectors");
+   const smokeRows = panel.locator(".filtered-devices .source");
+   assert.equal(await smokeRows.count(),4);
+   assert.ok(await smokeRows.evaluateAll(rows=>rows.every(r=>r.clientHeight>=44)));
+   if(width===1280) assert.ok(await smokeRows.evaluateAll(rows=>rows.every(r=>r.clientHeight<=80 && r.getBoundingClientRect().bottom<=innerHeight)));
+   await panel.locator("nav [data-page=groups]").click();
+   await panel.evaluate((_el,data)=>window.sendMock(data),compactFixture);
+   await panel.locator(".hazard-group .group-card-actions button").last().click();
    await panel.locator("dialog .floor-route-map").waitFor();
    assert.match(await panel.locator("dialog").innerText(),/Wasruimte|Laundry/);
    await check("water-practice");
