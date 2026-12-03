@@ -9,7 +9,7 @@ from pathlib import Path
 from urllib.parse import quote, unquote
 from urllib.request import urlopen
 
-REVISION = "92ae15effd6c0c0c2ccdfd9ae5f888c411d3de43"
+REVISION = "bcbfd26f23a2b194a51d9b03cf407c58c98ef75a"
 RAW = f"https://raw.githubusercontent.com/Koenkk/zigbee2mqtt.io/{REVISION}/docs/"
 PROPERTIES = {
     "water_leak": "water",
@@ -24,7 +24,8 @@ EXCLUDE = {
     "_TZ3000_mqiev3jk",
     "Neptun.Smart",
     "Ensystec-Leak-Protect-Zigbee",
-    "E13",
+    "E13",  # Use the wet electrodes, independently of the buzzer mode.
+    "W08-Z10T",
     "Water_Station",
     "Watermeter_TLSR8258",
     "RM3500ZB",
@@ -33,8 +34,19 @@ EXCLUDE = {
     "MiCASAGasCounter",
     "ZHEMI101",
     "DCR-RQJ",
+    # Gas-only additions await a gas-specific review.
+    "JKD-839Z",
+    "X7633",
+    "JT-ZL2010Z",
 }
 ROOT = Path(__file__).resolve().parents[2]
+MODEL_INPUTS = {
+    ("Bacchus", "Water_Station"): ("level", "full"),
+    ("Lincukoo", "E04CF-Z10T"): ("co", "co_state"),
+    ("Heiman", "HM-5HA-E"): ("heat", "alarm"),
+    ("Nous", "E13"): ("water", "water"),
+    ("Sygonix", "W08-Z10T"): ("water", "water"),
+}
 
 
 def main():
@@ -62,6 +74,7 @@ def main():
         r
         for r in rows
         if set(r["exposes"]) & PROPERTIES.keys()
+        or (r["vendor"], r["model"]) in MODEL_INPUTS
         or "liquid_state" in r["exposes"]
         or r["model"] == "HESZB-120"
         or r["link"].endswith("/HESZB-120.html")
@@ -107,6 +120,33 @@ def main():
                 and "If value equals `true` smoke is ON, if `false` OFF" in page
             ):
                 confirmed["heat"] = "smoke"
+        special = MODEL_INPUTS.get((row["vendor"], row["model"]))
+        if special:
+            kind, prop = special
+            section = next(
+                (
+                    s
+                    for s in re.split(r"(?m)^### ", page)[1:]
+                    if f"on the `{prop}` property" in s
+                ),
+                "",
+            )
+            if prop == "co_state":
+                contract = "(enum)" in section.partition("\n")[0] and (
+                    "CO alarm status." in section
+                    and "The possible values are: `normal`, `alarm`." in section
+                )
+            else:
+                contract = "(binary)" in section.partition("\n")[0] and (
+                    f"If value equals `true` {prop} is ON, if `false` OFF" in section
+                )
+            if (
+                prop not in row["exposes"]
+                or not contract
+                or "not possible to read (`/get`) or write (`/set`)" not in section
+            ):
+                raise ValueError(f"Changed input contract: {row['model']} {prop}")
+            confirmed[kind] = prop
         return row, confirmed
 
     profiles = []

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3-beta.16 — 2026-12-03
+
+- Eight Zigbee2MQTT detector profiles cover heat (Heiman HM-5HA-E), leaks (Heiman L1-E, HYSYIOT HS222Z, Nous E13 and Sygonix W08-Z10T), carbon monoxide (Heiman HS-720ES-ZB and Lincukoo E04CF-Z10T) and high water (Bacchus Water_Station). For the Nous E13 and Sygonix W08-Z10T, use the wet-electrode input when wet means a leak in your installation.
+- The [device compatibility guide](docs/device-research.md) lists inputs and limitations by model and connection. It distinguishes documented capabilities, simulator checks and observations on physical devices.
+
 ## 0.1.3-beta.15 — 2026-12-02
 
 - The **Incidents** screen puts active alarms and missing detector readings at the top. During simultaneous alarms you can see both sources and their rooms before the route maps.

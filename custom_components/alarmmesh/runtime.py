@@ -19,6 +19,7 @@ from homeassistant.helpers import entity_registry as er
 from . import matter
 from .catalog_data import CATALOG
 from .hazards import is_water_leak_source as is_water_leak_source
+from .hazards import mqtt_profile
 from .status import SourceStatus, StatusResult
 
 if TYPE_CHECKING:
@@ -149,6 +150,8 @@ def co_only_mqtt_device(hass, entity):
 
 def is_local_co_alarm(hass, entity) -> bool:
     """Use the integration's native CO class and local device identity."""
+    if entity and entity.domain == "sensor":
+        return bool(mqtt_profile(hass, entity, "co"))
     if (
         not entity
         or entity.disabled_by
@@ -202,6 +205,7 @@ def incompatible_smoke_source(hass, entity, state):
         or matter.is_contract(entity, "co")
         or matter.is_contract(entity, "interconnect_co")
         or co_only_mqtt_device(hass, entity)
+        or any(mqtt_profile(hass, entity, kind) for kind in ("water", "level", "co"))
     )
 
 

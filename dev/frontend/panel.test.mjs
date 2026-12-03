@@ -2407,6 +2407,25 @@ test("household reads HA-visible states and marking seen never sends a command",
   assert.deepEqual(view.calls,[]);card.remove();view.panel.remove();
 });
 
+test("household shows the CO alarm enum and full-tank contact independently", async () => {
+  await import("../../custom_components/alarmmesh/frontend/dashboard.js");
+  const view = setup("en"), card = document.createElement("alarmmesh-household-card");
+  const co = "sensor.test_co_state", level = "binary_sensor.test_tank_full";
+  card.setConfig({co: [co], level: [level]});
+  const update = (coState, tankState) => {
+    card.hass = {...view.panel._hass, states: {
+      [co]: {state: coState, attributes: {friendly_name: "CO alarm"}},
+      [level]: {state: tankState, attributes: {friendly_name: "Full tank"}},
+    }};
+  };
+  update("alarm", "on"); document.body.append(card);
+  assert.match(card.textContent, /Active alarms · 2/);
+  update("normal", "on"); assert.match(card.textContent, /Active alarms · 1/);
+  update("off", "low"); assert.match(card.textContent, /unavailable/i);
+  update("normal", "off"); assert.match(card.textContent, /No selected detector reports an alarm/);
+  assert.deepEqual(view.calls, []); card.remove(); view.panel.remove();
+});
+
 test("household card drops cached readings on reconnect and account changes", async () => {
   await import("../../custom_components/alarmmesh/frontend/dashboard.js");
   const view=setup("en"), card=document.createElement("alarmmesh-household-card");

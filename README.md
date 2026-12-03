@@ -74,7 +74,9 @@ In this example, a report from the landing would sound the bedroom detector and 
 | Aqara JY-GZ-01AQ via Zigbee2MQTT | Can start linked sound when its prerequisites are met. AlarmMesh never sends the Aqara mute command because it can also silence the detector's own local alarm. |
 | Matter smoke detector | AlarmMesh can display smoke reports and the diagnostics exposed by Home Assistant. The Matter integration in AlarmMesh offers no remote sounder or mute command. |
 
-Look up your model **and its provider** in the compatibility catalog. The catalog covers **55 converter definitions and 70 model or variant entries**, including devices with limited capabilities. [Device catalog](docs/device-catalog.md) · [Linked sound and prerequisites](docs/linked-sounding.md) · [Matter](docs/matter-support.md) · [Z-Wave JS](docs/zwave-support.md)
+Look up your **model and connection** to see which input to select for smoke, carbon monoxide, leaks, heat or high water. Each entry links to its source and identifies any missing capability. [Device and function lookup](docs/device-research.md)
+
+For group sounders, check start, stop and self-test separately. The detailed smoke catalog covers 55 converter definitions and 70 model or variant entries. [Smoke catalog](docs/device-catalog.md) · [Linked sound and prerequisites](docs/linked-sounding.md)
 
 ## Guides and support
 

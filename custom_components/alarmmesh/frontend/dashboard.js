@@ -161,7 +161,8 @@ class HouseholdEditor extends HTMLElement {
     for (const [kind,[en,nl]] of Object.entries(householdTypes)) {
       const picker = node("ha-selector");
       picker.hass=this.ha; picker.label=householdText(this.ha,en,nl);
-      picker.selector={entity:{multiple:true,domain:(kind==="level" ? "sensor" : kind==="smoke" ? ["binary_sensor","sensor"] : "binary_sensor")}};
+      const domains = ["smoke", "co", "level"].includes(kind) ? ["binary_sensor", "sensor"] : "binary_sensor";
+      picker.selector={entity:{multiple:true,domain:domains}};
       picker.value=this.config[kind] || [];
       picker.addEventListener("value-changed", event => {
         event.stopPropagation();
@@ -233,8 +234,18 @@ class HouseholdCard extends HTMLElement {
         const entity=this.ha.states?.[id];
         if(!entity || entity.attributes?.restored) { rows.push({state:"missing"});continue; }
         const raw=entity.state;
-        const on=kind==="level" ? raw==="high" : raw==="on" || (kind==="smoke" && raw==="alarm");
-        const off=kind==="level" ? ["normal","low"].includes(raw) : raw==="off" || (kind==="smoke" && raw==="normal");
+        const enumInput = id.startsWith("sensor.");
+        let on = raw === "on", off = raw === "off";
+        if (enumInput && kind === "level") {
+          on = raw === "high";
+          off = raw === "normal" || raw === "low";
+        } else if (enumInput && kind === "co") {
+          on = raw === "alarm";
+          off = raw === "normal";
+        } else if (kind === "smoke") {
+          on ||= raw === "alarm";
+          off ||= raw === "normal";
+        }
         rows.push({id,kind,name:entity.attributes.friendly_name || id,label:say(en,nl),state:on?"on":off?"off":"missing",stamp:entity.last_changed});
       }
     }

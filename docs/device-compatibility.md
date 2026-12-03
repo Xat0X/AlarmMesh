@@ -1,5 +1,7 @@
 # Device support and evidence
 
+Find an exact model, its connection, alarm input and limitations in the [device and function lookup](device-research.md). It covers smoke, CO, leaks, heat and high water across six Home Assistant connections.
+
 AlarmMesh continues to read any explicitly selected, valid Home Assistant
 `binary_sensor` with device class `smoke`, including unknown models. Recognition
 does not enable linked sounding. Linking remains **off by default** and requires
@@ -16,7 +18,7 @@ Select a detector's registered local CO alarm under **Carbon monoxide (CO) detec
 | [Heiman HS1CA-E](https://www.zigbee2mqtt.io/devices/HS1CA-E.html) | Zigbee2MQTT | Simulator: simultaneous smoke and CO, independent clearance and a simulated phone alert. |
 | [Heiman HS1CA-E-PLUS](https://www.zigbee2mqtt.io/devices/HS1CA-E-PLUS.html) | Zigbee2MQTT | Same simulator scenarios, using the local CO alarm. The separate ppm reading and self-test are excluded. |
 
-Other models can be selected when their integration gives a registered device an enabled, native CO binary alarm. Zigbee2MQTT uses the local `carbon_monoxide` property. For Matter, AlarmMesh checks the local CO attribute and excludes forwarded alarms. An unknown or unavailable reading keeps an open incident active. CO monitoring has its own optional phone recipients.
+Other models can be selected when their integration gives a registered device an enabled, native CO binary alarm. Zigbee2MQTT normally uses the local `carbon_monoxide` property. The Lincukoo E04CF-Z10T has a reviewed `co_state` enum for alarm and normal. For Matter, AlarmMesh checks the local CO attribute and excludes forwarded alarms. An unknown or unavailable reading keeps an open incident active. CO monitoring has its own optional phone recipients.
 
 ### Smoke detector catalog
 

@@ -18,6 +18,10 @@ CLASSES = {
     "heat": None,
     "gas": "gas",
     "water_leak": "moisture",
+    "water": None,
+    "alarm": None,
+    "full": None,
+    "co_state": "enum",
     "liquid_state": None,
     "sos": "safety",
 }
@@ -41,7 +45,7 @@ def factory(hass):
             model_id=model,
         )
         return er.async_get(hass).async_get_or_create(
-            "sensor" if prop == "liquid_state" else "binary_sensor",
+            "sensor" if prop in {"liquid_state", "co_state"} else "binary_sensor",
             provider,
             f"{ident}_{prop}_sim",
             config_entry=owner,
@@ -69,6 +73,14 @@ async def test_every_pinned_model_matches_only_its_alarm_properties(hass, factor
     ("kind", "vendor", "model", "prop", "idle", "active"),
     [
         ("heat", "Develco", "HESZB-120", "smoke", "off", "on"),
+        ("heat", "Heiman", "HM-5HA-E", "alarm", "off", "on"),
+        ("co", "Heiman", "HS-720ES-ZB", "carbon_monoxide", "off", "on"),
+        ("co", "Lincukoo", "E04CF-Z10T", "co_state", "normal", "alarm"),
+        ("level", "Bacchus", "Water_Station", "full", "off", "on"),
+        ("water", "Nous", "E13", "water", "off", "on"),
+        ("water", "Sygonix", "W08-Z10T", "water", "off", "on"),
+        ("water", "HYSYIOT", "HS222Z", "water_leak", "off", "on"),
+        ("water", "Heiman", "L1-E", "water_leak", "off", "on"),
         ("gas", "Heiman", "HS1CG-M", "gas", "off", "on"),
         ("level", "Tuya", "TLC2206", "liquid_state", "low", "high"),
         ("manual", "OWON", "PB206", "sos", "off", "on"),
@@ -125,6 +137,71 @@ async def test_phone_groups_for_each_household_alarm(
         hass.states.async_set(detector.entity_id, state)
         await hass.async_block_till_done()
     assert calls == [chosen, default] and not panel.linking.active
+
+
+@pytest.mark.parametrize(
+    ("vendor", "model", "kind", "primary", "secondary"),
+    [
+        ("Nous", "E13", "water", "water", "water_leak"),
+        ("Sygonix", "W08-Z10T", "water", "water", "water_leak"),
+        ("Heiman", "HM-5HA-E", "heat", "alarm", "test"),
+    ],
+)
+async def test_independent_contact_drives_incident(
+    hass, factory, vendor, model, kind, primary, secondary
+):
+    source = factory(vendor, model, primary, "separate")
+    other = factory(vendor, model, secondary, "separate")
+    assert not mqtt_profile(hass, other, kind)
+    hass.states.async_set(source.entity_id, "off")
+    entry = await setup_entry(hass, {kind + "_sources": [source.entity_id]})
+    monitor = entry.runtime_data.panel.hazards[kind]
+    for entity, state, active in (
+        (other, "on", False),
+        (source, "on", True),
+        (other, "off", True),
+        (source, "unavailable", True),
+        (source, "off", False),
+    ):
+        hass.states.async_set(entity.entity_id, state)
+        await hass.async_block_till_done()
+        assert any(row["status"] == "active" for row in monitor.rows) is active
+    assert not entry.runtime_data.panel.linking.active
+
+
+@pytest.mark.parametrize(
+    ("kind", "vendor", "model", "prop", "sequence"),
+    [
+        (
+            "co",
+            "Lincukoo",
+            "E04CF-Z10T",
+            "co_state",
+            ("alarm", "off", "unavailable", "normal"),
+        ),
+        (
+            "level",
+            "Bacchus",
+            "Water_Station",
+            "full",
+            ("on", "low", "unavailable", "off"),
+        ),
+    ],
+)
+async def test_clear_requires_exact_source_contract(
+    hass, factory, kind, vendor, model, prop, sequence
+):
+    source = factory(vendor, model, prop, "exact")
+    assert _selection(hass, {"source_entity_ids": [source.entity_id]})[1]
+    entry = await setup_entry(hass, {kind + "_sources": [source.entity_id]})
+    monitor = entry.runtime_data.panel.hazards[kind]
+    for value, expected in zip(
+        sequence, ("active", "active", "active", "cleared"), strict=True
+    ):
+        hass.states.async_set(source.entity_id, value)
+        await hass.async_block_till_done()
+        assert len(monitor.rows) == 1
+        assert monitor.rows[0]["status"] == expected
 
 
 async def test_explicit_heat_transfer_and_native_moisture_consent(hass, factory):

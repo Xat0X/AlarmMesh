@@ -65,11 +65,18 @@ def mqtt_profile(hass, entity, kind):
         "sos": {"safety"},
         "gas": {"gas"},
         "water_leak": {"moisture"},
+        # Discovery leaves the electrode input unclassified. The separate
+        # water_leak buzzer has class moisture and shares its ID prefix.
+        "water": {None},
+        "alarm": {None},
+        "full": {None},
+        "co_state": {None, "enum"},
         "carbon_monoxide": {"carbon_monoxide"},
         "liquid_state": {None, "enum"},
     }
     if (
-        entity.domain != ("sensor" if kind == "level" else "binary_sensor")
+        entity.domain
+        != ("sensor" if prop in {"liquid_state", "co_state"} else "binary_sensor")
         or entity.original_device_class not in classes[prop]
     ):
         return None
@@ -107,8 +114,10 @@ def observed_state(kind, state):
         return "unavailable"
     if state.state in {"unknown", "unavailable"}:
         return state.state
-    if kind == "level":
+    if kind == "level" and state.domain == "sensor":
         return {"high": "on", "normal": "off", "low": "off"}.get(state.state, "unknown")
+    if kind == "co" and state.domain == "sensor":
+        return {"alarm": "on", "normal": "off"}.get(state.state, "unknown")
     return state.state if state.state in {"on", "off"} else "unknown"
 
 
