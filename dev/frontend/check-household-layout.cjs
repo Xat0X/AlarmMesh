@@ -146,6 +146,8 @@ const server=http.createServer((req,res)=>{
    await page.evaluate(()=>{const data=structuredClone(window.panel.data);data.water_leak.sources[0].state="off";window.sendMock(data);});
    await panel.locator("nav [data-page=activity]").click();
    assert.equal(await panel.locator(".activity-day").count(),2);await check("activity");
+   assert.ok(await panel.locator(".activity-row time").evaluateAll(times => times.every(time =>
+     time.getBoundingClientRect().right <= time.closest(".activity-list").getBoundingClientRect().right)));
    await panel.locator("nav [data-page=overview]").click();
    await panel.locator('[data-task="maintenance"]').click(); await check("maintenance");
    await panel.locator(".house-settings").click(); await check("settings");
@@ -155,23 +157,55 @@ const server=http.createServer((req,res)=>{
      const data = structuredClone(el.data), nl = lang === "nl";
      const rooms = nl ? ["Overloop","Hal","Werkkamer","Zolder"] : ["Landing","Hallway","Study","Attic"];
      data.sources = rooms.map((area,i) => ({...data.sources[0], entity_id:"binary_sensor.demo_"+i,
-       name:(nl ? "Rookmelder " : "Smoke detector · ") + area, area_name:area,
+       name:(nl ? "Rookmelder " : "Smoke detector · ") + area, area_name:area, area_id:"smoke-room-"+i,groups:["smoke-group"],
        capability:{origin:"mqtt",status:"detection_only",details:{maintenance:{battery_percent:[100,96,92,18][i]}}}}));
+     data.rooms = data.sources.map(s=>({id:s.area_id,name:s.area_name,members:[s.entity_id],result:data.result}));
      data.groups = [{id:"smoke-group",name:nl?"Rookmelders boven":"Upstairs smoke detectors",
        members:data.sources.map(s=>s.entity_id),unselected:[],result:data.result}];
-     const sink = {...data.water_leak.sources[0],key:"sink",name:nl?"Spoelbak":"Kitchen sink",area:nl?"Keuken":"Kitchen"};
+     const sink = {...data.water_leak.sources[0],key:"sink",name:nl?"Spoelbak":"Kitchen sink",area:nl?"Keuken":"Kitchen",area_id:"kitchen"};
      data.water_leak.sources.push(sink);
      data.hazard_groups[0].members.push(sink.key);
+     data.automation.recipients.push({service:"mobile_app_spare", name:nl?"Reservetelefoon":"Spare phone"});
+     data.automation.preview = {title:"AlarmMesh", message:"Preview"};
      const basement = nl ? "Kelder" : "Basement";
-     const co = {key:"co-demo",name:nl?"CO-melder":"CO detector",area:basement,state:"off",groups:["basement"]};
+     const co = {key:"co-demo",name:nl?"CO-melder":"CO detector",area:basement,area_id:"basement",state:"off",groups:["basement"]};
      data.carbon_monoxide = {sources:[co],incidents:[],configured_phones:[]};
      data.hazard_groups.unshift({id:"basement",kind:"co",name:"CO · " + basement,members:[co.key],phones:sink.phones});
      window.sendMock(data);
    },lang);
    await check("compact-groups");
+   await panel.locator(".smoke-group .group-card-actions button").first().click();
+   const groupName = panel.locator("dialog #group-name");
+   await groupName.fill("Draft");
+   await panel.locator("dialog .edit-shared-phones").click();
+   await panel.locator("dialog .shared-phone-picker input[type=search]").fill("spare");
+   assert.equal(await panel.locator('dialog input[name=recipient]:visible').count(),1);
+   await page.keyboard.press("Escape");
+   // The search field may consume Escape to clear its query in Chromium.
+   if (await panel.locator("dialog .shared-phone-picker").count()) await panel.locator("dialog .dialog-close").click();
+   assert.equal(await groupName.inputValue(),"Draft");
+   assert.equal(await panel.locator('dialog [name=link-enabled]').isChecked(),false);
+   await panel.locator("dialog .dialog-close").click();
    const group = panel.locator(".hazard-group").filter({has:page.getByRole("heading",{name:lang==="nl"?"Wasruimte":"Laundry",exact:true})});
    const practice = group.getByRole("button",{name:lang==="nl"?"Stille oefening · Wasruimte":"Silent practice · Laundry",exact:true});
    assert.equal(await group.locator(".group-card-actions button").count(),2);
+   await group.locator(".group-card-actions button").first().click();
+   const editor = panel.locator("dialog .group-editor-columns");
+   for (const [selector,query,selected] of [[".group-members", "sink", 2], [".group-phone-picker","spare",1]]) {
+     const picker = editor.locator(selector), search = picker.locator('input[type=search]');
+     await search.fill(query);
+     const choices = picker.locator(':scope > .check > input, :scope > .recipient-row > .check > input');
+     assert.equal(await choices.filter({visible:true}).count(),1);
+     await picker.locator(".picker-selected").click();
+     assert.equal(await choices.evaluateAll(inputs => inputs.filter(input => input.checked).length),selected);
+     if (selector === ".group-phone-picker") assert.ok(await picker.locator(".picker-empty").isVisible());
+     await search.fill("");
+     await picker.locator(".picker-selected").click();
+   }
+   await panel.locator("dialog").evaluate(node=>node.scrollTop=0);
+   assert.ok(await editor.evaluate(node=>node.scrollWidth<=node.clientWidth+2));
+   await check("group-choices");
+   await panel.locator("dialog > button").first().click();
    await practice.focus(); await page.keyboard.press("Enter");
    const choices = panel.locator("dialog .exercise-choices button");
    assert.equal(await choices.count(),2);
@@ -186,6 +220,12 @@ const server=http.createServer((req,res)=>{
    assert.equal(await smokeRows.count(),4);
    assert.ok(await smokeRows.evaluateAll(rows=>rows.every(r=>r.clientHeight>=44)));
    if(width===1280) assert.ok(await smokeRows.evaluateAll(rows=>rows.every(r=>r.clientHeight<=80 && r.getBoundingClientRect().bottom<=innerHeight)));
+   await panel.locator('[data-page=rooms]').click();
+   const room = panel.locator(".detector-rooms .room-card").first();
+   assert.ok(await room.isVisible());
+   assert.ok(!(await panel.locator(".detector-rooms").innerText()).match(/\b0 (melders|detectors)\b/));
+   assert.ok(await room.evaluate(node => node.lastElementChild.getBoundingClientRect().left > node.querySelector(".room-summary").getBoundingClientRect().left));
+   await check("detector-rooms");
    await panel.locator("nav [data-page=groups]").click();
    await panel.evaluate((_el,data)=>window.sendMock(data),compactFixture);
    await panel.locator(".hazard-group .group-card-actions button").last().click();
@@ -215,7 +255,7 @@ const server=http.createServer((req,res)=>{
    assert.doesNotMatch(await preview.innerText(), /Alexa/);
    const fits = await panel.locator("dialog").evaluate(node => node.scrollWidth <= node.clientWidth + 2 && node.getBoundingClientRect().right <= innerWidth);
    const mode = await panel.locator("dialog").evaluate(node => getComputedStyle(node).backgroundColor);
-   assert.equal(mode, dark ? "rgb(23, 39, 54)" : "rgb(255, 255, 255)");
+   assert.equal(mode, dark ? "rgb(27, 48, 52)" : "rgb(255, 255, 255)");
    assert.ok(fits, key + " group editor"); await check("water-group");
    await panel.locator("dialog .phone-profile > summary").click();
    await sound.selectOption("US-EN-Alexa-Water-Detected-Generic.wav");

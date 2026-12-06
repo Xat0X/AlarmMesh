@@ -2679,6 +2679,100 @@ test("water and CO group drills show the route of the chosen detector without se
 });
 
 
+test("logbook filters keep local dates and show hazard and group names in event details", () => {
+  const {panel, root, calls, transport} = setup("en");
+  panel._hass.config = {time_zone:"Europe/Brussels"};
+  const data = normal(), time = "2026-12-01T23:30:00Z";
+  data.water_leak = {sources:[{key:"sink",name:"Leak sensor",area:"Kitchen",state:"off"}],incidents:[]};
+  data.hazard_groups = [{id:"water-1",kind:"water",name:"Downstairs",phones:[],members:["sink"]}];
+  data.activity = {events:[{kind:"source",source:"sink",groups:["water-1"],category:"alarm",result:"off",observed_at:time},
+    {kind:"configuration",source:null,groups:[],category:"configuration",result:"changed",observed_at:"2026-12-01T21:00:00Z"}]};
+  transport.callbacks.at(-1)(data); panel.go("activity");
+  assert.equal(root.querySelectorAll(".activity-day").length,2);
+  const category = root.querySelector('[name="activity-category"]');
+  [...category.options].find(option=>option.value==="alarm").selected=true; category.dispatchEvent(new Event("change"));
+  assert.equal(root.querySelector(".collection-count").textContent,"1 of 2 events");
+  const row = root.querySelector(".activity-row");
+  assert.match(row.textContent,/Leak sensor · Kitchen/);
+  row.click(); assert.match(root.querySelector("dialog dd").textContent,/12\/2\/2026|02\/12\/2026/);
+  assert.match(root.querySelector("dialog").textContent,/Downstairs/);
+  assert.deepEqual(calls,[]); panel.remove();
+});
+
+test("the shared smoke list opens from a group and returns to the same unsaved choices", async () => {
+  const {panel, root, calls, transport} = setup("nl");
+  const data = featureData();
+  data.automation.recipients.push({service:"mobile_app_spare", name:"Reserve"});
+  transport.callbacks.at(-1)(data);
+  panel.go("groups");
+  root.querySelector(".shared-phones-link").click();
+  assert.ok(root.querySelector(".shared-phone-picker"));
+  panel.closeDialog();
+  panel.openDialog({kind:"edit", group:null});
+  const id = data.sources[0].entity_id;
+  root.querySelector('[name=name]').value = "Boven";
+  root.querySelector('[name=member]').checked = true;
+  root.querySelector(".edit-shared-phones").click();
+  const picker = root.querySelector(".shared-phone-picker");
+  const phone = picker.querySelector('[name=recipient]');
+  phone.checked = true; phone.dispatchEvent(new Event("change", {bubbles:true}));
+  const search = picker.querySelector("input[type=search]");
+  search.value = "Reserve"; search.dispatchEvent(new Event("input"));
+  picker.querySelector(".picker-selected").click();
+  assert.ok(picker.querySelector(".recipient-row").hidden);
+  assert.ok(!picker.querySelector(".picker-empty").hidden);
+  assert.match(picker.querySelector(".member-count").textContent, /1 gekozen/);
+  assert.deepEqual(calls, []);
+  root.querySelector("dialog form").dispatchEvent(new Event("submit", {cancelable:true}));
+  await tick();
+  assert.deepEqual(calls.map(c => c.type), ["alarmmesh/settings"]);
+  assert.deepEqual(calls[0].notifications.recipients, [{service:phone.value, enabled:true}]);
+  assert.equal(root.querySelector('[name=name]').value, "Boven");
+  assert.ok(root.querySelector('[name=member][value="'+id+'"]').checked);
+  assert.ok(!root.querySelector('[name=link-enabled]').checked);
+  assert.equal(root.querySelector("dialog .shared-phone-picker"), null);
+  panel.remove();
+});
+
+test("returning from shared phones after a group revision change keeps the newer group protected", () => {
+  const {panel, root, calls, transport} = setup();
+  const data = featureData();
+  transport.callbacks.at(-1)(data);
+  panel.openDialog({kind:"edit", group:data.groups[0]});
+  root.querySelector(".edit-shared-phones").click();
+  transport.callbacks.at(-1)({...data,revision:data.revision + 1});
+  root.querySelector("dialog .dialog-close").click();
+  assert.equal(root.querySelector("dialog form"), null);
+  assert.match(root.querySelector("dialog").textContent, /changed/i);
+  assert.deepEqual(calls, []);
+  panel.remove();
+});
+
+test("CO and leak editors retain filtered and unavailable choices through review and save", async () => {
+  for (const [kind, field] of [["co","carbon_monoxide"],["water","water_leak"]]) {
+    const {panel, root, calls, transport} = setup();
+    const data = featureData(), group = {kind, id:"demo", name:"Downstairs", members:["watch","missing"], phones:["mobile_app_absent"]};
+    data.hazard_groups = [group]; data.routing_revision = 8;
+    data[field] = {configured_phones:[], incidents:[], sources:[{key:"watch",name:"Detector",area:"Kitchen",state:"off"}]};
+    transport.callbacks.at(-1)(data);
+    panel.openDialog({kind:"hazardRouting", mode:"group",hazard:kind,group});
+    const form = root.querySelector(".hazard-routing");
+    const search = form.querySelector(".group-members input[type=search]");
+    search.value = "Kitchen"; search.dispatchEvent(new Event("input"));
+    assert.ok(form.querySelector('input[value=missing]').parentElement.hidden);
+    form.querySelector(".group-phone-picker .picker-selected").click();
+    assert.ok(form.querySelector('input[value=mobile_app_absent]').checked);
+    form.dispatchEvent(new Event("submit", {cancelable:true}));
+    assert.match(form.querySelector(".group-review").textContent, /missing/);
+    assert.match(form.querySelector(".group-review").textContent, /absent/);
+    assert.deepEqual(calls, []);
+    form.querySelector(".save-reviewed-group").click(); await tick();
+    assert.deepEqual(calls, [{type:"alarmmesh/hazard_routing", revision:8, kind, operation:"update",
+      group_id:"demo", name:group.name, members:group.members, phones:group.phones}]);
+    panel.remove();
+  }
+});
+
 test("settings edit the default phones and keep the saved lock-screen and urgency choices", async () => {
   const {panel, root, calls, transport} = setup("en");
   const data = featureData();

@@ -1,5 +1,5 @@
 import { exercise, incidentDetail, careView, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=floor-overview";
-import { TEXT } from "./translations.js?v=house-design";
+import { TEXT } from "./translations.js?v=house-collections";
 import { deviceReportView } from "./device-reports.js?v=family-beta9";
 import { Drafts } from "./drafts.js?v=alecto-source";
 
@@ -262,7 +262,7 @@ export class AlarmMeshPanel extends HTMLElement {
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=house-design";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=house-collections";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const brand = el("div", undefined, "brand");
@@ -309,7 +309,11 @@ export class AlarmMeshPanel extends HTMLElement {
       back.prepend(icon("arrow-left")); main.append(back);
     }
     main.append(heading);
-    if (this.page === "groups") main.append(el("p", t.groupIntro, "subtitle"));
+    let collectionTitle;
+    if (["devices","rooms","groups","activity"].includes(this.page)) {
+      collectionTitle = el("div", undefined, "home-title collection-title");
+      heading.before(collectionTitle); collectionTitle.append(heading);
+    }
     if (!this._hass?.user?.is_admin) main.append(el("p", t.restricted, "notice"));
     else if (!this.data) {
       const message = el("div", undefined, "notice"); message.setAttribute("role", "status");
@@ -332,7 +336,7 @@ export class AlarmMeshPanel extends HTMLElement {
         }
         const toolbar = el("div", undefined, "detector-toolbar");
         toolbar.append(views);
-        if (this.page === "devices") toolbar.append(button(t.choose, () => this.choose()));
+        collectionTitle.append(button(t.choose, () => this.choose()));
         main.append(toolbar);
       }
       if (this.page === "overview") {
@@ -375,8 +379,8 @@ export class AlarmMeshPanel extends HTMLElement {
           chooser.open = !data.groups.length && !hazardGroups.length;
           const summary = el("summary", t.newGroup);
           summary.dataset.sticky = "group-create";
-          chooser.append(summary, create); main.append(chooser);
-        } else main.append(create);
+          chooser.append(summary, create); collectionTitle.append(chooser);
+        } else collectionTitle.append(create);
         if (!data.groups.length && !hazardGroups.length) main.append(el("p", t.noGroups, "notice"));
         const cards = el("div", undefined, "cards group-cards");
         for (const group of data.groups) {
@@ -389,7 +393,8 @@ export class AlarmMeshPanel extends HTMLElement {
           const actions = el("div",undefined,"group-card-actions");
           actions.append(button(t.edit,() => this.openDialog({kind:"edit",group})),
             button(t.groupDetails,() => this.openDialog({kind:"group",id:group.id})));
-          card.append(actions);
+          const summary = el("div", undefined, "group-summary");
+          summary.append(...card.children); card.append(summary, actions);
           cards.append(card);
         }
         for (const group of hazardGroups) {
@@ -415,15 +420,23 @@ export class AlarmMeshPanel extends HTMLElement {
             practice.dataset.sticky = "practice-" + group.id;
             actions.append(practice);
           }
-          card.append(actions);
+          const summary = el("div", undefined, "group-summary");
+          summary.append(...card.children); card.append(summary, actions);
           cards.append(card);
         }
         main.append(cards);
-        if (data.automation?.settings && (data.sources.length || groupKinds.length)) {
+        if (data.automation?.settings && data.sources.length) {
+          const shared = button("", () => this.openDialog({kind:"settings"}), "shared-phones-link");
+          const label = el("span");
+          label.append(el("strong", t.smokePhoneSettings), el("small", this.smokeRecipientSummary()));
+          shared.append(icon("cellphone"), label, icon("chevron-right"));
+          shared.dataset.sticky = "shared-smoke-phones";
+          cards.before(shared);
+        }
+        if (data.automation?.settings && groupKinds.length) {
           const defaults = el("details", undefined, "group-phone-defaults");
           defaults.append(el("summary", t.groupPhoneDefaults));
           const actions = el("div", undefined, "group-choices");
-          if (data.sources.length) actions.append(button(t.smokePhoneSettings, () => this.openDialog({kind:"settings"})));
           for (const kind of groupKinds) {
             actions.append(button(t[kind + "Title"] + " · " + t.defaultPhones, () => this.openDialog({kind:"hazardRouting", mode:"defaults", hazard:kind})));
           }
@@ -994,8 +1007,19 @@ export class AlarmMeshPanel extends HTMLElement {
       const reading = el("div", undefined, "co-reading");
       const label = [...new Set([source.name || this.t[kind + "Unnamed"], source.area || this.t.noRoom])].join(" · ");
       reading.dataset.state = source.state;
-      const title = el("strong", label); title.prepend(icon(hazardIcons[kind]));
-      reading.append(title, el("p", this.t[kind + "_" + source.state]));
+      const title = el("strong", compact ? undefined : label);
+      if (compact) {
+        const copy = el("span", source.name || this.t[kind + "Unnamed"]);
+        copy.append(el("small", [source.area || this.t.noRoom, this.t[kind + "Title"]].join(" · ")));
+        title.append(copy);
+      }
+      title.prepend(icon(hazardIcons[kind]));
+      const state = el("p", this.t[kind + "_" + source.state]);
+      if (compact) {
+        state.className = "badge " + (source.state === "on" ? "danger" : source.state === "off" ? "clear" : "warning");
+        state.prepend(icon(source.state === "off" ? "check-circle-outline" : "alert-circle-outline"));
+      }
+      reading.append(title, state);
       const incident = hazardData(this.data, kind).incidents.find(r => r.source === source.key && r.status === "active");
       if (incident) reading.append(button(this.t[kind + "Open"], () => {
         this.linkedIncident = incident.id;
@@ -1018,15 +1042,16 @@ export class AlarmMeshPanel extends HTMLElement {
     return [...rooms.values()];
   }
   roomCards(parent, rooms) {
-    const cards = el("div", undefined, "cards");
+    const cards = el("div", undefined, "cards detector-rooms");
     for (const room of rooms) {
       const card = button("", () => this.openDialog({ kind: "room", id: room.id }), "card room-card");
-      card.append(icon("floor-plan"), el("h3", room.name || this.t.noRoom));
-      if (room.result) card.append(this.badge(room.result), el("p", this.t[room.result.availability]));
-      for (const source of room.other) card.append(el("p", [source.name, this.t[source.kind + "_" + source.state]].join(" · ")));
+      const copy = el("span", undefined, "room-summary");
+      copy.append(el("strong",room.name || this.t.noRoom));
+      if (room.result) copy.append(this.badge(room.result), el("small", this.t[room.result.availability]));
+      for (const source of room.other) copy.append(el("small", [source.name, this.t[source.kind + "_" + source.state]].join(" · ")));
       const smoke = this.data.sources.filter(s => room.members.includes(s.entity_id));
       const total = new Set([...smoke.map(s => s.device_id || s.entity_id), ...room.other.map(s => s.device_id || s.key)]).size;
-      card.append(el("p", this.detectorCount(total)));
+      card.append(icon("floor-plan"), copy, el("small",this.detectorCount(total)), icon("chevron-right"));
       cards.append(card);
     }
     parent.append(cards);
@@ -1038,10 +1063,22 @@ export class AlarmMeshPanel extends HTMLElement {
     if (!this.detail) this.previousFocus = this.shadowRoot.activeElement;
     this.detail = detail;
     const draft=this.drafts.read(this._hass?.user?.id,this.data?.entry_id)[this.draftKey(detail)];
-    if(draft) this.detail.pendingDraft=draft;
+    if(draft && !detail.restoredDraft && !detail.pendingDraft) this.detail.pendingDraft=draft;
     this.renderDialog();
     const dialog = this.shadowRoot.querySelector("dialog");
     if (dialog) { dialog.querySelector("button")?.focus(); dialog.scrollTop = 0; }
+  }
+  finishDialog() {
+    const back = this.detail?.returnGroup;
+    if (!back || !this.data || back.entry !== this.data.entry_id || back.user !== this._hass?.user?.id) {
+      this.closeDialog(); return;
+    }
+    const group = this.data.groups.find(g => g.id === back.id);
+    if (back.id && !group) { this.closeDialog(); return; }
+    const valid = back.draft.signature === this.draftSignature() && back.draft.revision === this.data.revision;
+    this.openDialog({kind:"edit", group, creationId:back.creationId, fromPhones:true,
+      ...(valid ? {restoredDraft:back.draft} : {pendingDraft:back.draft})});
+    this.shadowRoot.querySelector(".edit-shared-phones")?.focus();
   }
   closeDialog() {
     this.detail?.dispose?.();
@@ -1064,19 +1101,20 @@ export class AlarmMeshPanel extends HTMLElement {
     dialog.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     dialog.removeAttribute("aria-labelledby");
     dialog.setAttribute("aria-label", t.details);
-    const close = button(t.close, () => this.closeDialog(), "button dialog-close");
-    close.prepend(icon("close"));
+    const close = button(detail.returnGroup ? t.backToGroup : t.close, () => this.finishDialog(), "button dialog-close");
+    close.prepend(icon(detail.returnGroup ? "arrow-left" : "close"));
     dialog.append(close);
+    dialog.oncancel = event => { event.preventDefault(); this.finishDialog(); };
     if(detail.returnTo==='alarmsettings')dialog.append(button(t.backToAlarmSettings,()=>this.openDialog({kind:'alarmsettings'})));
     if(detail.pendingDraft) {
-      const draft=detail.pendingDraft, valid=draft.signature===this.draftSignature();
+      const draft=detail.pendingDraft, valid=draft.signature===this.draftSignature() && (!detail.fromPhones || draft.revision===this.data.revision);
       dialog.append(el("h2",t.draftFound),el("p",valid ? t.draftReview : t.draftChanged));
       if(valid) dialog.append(button(t.continueDraft,()=>{detail.restoredDraft=draft;delete detail.pendingDraft;this.renderDialog();}));
       dialog.append(button(t.discardDraft,()=>{this.clearDraft();delete detail.pendingDraft;this.renderDialog();}));
       this.updateDialogAlarms();
       if(first){dialog.showModal();close.focus();}return;
     }
-    if(detail.restoredDraft) dialog.append(el("p",t.draftRestored,"notice"));
+    if(detail.restoredDraft && !detail.fromPhones) dialog.append(el("p",t.draftRestored,"notice"));
     if (detail.kind === "source") {
       const source = this.data.sources.find(s => s.entity_id === detail.id);
       if (!source) { this.closeDialog(); return; }
@@ -1201,7 +1239,6 @@ export class AlarmMeshPanel extends HTMLElement {
     const title = dialog.querySelector("h2");
     if (title) { title.id = "detail-heading"; dialog.setAttribute("aria-labelledby", title.id); }
     this.updateDialogAlarms();
-    dialog.oncancel = () => this.closeDialog();
     if (first) { dialog.showModal(); close.focus(); }
     else if (focusIndex >= 0) ([...dialog.querySelectorAll("button,input")][focusIndex] || close).focus();
   }
@@ -1210,8 +1247,11 @@ export class AlarmMeshPanel extends HTMLElement {
   }
   smokeRecipientSummary() {
     const settings = this.data?.automation?.settings;
-    return (settings?.enabled && settings.recipients.filter(r => r.enabled).map(r =>
-      this.routingPhoneName(r.service) + (r.profile ? " · " + this.phoneSummary(r.profile) : "")).join(", ")) || this.t.noGroupPhones;
+    if (!settings) return this.t.guide_unknown;
+    const names = settings.recipients.filter(r => r.enabled).map(r =>
+      this.routingPhoneName(r.service) + (r.profile ? " · " + this.phoneSummary(r.profile) : ""));
+    if (!settings.enabled) return [this.t.smokePhonesOff, ...names].join(" · ");
+    return names.join(", ") || this.t.noSharedPhones;
   }
   reviewGroup(form, title, rows, preview, confirm, trigger) {
     if (form.querySelector(".group-review")) return;
@@ -1233,17 +1273,51 @@ export class AlarmMeshPanel extends HTMLElement {
     review.append(button(this.t.back, close), save);
     form.append(review); heading.focus();
   }
-  groupEditorColumns(container, phoneBox) {
+  choicePicker(box, searchLabel) {
+    const t = this.t;
+    box.classList.add("choice-picker");
+    const controls = el("div", undefined, "picker-controls");
+    const search = el("input");
+    search.type = "search"; search.placeholder = searchLabel; search.setAttribute("aria-label", searchLabel);
+    search.addEventListener("keydown", event => { if (event.key === "Enter") event.preventDefault(); });
+    const only = button(t.selectedOnly, () => {
+      only.setAttribute("aria-pressed", String(only.getAttribute("aria-pressed") !== "true"));
+      refresh();
+    }, "button picker-selected");
+    only.setAttribute("aria-pressed", "false");
+    const count = el("span", "", "member-count");
+    count.setAttribute("role", "status");
+    const empty = el("p", t.searchChoicesEmpty, "picker-empty");
+    const choices = [...box.children].filter(row => row.matches(".check, .recipient-row")).map(row => {
+      const input = row.querySelector('input[type="checkbox"]');
+      const label = row.matches(".check") ? row : row.querySelector(".check");
+      const words = [...label.querySelectorAll("strong, small")].map(node => node.textContent);
+      return {row, input, text:[label.textContent, ...words, input.value].join(" ").toLocaleLowerCase()};
+    });
+    const refresh = () => {
+      const query = search.value.trim().toLocaleLowerCase();
+      const live = choices.filter(choice => choice.row.parentNode === box);
+      let visible = 0;
+      for (const {row, input, text} of live) {
+        row.hidden = !text.includes(query) || (only.getAttribute("aria-pressed") === "true" && !input.checked);
+        if (!row.hidden) visible++;
+        else if (row.contains(this.shadowRoot.activeElement)) only.focus();
+      }
+      count.textContent = t.chosenCount.replace("{count}", String(live.filter(choice => choice.input.checked).length));
+      empty.hidden = visible > 0 || !live.length;
+      controls.hidden = !live.length;
+    };
+    for (const {input} of choices) input.addEventListener("change", refresh);
+    search.addEventListener("input", refresh);
+    controls.append(search, only, count);
+    box.insertBefore(controls, choices[0]?.row || null); box.append(empty);
+    refresh();
+    return refresh;
+  }
+  groupEditorColumns(container, memberBox, phoneBox) {
     const columns = el("div", undefined, "group-editor-columns");
-    const sources = el("section"), delivery = el("section");
-    container.insertBefore(columns, container.firstChild);
-    for (let child = columns.nextElementSibling; child && child !== phoneBox;) {
-      const next = child.nextElementSibling;
-      sources.append(child); child = next;
-    }
-    delivery.append(phoneBox);
-    columns.append(sources,delivery);
-    return delivery;
+    container.insertBefore(columns, memberBox);
+    columns.append(memberBox, phoneBox);
   }
   hazardRoutingForm(dialog, detail) {
     const t = this.t, data = this.data, kind = detail.hazard, group = detail.group;
@@ -1257,13 +1331,17 @@ export class AlarmMeshPanel extends HTMLElement {
     dialog.append(heading);
     const form = el("form", undefined, "hazard-routing"), fields = el("fieldset");
     form.append(fields);
-    const checklist = (legend, choices, selected) => {
+    const checklist = (legend, choices, selected, members = false) => {
       const box = el("fieldset"), inputs = [];
       box.append(el("legend", legend));
       for (const [id, label] of choices) {
         const line = el("label", undefined, "check"), input = el("input");
         input.type = "checkbox"; input.value = id; input.checked = selected.includes(id);
         line.append(input, el("span", label)); box.append(line); inputs.push(input);
+      }
+      if (members) {
+        box.classList.add("group-members");
+        this.choicePicker(box, t.searchMembers);
       }
       fields.append(box);
       return () => inputs.filter(input => input.checked).map(input => input.value);
@@ -1273,7 +1351,7 @@ export class AlarmMeshPanel extends HTMLElement {
       input.type = "text"; input.value = value; input.maxLength = maxLength;
       line.append(input); fields.append(line); return input;
     };
-    let read;
+    let read, sourceLabels;
     if (isPreferences) {
       const urgent = checklist(t.urgentKinds, Object.keys(hazardKeys).map(k => [k, t[k + "Title"]]), preferences.urgent_kinds);
       const privacy = checklist(t.lockScreen, [["private", t.hideDetails]], preferences.private_alerts ? ["private"] : []);
@@ -1282,14 +1360,13 @@ export class AlarmMeshPanel extends HTMLElement {
       read = () => ({operation:"preferences", urgent_kinds:urgent(), private_alerts:Boolean(privacy().length), phone_dashboard:path.value.trim()});
     } else {
       const hazard = hazardData(data, kind) || {sources:[], configured_phones:[]};
-      let name, members, sourceLabels;
+      let name, members;
       if (isGroup) {
         fields.append(el("p", t.groupPhoneHelp));
         name = textField(t.name, group?.name || "", 64); name.required = true;
         sourceLabels = new Map(hazard.sources.map(s => [s.key, [...new Set([s.name || s.key, s.area].filter(Boolean))].join(" · ")]));
-        const choices = [...sourceLabels];
-        for (const id of group?.members || []) if (!choices.some(([key]) => key === id)) choices.push([id, t.routingUnselected]);
-        members = checklist(t.members, choices, group?.members || []);
+        for (const id of group?.members || []) if (!sourceLabels.has(id)) sourceLabels.set(id, id + " · " + t.routingUnselected);
+        members = checklist(t.members, sourceLabels, group?.members || [], true);
       } else {
         fields.append(el("p", t.defaultPhoneHelp));
       }
@@ -1337,10 +1414,11 @@ export class AlarmMeshPanel extends HTMLElement {
         }
         phoneBox.append(row);
       }
+      this.choicePicker(phoneBox, t.searchPhones);
       fields.append(phoneBox);
       const phones = () => inputs.filter(input => input.checked).map(input => input.value);
       const profiles = () => Object.fromEntries(phones().map(id => [id, editors.get(id)?.()]).filter(([, p]) => p));
-      if (!available.length) fields.append(el("p", t.noCompanionPhones));
+      if (!available.length) phoneBox.append(el("p", t.noCompanionPhones));
       if (isGroup) {
         const preview = el("section", undefined, "routing-preview");
         preview.append(el("h3", t.routeAfterSave));
@@ -1424,7 +1502,9 @@ export class AlarmMeshPanel extends HTMLElement {
       }
       error.textContent = "";
       fields.dispatchEvent(new Event("change"));
-      this.reviewGroup(form,payload.name,[[t.detectorKind,t[kind + "Title"]]],
+      this.reviewGroup(form,payload.name,[[t.detectorKind,t[kind + "Title"]],
+        [t.members, payload.members.map(id => sourceLabels.get(id)).join(", ")],
+        [t.hazardPhones, payload.phones.map(id => this.routingPhoneName(id)).join(", ") || t.noGroupPhones]],
         fields.querySelector(".routing-preview"),() => send(payload),submit);
     });
     if (group) {
@@ -1433,31 +1513,31 @@ export class AlarmMeshPanel extends HTMLElement {
       verify.append(el("p", t.removeGroupHelp), confirm);
       fields.append(button(t.remove, () => {verify.hidden = false; confirm.focus();}), verify);
     }
-    if (isGroup) this.groupEditorColumns(fields,fields.querySelector(".group-phone-picker"));
+    if (isGroup) this.groupEditorColumns(fields,fields.querySelector(".group-members"),fields.querySelector(".group-phone-picker"));
     form.append(error); dialog.append(form);
   }
   groupForm(dialog, group) {
     const entry = this.data.entry_id, detail = this.detail;
-    const groupId = group?.id || (this.data.group_creation_id ? Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,"0")).join("") : null);
+    const groupId = group?.id || detail.creationId || (this.data.group_creation_id ? Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,"0")).join("") : null);
     const original=group;group=this.detail.restoredDraft?.value || group;
+    const signature = this.draftSignature();
     const t = this.t, revision = this.detail.restoredDraft?.revision ?? this.data.revision;
     dialog.append(el("h2", group?.name || t.newSmokeGroup), el("p", t.smokeKind, "group-kind"));
     const form = el("form"); form.noValidate = true;
     const label = el("label", t.name); label.htmlFor = "group-name";
     const name = el("input"); name.id = "group-name"; name.name = "name"; name.value = group?.name || ""; name.maxLength = 64; name.required = true;
     const error = el("p", "", "form-error"); error.id = "group-error"; error.setAttribute("role", "alert"); name.setAttribute("aria-describedby", error.id);
-    form.append(label, name, el("h3", t.members));
+    const memberBox = el("fieldset", undefined, "group-members");
+    memberBox.append(el("legend", t.members)); form.append(label, name, memberBox);
     const selected = new Set(group?.members || []);
     const choices = [...this.data.sources.map(s => ({ id: s.entity_id, name: s.name, note: s.area_name || t.noRoom })), ...(group?.unselected || []).map(id => ({ id, name: id, note: t.stale }))];
-    const memberSearch = el("input"); memberSearch.type="search"; memberSearch.setAttribute("aria-label", t.searchMembers); memberSearch.placeholder=t.searchMembers;
-    const memberCount = el("p", "", "member-count"); form.append(memberSearch, memberCount);
     for (const source of choices) {
       const row = el("label", undefined, "check");
       const check = el("input"); check.type = "checkbox"; check.name = "member"; check.value = source.id; check.checked = selected.has(source.id);
-      const title = el("span"); title.append(el("strong", source.name), el("small", source.note)); row.append(check, title); form.append(row);
-      row.dataset.memberSearch = `${source.name} ${source.note}`.toLocaleLowerCase();
+      const title = el("span"); title.append(el("strong", source.name), el("small", source.note)); row.append(check, title); memberBox.append(row);
     }
-    if (group?.unselected.length) form.append(el("p", t.hiddenReferences, "muted"));
+    this.choicePicker(memberBox, t.searchMembers);
+    if (group?.unselected.length) memberBox.append(el("p", t.hiddenReferences, "muted"));
     const linkingSection = el("section", undefined, "linking-section");
     linkingSection.append(el("h3", t.linkTogether), el("p", t.linkIntro));
     const toggleLabel = el("label", undefined, "check");
@@ -1511,18 +1591,15 @@ export class AlarmMeshPanel extends HTMLElement {
     }
     const advanced = el("details", undefined, "advanced-options");
     const phones = el("section", undefined, "group-phones-info");
-    phones.append(el("h3",t.smokePhoneSettings),el("p",this.smokeRecipientSummary()));
+    phones.append(el("h3",t.smokePhoneSettings),el("strong",this.smokeRecipientSummary()),el("p",t.sharedSmokeHelp));
     form.append(phones);
-    this.groupEditorColumns(form,phones);
+    this.groupEditorColumns(form,memberBox,phones);
     advanced.open = Boolean(group?.linking?.enabled || group?.actions?.enabled || this.detail.section);
     const advancedSummary=el("summary",t.optionalActions);advanced.append(advancedSummary);
     const originsDetails=el('details',undefined,'group-option origins-option');originsDetails.append(el('summary',t.incidentSources),originSection);
     const linkingDetails=el('details',undefined,'group-option linking-option');linkingDetails.open=Boolean(group?.linking?.enabled);linkingDetails.append(el('summary',t.linkTogether),linkingSection);
     advanced.append(originsDetails,linkingDetails);
     form.append(advanced);
-    const updateCounts = ()=> { memberCount.textContent=`${t.members}: ${[...form.querySelectorAll('[name="member"]')].filter(c=>c.checked).length}`; };
-    form.addEventListener("change", updateCounts); updateCounts();
-    memberSearch.addEventListener("input", ()=>{ for(const row of form.querySelectorAll('[data-member-search]')) row.hidden=!row.dataset.memberSearch.includes(memberSearch.value.toLocaleLowerCase()); });
     const scriptsDetails=el('details',undefined,'group-option scripts-option');scriptsDetails.open=Boolean(group?.actions?.enabled);scriptsDetails.append(el('summary',t.incidentActions));advanced.append(scriptsDetails);
     const actionFields = this.actionFields(scriptsDetails, group?.actions);
     const updateActionSummary=()=>{advancedSummary.textContent=`${t.optionalActions} · ${t.linkTogether}: ${t[toggle.checked?'enabled':'disabled']} · ${t.incidentActions}: ${t[actionFields().enabled?'enabled':'disabled']}`;};
@@ -1534,6 +1611,11 @@ export class AlarmMeshPanel extends HTMLElement {
       return { name: name.value, members, origins: originRows.filter(c => c.checked && members.includes(c.value)).map(c => c.value),
         linking: { enabled: toggle.checked, bindings: selectedBindings(members) }, actions: actionFields(), unselected: group?.unselected || [] };
     };
+    if (this.data.automation?.settings) phones.append(button(t.editSharedPhones, () => {
+      if (form.querySelector(".group-readback") || !this.data) return;
+      this.openDialog({kind:"settings", returnGroup:{entry, user:this._hass.user.id,
+        id:original?.id, creationId:groupId, draft:{revision, signature, value:readGroup()}}});
+    }, "button edit-shared-phones"));
     const changes=el("div");form.append(changes);const drawChanges=()=>{changes.replaceChildren();this.changeSummary(changes,"group",original || {},readGroup());};form.addEventListener("change",drawChanges);form.addEventListener("input",drawChanges);form.addEventListener("click",()=>queueMicrotask(drawChanges));drawChanges();
     const actions = el("div", undefined, "actions"); const save = el("button", t.reviewGroup, "button primary"); save.type = "submit";
     const comparable = value => {
@@ -1877,6 +1959,8 @@ export class AlarmMeshPanel extends HTMLElement {
     const stored = new Map(cfg.recipients.map(r => [r.service, r]));
     const choices = [...a.recipients, ...cfg.recipients.filter(r => !a.recipients.some(n => n.service === r.service)).map(r => ({ ...r, name: r.service, missing: true }))];
     const recipients = [], removed = new Set(), profiles = new Map();
+    const phoneBox = el("fieldset", undefined, "shared-phone-picker");
+    phoneBox.append(el("legend", t.smokePhoneSettings)); form.append(phoneBox);
     if (!choices.length) form.append(el("p", t.noRecipients, "notice"), el("p", t.phoneSetupHelp));
     for (const recipient of choices) {
       const row = el("section", undefined, "recipient-row");
@@ -1896,9 +1980,10 @@ export class AlarmMeshPanel extends HTMLElement {
         if(a.profile_support && JSON.stringify(profiles.get(recipient.service)?.())!==JSON.stringify(saved)) {testHelp.textContent=t.saveBeforeTest;return;}
         this.confirmRequest(form, { actionKind: "notification", target: recipient.service, name: recipient.name });
       }, "button"),testHelp);
-      if (stored.has(recipient.service)) {const more=el('details',undefined,'phone-more');more.append(el('summary',t.morePhoneOptions),button(t.forgetRecipient, () => { removed.add(recipient.service); row.remove(); }, "button destructive"));row.append(more);}
-      form.append(row);
+      if (stored.has(recipient.service)) {const more=el('details',undefined,'phone-more');more.append(el('summary',t.morePhoneOptions),button(t.forgetRecipient, () => { removed.add(recipient.service); row.remove(); refreshPicker(); }, "button destructive"));row.append(more);}
+      phoneBox.append(row);
     }
+    const refreshPicker = this.choicePicker(phoneBox, t.searchPhones);
     if(a.profile_support)form.append(toggle.parentElement,recovery.parentElement);
     const preview = el("details"); preview.open = !a.profile_support; preview.append(el("summary", t.messagePreview), el("strong", a.preview.title), el("p", a.preview.message, "message-preview")); form.append(el("p", t.notificationTiming, "section-note"), preview);
     const error = el("p", "", "form-error"); error.setAttribute("role", "alert");
@@ -1917,7 +2002,7 @@ export class AlarmMeshPanel extends HTMLElement {
         this.data=data; detail.restoredDraft={value:read(),revision}; this.renderDialog();
       } catch { if (current()) error.textContent=t.offline; }
     }), el("small",t.refreshRecipientsNote));
-    form.append(error, save, button(t.cancel, () => this.closeDialog()));
+    form.append(error, save, button(t.cancel, () => this.finishDialog()));
     form.addEventListener("submit", async event => {
       event.preventDefault();
       if (form.querySelector(".request-confirmation")) { error.textContent = t.finishConfirmation; return; }
@@ -1933,7 +2018,7 @@ export class AlarmMeshPanel extends HTMLElement {
           await this._hass.callWS({ type: "alarmmesh/settings", revision, notifications: value, confirmed });
           if (!form.isConnected || this.detail !== detail) return;
           if (JSON.stringify(value) !== JSON.stringify(read())) throw {code:"form_edited"};
-          this.clearDraft(); this.closeDialog();
+          this.clearDraft(); this.finishDialog();
         }
         catch (e) {
           error.textContent = t[e.code] || t.saveResultUnknown; save.disabled = Boolean(save.dataset.confirmLocked);
@@ -2024,7 +2109,7 @@ export class AlarmMeshPanel extends HTMLElement {
   phoneFields(parent,recipient,saved,chosen,kind="smoke",onEdit) {
     const t=this.t,meta=this.data.automation.phone_metadata?.[recipient.service];
     let changed=false,identity=saved?.identity || meta?.identity || '',origin=saved?.origin || meta?.origin || 'user';
-    const box=el("details",undefined,"phone-profile");box.open=kind==="smoke" && chosen.checked;
+    const box=el("details",undefined,"phone-profile");
     const summary=el("summary",t.phoneOptions);box.append(summary);
     const field=(label,name,choices,value)=>{const l=el("label",label),s=el("select");s.name=name;
       for(const [id,text] of choices){const o=el("option",text);o.value=id;o.selected=id===value;s.append(o);}l.append(s);box.append(l);return s;};
@@ -2056,7 +2141,7 @@ export class AlarmMeshPanel extends HTMLElement {
     const update=()=>{changed=true;draw();onEdit?.(read());};
     box.addEventListener('input',update);box.addEventListener('change',update);
     platform.addEventListener('change',()=>{origin='user';identity=meta?.identity || identity;critical.checked=false;});
-    if(kind==="smoke")chosen.addEventListener('change',()=>{box.open=chosen.checked;});
+    if(kind==="smoke")chosen.addEventListener('change',()=>{if (!chosen.checked) box.open=false;});
     if(saved && meta && saved.identity!==meta.identity)box.append(button(t.reviewPhoneIdentity,()=>{identity=meta.identity;origin='user';critical.checked=false;box.dispatchEvent(new Event('change',{bubbles:true}));}));
     draw();parent.append(box);return read;
   }
@@ -2807,7 +2892,10 @@ export class AlarmMeshPanel extends HTMLElement {
   }
   sourceName(id, omitMissingRoom = false) {
     const source = this.data.sources.find(s => s.entity_id === id);
-    if (!source) return id;
+    if (!source) {
+      const hazard = otherSources(this.data).find(s => s.key === id || s.entity_id === id);
+      return hazard ? [...new Set([hazard.name || id, hazard.area].filter(Boolean))].join(" · ") : id;
+    }
     const duplicate = this.data.sources.some(other => other.entity_id !== id && other.name === source.name && other.area_id === source.area_id);
     const room = source.area_name || (omitMissingRoom ? "" : this.t.noRoom);
     return [source.name || id, room, duplicate ? id : ""].filter(Boolean).join(" · ");
@@ -2830,7 +2918,7 @@ export class AlarmMeshPanel extends HTMLElement {
   clearDraft() {this.drafts.remove(this._hass?.user?.id,this.data?.entry_id,this.draftKey());}
   trackDraft(form,revision,read) {
     const user=this._hass?.user?.id,entry=this.data?.entry_id,detail=this.detail,signature=this.draftSignature(),target=detail.id || detail.group?.id || "new";
-    const capture=event=>{if(!form.isConnected || !user || event.target?.closest?.('.request-confirmation,.link-confirmation'))return;try{this.drafts.put(user,entry,detail.kind,target,revision,signature,read());}catch{this.drafts.error=true;}};
+    const capture=event=>{if(!form.isConnected || !user || event.target?.closest?.('.request-confirmation,.link-confirmation,.picker-controls'))return;try{this.drafts.put(user,entry,detail.kind,target,revision,signature,read());}catch{this.drafts.error=true;}};
     form.addEventListener("input",capture);form.addEventListener("change",capture);
     form.addEventListener("click",event=>{if(event.target?.closest?.('.request-confirmation,.link-confirmation'))return;setTimeout(()=>capture(event),0);});
   }
@@ -2881,13 +2969,19 @@ export class AlarmMeshPanel extends HTMLElement {
   }
   renderDevices(parent) {
     const t=this.t, data=this.data, f=this.deviceFilters;
-    if (data.result.smoke !== "SMOKE_REPORTED" && (data.sources.length || !otherSources(data).length)) {
+    if (data.result.smoke !== "SMOKE_REPORTED" && data.sources.length && (data.result.smoke !== "NO_SMOKE_REPORTED" || data.result.availability !== "COMPLETE")) {
       const status=el("section",undefined,"notice filter-alarm");
       status.append(this.badge(data.result),el("p",t[data.result.availability])); parent.append(status);
     }
     const other = otherSources(data);
-    if (!data.sources.length && !other.length) return;
+    if (!data.sources.length && !other.length) { parent.append(el("p", t.empty, "notice")); return; }
     const bar=el("div",undefined,"filter-bar device-filters"), results=el("section",undefined,"filtered-devices");
+    const count = el("p", "", "collection-count"); count.setAttribute("role", "status");
+    const {total, usable} = this.detectorReadings(data);
+    const readingSummary = el("p", t.readingCount.replace("{total}",total).replace("{usable}",usable), "detector-reading-summary");
+    readingSummary.prepend(icon(usable === total ? "check-circle-outline" : "alert-circle-outline"));
+    if (usable < total) readingSummary.classList.add("warning-text");
+    parent.append(readingSummary);
     const clearFilters = () => {
       for (const key of Object.keys(f)) f[key] = "";
       this.render();
@@ -2905,6 +2999,8 @@ export class AlarmMeshPanel extends HTMLElement {
           && (!f.provider || (s.provider || "unknown_origin") === f.provider)
           && (!f.status || status === f.status);
       });
+      const shown = new Set([...rows.map(s => s.device_id || s.entity_id), ...filtered.map(s => s.device_id || s.key)]).size;
+      count.textContent = t.detectorMatches.replace("{shown}", shown).replace("{total}", total);
       if (rows.length || filtered.length) this.sourceList(results, rows, filtered);
       else {
         const empty = el("div", undefined, "notice");
@@ -2932,7 +3028,7 @@ export class AlarmMeshPanel extends HTMLElement {
     filters.append(el("summary", t.moreFilters));
     for (const field of [...bar.children].slice(2)) filters.append(field);
     filters.append(button(t.clearFilters, clearFilters));
-    bar.append(filters); parent.append(bar,results); draw();
+    bar.append(filters); parent.append(bar,count,results); draw();
   }
   sounderStatus(target) {
     const reason = target.status === "not_stopped" && target.stop_reason;
@@ -2993,18 +3089,25 @@ export class AlarmMeshPanel extends HTMLElement {
     parent.append(el("p",t.activitySummary,"section-note"), tools);
     if(!history) {parent.append(el("p",t.guide_unknown),limits);return;}
     if(history.incomplete) parent.append(el("p",t.activityIncomplete,"notice warning-text"));
-    this.renderSounderHistory(tools);
-    tools.append(this.incidentButton());
-    if(!history.events.length) {parent.append(el("p",t.activityEmpty,"notice"),limits);return;}
+    const technical = el("div", undefined, "activity-technical");
+    this.renderSounderHistory(technical);
+    const incidents = this.incidentButton();
+    (parent.querySelector(".collection-title") || tools).append(incidents);
+    if(!history.events.length) {parent.append(el("p",t.activityEmpty,"notice"),technical,limits);return;}
     const bar=el("div",undefined,"filter-bar activity-filters"), list=el("div",undefined,"activity-list");
-    const dateFormat = new Intl.DateTimeFormat(this._hass.language, {dateStyle:"long"});
-    const clockFormat = new Intl.DateTimeFormat(this._hass.language, {timeStyle:"medium"});
+    const timeZone = this._hass.config?.time_zone;
+    const dateFormat = new Intl.DateTimeFormat(this._hass.language, {dateStyle:"long", timeZone});
+    const clockFormat = new Intl.DateTimeFormat(this._hass.language, {timeStyle:"medium", timeZone});
+    const count = el("p", "", "collection-count"); count.setAttribute("role", "status");
+    const groups = new Map([...this.data.groups, ...(this.data.hazard_groups || [])].map(g => [g.id,g.name]));
     const draw = () => {
       list.replaceChildren();
       const rows = history.events.filter(row => (!f.source || row.source === f.source) &&
         (!f.group || row.groups.includes(f.group)) && (!f.kind || row.kind === f.kind) &&
         (!f.result || row.result === f.result) && (!f.category || row.category === f.category));
-      if (!rows.length) list.append(el("p", t.noFilterResults));
+      count.textContent = t.logMatches.replace("{shown}", rows.length).replace("{total}", history.events.length);
+      if (!rows.length) list.append(el("p", t.noFilterResults), button(t.clearFilters, clearFilters));
+      const symbols = {alarm:"bell-outline", maintenance:"wrench-outline", selftest:"check-circle-outline", configuration:"cog-outline"};
       let lastDay;
       for (const row of rows) {
         const date = new Date(row.observed_at);
@@ -3015,26 +3118,36 @@ export class AlarmMeshPanel extends HTMLElement {
         const item = button("", () => this.openDialog({kind:"activity", event:row}), "button activity-row");
         const stamp = el("time", valid ? clockFormat.format(date) : t.guide_unknown);
         if (valid) stamp.dateTime = date.toISOString();
-        stamp.setAttribute("aria-label", t.observedAt + " · " + this.formatTime(row.observed_at));
-        item.append(stamp, el("strong", (t["activity_" + row.kind] || row.kind) + " · " + this.activityResult(row)));
-        const location = row.source ? this.sourceName(row.source) : row.groups.map(id => this.data.groups.find(g => g.id === id)?.name || id).join(", ");
-        if (location) item.append(el("span", location));
+        stamp.setAttribute("aria-label", [t.observedAt, day, stamp.textContent].join(" · "));
+        const copy = el("span", undefined, "event-copy");
+        copy.append(el("strong", (t["activity_" + row.kind] || row.kind) + " · " + this.activityResult(row)));
+        const location = row.source ? this.sourceName(row.source) : row.groups.map(id => groups.get(id) || id).join(", ");
+        if (location) copy.append(el("small", location));
+        item.append(icon(symbols[row.category] || "history"), copy, stamp, icon("chevron-right"));
         list.append(item);
       }
     };
     const unique=key=>[...new Set(history.events.flatMap(r=>key==="group" ? r.groups : r[key]).filter(Boolean))];
     const field=(label,key,choices)=>this.filterField(bar,label,`activity-${key}`,f[key],choices,value=>{f[key]=value;draw();});
-    field(t.detector,"source",unique("source").map(id=>[id,this.sourceName(id)])); field(t.groups,"group",unique("group").map(id=>[id,this.data.groups.find(g=>g.id===id)?.name || id])); field(t.activityKind,"kind",unique("kind").map(id=>[id,t['activity_'+id] || id])); field(t.activityResultLabel,"result",unique("result").map(id=>[id,this.activityResult({kind:"",result:id})])); field(t.activityCategory,"category",unique("category").map(id=>[id,t['category_'+id]]));
-    bar.append(button(t.clearFilters,()=>{for(const key of Object.keys(f)) f[key]="";this.render();}));
+    field(t.detector,"source",unique("source").map(id=>[id,this.sourceName(id)])); field(t.groups,"group",unique("group").map(id=>[id,groups.get(id) || id])); field(t.activityKind,"kind",unique("kind").map(id=>[id,t['activity_'+id] || id])); field(t.activityResultLabel,"result",unique("result").map(id=>[id,this.activityResult({kind:"",result:id})]));
+    this.filterField(tools,t.activityCategory,"activity-category",f.category,unique("category").map(id=>[id,t['category_'+id] || id]),value=>{f.category=value;draw();});
+    const clearFilters = () => {
+      for (const key of Object.keys(f)) f[key]="";
+      this.render(); this.shadowRoot.querySelector('[name="activity-category"]')?.focus();
+    };
+    bar.append(button(t.clearFilters, clearFilters));
     const filters = el("details", undefined, "more-filters");
-    filters.open = Object.values(f).some(Boolean);
+    filters.open = Object.entries(f).some(([key,value]) => key !== "category" && value);
     filters.append(el("summary", t.moreFilters), bar);
-    tools.prepend(filters); parent.append(list, limits); draw();
+    tools.append(filters); parent.append(count, list, technical, limits); draw();
   }
   activityResult(row) { const t=this.t; return t['activity_result_'+row.result] || (row.kind==="selftest" ? t['test_'+row.result] : t['delivery_'+row.result]) || t['test_'+row.result] || t[row.result] || t.guide_unknown; }
   activityDetail(parent,row) {
     const t=this.t; parent.append(el("h2",t['activity_'+row.kind] || t.activity),el("p",this.activityResult(row)));
-    const props=el("dl"); for(const [label,value] of [[t.observedAt,this.formatTime(row.observed_at)],[t.detector,row.source ? this.sourceName(row.source) : t.guide_unknown],[t.groups,row.groups.map(id=>this.data.groups.find(g=>g.id===id)?.name || id).join(", ") || t.noGroups],[t.target,row.target || t.guide_unknown],[t.requestContext,row.correlation || t.guide_unknown]]) props.append(el("dt",label),el("dd",value)); parent.append(props,el("p",t.activityLimit));
+    const groups = [...this.data.groups,...(this.data.hazard_groups || [])];
+    const date = new Date(row.observed_at);
+    const observed = row.observed_at && Number.isFinite(date.getTime()) ? date.toLocaleString(this._hass.language, {timeZone:this._hass.config?.time_zone}) : t.guide_unknown;
+    const props=el("dl"); for(const [label,value] of [[t.observedAt,observed],[t.detector,row.source ? this.sourceName(row.source) : t.guide_unknown],[t.groups,row.groups.map(id=>groups.find(g=>g.id===id)?.name || id).join(", ") || t.noGroups],[t.target,row.target || t.guide_unknown],[t.requestContext,row.correlation || t.guide_unknown]]) props.append(el("dt",label),el("dd",value)); parent.append(props,el("p",t.activityLimit));
     if(this.data.sources.some(s=>s.entity_id===row.source)) parent.append(button(t.inspectDetector,()=>this.openDialog({kind:"source",id:row.source})));
     for(const group of this.data.groups.filter(g=>row.groups.includes(g.id))) parent.append(button(group.name,()=>this.openDialog({kind:"group",id:group.id})));
     if(row.category==="alarm") parent.append(button(t.viewIncidents,()=>this.go("incidents")));

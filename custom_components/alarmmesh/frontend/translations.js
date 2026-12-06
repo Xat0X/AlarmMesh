@@ -1685,6 +1685,12 @@ Object.assign(TEXT.en, {byFloor:"By floor", unassignedFloor:"Unassigned floor", 
 
 Object.assign(TEXT.en, {
   homeTab: "Home", groupsTab: "Alarm groups", logTab: "Logbook",
+  searchPhones: "Find a phone", selectedOnly: "Selected only", chosenCount: "{count} selected",
+  sharedSmokeHelp: "Changes to this list apply to every smoke group.",
+  editSharedPhones: "Edit shared phones", backToGroup: "Back to group",
+  smokePhonesOff: "Smoke alerts to phones are off", noSharedPhones: "No phones selected for smoke alerts",
+  searchChoicesEmpty: "No matches. Change your search or show all choices.",
+  detectorMatches: "{shown} of {total} detectors", logMatches: "{shown} of {total} events",
   currentSituation: "Current situation", browseDetectors: "View detectors",
   oneDetectorReporting: "Your detector reports a usable status.",
   allDetectorsReporting: "All {total} detectors report a usable status.",
@@ -1694,6 +1700,12 @@ Object.assign(TEXT.en, {
 });
 Object.assign(TEXT.nl, {
   homeTab: "Woning", groupsTab: "Alarmgroepen", logTab: "Logboek",
+  searchPhones: "Zoek een telefoon", selectedOnly: "Alleen gekozen", chosenCount: "{count} gekozen",
+  sharedSmokeHelp: "Wijzigingen aan deze lijst gelden voor alle rookgroepen.",
+  editSharedPhones: "Gedeelde telefoons wijzigen", backToGroup: "Terug naar groep",
+  smokePhonesOff: "Rookmeldingen op telefoons staan uit", noSharedPhones: "Geen telefoons gekozen voor rookmeldingen",
+  searchChoicesEmpty: "Geen resultaten. Pas je zoekopdracht aan of toon alle keuzes.",
+  detectorMatches: "{shown} van {total} melders", logMatches: "{shown} van {total} gebeurtenissen",
   currentSituation: "Huidige situatie", browseDetectors: "Bekijk melders",
   oneDetectorReporting: "Je melder geeft een bruikbare status.",
   allDetectorsReporting: "Alle {total} melders geven een bruikbare status.",
