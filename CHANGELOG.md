@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3-beta.19 — 2026-12-06
+
+- Open **Home** to see a house diagram labelled with your Home Assistant floors and a room-by-room detector list. Rooms without an assigned floor remain in the list. When alarms are active, their incidents take priority.
+- Move between **Home**, **Detectors**, **Alarm groups** and **Logbook** using the same top navigation on desktop and phone. Home includes shortcuts to silent practice, phone recipients by group and maintenance.
+- Tapping a phone alert opens its incident even when multiple alarms are active. Detector linking is off by default for new groups.
+
 ## 0.1.3-beta.18 — 2026-12-06
 
 - When there are no active alarms, the overview shows your detectors by Home Assistant floor. Detectors without a floor remain visible.
