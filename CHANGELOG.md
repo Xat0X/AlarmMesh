@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3-beta.20 — 2026-12-06
+
+- **Detectors** shows how many devices have a usable reading. Search by detector or room, filter by alarm type, or browse the compact room list.
+- **Alarm groups** lets you search detectors and phones separately. Use **Selected only** to check your choices and review who will receive each alert before saving. Smoke groups share one phone list. You can edit it from a smoke group and return to your unfinished group. Detector linking is off by default for new groups.
+- **Logbook** groups events by day in the Home Assistant time zone. Filter by category and open an event to see the detector, room and group.
+
 ## 0.1.3-beta.19 — 2026-12-06
 
 - Open **Home** to see a house diagram labelled with your Home Assistant floors and a room-by-room detector list. Rooms without an assigned floor remain in the list. When alarms are active, their incidents take priority.
