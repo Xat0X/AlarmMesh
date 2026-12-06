@@ -77,6 +77,8 @@ const server=http.createServer((req,res)=>{
     data.heat.incidents = []; data.heat.sources[0].state = "off";
     const source = data.water_leak.sources[0];
     const nl = window.panel.hass?.language?.startsWith("nl") || window.panel._hass.language.startsWith("nl");
+    data.sources[0].floor = {id:"upper", name:nl?"Verdieping":"Upper floor", level:1};
+    source.floor = {id:"basement",name:nl?"Kelder":"Basement",level:-1};
     source.name = nl ? "Wasmachine" : "Washer"; source.area = nl ? "Wasruimte" : "Laundry";
     data.automation = {settings:{enabled:false,recipients:[]}, episodes:[],scripts:[],missing_recipients:[],recipients:[{service:"mobile_app_fixture", name:nl ? "Gezinstelefoon" : "Family phone"}]};
     const meta = {identity:"a".repeat(64), origin:"metadata", platform:"ios"};
@@ -97,6 +99,17 @@ const server=http.createServer((req,res)=>{
    // Capture the resting page after checking keyboard navigation to an incident.
    await panel.locator("main h1").evaluate(el=>el.blur());
    assert.ok(await panel.locator(".floor-overview .floor-card").first().isVisible());
+   assert.ok(await panel.locator(".house-diagram svg").isVisible());
+   const tabs = await panel.locator(".house-tabs button").allTextContents();
+   assert.deepEqual(tabs,lang==="nl"?["Woning","Melders","Alarmgroepen","Logboek"]:["Home","Detectors","Alarm groups","Logbook"]);
+   const hero = await panel.locator(".status-board").boundingBox(), nav = await panel.locator(".house-tabs").boundingBox();
+   const floors = await panel.locator(".floor-overview").boundingBox(), shortcuts = await panel.locator(".house-shortcuts").boundingBox();
+   assert.ok(nav.y + nav.height <= hero.y + 1);
+   assert.ok(hero.y + hero.height <= floors.y + 1);
+   if (width >= 768) {
+     assert.ok(Math.abs(floors.y-shortcuts.y) < 2 && floors.x + floors.width <= shortcuts.x);
+     assert.ok(hero.width >= floors.width + shortcuts.width);
+   } else assert.ok(floors.y + floors.height <= shortcuts.y + 1);
    await check("quiet");
    await panel.locator(".quiet-sources summary").click();
    await panel.locator(".water-status button").click();
@@ -124,19 +137,19 @@ const server=http.createServer((req,res)=>{
    if(width===1280){
      // Home Assistant can leave only part of a desktop window for its panel.
      await panel.evaluate(el=>{el.style.width="640px";el.style.marginInlineStart="140px";});
-     assert.equal(await panel.locator("nav").evaluate(el=>getComputedStyle(el).position),"fixed");
-     for(const selector of ["nav","header .header-activity"]){
+     for(const selector of [".house-tabs","header .house-settings"]){
        const rect=await panel.locator(selector).boundingBox();
        assert.ok(rect && rect.x>=139 && rect.x+rect.width<=781,selector+" covers the host sidebar");
      }
      await panel.evaluate(el=>{el.style.removeProperty("width");el.style.removeProperty("margin-inline-start");});
    }
    await page.evaluate(()=>{const data=structuredClone(window.panel.data);data.water_leak.sources[0].state="off";window.sendMock(data);});
-   await panel.locator("header .header-activity").click();
+   await panel.locator("nav [data-page=activity]").click();
    assert.equal(await panel.locator(".activity-day").count(),2);await check("activity");
-   for(const view of ["maintenance","settings","groups"]){
-     await panel.locator("nav [data-page="+view+"]").click(); await check(view);
-   }
+   await panel.locator("nav [data-page=overview]").click();
+   await panel.locator('[data-task="maintenance"]').click(); await check("maintenance");
+   await panel.locator(".house-settings").click(); await check("settings");
+   await panel.locator("nav [data-page=groups]").click(); await check("groups");
    const compactFixture = await page.evaluate(() => structuredClone(window.panel.data));
    await panel.evaluate((el, lang) => {
      const data = structuredClone(el.data), nl = lang === "nl";

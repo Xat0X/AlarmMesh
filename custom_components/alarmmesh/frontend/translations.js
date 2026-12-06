@@ -1682,3 +1682,22 @@ Object.assign(TEXT.en, {
 });
 Object.assign(TEXT.nl, {byFloor:"Per verdieping", unassignedFloor:"Zonder verdieping", reviewGroup:"Controleer groep", groupDetails:"Groepsdetails"});
 Object.assign(TEXT.en, {byFloor:"By floor", unassignedFloor:"Unassigned floor", reviewGroup:"Review group", groupDetails:"Group details"});
+
+Object.assign(TEXT.en, {
+  homeTab: "Home", groupsTab: "Alarm groups", logTab: "Logbook",
+  currentSituation: "Current situation", browseDetectors: "View detectors",
+  oneDetectorReporting: "Your detector reports a usable status.",
+  allDetectorsReporting: "All {total} detectors report a usable status.",
+  readingCount: "Detectors reporting a usable status: {usable} of {total}.",
+  groupPhonesShortcut: "Phones by group", groupPhonesHint: "Choose recipients and notification sounds.",
+  careShortcutHint: "Check availability and local test reports."
+});
+Object.assign(TEXT.nl, {
+  homeTab: "Woning", groupsTab: "Alarmgroepen", logTab: "Logboek",
+  currentSituation: "Huidige situatie", browseDetectors: "Bekijk melders",
+  oneDetectorReporting: "Je melder geeft een bruikbare status.",
+  allDetectorsReporting: "Alle {total} melders geven een bruikbare status.",
+  readingCount: "Melders met een bruikbare status: {usable} van {total}.",
+  groupPhonesShortcut: "Telefoons per groep", groupPhonesHint: "Kies ontvangers en het meldgeluid.",
+  careShortcutHint: "Bekijk bereikbaarheid en lokale testverslagen."
+});

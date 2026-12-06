@@ -39,10 +39,12 @@ test("quiet overview groups smoke and leak readings by actual floor, with missin
     {key:"drip",name:"Reservemelder",area_id:null,state:"unavailable"}
   ]};
   transport.callbacks.at(-1)(data);
-  assert.deepEqual([...root.querySelectorAll(".floor-card h3")].map(e=>e.textContent),["Beneden","Boven","Zonder verdieping"]);
+  assert.deepEqual([...root.querySelectorAll(".floor-card h3")].map(e=>e.textContent),["Boven","Beneden","Zonder verdieping"]);
+  assert.deepEqual([...root.querySelectorAll(".diagram-labels span")].map(e=>e.textContent),["Boven","Beneden"]);
+  assert.equal(root.querySelector(".floor-head small").textContent, panel.detectorCount(1));
   assert.match(root.querySelector(".floor-reading[data-attention=true]").textContent,/Reservemelder/);
   assert.equal(root.querySelector(".status-board").dataset.state,"attention");
-  root.querySelector(".floor-room").click();
+  root.querySelectorAll(".floor-room")[1].click();
   assert.match(root.querySelector("dialog").textContent,/Gootsteen/);
   assert.deepEqual(calls,[]); panel.remove();
 });
@@ -180,7 +182,7 @@ test("a lost save acknowledgement does not claim the server made no change", asy
 test("language, theme and unauthorized session react to HA context", () => {
   const { panel, root } = setup();
   panel.hass = { ...panel._hass, language: "nl", themes: { darkMode: true } };
-  assert.ok([...root.childNodes].map(n => n.textContent).join("").includes("Overzicht")); assert.ok(root.querySelector(".shell.dark"));
+  assert.equal(root.querySelector("main h1").textContent, "Woning"); assert.ok(root.querySelector(".shell.dark"));
   panel.hass = { ...panel._hass, user: { is_admin: false } };
   assert.equal(panel.data, null); assert.ok([...root.childNodes].map(n => n.textContent).join("").includes("beheerders"));
   panel.remove();
@@ -192,7 +194,8 @@ test("every product label has Dutch and English text; no remote runtime imports"
   for (const locale of Object.values(TEXT)) assert.ok(!/[A-Za-z]\?[A-Za-z]|\uFFFD/.test(Object.values(locale).join(" ")), "Translation contains a broken character");
   const js = await readFile(new URL("../../custom_components/alarmmesh/frontend/panel.js", import.meta.url), "utf8");
   const withoutAuthorLink = js.replace('credit.href = "https://github.com/Xat0X";', "")
-    .replace('a.href = "https://www.zigbee2mqtt.io/devices/"+encodeURIComponent(slug)+".html";', "");
+    .replace('a.href = "https://www.zigbee2mqtt.io/devices/"+encodeURIComponent(slug)+".html";', "")
+    .replace('document.createElementNS("http://www.w3.org/2000/svg", "svg")', "");
   assert.ok(!/innerHTML|window\.openai|Tweak|https?:\/\//.test(withoutAuthorLink));
 });
 
@@ -1879,17 +1882,27 @@ test("opening a live phone alert shows its reporting detector and group stop dir
   panel.remove();
 });
 
-test("primary navigation exposes maintenance and room views in both languages", () => {
+test("house tabs, detector rooms, group phones, maintenance and settings are reachable in both languages", () => {
   for (const language of ["nl", "en"]) {
     const { panel, root, calls } = setup(language);
-    assert.deepEqual([...root.querySelectorAll("aside nav button")].map(b => b.dataset.page),
-      ["overview", "devices", "groups", "maintenance", "settings"]);
-    root.querySelector('aside [data-page="devices"]').click();
+    assert.deepEqual([...root.querySelectorAll(".house-tabs button")].map(b => b.dataset.page),
+      ["overview", "devices", "groups", "activity"]);
+    assert.equal(root.querySelector(".home-title h1").textContent, language === "nl" ? "Woning" : "Home");
+    assert.equal(root.querySelector(".house-diagram"), null);
+    root.querySelector('.browse-detectors').click();
     root.querySelector('.detector-views [data-page="rooms"]').click();
     assert.equal(root.querySelector("main h1").textContent, panel.t.rooms);
-    assert.equal(root.querySelector('aside [aria-current="location"]').dataset.page, "devices");
-    root.querySelector('aside [data-page="maintenance"]').click();
+    assert.equal(root.querySelector('nav [aria-current="location"]').dataset.page, "devices");
+    root.querySelector('nav [data-page="overview"]').click();
+    root.querySelector('[data-task="phones"]').click();
+    assert.equal(panel.page, "groups");
+    root.querySelector('nav [data-page="overview"]').click();
+    root.querySelector('[data-task="maintenance"]').click();
     assert.equal(panel.page, "maintenance");
+    root.querySelector('.house-settings').click();
+    assert.equal(panel.page, "settings");
+    root.querySelector('nav [data-page="activity"]').click();
+    assert.equal(panel.page, "activity");
     assert.deepEqual(calls, []);
     panel.remove();
   }

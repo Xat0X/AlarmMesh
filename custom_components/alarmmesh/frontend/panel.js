@@ -1,5 +1,5 @@
 import { exercise, incidentDetail, careView, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=floor-overview";
-import { TEXT } from "./translations.js?v=floor-overview";
+import { TEXT } from "./translations.js?v=house-design";
 import { deviceReportView } from "./device-reports.js?v=family-beta9";
 import { Drafts } from "./drafts.js?v=alecto-source";
 
@@ -30,12 +30,13 @@ const button = (label, action, cls = "button") => {
 };
 
 const mainPages = [
-  ["overview", "view-dashboard-outline"], ["devices", "smoke-detector"],
-  ["groups", "select-group"], ["maintenance", "wrench-outline"], ["settings", "cog-outline"],
+  ["overview", "home-outline"], ["devices", "scan-helper"],
+  ["groups", "vector-polyline"], ["activity", "history"],
 ];
-const parentPage = { rooms: "devices", activity: "overview", incidents: "overview",
+const pageLabel = {overview:"homeTab", groups:"groupsTab", activity:"logTab"};
+const parentPage = { rooms: "devices", maintenance: "overview", incidents: "overview",
   matterHelp: "settings", catalog: "settings", diagnostics: "settings" };
-const panelViews = new Set([...mainPages.map(([page]) => page), ...Object.keys(parentPage)]);
+const panelViews = new Set(["settings", ...mainPages.map(([page]) => page), ...Object.keys(parentPage)]);
 
 export class AlarmMeshPanel extends HTMLElement {
   constructor() {
@@ -261,43 +262,47 @@ export class AlarmMeshPanel extends HTMLElement {
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=floor-overview";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=house-design";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
-    const side = el("aside");
     const brand = el("div", undefined, "brand");
     const image = el("img"); image.src = "/alarmmesh-brand/icon.png"; image.alt = "";
-    brand.append(image, el("strong", "AlarmMesh")); side.append(brand);
-    const nav = el("nav"); nav.setAttribute("aria-label", "AlarmMesh");
+    brand.append(image, el("strong", "AlarmMesh"));
+    const nav = el("nav", undefined, "house-tabs"); nav.setAttribute("aria-label", "AlarmMesh");
     for (const [page, symbol] of mainPages) {
-      const item = button(t[page], () => this.go(page), "nav-item"); item.prepend(icon(symbol));
+      const item = button(t[pageLabel[page] || page], () => this.go(page), "nav-item"); item.prepend(icon(symbol));
       item.dataset.page = page; item.dataset.sticky = "nav-" + page;
       if (this.page === page) item.setAttribute("aria-current", "page");
       else if (parentPage[this.page] === page) item.setAttribute("aria-current", "location");
       nav.append(item);
     }
-    side.append(nav);
     const workspace = el("div", undefined, "workspace");
     const header = el("header");
     const menu = button("", () => this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true })), "menu-button");
     menu.append(icon("menu"));
     menu.setAttribute("aria-label", "Home Assistant menu");
-    header.append(menu, icon("home-outline"), el("span", this.page === "diagnostics" ? "AlarmMesh" : this.data?.title || "AlarmMesh", "home-name"));
+    header.append(menu, brand);
+    if (this.data?.title && this.page !== "diagnostics") {
+      const home = el("span", undefined, "home-name");
+      home.append(icon("home-outline"), el("span", this.data.title));
+      header.append(home);
+    }
     if (this.data && this._hass?.user?.is_admin) {
-      const history = button(t.activity, () => this.go("activity"), "header-activity");
-      history.prepend(icon("history")); history.dataset.sticky = "header-activity";
-      if (this.page === "activity") history.setAttribute("aria-current","page");
-      header.append(history);
+      const settings = button("", () => this.go("settings"), "house-settings");
+      settings.append(icon("cog-outline")); settings.setAttribute("aria-label", t.settings);
+      settings.title = t.settings; settings.dataset.sticky = "header-settings";
+      if (this.page === "settings") settings.setAttribute("aria-current","page");
+      header.append(settings);
     }
     const main = el("main");
     const readingAlert = this.page === "incidents" && this.linkedIncident;
     const linkedKind = readingAlert && Object.keys(hazardKeys).find(k => this.linkedIncident.startsWith(k + "-"));
     const linkedRow = linkedKind && hazardData(this.data, linkedKind)?.incidents?.find(row => row.id === this.linkedIncident);
-    const heading = el("h1", linkedKind ? [t[linkedKind + "Title"], linkedRow?.name].filter(Boolean).join(" · ") : readingAlert ? t.phoneIncident : t[this.page]);
+    const heading = el("h1", linkedKind ? [t[linkedKind + "Title"], linkedRow?.name].filter(Boolean).join(" · ") : readingAlert ? t.phoneIncident : t[pageLabel[this.page] || this.page]);
     heading.dataset.sticky = "heading-" + this.page;
     heading.tabIndex = -1;
     if (parentPage[this.page] && this.page !== "rooms") {
-      const back = button(readingAlert ? t.incidents : t[parentPage[this.page]], () => {
+      const back = button(readingAlert ? t.incidents : t[pageLabel[parentPage[this.page]] || parentPage[this.page]], () => {
         if (readingAlert) { this.linkedIncident = null; this.go("incidents"); }
         else this.go(parentPage[this.page]);
       }, "back-link");
@@ -331,8 +336,18 @@ export class AlarmMeshPanel extends HTMLElement {
         main.append(toolbar);
       }
       if (this.page === "overview") {
-        this.renderOverview(main);
-        this.arrangeOverview(main, heading);
+        const floors = this.hasLiveAlarm(data) ? [] : this.homeFloors();
+        this.renderOverview(main, floors);
+        this.arrangeOverview(main, heading, floors);
+        const titleRow = el("div", undefined, "home-title");
+        const date = el("time");
+        const today = new Date();
+        const zone = this._hass?.config?.time_zone;
+        date.dateTime = today.toISOString();
+        date.textContent = new Intl.DateTimeFormat(this._hass.language || "en", {
+          weekday:"long", day:"numeric", month:"long", timeZone:zone,
+        }).format(today);
+        heading.before(titleRow); titleRow.append(heading, date);
       }
       if (this.page === "catalog") this.renderCatalog(main);
       if (this.page === "settings") this.renderSettings(main);
@@ -424,7 +439,7 @@ export class AlarmMeshPanel extends HTMLElement {
     credit.rel = "noopener noreferrer";
     credit.dataset.sticky = "author-credit";
     footer.append(el("p", t.note), el("p", t.safetyDisclaimer), credit);
-    main.append(footer); workspace.append(header, main); shell.append(side, workspace);
+    main.append(footer); workspace.append(header, nav, main); shell.append(workspace);
     // Keep an open form separate: push updates never erase unsaved input or focus.
     const previous = this.shadowRoot.querySelector(".shell");
     shell.dataset.view = this.page;
@@ -518,7 +533,7 @@ export class AlarmMeshPanel extends HTMLElement {
     }
     return {total: readings.size, usable: [...readings.values()].filter(Boolean).length};
   }
-  arrangeOverview(main, heading) {
+  arrangeOverview(main, heading, floorGroups) {
     const t = this.t;
     const cards = [...main.querySelectorAll(".hero, .hazard-status")];
     if (!cards.length) return;
@@ -533,7 +548,24 @@ export class AlarmMeshPanel extends HTMLElement {
     title.id = "home-alarm-status";
     board.setAttribute("aria-labelledby", title.id);
     const lead = el("div", undefined, "status-lead");
-    lead.append(icon(active ? "bell-alert-outline" : incomplete ? "alert-circle-outline" : "home-outline"), title);
+    const copy = el("div", undefined, "situation-copy");
+    const label = el("div", t.currentSituation, "situation-label");
+    label.prepend(icon(active ? "bell-alert-outline" : incomplete ? "alert-circle-outline" : "pulse"));
+    copy.append(label, title);
+    if (!active && readings.total) {
+      const message = readings.usable === readings.total
+        ? (readings.total === 1 ? t.oneDetectorReporting : t.allDetectorsReporting)
+        : t.readingCount;
+      copy.append(el("p", message.replace("{usable}", readings.usable).replace("{total}", readings.total)));
+      const browse = button(t.browseDetectors, () => this.go("devices"), "button browse-detectors");
+      browse.dataset.sticky = "browse-detectors";
+      copy.append(browse);
+    }
+    lead.append(copy);
+    if (!active) {
+      const drawing = this.houseDiagram(floorGroups.filter(group => group.floor));
+      if (drawing) lead.append(drawing);
+    }
     board.append(lead);
     if (active) this.priorityList(board);
     const quiet = el("details", undefined, "quiet-sources");
@@ -552,16 +584,17 @@ export class AlarmMeshPanel extends HTMLElement {
     if (floors) layout.append(floors);
     const actions = main.querySelector(".overview-tasks");
     if (actions) {
-      actions.prepend(el("h2", t.quickAccess)); layout.append(actions);
+      const shortcuts = el("section", undefined, "house-shortcuts");
+      shortcuts.append(el("h2", t.quickAccess), actions); layout.append(shortcuts);
     }
     if (board.dataset.state === "quiet") {
       layout.classList.add("overview-quiet");
       const stats = main.querySelector(".stats");
-      if (stats) layout.append(stats);
+      if (stats) quiet.append(stats);
     }
     heading.after(layout);
   }
-  renderOverview(main) {
+  renderOverview(main, floors) {
     const t = this.t, data = this.data;
     const {total, usable} = this.detectorReadings(data);
     if (!total && !this.hasLiveAlarm(data)) {
@@ -604,9 +637,9 @@ export class AlarmMeshPanel extends HTMLElement {
     const tasks = el("section", undefined, "overview-tasks");
     tasks.setAttribute("aria-label", t.overviewActions);
     for (const [key, symbol, title, hint, action] of [
-      ["route", "routes", t.myAlarmSettings, t.alarmSettingsHint, () => this.openDialog({kind:"alarmsettings"})],
       ["drill", "map-marker-path", t.silentDrill, t.practiceHint, () => this.openDialog({kind:"drill"})],
-      ["activity", "history", t.activity, t.historyHint, () => this.go("activity")],
+      ["phones", "cellphone", t.groupPhonesShortcut, t.groupPhonesHint, () => this.go("groups")],
+      ["maintenance", "wrench-outline", t.maintenance, t.careShortcutHint, () => this.go("maintenance")],
     ]) {
       if (this.hasLiveAlarm(data) && key === "drill") continue;
       const tile = button("", action, "overview-task");
@@ -621,9 +654,9 @@ export class AlarmMeshPanel extends HTMLElement {
     main.append(tasks);
     if (data.sources.length) this.renderSetupGuide(main);
 
-    if (!this.hasLiveAlarm(data)) this.floorOverview(main);
+    if (floors.length) this.floorOverview(main, floors);
   }
-  floorOverview(parent) {
+  homeFloors() {
     const t = this.t, data = this.data, floors = new Map();
     const sources = [...data.sources.map(s => ({...s, kind:"smoke"})), ...otherSources(data)];
     for (const source of sources) {
@@ -634,27 +667,68 @@ export class AlarmMeshPanel extends HTMLElement {
       if (!rooms.has(roomId)) rooms.set(roomId, {id:roomId, name:source.area_name || source.area || t.noRoom, sources:[]});
       rooms.get(roomId).sources.push(source);
     }
+    return [...floors.values()].sort((a,b) => Number(!a.floor) - Number(!b.floor) ||
+      (b.floor?.level ?? -Infinity) - (a.floor?.level ?? -Infinity) || (a.floor?.name || "").localeCompare(b.floor?.name || ""));
+  }
+  houseDiagram(groups) {
+    if (!groups.length) return null;
+    const figure = el("div", undefined, "house-diagram");
+    // The accessible floor list below contains every name, detector and reading.
+    figure.setAttribute("aria-hidden", "true");
+    const shown = groups.slice(0, 4), roof = 32, storey = 23;
+    const bottom = roof + shown.length * storey;
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", `0 0 170 ${bottom + 4}`);
+    const shape = (tag, attrs) => {
+      const node = document.createElementNS(svg.namespaceURI, tag);
+      for (const [k,v] of Object.entries(attrs)) node.setAttribute(k, v);
+      svg.append(node);
+    };
+    shape("path", {d:`M4 35 L73 5 L142 35 M39 20 V13 H48 V16 M14 31 V${bottom} H132 V31 M4 ${bottom} H143`, class:"house-outline"});
+    const labels = el("div", undefined, "diagram-labels");
+    for (const [index, group] of shown.entries()) {
+      const y = roof + index * storey + storey / 2, x = index % 2 ? 110 : 64;
+      if (index) shape("path", {d:`M14 ${y-storey/2} H132`, class:"house-outline"});
+      shape("path", {d:`M27 ${y+7} h12 v-7 h8 v7`, class:"house-detail"});
+      shape("path", {d:`M${x} ${y} H170`, class:"house-guide"});
+      const attention = [...group.rooms.values()].some(room => room.sources.some(s => s.identity_changed ||
+        (s.kind === "smoke" ? s.status !== "NO_SMOKE_REPORTED" : s.state !== "off")));
+      shape("circle", {cx:x,cy:y,r:7,class:attention?"marker-halo attention":"marker-halo"});
+      shape("circle", {cx:x,cy:y,r:3,class:attention?"marker attention":"marker"});
+      labels.append(el("span", group.floor.name));
+    }
+    const drawing = el("div", undefined, "diagram-drawing");
+    drawing.style.setProperty("--diagram-height", bottom + 4);
+    drawing.style.setProperty("--diagram-floors", shown.length);
+    drawing.append(svg, labels); figure.append(drawing);
+    if (groups.length > shown.length) figure.append(el("small", "+" + (groups.length - shown.length) + " · " + this.t.byFloor));
+    return figure;
+  }
+  floorOverview(parent, ordered) {
+    const t = this.t;
     const section = el("section", undefined, "floor-overview");
-    section.append(this.section(t.byFloor, button(t.allRooms, () => this.go("rooms"))));
+    section.append(this.section(t.byFloor, button(t.allRooms, () => this.go("rooms"), "all-rooms-link")));
     const grid = el("div", undefined, "floor-grid");
-    const ordered = [...floors.values()].sort((a,b) => Number(!a.floor) - Number(!b.floor) ||
-      (a.floor?.level ?? Infinity) - (b.floor?.level ?? Infinity) || (a.floor?.name || "").localeCompare(b.floor?.name || ""));
     for (const {floor, rooms} of ordered) {
       const card = el("section", undefined, "floor-card"), title = el("h3", floor?.name || t.unassignedFloor);
-      title.prepend(icon("layers-outline")); card.append(title);
+      const head = el("div", undefined, "floor-head");
+      const devices = new Set([...rooms.values()].flatMap(room => room.sources.map(s => s.device_id || s.entity_id || s.key)));
+      title.prepend(icon("layers-outline")); head.append(title, el("small", this.detectorCount(devices.size))); card.append(head);
       for (const room of [...rooms.values()].sort((a,b) => a.name.localeCompare(b.name))) {
         const row = button("", () => this.openDialog({kind:"room", id:room.id || null}), "floor-room");
         row.dataset.sticky = "floor-room-" + (room.id || "unassigned");
-        row.append(el("strong",room.name));
+        row.append(icon(room.sources[0].kind === "smoke" ? "fire" : hazardIcons[room.sources[0].kind]));
+        const contents = el("span", undefined, "room-copy");
+        contents.append(el("strong",room.name));
         for (const s of room.sources) {
           const line = el("span", undefined, "floor-reading");
           const usable = s.kind === "smoke" ? ["SMOKE_REPORTED","NO_SMOKE_REPORTED"].includes(s.status) : ["on","off"].includes(s.state);
           line.dataset.attention = String(!usable || Boolean(s.identity_changed));
           const label = s.identity_changed ? t.source_identity_changed : t[s.kind === "smoke" ? s.status : s.kind + "_" + s.state];
-          line.append(icon(s.kind === "smoke" ? "smoke-detector" : hazardIcons[s.kind]),
-            el("span", s.name || s.entity_id || s.key), el("small", label || t.unavailable));
-          row.append(line);
+          if (room.sources.length > 1 || !room.id || !usable || s.identity_changed) line.append(el("span", s.name || s.entity_id || s.key));
+          line.append(el("small", label || t.unavailable)); contents.append(line);
         }
+        row.append(contents, icon("chevron-right"));
         card.append(row);
       }
       grid.append(card);
