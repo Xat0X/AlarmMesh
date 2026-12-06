@@ -623,3 +623,34 @@ dialog .routing-preview { border-radius:0 12px 12px 0; background:var(--soft); }
   .archive-row time { grid-column:2; }
   .archive-row > ha-icon:last-child { grid-column:3; grid-row:1 / 3; }
 }
+.overview-layout:has(.floor-overview) {grid-template-areas:"status actions" "floors actions" "stats stats";grid-template-rows:auto auto auto}
+.overview-layout:has(.floor-overview) .status-board {grid-area:status}
+.overview-layout:has(.floor-overview) .overview-tasks {grid-area:actions}
+.floor-overview {grid-area:floors;min-width:0}
+.floor-overview .section-head {margin:0 0 .55rem}
+.floor-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:.65rem;align-items:start}
+.floor-card {background:var(--surface);border:1px solid var(--line);border-radius:14px;min-width:0;overflow:hidden}
+.floor-card h3 {display:flex;align-items:center;gap:.55rem;padding:.7rem 1rem;margin:0;background:var(--soft)}
+.floor-card h3 ha-icon,.floor-reading ha-icon {color:var(--teal);--mdc-icon-size:18px}
+.floor-room {width:100%;display:grid;gap:.2rem;text-align:start;padding:.55rem 1rem;border:0;border-top:1px solid var(--line);min-height:44px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.floor-room:hover,.priority-incident:hover {background:var(--soft)}
+.floor-reading {display:grid;grid-template-columns:18px 1fr;gap:0 .4rem;align-items:center;font-size:.86rem;overflow-wrap:anywhere}
+.floor-reading small {grid-column:2;color:var(--muted)}
+.floor-reading[data-attention=true] small {color:var(--warn)}
+.priority-list {padding:0;margin:0;list-style:none}
+.priority-incident {width:100%;display:grid;grid-template-columns:24px minmax(0,1fr) 20px;align-items:center;gap:.7rem;padding:.75rem 1rem;border:0;border-top:1px solid var(--line);background:var(--surface);color:inherit;text-align:start;font:inherit;cursor:pointer}
+.priority-incident strong,.priority-incident small {display:block;overflow-wrap:anywhere}
+.priority-incident ha-icon:first-child {color:var(--alarm)}
+.priority-warning {padding:.6rem 1rem;margin:0;color:var(--warn);overflow-wrap:anywhere}
+.group-review,.group-phones-info {padding:1rem;margin:.75rem 0;border-radius:12px;background:var(--soft)}
+.group-review dl {display:grid;grid-template-columns:auto 1fr;gap:.5rem 1rem}
+.group-review dd {margin:0;overflow-wrap:anywhere}
+.group-review button + button {margin-inline-start:.5rem}
+.reviewing-group > :not(.group-review) {display:none}
+.group-editor-columns {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));align-items:start;gap:1rem}
+.group-editor-columns > section {min-width:0}
+.group-editor-columns .group-phones-info {margin:0}
+.group-editor-columns .check {overflow-wrap:anywhere;min-height:44px}
+@container (max-width:780px) {
+  .overview-layout:has(.floor-overview) {grid-template-areas:"status" "floors" "actions" "stats"}
+}

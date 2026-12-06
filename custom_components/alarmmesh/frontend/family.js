@@ -454,17 +454,16 @@ export function incidentDetail(panel, parent, id, other = null) {
         panel.renderGroupStop(parent, group, true);
       }
     }
-  } else if (panel.data.result.smoke === "SMOKE_REPORTED") {
+  } else if (panel.data.sources.some(s => s.status === "SMOKE_REPORTED" && panel.data.activity?.source_incidents?.[s.entity_id] === id)) {
     const current = node("section");
     current.className = "notice incident-now";
     current.append(node("h2", panel.t.currentSituation), panel.badge(panel.data.result));
-    for (const source of panel.data.sources.filter(s => s.status === "SMOKE_REPORTED")) {
+    for (const source of panel.data.sources.filter(s => s.status === "SMOKE_REPORTED" && panel.data.activity?.source_incidents?.[s.entity_id] === id)) {
       current.append(node("p", panel.sourceName(source.entity_id)));
     }
     current.append(viewCurrent);
     parent.append(current);
   }
-  if (other) parent.append(other);
   const archived = panel.data.automation?.episodes?.find(item => item.id === id && item.group_id === "notifications");
   smokeFloorRoute(panel, parent, episode || archived, id);
   const history = episode ? node("details") : parent;
@@ -491,6 +490,7 @@ export function incidentDetail(panel, parent, id, other = null) {
     history.append(node("p",[panel.formatTime(event.observed_at),name,label].filter(Boolean).join(" · ")));
   }
   if (!episode && !viewCurrent.parentElement) parent.append(viewCurrent);
+  if (other) parent.append(other);
 }
 
 export function careView(panel,parent,source,edit=false) {

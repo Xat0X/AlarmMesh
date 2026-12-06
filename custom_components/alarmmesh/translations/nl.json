@@ -42,7 +42,7 @@
           "level_sources": "Kies een hoogwatermelder of een ESPHome-vlotter die aan meldt bij hoog water en uit zodra het peil zakt.",
           "level_phones": "Optioneel. Alleen de gekozen telefoons krijgen deze melding.",
           "confirm_heat_move": "Verwijder deze melder ook uit je rookselectie. Rookgroepen reageren daarna niet meer op deze bron.",
-          "phone_dashboard": "Leeg opent het incident in het beheerderspaneel. Voor huisgenoten kun je een lokaal dashboard met de huishoudenkaart invullen, bijvoorbeeld /dashboard-home/alarmen. Dat toont de actuele situatie.",
+          "phone_dashboard": "Telefoonmeldingen openen het gemelde incident. Vul een lokaal pad in voor de dashboardlink onder het incident, bijvoorbeeld /dashboard-home/alarmen.",
           "urgent_kinds": "Stelt de standaardprioriteit per alarmsoort in. Je kunt in een groep per telefoon een andere prioriteit kiezen.",
           "add_input": "Kies de lokale ingang en de waarden voor alarm en herstel. Open na het opslaan Configureren en selecteer de nieuwe AlarmMesh-ingang."
         }
@@ -151,7 +151,7 @@
           "level_sources": "Kies een hoogwatermelder of een ESPHome-vlotter die aan meldt bij hoog water en uit zodra het peil zakt.",
           "level_phones": "Optioneel. Alleen de gekozen telefoons krijgen deze melding.",
           "confirm_heat_move": "Verwijder deze melder ook uit je rookselectie. Rookgroepen reageren daarna niet meer op deze bron.",
-          "phone_dashboard": "Leeg opent het incident in het beheerderspaneel. Voor huisgenoten kun je een lokaal dashboard met de huishoudenkaart invullen, bijvoorbeeld /dashboard-home/alarmen. Dat toont de actuele situatie.",
+          "phone_dashboard": "Telefoonmeldingen openen het gemelde incident. Vul een lokaal pad in voor de dashboardlink onder het incident, bijvoorbeeld /dashboard-home/alarmen.",
           "urgent_kinds": "Stelt de standaardprioriteit per alarmsoort in. Je kunt in een groep per telefoon een andere prioriteit kiezen."
         }
       }

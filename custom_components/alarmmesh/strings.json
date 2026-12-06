@@ -42,7 +42,7 @@
           "level_sources": "Select a high-water detector or an ESPHome float that turns on at high water and off when the level drops.",
           "level_phones": "Optional. Only the selected phones receive this alert.",
           "confirm_heat_move": "Remove this detector from your smoke selection. Smoke groups will stop responding to this input.",
-          "phone_dashboard": "Leave empty to open the incident in the admin panel. For household members, enter a local dashboard with the household card, for example /dashboard-home/alarms. It shows current readings.",
+          "phone_dashboard": "Phone alerts open the reported incident. Enter a local path for the dashboard link below the incident, for example /dashboard-home/alarms.",
           "urgent_kinds": "Sets the default priority for each alarm type. You can choose a different priority for an individual phone in a group.",
           "add_input": "Choose the local input and its alarm and recovery readings. After saving, open Configure to select the new AlarmMesh input."
         }
@@ -151,7 +151,7 @@
           "level_sources": "Select a high-water detector or an ESPHome float that turns on at high water and off when the level drops.",
           "level_phones": "Optional. Only the selected phones receive this alert.",
           "confirm_heat_move": "Remove this detector from your smoke selection. Smoke groups will stop responding to this input.",
-          "phone_dashboard": "Leave empty to open the incident in the admin panel. For household members, enter a local dashboard with the household card, for example /dashboard-home/alarms. It shows current readings.",
+          "phone_dashboard": "Phone alerts open the reported incident. Enter a local path for the dashboard link below the incident, for example /dashboard-home/alarms.",
           "urgent_kinds": "Sets the default priority for each alarm type. You can choose a different priority for an individual phone in a group."
         }
       }

@@ -54,7 +54,7 @@ async def test_actual_companion_adapter_manual_and_incident(hass, companion):
     hass.states.async_set(A, "on", {"device_class": "smoke"})
     await settle(hass, entry)
     assert len(delivered) == 2
-    assert delivered[1][1]["data"]["url"].startswith("/alarmmesh?incident=")
+    assert delivered[1][1]["data"]["url"].startswith("/alarmmesh-incident?incident=")
     hass.states.async_set(A, "unavailable", {"device_class": "smoke"})
     await settle(hass, entry)
     assert len(delivered) == 2

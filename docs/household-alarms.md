@@ -16,10 +16,14 @@ Each non-smoke input owns its incident, time, notification recipients and link. 
 
 ## Set up the household
 
+The overview groups rooms by their Home Assistant floor. Detectors without a floor appear under **Unassigned floor**. When an alarm opens, the overview puts its detector and location first. Smoke, CO, heat and gas appear ahead of leak and level alarms. You can open each incident independently. Unavailable readings remain visible.
+
+Under **Groups**, select **Edit group** to choose detectors and review the notification route before saving. Leak and CO groups can select phones and override their sound. Smoke groups show the shared smoke recipients and their profiles. The shared settings are accessible under the group defaults. Linked sounding is off when you create a group.
+
 1. Select the detector inputs under **Settings → Devices & services → AlarmMesh → Configure**. In AlarmMesh, open **Groups**, edit a water leak group and select its detectors and phones. Expand a selected phone to choose the priority, sound and critical volume. The preview shows what each detector will send. On a recognized iPhone, a new leak defaults to a critical alert at full volume. An existing explicit choice of ordinary priority remains effective until edited. Smoke groups share the phone settings under **Phones for all smoke groups**.
    For detectors outside a group, choose default phones under **Settings → Phone recipients**. A group can override the sound for its phone. Overlapping groups send one notification per phone for each incident. Critical priority wins, followed by an explicit group choice, then the earliest group. The optional English Alexa water announcements play on the iPhone. With private alerts enabled, built-in room announcements use the generic water announcement. Allow Critical Alerts for Home Assistant on the iPhone. [Companion notification sounds](https://companion.home-assistant.io/docs/notifications/notification-sounds/)
 2. For a Develco HESZB-120 or its Frient 94431 variant, Zigbee2MQTT calls the heat alarm property `smoke`. New setups offer it as heat. An existing smoke selection continues working until its owner removes it from smoke, selects it under heat and confirms the move. Review smoke groups and choose heat recipients after moving it.
-3. Use **Detectors** to filter by alarm type, and **Silent practice** to inspect a source and its planned phone route. A notification for a supported incident opens the incident directly in the administrator panel. Enable **Hide detector names and rooms in phone alerts** to keep those details off the lock screen.
+3. Use **Detectors** to filter by alarm type, and **Silent practice** to inspect a source and its planned phone route. An incident notification opens a read-only view of that particular incident, including its source, room and time. Administrators can open its full detail from there. Enable **Hide detector names and rooms in phone alerts** to keep those details off the lock screen.
 4. On a shared dashboard, register the existing AlarmMesh dashboard module as described in the installation guide. Add **AlarmMesh · Household / Huisgenoten** and choose which Home Assistant inputs to show. Each signed-in viewer sees current readings available to that account. A missing reading stays visible as unavailable. “Mark as seen” is local to that card, user and alarm activation. It makes no device or service call. The existing administrator dashboard card still links to incident details.
 5. Select **What works on my device?** for a local report by function. If desired, observe transitions for up to two minutes while the view is open. The observation stops on exit. Review the share preview and explicitly copy or download its JSON. Observed names, timestamps, raw messages and observation history are excluded from that export. There is no automatic upload.
 
@@ -75,7 +79,7 @@ While you edit a group, an incoming alarm appears at the top of the form. You ca
 
 ## Two alerts on a family phone
 
-In the simulator, smoke starts in the upstairs hall while the washing machine reports a leak. Open each notification while both alerts are active. On the administrator’s phone, each notification opens its own detector and lists the other active alarm. With the optional household dashboard selected, both notifications open the same dashboard. Ask a household member to identify both detectors and mark one as seen. When the simulated leak clears, the smoke alarm should still be visible.
+In the simulator, smoke starts in the upstairs hall while the washing machine reports a leak. Open each notification while both alerts are active. On the administrator’s phone, each notification opens its own detector. The full incident details also list the other active alarm. With a household dashboard selected, each notification still opens its own incident. The dashboard link underneath leads back to the shared view. Ask a household member to identify both detectors and mark one as seen. When the simulated leak clears, the smoke alarm should still be visible.
 
 ## Simulator validation
 
@@ -259,4 +263,4 @@ Water 97 | CO 23 | Gas 33 | Heat 6 | Level 5 | Manual 1
 | Yandex | YNDX_00527 | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/YNDX_00527.html) |
 | Zorro Alert | JT-ZL2010Z | gas (`gas`) | MQTT discovery, incident and phone simulation | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/JT-ZL2010Z.html) |
 
-For one-tap access by household members, enter the local **Shared dashboard for phone alerts** path under **AlarmMesh → Settings → Phone alert preferences** (for example `/dashboard-home/alarms`). The phone opens that dashboard with its current readings. Leave the field empty to keep incident-specific links to the administrator panel.
+Each signed-in household member can open the incident from its notification if they have permission to read the detector. To set the destination of **Open dashboard** underneath the incident, enter a local path under **AlarmMesh → Settings → Phone alert preferences**, for example `/dashboard-home/alarms`.

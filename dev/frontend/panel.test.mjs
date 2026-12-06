@@ -29,6 +29,40 @@ function setup(language = "en") {
   return { panel, transport, calls, root: panel.shadowRoot, listeners };
 }
 
+test("quiet overview groups smoke and leak readings by actual floor, with missing metadata last", () => {
+  const {panel,root,transport,calls} = setup("nl"), data = normal();
+  data.sources[0].floor = {id:"upper",name:"Boven",level:1};
+  data.sources[0].area_name = "Overloop"; data.sources[0].area_id = "landing";
+  data.rooms[0].id = "landing"; data.rooms[0].name = "Overloop";
+  data.water_leak = {incidents:[],sources:[
+    {key:"sink",name:"Gootsteen",area_id:"kitchen",area:"Keuken",floor:{id:"below",name:"Beneden",level:-1},state:"off"},
+    {key:"drip",name:"Reservemelder",area_id:null,state:"unavailable"}
+  ]};
+  transport.callbacks.at(-1)(data);
+  assert.deepEqual([...root.querySelectorAll(".floor-card h3")].map(e=>e.textContent),["Beneden","Boven","Zonder verdieping"]);
+  assert.match(root.querySelector(".floor-reading[data-attention=true]").textContent,/Reservemelder/);
+  assert.equal(root.querySelector(".status-board").dataset.state,"attention");
+  root.querySelector(".floor-room").click();
+  assert.match(root.querySelector("dialog").textContent,/Gootsteen/);
+  assert.deepEqual(calls,[]); panel.remove();
+});
+
+test("a later smoke alarm leads the overview and both buttons keep their own incident id", () => {
+  const {panel,root,transport,calls} = setup("nl"), data = normal();
+  data.result.smoke = data.sources[0].status = "SMOKE_REPORTED";
+  data.activity = {events:[],source_incidents:{[source.entity_id]:"smoke-one"}};
+  data.water_leak = {sources:[{key:"washer",name:"Wasmachine",state:"on"}],incidents:[
+    {source:"washer",id:"water-first",status:"active",name:"Wasmachine",started:"2026-11-30T12:00:00Z",phones:{}}
+  ]};
+  transport.callbacks.at(-1)(data);
+  assert.equal(root.querySelector(".floor-overview"),null);
+  assert.deepEqual([...root.querySelectorAll(".priority-incident")].map(b=>b.dataset.kind),["smoke","water"]);
+  root.querySelector('[data-kind="water"].priority-incident').click(); assert.equal(panel.linkedIncident,"water-first");
+  panel.go("overview"); root.querySelector('[data-kind="smoke"].priority-incident').click();
+  assert.equal(panel.linkedIncident,"smoke-one");
+  assert.deepEqual(calls,[]); panel.remove();
+});
+
 test("four screens use pushed data, safe long labels and existing HA metadata", async () => {
   const { panel, root, transport } = setup();
   const data = normal(); data.sources[0].name = '<img src=x onerror="bad()">' + " Long".repeat(60);
@@ -106,7 +140,7 @@ test("group form validates, trims and sends revision with selected memberships",
   form.dispatchEvent(new Event("submit", { cancelable: true })); await tick();
   assert.equal(calls.length, 0); assert.ok([...root.childNodes].map(n => n.textContent).join("").includes("1–64"));
   input.value = "  My group  "; form.querySelector('[name="member"]').checked = true;
-  form.dispatchEvent(new Event("submit", { cancelable: true })); await tick();
+  form.dispatchEvent(new Event("submit", { cancelable: true })); form.querySelector(".save-reviewed-group").click(); await tick();
   assert.deepEqual(calls[0], { type: "alarmmesh/group", operation: "create", revision: 0, name: "My group", members: [source.entity_id] });
   assert.equal(root.querySelector("dialog"), null); panel.remove();
 });
@@ -116,7 +150,7 @@ test("stale editor conflicts remain visible without replacing saved browser inpu
   panel._hass.callWS = async () => { throw { code: "conflict" }; };
   panel.openDialog({ kind: "edit", group: null });
   root.querySelector("#group-name").value = "Keep my draft";
-  root.querySelector("form").dispatchEvent(new Event("submit", { cancelable: true })); await tick();
+  root.querySelector("form").dispatchEvent(new Event("submit", { cancelable: true })); root.querySelector("form").querySelector(".save-reviewed-group").click(); await tick();
   assert.ok(root.querySelector("dialog").textContent.includes("Another browser"));
   assert.equal(root.querySelector("#group-name").value, "Keep my draft");
   panel.remove();
@@ -135,6 +169,7 @@ test("a lost save acknowledgement does not claim the server made no change", asy
   panel.openDialog({ kind: "edit", group: null });
   root.querySelector("#group-name").value = "Unconfirmed save";
   root.querySelector("form").dispatchEvent(new Event("submit", { cancelable: true }));
+  root.querySelector(".save-reviewed-group").click();
   await tick();
   assert.ok(root.querySelector("#group-error").textContent.includes("could not be confirmed"));
   assert.ok(!root.querySelector("#group-error").textContent.includes("not replaced"));
@@ -645,7 +680,7 @@ test("stored changed sounder identity is retained until explicitly reselected", 
   const { panel, root, transport, calls } = setup(); const data = guidedGroupData();
   data.groups[0].linking.bindings[0].identity = "b".repeat(64);
   transport.callbacks.at(-1)(data); panel.openDialog({ kind: "edit", group: data.groups[0] });
-  root.querySelector("dialog form").dispatchEvent(new Event("submit", { cancelable: true })); await tick();
+  root.querySelector("dialog form").dispatchEvent(new Event("submit", { cancelable: true })); root.querySelector("dialog form").querySelector(".save-reviewed-group").click(); await tick();
   assert.equal(calls[0].linking.bindings[0].identity, "b".repeat(64));
   panel.remove();
 });
@@ -656,7 +691,7 @@ test("an unselected stored sounder is not silently deleted by an organizer edit"
   data.sources = data.sources.slice(0, 1); data.groups[0].unselected = [targetSource];
   transport.callbacks.at(-1)(data); panel.openDialog({ kind: "edit", group: data.groups[0] });
   root.querySelector("#group-name").value = "Keep stale choices";
-  root.querySelector("dialog form").dispatchEvent(new Event("submit", { cancelable: true })); await tick();
+  root.querySelector("dialog form").dispatchEvent(new Event("submit", { cancelable: true })); root.querySelector("dialog form").querySelector(".save-reviewed-group").click(); await tick();
   assert.deepEqual(calls[0].linking.bindings, old); panel.remove();
 });
 
@@ -1147,7 +1182,7 @@ test('full panel recreation restores input only, retains original revision and c
  [...view.root.querySelectorAll('dialog button')].find(b=>b.textContent===view.panel.t.continueDraft).click();
  assert.equal(view.root.querySelector('#group-name').value,'Unsent simulation');assert.deepEqual(view.calls,[]);
  assert.ok(view.root.querySelector('dialog').textContent.includes(view.panel.t.draftRestored));
- view.root.querySelector('form').dispatchEvent(new Event('submit',{cancelable:true}));await tick();
+ view.root.querySelector('form').dispatchEvent(new Event('submit',{cancelable:true}));view.root.querySelector(".save-reviewed-group").click(); await tick();
  assert.equal(view.calls[0].revision,0);assert.equal(view.calls[0].operation,'create');assert.equal(view.calls[0].confirmed,undefined);
  assert.deepEqual(view.panel.drafts.read('simulated-user','test-entry'),{});view.panel.remove();
 });
@@ -1292,6 +1327,7 @@ test("ordinary group hides optional controls and duplicate submits save once", a
   view.panel._hass.callWS = command => { view.calls.push(command); return new Promise(resolve => {finish=resolve;}); };
   form.dispatchEvent(new Event("submit", {cancelable:true}));
   form.dispatchEvent(new Event("submit", {cancelable:true}));
+  form.querySelector(".save-reviewed-group").click();
   assert.equal(view.calls.length, 1);
   assert.equal(view.calls[0].linking, undefined);
   assert.equal(view.calls[0].actions, undefined);
@@ -1789,11 +1825,11 @@ test("maintenance readback can only unlock an uncertain save after an authoritat
 });
 
 
-test("old incident link shows current smoke before the cleared history", () => {
+test("old incident link shows its own cleared history before another active incident", () => {
   const v = setup("nl"), model = normal();
   const time = "2026-11-19T00:00:00Z";
   model.result.smoke = model.sources[0].status = "SMOKE_REPORTED";
-  model.activity = {events:[
+  model.activity = {source_incidents:{[source.entity_id]:"new"},events:[
     {category:"alarm",kind:"incident_clear",result:"NO_SMOKE_REPORTED",correlation:"old",observed_at:time},
     {category:"alarm",kind:"incident_origin",result:"SMOKE_REPORTED",correlation:"old",source:"old-source",observed_at:time}
   ]};
@@ -1802,7 +1838,7 @@ test("old incident link shows current smoke before the cleared history", () => {
   v.transport.callbacks.at(-1)(model);
   const content = v.root.querySelector("main").textContent;
   assert.ok(content.includes("Detector A"));
-  assert.ok(content.indexOf("Detector A") < content.indexOf("vrijgegeven"));
+  assert.ok(content.indexOf("Detector A") > content.indexOf("vrijgegeven"));
   assert.ok(content.includes("Eerst vastgelegd"));
   assert.equal(v.panel.linkedIncident, "old");
   assert.deepEqual(v.calls, []);
@@ -1931,7 +1967,7 @@ test("lost group reply checks the stored group against edits during readback", a
   let resolveRead;
   panel._hass.callWS=m=>{calls.push(m.type);if(m.type==="alarmmesh/group")return Promise.reject({code:"connection_lost"});return new Promise(r=>{resolveRead=r;});};
   const name=root.querySelector("#group-name");name.value="First";
-  root.querySelector("form").dispatchEvent(new Event("submit",{cancelable:true}));await tick();
+  root.querySelector("form").dispatchEvent(new Event("submit",{cancelable:true}));root.querySelector(".save-reviewed-group").click(); await tick();
   const check=root.querySelector(".check-group-save");
   assert.ok(check);check.click();name.value="Later";name.dispatchEvent(new Event("input",{bubbles:true}));
   resolveRead({...d,revision:1,groups:[{...g,name:"First"}]});await tick();
@@ -2616,6 +2652,13 @@ test("water and CO group drills show the route of the chosen detector without se
   assert.deepEqual(choices.map(c => c.value), ["water","mobile_app_group"]);
   choices.forEach(c => {c.checked = true;});
   form.dispatchEvent(new Event("submit", {cancelable:true}));
+  assert.deepEqual(calls,[]);
+  assert.match(form.querySelector(".group-review").textContent,/Group phone/);
+  form.querySelector(".group-review button").click();
+  assert.equal(form.querySelector(".group-review"),null);
+  assert.ok(choices.every(c=>c.checked));
+  form.dispatchEvent(new Event("submit", {cancelable:true}));
+  form.querySelector(".save-reviewed-group").click();
   await tick();
   assert.deepEqual(calls, [{type:"alarmmesh/hazard_routing", revision:3, operation:"create", kind:"water",
     name:"Wasruimte", members:["water"], phones:["mobile_app_group"]}]);

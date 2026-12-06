@@ -6,7 +6,7 @@ const paths=process.env.ALARMMESH_SIM_ICONS ? JSON.parse(fs.readFileSync(process
 fs.mkdirSync(out,{recursive:true});
 const server=http.createServer((req,res)=>{
  const resource=new URL(req.url,"http://localhost").pathname;
- if(["/", "/alarmmesh", "/dashboard-family/alarms"].includes(resource)){res.setHeader("Content-Type","text/html");res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;font:16px system-ui}ha-icon{display:inline-block;width:24px;height:24px}</style>'+(paths?'<script src="/sim-icons.js"></script>':'')+'</head><body></body></html>');return}
+ if(["/", "/alarmmesh", "/alarmmesh-incident", "/dashboard-family/alarms"].includes(resource)){res.setHeader("Content-Type","text/html");res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;font:16px system-ui}ha-icon{display:inline-block;width:24px;height:24px}</style>'+(paths?'<script src="/sim-icons.js"></script>':'')+'</head><body></body></html>');return}
  if(resource==="/sim-icons.js" && paths){
    res.setHeader("Content-Type","text/javascript");
    res.end(`const mdiPaths=${JSON.stringify(paths)};
@@ -51,7 +51,7 @@ const server=http.createServer((req,res)=>{
    },{lang,dark});
    const panel=page.locator("alarmmesh-panel");
    const key=lang+"-"+(dark?"dark":"light")+"-"+width;
-   await panel.locator("main .heat-status button").waitFor();
+   await panel.locator(".priority-incident[data-kind=heat]").waitFor();
    async function check(view){
     const size=await page.evaluate(()=>({window:innerWidth,body:document.documentElement.scrollWidth,main:panel.shadowRoot.querySelector("main").scrollWidth,client:panel.shadowRoot.querySelector("main").clientWidth, missing:panel.shadowRoot.querySelector("main").innerText.includes("undefined")}));
     assert.ok(size.body<=size.window+2 && size.main<=size.client+2 && !size.missing,JSON.stringify(size));
@@ -60,8 +60,8 @@ const server=http.createServer((req,res)=>{
    }
    await check("overview");
    assert.equal(await panel.locator(".status-board").getAttribute("data-state"),"alarm");
-   assert.ok(await panel.locator(".status-board .heat-status button").isVisible());
-   await panel.locator("main .heat-status button").focus();await page.keyboard.press("Enter");
+   assert.ok(await panel.locator(".status-board .priority-incident[data-kind=heat]").isVisible());
+   await panel.locator(".priority-incident[data-kind=heat]").focus();await page.keyboard.press("Enter");
    await panel.locator(".heat-incident .floor-route-map").waitFor();await check("incident");
    await panel.locator(".back-link").click();
    const incidentSummary = panel.locator(".incident-summary");
@@ -96,6 +96,7 @@ const server=http.createServer((req,res)=>{
    assert.equal(await panel.locator(".status-board").getAttribute("data-state"),"quiet");
    // Capture the resting page after checking keyboard navigation to an incident.
    await panel.locator("main h1").evaluate(el=>el.blur());
+   assert.ok(await panel.locator(".floor-overview .floor-card").first().isVisible());
    await check("quiet");
    await panel.locator(".quiet-sources summary").click();
    await panel.locator(".water-status button").click();
@@ -213,6 +214,7 @@ const server=http.createServer((req,res)=>{
      };
    });
    await panel.locator('dialog button[type="submit"]').click();
+   await panel.locator("dialog .save-reviewed-group").click();
    const saved = await page.evaluate(() => {
      window.panel._hass.callWS = window.originalCall;
      return window.savedGroup;

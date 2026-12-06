@@ -196,7 +196,7 @@ async def test_unlisted_detector_all_alarm_types(hass, kind):
         else:
             (row,) = panel.hazards[kind].rows
             assert row["status"] == ("cleared" if value == "off" else "active")
-            assert calls == [f"/alarmmesh?incident={row['id']}"]
+            assert calls == [f"/alarmmesh-incident?incident={row['id']}"]
 
 
 @pytest.mark.parametrize(

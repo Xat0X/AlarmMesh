@@ -1680,3 +1680,5 @@ Object.assign(TEXT.en, {
   groupPhoneHelp: "Name the group and select its detectors. Open a selected phone to change its sound and priority.",
   urgentKinds: "Use the alarm profile by default for"
 });
+Object.assign(TEXT.nl, {byFloor:"Per verdieping", unassignedFloor:"Zonder verdieping", reviewGroup:"Controleer groep", groupDetails:"Groepsdetails"});
+Object.assign(TEXT.en, {byFloor:"By floor", unassignedFloor:"Unassigned floor", reviewGroup:"Review group", groupDetails:"Group details"});

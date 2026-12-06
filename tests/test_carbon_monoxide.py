@@ -99,7 +99,7 @@ async def test_co_lifecycle_and_delivery(hass, e12, opt_in):
         assert (
             message["data"]["url"]
             == message["data"]["clickAction"]
-            == "/alarmmesh?incident=" + incident_id
+            == "/alarmmesh-incident?incident=" + incident_id
         )
     for value in ("unavailable", "unknown"):
         hass.states.async_set(alarm.entity_id, value)

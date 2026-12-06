@@ -215,7 +215,7 @@ async def check_features(hass, entry, registry, fixtures, ws_request, require, p
         await settle()
         require(len(calls) == 4, "Confirmed notification recovery")
         require(
-            "/alarmmesh?incident=" in calls[0][1]["data"]["url"],
+            "/alarmmesh-incident?incident=" in calls[0][1]["data"]["url"],
             "Incident deep link missing",
         )
         passed("incident_delivery_failure_and_explicit_recovery")

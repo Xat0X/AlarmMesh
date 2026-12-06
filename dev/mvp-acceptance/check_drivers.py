@@ -549,9 +549,9 @@ async def mqtt_incident_checks(
             await set_smoke(True)
     if smoke_source:
         await set_smoke(False)
+    expected_url = "/alarmmesh-incident?incident=" + rows[0]["id"]
     require(
-        len(received) == 1
-        and received[0]["data"]["url"] == "/alarmmesh?incident=" + rows[0]["id"],
+        len(received) == 1 and received[0]["data"]["url"] == expected_url,
         "Missing, duplicated or incorrectly linked simulated phone notification",
     )
     await hass.config_entries.async_remove(entry.entry_id)
@@ -692,7 +692,7 @@ async def custom_input_checks(hass, publish, messages, *, bacchus=False):
             "Custom incident lifecycle",
         )
         require(
-            calls == ["/alarmmesh?incident=" + row["id"]]
+            calls == ["/alarmmesh-incident?incident=" + row["id"]]
             and messages.empty()
             and not panel.linking.active,
             "Custom phone or sounder route",

@@ -2,6 +2,7 @@
 
 import hashlib
 import re
+from urllib.parse import urlencode
 
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -295,12 +296,12 @@ def dashboard_path(value):
 
 
 def alert_destination(options, incident):
+    if incident:
+        return "/alarmmesh-incident?" + urlencode({"incident": incident})
     dashboard = options.get("phone_dashboard")
     if dashboard_path(dashboard):
         return dashboard
-    return (
-        f"/alarmmesh?incident={incident}" if incident else "/alarmmesh?view=incidents"
-    )
+    return "/alarmmesh?view=incidents"
 
 
 def groups_for_source(options, kind, key):

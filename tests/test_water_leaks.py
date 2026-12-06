@@ -212,8 +212,8 @@ async def test_water_only_offline_reload_recurrence(hass, devices, notify):
         assert "Water leak reported" in calls[0]["title"]
         assert "Laundry sensor" in calls[0]["message"]
         assert calls[0]["data"] == {
-            "url": "/alarmmesh?incident=" + ident,
-            "clickAction": "/alarmmesh?incident=" + ident,
+            "url": "/alarmmesh-incident?incident=" + ident,
+            "clickAction": "/alarmmesh-incident?incident=" + ident,
         }
     hass.states.async_set(leak.entity_id, "off")
     await hass.async_block_till_done()
@@ -295,13 +295,17 @@ async def test_water_picker_rejects_auxiliary_entities_and_overrides(hass, devic
 
 @pytest.mark.parametrize("platform", ["ios", "android"])
 @pytest.mark.parametrize("household", [True, False], ids=["household", "incident"])
-async def test_two_phone_alarms(hass, devices, tmp_path, platform, household):
+async def test_two_phone_alarms(
+    hass, devices, tmp_path, platform, household, hass_ws_client
+):
     """Export the actual local phone links and HA readings for phone-width replay."""
     from test_incident_features import settle
     from test_phone_profiles import phone
 
     from homeassistant.helpers import area_registry as ar
     from homeassistant.helpers.json import json_bytes
+
+    from custom_components.alarmmesh.incident_view import phone_incident
 
     smoke = devices("landing", "HS1SA-E-PLUS", "smoke", "smoke", vendor="Heiman")
     water = devices("washer", "SJCGQ11LM", "water_leak", "moisture")
@@ -354,6 +358,10 @@ async def test_two_phone_alarms(hass, devices, tmp_path, platform, household):
         return {
             "panel": panel.snapshot(),
             "states": {key: hass.states.get(key).as_dict() for key in inputs.values()},
+            "phone_incidents": {
+                incident: phone_incident(panel, viewer, incident)
+                for incident in ids.values()
+            },
         }
 
     for entity in inputs.values():
@@ -375,17 +383,42 @@ async def test_two_phone_alarms(hass, devices, tmp_path, platform, household):
                 "volume": 0.65 if kind == "smoke" else 1.0,
                 "critical": 1,
             }
-        assert link == (dashboard if household else "/alarmmesh?incident=" + ids[kind])
+        assert link == "/alarmmesh-incident?incident=" + ids[kind]
         links[kind] = link
         if household:
             assert not any(
                 word in (message["title"] + message["message"])
                 for word in ("Nachthal", "Plafondmelder", "Wasplaats", "Wasmachine")
             )
+    viewer = await hass.auth.async_create_user(
+        "Simulator reader", group_ids=["system-users"]
+    )
+    refresh = await hass.auth.async_create_refresh_token(
+        viewer, client_id="https://example.com"
+    )
+    client = await hass_ws_client(hass, hass.auth.async_create_access_token(refresh))
+    for msg_id, kind in enumerate(("smoke", "water"), 1):
+        await client.send_json(
+            {"id": msg_id, "type": "alarmmesh/phone_incident", "incident": ids[kind]}
+        )
+        assert (await client.receive_json())["success"]
+        row = (await client.receive_json())["event"]
+        assert row["kind"] == kind and row["status"] == "active"
+        assert len(row["sources"]) == 1
+        assert row["dashboard"] == (dashboard if household else "/")
+        assert "phones" not in row and "entity_id" not in row["sources"][0]
+    restricted = await hass.auth.async_create_user(
+        "No simulator permissions", group_ids=[]
+    )
+    assert phone_incident(panel, restricted, ids["water"]) is None
+    assert phone_incident(panel, restricted, ids["smoke"]) is None
+    assert phone_incident(panel, viewer, "expired") is None
     active = capture()
     reading(water.entity_id, "off")
     await settle(hass, entry)
     assert panel.water.rows[0]["status"] == "cleared"
+    assert (await client.receive_json())["event"]["status"] == "cleared"
+    assert phone_incident(panel, viewer, ids["smoke"])["status"] == "active"
     assert panel.linking.active == {smoke.entity_id}
     assert not panel.linking.snapshot()["targets"] and len(delivered) == 2
     audience = "household" if household else "incident"

@@ -45,6 +45,7 @@ from .hazards import (
     SOURCES,
     dashboard_path,
 )
+from .incident_view import phone_incident
 from .linking_runtime import LinkingRuntime
 from .maintenance import Maintenance
 from .matter import MatterSources
@@ -310,8 +311,15 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=incident-overview",
+            module_url=f"{ASSET_URL}/panel.js?v=floor-overview",
             require_admin=True,
+        )
+        await panel_custom.async_register_panel(
+            self.hass,
+            "alarmmesh-incident",
+            "alarmmesh-phone-incident",
+            module_url=f"{ASSET_URL}/phone-incident.js",
+            require_admin=False,
         )
         self.hub.controller = self
         self.selftests.watch_external(self.activity.record)
@@ -403,6 +411,7 @@ class PanelController:
         if self.hub.controller is self:
             self.hub.controller = None
             frontend.async_remove_panel(self.hass, "alarmmesh")
+            frontend.async_remove_panel(self.hass, "alarmmesh-incident")
             self.hub.publish()
 
     async def async_pause(self):
@@ -683,6 +692,7 @@ async def async_prepare(hass: HomeAssistant) -> PanelHub:
         websocket_api.async_register_command(hass, ws_alarm_settings)
         websocket_api.async_register_command(hass, ws_phone_observation)
         websocket_api.async_register_command(hass, ws_current)
+        websocket_api.async_register_command(hass, ws_phone_incident)
         websocket_api.async_register_command(hass, ws_recovery)
         websocket_api.async_register_command(hass, ws_diagnostics)
         websocket_api.async_register_command(hass, ws_reminder)
@@ -1179,6 +1189,32 @@ async def ws_recovery(hass, connection, msg):
         connection.send_error(msg["id"], code, code)
         return
     connection.send_result(msg["id"], result)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "alarmmesh/phone_incident",
+        vol.Required("incident"): vol.All(str, vol.Length(min=1, max=80)),
+    }
+)
+@callback
+def ws_phone_incident(hass, connection, msg):
+    """Push one incident within the viewer's entity permissions."""
+    hub = hass.data[DATA_HUB]
+    previous = object()
+
+    @callback
+    def send():
+        nonlocal previous
+        value = phone_incident(hub.controller, connection.user, msg["incident"])
+        if value != previous:
+            previous = value
+            connection.send_event(msg["id"], value)
+
+    hub.listeners.add(send)
+    connection.subscriptions[msg["id"]] = lambda: hub.listeners.discard(send)
+    connection.send_result(msg["id"])
+    send()
 
 
 @websocket_api.websocket_command({vol.Required("type"): "alarmmesh/current"})

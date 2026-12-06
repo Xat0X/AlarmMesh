@@ -26,9 +26,50 @@ module.exports = async function checkFamilyPhones(browser, origin, folder, out) 
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.route("**/*", route => route.request().url().startsWith(origin + "/") ? route.continue() : route.abort());
+    const adminUrl = kind => "/alarmmesh" + new URL(run.links[kind],origin).search;
     for (const kind of ["smoke", "water"]) {
       // A new document exercises cold starts from both genuine notify payloads.
       await page.goto(new URL(run.links[kind], origin).href);
+      await page.evaluate(async ({active,household}) => {
+        await import("/alarmmesh-assets/phone-incident.js");
+        const view = document.createElement("alarmmesh-phone-incident");
+        document.body.append(view);
+        const connection = {connected:true,addEventListener(){},removeEventListener(){},
+          async subscribeMessage(update, request) {
+            if (request.type !== "alarmmesh/phone_incident") throw Error("Unexpected subscription");
+            window.pushIncident = snapshot => update(snapshot.phone_incidents[request.incident]);
+            window.pushIncident(active);
+            return () => {};
+          }};
+        view.hass = {connection,language:"nl",user:{id:"simulated",is_admin:!household}};
+      }, {active:run.active,household});
+      const phone = page.locator("alarmmesh-phone-incident");
+      const selectedName = kind === "smoke" ? "Plafondmelder" : "Wasmachine";
+      const firstSource = phone.locator("li").filter({hasText:selectedName});
+      assert.equal(await phone.locator("article").getAttribute("data-status"),"active");
+      const bounds = await firstSource.boundingBox();
+      assert.ok(bounds && bounds.y + bounds.height <= height);
+      assert.equal(await phone.locator("li").count(),1);
+      assert.equal(await phone.getByRole("link",{name:"Bekijk incidentdetails"}).count(),Number(!household));
+      await page.screenshot({path:path.join(out,file.replace(".json","-notification-"+kind+".png"))});
+      const otherKind = kind === "smoke" ? "water" : "smoke";
+      await page.evaluate(({link,active}) => {
+        const oldSubscription = window.pushIncident;
+        history.replaceState(null,"",link);
+        window.dispatchEvent(new Event("location-changed"));
+        oldSubscription(active);
+      },{link:run.links[otherKind],active:run.active});
+      assert.match(await phone.locator("li").innerText(),otherKind === "smoke" ? /Plafondmelder/ : /Wasmachine/);
+      await page.evaluate(link => {
+        history.replaceState(null,"",link); window.dispatchEvent(new Event("location-changed"));
+      },run.links[kind]);
+      await page.evaluate(dry => window.pushIncident(dry),run.dry);
+      assert.equal(await phone.locator("article").getAttribute("data-status"),kind === "water" ? "cleared" : "active");
+      const more = phone.getByRole("link",{name:household ? "Open dashboard" : "Bekijk incidentdetails"});
+      const destination = household ? "/dashboard-family/alarms" : adminUrl(kind);
+      assert.equal(await more.getAttribute("href"),destination);
+      await more.tap();
+      await page.waitForURL(new URL(destination,origin).href);
       await page.evaluate(async ({household, active, inputs, dark}) => {
         document.documentElement.style.colorScheme = dark ? "dark" : "light";
         const connection = {connected: true, addEventListener() {}, removeEventListener() {},
@@ -69,15 +110,15 @@ module.exports = async function checkFamilyPhones(browser, origin, folder, out) 
       } else {
         const otherKind = kind === "smoke" ? "water" : "smoke";
         const link = main.locator(".other-incidents").getByRole("link", {name:new RegExp(other)});
-        assert.equal(await link.getAttribute("href"), run.links[otherKind]);
+        assert.equal(await link.getAttribute("href"), adminUrl(otherKind));
         const source = kind === "smoke" ? main.locator(".phone-incident-sources") : main.locator(".water-incident");
         assert.ok((await source.innerText()).includes(kind === "smoke" ? "Nachthal" : "Wasplaats"));
         await link.tap();
-        await page.waitForURL(new URL(run.links[otherKind],origin).href);
+        await page.waitForURL(new URL(adminUrl(otherKind),origin).href);
         const nextHeading = otherKind === "smoke" ? main.locator(".phone-incident-sources") : main.locator("h1");
         assert.ok((await nextHeading.innerText()).includes(other));
         await page.goBack();
-        assert.equal(page.url(),new URL(run.links[kind],origin).href);
+        assert.equal(page.url(),new URL(adminUrl(kind),origin).href);
         assert.ok((await firstReading.innerText()).includes(selected));
         await page.goForward();
         assert.ok((await nextHeading.innerText()).includes(other));

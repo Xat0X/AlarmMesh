@@ -60,7 +60,7 @@ async def test_critical_real_adapter_and_ordinary_recovery(hass, companion, plat
     assert delivered[0][1]["title"] == "Smoke alert · Landing"
     episode = effects.episodes["notifications"]
     link = "url" if platform == "ios" else "clickAction"
-    assert data[link] == f"/alarmmesh?incident={episode['id']}"
+    assert data[link] == f"/alarmmesh-incident?incident={episode['id']}"
     if platform == "ios":
         assert data["push"]["sound"] == {
             "name": "default",

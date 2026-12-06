@@ -297,7 +297,7 @@ async def test_paired_detector_one_source_incident_and_phone_request(
     hass.states.async_set(a.entity_id, "on")
     await hass.async_block_till_done()
     (row,) = monitor.rows
-    url = "/alarmmesh?incident=" + row["id"]
+    url = "/alarmmesh-incident?incident=" + row["id"]
     # A single MQTT packet may move the active bit, with the old bit delivered first.
     hass.states.async_set(b.entity_id, "off")
     await hass.async_block_till_done()
@@ -330,7 +330,7 @@ async def test_paired_detector_one_source_incident_and_phone_request(
     await hass.async_block_till_done()
     assert len(monitor.rows) == 2 and calls == [
         url,
-        "/alarmmesh?incident=" + monitor.rows[0]["id"],
+        "/alarmmesh-incident?incident=" + monitor.rows[0]["id"],
     ]
     assert calls[0] != calls[1] and not entry.runtime_data.panel.linking.active
 
@@ -427,7 +427,7 @@ async def test_existing_co_route_and_active_incident_survive_pair_upgrade(
     hass.states.async_set(b.entity_id, "on")
     await hass.async_block_till_done()
     assert active["status"] == "cleared" and calls == [
-        "/alarmmesh?incident=" + engine.rows[0]["id"]
+        "/alarmmesh-incident?incident=" + engine.rows[0]["id"]
     ]
 
 
@@ -533,8 +533,15 @@ async def test_shared_dashboard_phone_destination_is_local_and_optional(hass, fa
     options = routing_changes(
         hass, {}, {**base_options, "phone_dashboard": "/dashboard-home/alarms"}
     )
-    assert alert_destination(options, "gas-simulated") == "/dashboard-home/alarms"
-    assert alert_destination({}, "gas-simulated") == "/alarmmesh?incident=gas-simulated"
+    assert alert_destination(options, None) == "/dashboard-home/alarms"
+    assert (
+        alert_destination(options, "gas-simulated")
+        == "/alarmmesh-incident?incident=gas-simulated"
+    )
+    assert (
+        alert_destination({}, "gas-simulated")
+        == "/alarmmesh-incident?incident=gas-simulated"
+    )
 
 
 async def test_urgency_defaults_and_explicit_standard_only(hass, factory):
@@ -587,7 +594,8 @@ async def test_phone_uses_chosen_urgency_and_dashboard(hass, factory, urgent):
         await hass.async_block_till_done()
     assert plan.call_count == 1 and plan.call_args.kwargs["apply_sound"] == bool(urgent)
     assert len(calls) == 1 and "Private sensor" not in str(calls)
-    assert set(calls[0]["data"].values()) == {"/dashboard-home/alarms"}
+    assert len(set(calls[0]["data"].values())) == 1
+    assert calls[0]["data"]["url"].startswith("/alarmmesh-incident?incident=gas-")
 
 
 @pytest.mark.parametrize(

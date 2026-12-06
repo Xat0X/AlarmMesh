@@ -70,4 +70,4 @@ For heat, gas, high water, manual help and expanded leak support, follow the [de
 
 To register the dashboard cards, enable **Advanced mode** in your profile. Open **Settings → Dashboards → ⋮ → Resources**, add `/alarmmesh-assets/dashboard.js?v=visual-beta12` as a **JavaScript module**, and refresh the dashboard. If this module already exists, update its URL in place. Add the household card to a dashboard visible to its intended readers.
 
-For one-tap access by household members, enter the local **Shared dashboard for phone alerts** path under **AlarmMesh → Settings → Phone alert preferences** (for example `/dashboard-home/alarms`). The phone opens that dashboard with its current readings. Leave the field empty to keep incident-specific links to the administrator panel.
+Tapping a smoke, CO, water or other AlarmMesh incident notification opens that incident for the signed-in user. Home Assistant controls which detector they can see. To set the destination of **Open dashboard** below the incident, enter a local path under **Settings → Phone alert preferences**, for example `/dashboard-home/alarms`. An empty path returns to Home Assistant’s home screen.
