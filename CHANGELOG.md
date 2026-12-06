@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3-beta.21 — 2026-12-06
+
+- The Heiman HS1SA-E with Lover firmware can now sound with a smoke group through ZHA. Select the detector and confirm its **Siren** in the group. Linking is off by default.
+- AlarmMesh requests up to 60 seconds of sound. It can stop a siren it started once the initiating detectors and the Heiman report clear. The group stop button can stop it earlier while the Heiman itself reports clear. A manually started siren stays under manual control. [Issue #2](https://github.com/Xat0X/AlarmMesh/issues/2)
+
 ## 0.1.3-beta.20 — 2026-12-06
 
 - **Detectors** shows how many devices have a usable reading. Search by detector or room, filter by alarm type, or browse the compact room list.
