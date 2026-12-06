@@ -2345,7 +2345,7 @@ test("filter water by type while separate smoke and CO alarms are active", () =>
   const data = normal();
   data.sources[0].status = data.result.smoke = "SMOKE_REPORTED";
   for (const [field,kind,name] of [["carbon_monoxide","co","Garage CO"],["water_leak","water","Leak under sink"]]) {
-    const source = {key:kind,name,state:"on"};
+    const source = {key:kind,name,state:"on",provider:kind === "water" ? "ecowitt" : "mqtt"};
     data[field] = {sources:[source],incidents:[{id:kind+"-sim",source:kind,name,status:"active",phones:{}}]};
   }
   transport.callbacks.at(-1)(data);
@@ -2354,6 +2354,11 @@ test("filter water by type while separate smoke and CO alarms are active", () =>
   [...filter.options].find(option => option.value==="water").selected=true;
   filter.dispatchEvent(new Event("change"));
   const result = root.querySelector(".filtered-devices");
+  const provider = root.querySelector('[name="device-provider"]');
+  const ecowitt = [...provider.options].find(option => option.value === "ecowitt");
+  assert.equal(ecowitt.textContent, "Ecowitt");
+  ecowitt.selected = true;
+  provider.dispatchEvent(new Event("change"));
   assert.match(result.textContent,/Leak under sink.*Water leak reported/);
   assert.doesNotMatch(result.textContent,/Garage CO/);
   assert.ok(root.querySelector(".page-smoke"));
@@ -2407,22 +2412,25 @@ test("household reads HA-visible states and marking seen never sends a command",
   assert.deepEqual(view.calls,[]);card.remove();view.panel.remove();
 });
 
-test("household shows the CO alarm enum and full-tank contact independently", async () => {
+test("household shows separate CO, leak and full-tank alarms with their own clear states", async () => {
   await import("../../custom_components/alarmmesh/frontend/dashboard.js");
   const view = setup("en"), card = document.createElement("alarmmesh-household-card");
   const co = "sensor.test_co_state", level = "binary_sensor.test_tank_full";
-  card.setConfig({co: [co], level: [level]});
-  const update = (coState, tankState) => {
+  const leak = "sensor.test_leak_status";
+  card.setConfig({co: [co], level: [level], water: [leak]});
+  const update = (coState, tankState, leakState) => {
     card.hass = {...view.panel._hass, states: {
       [co]: {state: coState, attributes: {friendly_name: "CO alarm"}},
       [level]: {state: tankState, attributes: {friendly_name: "Full tank"}},
+      [leak]: {state: leakState, attributes: {friendly_name: "Leak alarm"}},
     }};
   };
-  update("alarm", "on"); document.body.append(card);
-  assert.match(card.textContent, /Active alarms · 2/);
-  update("normal", "on"); assert.match(card.textContent, /Active alarms · 1/);
-  update("off", "low"); assert.match(card.textContent, /unavailable/i);
-  update("normal", "off"); assert.match(card.textContent, /No selected detector reports an alarm/);
+  update("alarm", "on", "alarm"); document.body.append(card);
+  assert.match(card.textContent, /Active alarms · 3/);
+  update("normal", "on", "normal"); assert.match(card.textContent, /Active alarms · 1/);
+  update("normal", "off", "off"); assert.match(card.textContent, /unavailable/i);
+  update("off", "low", "normal"); assert.match(card.textContent, /unavailable/i);
+  update("normal", "off", "normal"); assert.match(card.textContent, /No selected detector reports an alarm/);
   assert.deepEqual(view.calls, []); card.remove(); view.panel.remove();
 });
 
@@ -2562,10 +2570,14 @@ test("the offline profile catalogue filters the model and the alarm independentl
   const {panel,root,calls}=setup("en");
   const host=document.createElement("div");root.append(host);
   panel.renderProfileCatalog(host,[
+    ["Sunricher","SR-ZG9060B-CS","CO detector","SR-ZG9060B-CS",{co:["carbon_monoxide_alarm_1","carbon_monoxide_alarm_2"]}],
     ["Heiman","HS1CG-M","Gas sensor","HS1CG-M",{gas:"gas"}],
     ["Aqara","SJCGQ11LM","Leak sensor","SJCGQ11LM",{water:"water_leak"}]
   ]);
   const select=host.querySelector("select");
+  [...select.options].find(o=>o.value==="co").selected=true;select.dispatchEvent(new Event("change"));
+  assert.equal(host.querySelectorAll("li").length,1);
+  assert.match(host.querySelector("li").textContent,/carbon_monoxide_alarm_1 \+ carbon_monoxide_alarm_2/);
   [...select.options].find(o=>o.value==="gas").selected=true;select.dispatchEvent(new Event("change"));
   assert.match(host.querySelector("ul").textContent,/HS1CG-M/);
   const search=host.querySelector("input");search.value="SJCG";search.dispatchEvent(new Event("input"));

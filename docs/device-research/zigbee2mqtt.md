@@ -2,7 +2,7 @@
 
 Use the model number **and** the Zigbee2MQTT connection. Each model links to its converter documentation. A Home Assistant device must expose the indicated entity before you can select it. A combination product can have more than one independent alarm.
 
-**Read the signals.** A binary alarm opens on the Home Assistant state `on` and clears on `off`. Smoke and CO enums use `alarm` / `normal`. For `liquid_state`, high opens the incident and normal or low clears it. Missing or restored values cannot clear an active incident. Phone alerts follow the selected alarm type and group.
+**Read the signals.** A binary alarm opens on the Home Assistant state `on` and clears on `off`. Reviewed smoke, CO and leak enums use `alarm` / `normal`. For `liquid_state`, high opens the incident and normal or low clears it. Missing or restored values cannot clear an active incident. Phone alerts follow the selected alarm type and group.
 
 The evidence column distinguishes entries in AlarmMesh’s reviewed software catalog from products expected to work through a native Home Assistant class. Linked sound and stop have a separate, opt-in assessment for each exact model. Published test, mute, interconnect and battery properties are supplementary device data. [Sounder and test assessments](../device-catalog.md) · [Research scope](../device-research.md)
 
@@ -10,6 +10,7 @@ The evidence column distinguishes entries in AlarmMesh’s reviewed software cat
 
 | Maker and model | Selectable source and property | Other published information¹ | AlarmMesh evidence / limitation |
 | --- | --- | --- | --- |
+| [ADEO 83633206](https://www.zigbee2mqtt.io/devices/83633206.html) | Leak `water_leak_alarm_1`, `water_leak_alarm_2` | `battery`, `battery_low`, `tamper` | Select the detector once. Either input opens its incident. Both inputs must report clear. |
 | [Alecto SMART-SMOKE10](https://www.zigbee2mqtt.io/devices/SMART-SMOKE10.html) | Smoke `smoke_state` | `battery`, `checking_result` | Reviewed model. Model-bound enum. Self-check and silence cannot sound the group. |
 | [AOYAN AY222Z](https://www.zigbee2mqtt.io/devices/AY222Z.html) | Leak `water_leak` | `battery`, `battery_low`, `tamper` | Reviewed model. |
 | [Aqara JY-GZ-01AQ](https://www.zigbee2mqtt.io/devices/JY-GZ-01AQ.html) | Smoke `smoke` | `battery`, `test` | Reviewed model. Sounder profile `aqara_mqtt` with start only. |
@@ -23,6 +24,7 @@ The evidence column distinguishes entries in AlarmMesh’s reviewed software cat
 | [AVATTO ZSD20](https://www.zigbee2mqtt.io/devices/ZSD20.html) | Smoke `smoke_sensor_state` | `battery` | Reviewed model. Model-bound enum. Use the local alarm state. |
 | [Bacchus Water_Station](https://www.zigbee2mqtt.io/devices/Water_Station.html) | High water `full` | — | Reviewed model. The full-tank contact opens high water when true and clears when false. Pump and beeper outputs are outside this route. |
 | [Besisglas WL01](https://www.zigbee2mqtt.io/devices/WL01.html) | Leak `water_leak` | `battery`, `battery_low` | Reviewed model. |
+| [BlitzWolf BW-IS9](https://www.zigbee2mqtt.io/devices/BW-IS9.html) | Leak `water_leak_alarm_1`, `water_leak_alarm_2` | `battery`, `battery_low`, `tamper` | Select the detector once. Either input opens its incident. Both inputs must report clear. |
 | [Bosch 8750001213](https://www.zigbee2mqtt.io/devices/8750001213.html) | Smoke `smoke` | `battery`, `temperature` | Reviewed model. Sounder profile `bosch_twinguard_mqtt` with start only. |
 | [Bosch BSD-2](https://www.zigbee2mqtt.io/devices/BSD-2.html) | Smoke `smoke` | `battery`, `battery_low` | Reviewed model. Sounder profile `bosch_bsd_mqtt` with start only. |
 | [Bosch BSEN-W](https://www.zigbee2mqtt.io/devices/BSEN-W.html) | Leak `water_leak` | `battery`, `battery_low`, `tamper` | Reviewed model. |
@@ -102,6 +104,8 @@ The evidence column distinguishes entries in AlarmMesh’s reviewed software cat
 | [Konke TW-S1](https://www.zigbee2mqtt.io/devices/TW-S1.html) | Smoke `smoke` | `battery_low` | Reviewed model. |
 | [LifeControl MCLH-07](https://www.zigbee2mqtt.io/devices/MCLH-07.html) | Leak `water_leak` | `battery`, `battery_low`, `tamper` | Reviewed model. |
 | [Lincukoo E04CF-Z10T](https://www.zigbee2mqtt.io/devices/E04CF-Z10T.html) | CO `co_state` | `checking_result`, `co` | Reviewed model. Use the CO alarm enum. The CO measurement, gas alarm and threshold settings have other meanings. |
+| [Lincukoo W04-Z10T](https://www.zigbee2mqtt.io/devices/W04-Z10T.html) | Leak `alarm_status` | `alarm_switch` | Select the reported alarm. Only `normal` clears the incident. |
+| [Lincukoo W10-Z10T](https://www.zigbee2mqtt.io/devices/W10-Z10T.html) | Leak `alarm_status` | `alarm_switch` | The mute setting is independent of the reported leak. |
 | [Linkind LS21001](https://www.zigbee2mqtt.io/devices/LS21001.html) | Leak `water_leak` | `battery`, `battery_low` | Reviewed model. |
 | [Meian SW02](https://www.zigbee2mqtt.io/devices/SW02.html) | Leak `water_leak` | `battery`, `battery_low`, `tamper` | Reviewed model. |
 | [Moes JKD-513COM-Z](https://www.zigbee2mqtt.io/devices/JKD-513COM-Z.html) | Smoke `smoke` + CO `carbon_monoxide` | `battery` | Reviewed model. |
@@ -137,6 +141,7 @@ The evidence column distinguishes entries in AlarmMesh’s reviewed software cat
 | [Shelly S4SN-0071A](https://www.zigbee2mqtt.io/devices/S4SN-0071A.html) | Leak `water_leak` | `battery`, `battery_low`, `tamper` | Reviewed model. |
 | [Shelly S4SN-0071Z](https://www.zigbee2mqtt.io/devices/S4SN-0071Z.html) | Leak `water_leak` | `battery`, `battery_low`, `tamper` | Reviewed model. |
 | [ShinaSystem FAM-300Z](https://www.zigbee2mqtt.io/devices/FAM-300Z.html) | Smoke `smoke` | `battery` | Reviewed model. Sounder profile `shina_mqtt` with start only. |
+| [Sinopé RM3500ZB](https://www.zigbee2mqtt.io/devices/RM3500ZB.html) | Leak `water_leak` | Heater switch, temperature | Use with the optional leak cable fitted. |
 | [Sinopé WL4200](https://www.zigbee2mqtt.io/devices/WL4200.html) | Leak `water_leak` | `battery`, `battery_low`, `temperature` | Reviewed model. |
 | [Sinopé WL4200S](https://www.zigbee2mqtt.io/devices/WL4200S.html) | Leak `water_leak` | `battery`, `battery_low`, `temperature` | Reviewed model. |
 | [Sinopé WL4210](https://www.zigbee2mqtt.io/devices/WL4210.html) | Leak `water_leak` | `battery`, `battery_low`, `temperature` | Reviewed model. |
@@ -152,6 +157,9 @@ The evidence column distinguishes entries in AlarmMesh’s reviewed software cat
 | [SmartThings STS-WTR-250](https://www.zigbee2mqtt.io/devices/STS-WTR-250.html) | Leak `water_leak` | `battery`, `battery_low`, `tamper`, `temperature` | Reviewed model. |
 | [SmartThings WTR-UK-V2](https://www.zigbee2mqtt.io/devices/WTR-UK-V2.html) | Leak `water_leak` | `battery`, `battery_low`, `tamper`, `temperature` | Reviewed model. |
 | [SONOFF SNZB-05P](https://www.zigbee2mqtt.io/devices/SNZB-05P.html) | Leak `water_leak` | `battery`, `battery_low` | Reviewed model. |
+| [Sunricher SR-ZG9050B-WS](https://www.zigbee2mqtt.io/devices/SR-ZG9050B-WS.html) | Leak `water_leak_alarm_1`, `water_leak_alarm_2` | `battery`, `battery_low`, `tamper`, `temperature`, `warning` | Select the detector once. Either input opens its incident. Both inputs must report clear. |
+| [Sunricher SR-ZG9050C-WS](https://www.zigbee2mqtt.io/devices/SR-ZG9050C-WS.html) | Leak `water_leak_alarm_1`, `water_leak_alarm_2` | `battery`, `battery_low`, `tamper` | Select the detector once. Either input opens its incident. Both inputs must report clear. |
+| [Sunricher SR-ZG9060B-CS](https://www.zigbee2mqtt.io/devices/SR-ZG9060B-CS.html) | CO `carbon_monoxide_alarm_1`, `carbon_monoxide_alarm_2` | `battery`, `battery_low`, `tamper`, `warning` | Select the detector once. Either input opens its incident. Both inputs must report clear. |
 | [Sunricher SR-ZG9070A-SS](https://www.zigbee2mqtt.io/devices/SR-ZG9070A-SS.html) | Smoke `smoke_alarm_1`, `smoke_alarm_2` | `battery`, `battery_low`, `tamper` | Reviewed model. Select both smoke inputs. A missing input leaves an all-clear indeterminate. |
 | [Sygonix W08-Z10T](https://www.zigbee2mqtt.io/devices/W08-Z10T.html) | Leak `water` | `battery` | Reviewed model. Direct wet electrodes. The buzzer can be set to alert on water absence. |
 | [TCL P2-WT](https://www.zigbee2mqtt.io/devices/P2-WT.html) | Leak `water_leak` | `battery`, `battery_low`, `tamper` | Reviewed model. |
@@ -200,11 +208,11 @@ The evidence column distinguishes entries in AlarmMesh’s reviewed software cat
 
 These devices are useful when assessing a report about a missing detector. The property is a lead for development. It is not a new permitted action.
 
+For water-level meters and wired floats with a documented, usable reading, the [custom input wizard](../device-research.md#use-a-detector-that-isnt-listed) supports installation-specific marks or contact polarity. A separate fault indicator, configurable medium, or pulse mode still requires checking the device's reporting contract before enrollment.
+
 | Maker and model | Role | Field to investigate | Reason or prerequisite |
 | --- | --- | --- | --- |
-| [ADEO 83633206](https://www.zigbee2mqtt.io/devices/83633206.html) | Leak | `water_leak_alarm_1`, `water_leak_alarm_2` | Both IAS inputs describe leakage. A two-input contract must keep one wet input active if the other clears or disappears. |
-| [Bacchus Bacchus Water level meter](https://www.zigbee2mqtt.io/devices/Bacchus_Water_level_meter.html) | Level | `water_level` | Numeric water level with configurable thresholds and inversion. No explicit high/clear input reviewed. |
-| [BlitzWolf BW-IS9](https://www.zigbee2mqtt.io/devices/BW-IS9.html) | Leak | `water_leak_alarm_1`, `water_leak_alarm_2` | Both IAS inputs describe leakage. A two-input contract must keep one wet input active if the other clears or disappears. |
+| [Bacchus Bacchus Water level meter](https://www.zigbee2mqtt.io/devices/Bacchus_Water_level_meter.html) | Level | `water_level` | Choose High water in the custom input wizard. Select `water_level` (cm) or `filling` (%). AlarmMesh requires the matching `out_of_service` sensor and waits for a new level reading after a fault clears. |
 | [BYUN M415-6C](https://www.zigbee2mqtt.io/devices/M415-6C.html) | contact proxy | See model guide | External contact, listener or dedicated sounder. No evidence of local smoke at this device. |
 | [CTM Lyng AX_Valve_Controller](https://www.zigbee2mqtt.io/devices/AX_Valve_Controller.html) | Leak controller | `water_leak`, `active_water_leak` | Valve controller. Establish whether the report is local, forwarded or latched. |
 | [CTM Lyng mSwitch_Mic](https://www.zigbee2mqtt.io/devices/mSwitch_Mic.html) | acoustic | See model guide | External contact, listener or dedicated sounder. No evidence of local smoke at this device. |
@@ -215,20 +223,14 @@ These devices are useful when assessing a report about a missing detector. The p
 | [Ensystec Ensystec-Leak-Protect-Zigbee](https://www.zigbee2mqtt.io/devices/Ensystec-Leak-Protect-Zigbee.html) | Leak controller | `water_leak` | Multiple zones and wire-break reports. A single flag cannot identify the wet zone. |
 | [IKEA E1842](https://www.zigbee2mqtt.io/devices/E1842.html) | Leak controller | `water_leak` | Dishwasher shutoff unit. Local input and reset require separate review. |
 | [Lincukoo SZW08](https://www.zigbee2mqtt.io/devices/SZW08.html) | Leak / shortage | `alarm_status` | Mode changes alarm polarity. A mode-independent wet contact is needed. |
-| [Lincukoo W04-Z10T](https://www.zigbee2mqtt.io/devices/W04-Z10T.html) | Leak | `alarm_status` | A device alarm enum is available. Verify wet versus sounder enable and how clearance is reported. |
-| [Lincukoo W10-Z10T](https://www.zigbee2mqtt.io/devices/W10-Z10T.html) | Leak | `alarm_status` | A device alarm enum is available. Verify wet versus sounder enable and how clearance is reported. |
 | [Mowe MW815R](https://www.zigbee2mqtt.io/devices/MW815R.html) | Rain | `water_leak` | A wet outdoor rain sensor does not identify a leak. |
 | [MultIR MIR-SM100-E](https://www.zigbee2mqtt.io/devices/MIR-SM100-E.html) | Smoke | `alarm_1`, `alarm_2` | Generic IAS bits. Which bit represents local smoke is unresolved. |
 | [Namron 4512785](https://www.zigbee2mqtt.io/devices/4512785.html) | Leak relay | `water_sensor` | A relay with an external input. Confirm input type, polarity and reset independently. |
-| [PushOk Hardware POK003](https://www.zigbee2mqtt.io/devices/POK003.html) | Level | `contact` | The installation selects contact or pulse mode. Float position and contact polarity are unknown. |
-| [PushOk Hardware POK010](https://www.zigbee2mqtt.io/devices/POK010.html) | Level | `contact` | Contact/pulse mode and float wiring determine what a closed contact means. |
+| [PushOk Hardware POK003](https://www.zigbee2mqtt.io/devices/POK003.html) | Level | `contact` | In fixed contact mode, map the float with the custom input wizard. Confirm which contact state means high water. Pulse mode supplies no maintained level. |
+| [PushOk Hardware POK010](https://www.zigbee2mqtt.io/devices/POK010.html) | Level | `contact` | In fixed contact mode, map both positions of the wired float in the custom input wizard. Pulse mode supplies no maintained level. |
 | [Sinopé LM4110ZB](https://www.zigbee2mqtt.io/devices/LM4110ZB.html) | Tank level | `tank_level` | Remaining tank volume in percent. Fluid and high-alarm semantics are unspecified. |
-| [Sinopé RM3500ZB](https://www.zigbee2mqtt.io/devices/RM3500ZB.html) | Leak controller | `water_leak` | Water-heater controller with an optional leak input. Verify the attached probe and clear signal. |
 | [Slacky-DIY Watermeter_TLSR8258](https://www.zigbee2mqtt.io/devices/Watermeter_TLSR8258.html) | Leak / meter | `water_leak` | Meter firmware. Confirm what raises and clears its leak estimate. |
 | [Sprut.device Neptun.Smart](https://www.zigbee2mqtt.io/devices/Neptun.Smart.html) | Leak controller | `water_leak` | Zone aggregation and loss of a wired contact need a separate contract. |
-| [Sunricher SR-ZG9050B-WS](https://www.zigbee2mqtt.io/devices/SR-ZG9050B-WS.html) | Leak | `water_leak_alarm_1`, `water_leak_alarm_2` | Both IAS inputs describe leakage. A two-input contract must keep one wet input active if the other clears or disappears. |
-| [Sunricher SR-ZG9050C-WS](https://www.zigbee2mqtt.io/devices/SR-ZG9050C-WS.html) | Leak | `water_leak_alarm_1`, `water_leak_alarm_2` | Both IAS inputs describe leakage. A two-input contract must keep one wet input active if the other clears or disappears. |
-| [Sunricher SR-ZG9060B-CS](https://www.zigbee2mqtt.io/devices/SR-ZG9060B-CS.html) | CO | `carbon_monoxide_alarm_1`, `carbon_monoxide_alarm_2` | Two local CO inputs. The documented pair needs incident aggregation and missing-input handling. |
 | [Tuya _TZ3000_mqiev3jk](https://www.zigbee2mqtt.io/devices/_TZ3000_mqiev3jk.html) | Rain | `water_leak` | Outdoor precipitation is outside the leak group. |
 
 The earlier smoke catalog also carries **Heiman S1-TL**. The current website index has no exact row under this identifier. Existing mappings remain available. Match the installed converter and provider before substituting S1-E. [Previous model assessment](../device-catalog.md)

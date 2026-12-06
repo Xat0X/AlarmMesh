@@ -1,19 +1,47 @@
 """Read-only model and endpoint contracts for household alarm sources."""
 
+import hashlib
 import re
 
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 
+from .custom_inputs import custom_definition
 from .hazard_profiles import PROFILES
 
 KINDS = ("co", "water", "heat", "gas", "level", "manual")
 SOURCES = {k: f"{k}_sources" for k in KINDS}
 PHONES = {k: f"{k}_phones" for k in KINDS}
 DEFAULT_URGENT = ("co", "water", "heat", "gas")
+NATIVE_LEAK_PROVIDERS = frozenset(
+    {
+        "bthome",
+        "deconz",
+        "ecowitt",
+        "esphome",
+        "homekit_controller",
+        "homematicip_cloud",
+        "matter",
+        "shelly",
+        "smartthings",
+        "switchbot",
+        "tplink",
+        "tuya",
+        "yolink",
+        "zha",
+        "zwave_js",
+    }
+)
 SNAPSHOT_KEYS = {
     "co": "carbon_monoxide",
     "water": "water_leak",
     **{k: k for k in KINDS[2:]},
+}
+# Suffixes used by integrations that also expose rain or meter-derived leak alerts.
+_LEAK_CHANNELS = {
+    "ecowitt": ("-leak_ch1", "-leak_ch2", "-leak_ch3", "-leak_ch4"),
+    "homematicip_cloud": ("_1_water",),
+    "yolink": (" leak_state",),
 }
 _BY_MODEL = {
     (vendor.casefold(), label.casefold()): row
@@ -44,20 +72,24 @@ def source_device(hass, entity):
     return None
 
 
-def mqtt_profile(hass, entity, kind):
+def mqtt_model_profile(device):
+    return _BY_MODEL.get(
+        (
+            (device.manufacturer or "").casefold(),
+            (device.model_id or device.model or "").casefold(),
+        )
+    )
+
+
+def _mqtt_input(hass, entity, kind):
     """Match the model, registered device and documented discovery property."""
     if not entity or entity.platform != "mqtt":
         return None
     device = source_device(hass, entity)
     if not device:
         return None
-    profile = _BY_MODEL.get(
-        (
-            (device.manufacturer or "").casefold(),
-            (device.model_id or device.model or "").casefold(),
-        )
-    )
-    if not profile or not (prop := profile[4].get(kind)):
+    profile = mqtt_model_profile(device)
+    if not profile or not (properties := profile[4].get(kind)):
         return None
     classes = {
         "smoke": {"smoke"},
@@ -71,15 +103,10 @@ def mqtt_profile(hass, entity, kind):
         "alarm": {None},
         "full": {None},
         "co_state": {None, "enum"},
+        "alarm_status": {None, "enum"},
         "carbon_monoxide": {"carbon_monoxide"},
         "liquid_state": {None, "enum"},
     }
-    if (
-        entity.domain
-        != ("sensor" if prop in {"liquid_state", "co_state"} else "binary_sensor")
-        or entity.original_device_class not in classes[prop]
-    ):
-        return None
     devices = [
         v.removeprefix("zigbee2mqtt_")
         for d, v in device.identifiers
@@ -87,26 +114,161 @@ def mqtt_profile(hass, entity, kind):
     ]
     if len(devices) != 1 or not devices[0]:
         return None
-    prefix = f"{devices[0]}_{prop}_"
-    if entity.unique_id.startswith(prefix) and entity.unique_id[len(prefix) :]:
-        return profile
+    pair = isinstance(properties, list)
+    for prop in properties if pair else (properties,):
+        domain = (
+            "sensor"
+            if prop in {"liquid_state", "co_state", "alarm_status"}
+            else "binary_sensor"
+        )
+        allowed = (
+            {None, "carbon_monoxide" if kind == "co" else "moisture"}
+            if pair
+            else classes[prop]
+        )
+        prefix = f"{devices[0]}_{prop}_"
+        if (
+            entity.domain == domain
+            and entity.original_device_class in allowed
+            and entity.unique_id.startswith(prefix)
+        ):
+            topic = entity.unique_id[len(prefix) :]
+            if topic:
+                return profile, prop, topic
     return None
+
+
+def mqtt_profile(hass, entity, kind):
+    match = _mqtt_input(hass, entity, kind)
+    return match[0] if match else None
+
+
+def paired_input(hass, entity, kind):
+    """Identify a numbered input by device, MQTT connection and discovery topic."""
+    match = _mqtt_input(hass, entity, kind)
+    if not match or not isinstance(match[0][4][kind], list):
+        return None
+    _, prop, topic = match
+    bridge = hashlib.sha256(f"{entity.config_entry_id}\0{topic}".encode()).hexdigest()
+    return f"pair:{entity.device_id}:{bridge}", prop
+
+
+def paired_members(hass, key, kind):
+    """Discover the enrolled detector's inputs again after registry changes."""
+    registry = er.async_get(hass)
+    device_id = key.split(":", 2)[1]
+    members = {}
+    for entity in er.async_entries_for_device(registry, device_id):
+        match = paired_input(hass, entity, kind)
+        if match and match[0] == key:
+            members[match[1]] = entity
+    return members
+
+
+def paired_name(hass, key):
+    device = dr.async_get(hass).async_get(key.split(":", 2)[1])
+    return (device.name_by_user or device.name or device.model) if device else None
+
+
+def migrate_pair_selections(hass, entry):
+    """Keep routes when an earlier version selected a numbered entity on its own."""
+
+    def migrate(keys, replacements):
+        return list(dict.fromkeys(replacements.get(key, key) for key in keys))
+
+    registry = er.async_get(hass)
+    options = dict(entry.options)
+    changed = False
+    for kind in ("co", "water"):
+        field = SOURCES[kind]
+        groups = [g for g in options.get("hazard_groups", ()) if g["kind"] == kind]
+        old_keys = set(options.get(field, ())).union(*(g["members"] for g in groups))
+        replacements = {
+            key: match[0]
+            for key in old_keys
+            if not key.startswith("pair:")
+            and (match := paired_input(hass, registry.async_get(key), kind))
+        }
+        if not replacements:
+            continue
+        changed = True
+        if field in options:
+            options[field] = migrate(options[field], replacements)
+        if groups:
+            options["hazard_groups"] = [
+                {**g, "members": migrate(g["members"], replacements)}
+                if g["kind"] == kind
+                else g
+                for g in options["hazard_groups"]
+            ]
+    if changed:
+        options["routing_revision"] = options.get("routing_revision", 0) + 1
+        hass.config_entries.async_update_entry(entry, options=options)
 
 
 def native_water(hass, entity):
     """An admin must confirm that wet means a leak for a native moisture source."""
-    return bool(
-        entity
-        and entity.platform
-        in {"zha", "zwave_js", "matter", "shelly", "homekit_controller"}
-        and entity.domain == "binary_sensor"
-        and entity.original_device_class == "moisture"
-        and source_device(hass, entity)
-    )
+    if (
+        not entity
+        or entity.platform not in NATIVE_LEAK_PROVIDERS
+        or entity.domain != "binary_sensor"
+        or entity.original_device_class != "moisture"
+        or not (device := source_device(hass, entity))
+    ):
+        return False
+    if entity.platform == "yolink" and device.model != "LeakSensor":
+        # MultiCaps uses the same key with a configurable detection mode.
+        return False
+    if channels := _LEAK_CHANNELS.get(entity.platform):
+        return any(
+            entity.unique_id == identifier + channel
+            for domain, identifier in device.identifiers
+            if domain == entity.platform
+            for channel in channels
+        )
+    return True
 
 
 def is_water_leak_source(hass, entity):
+    if definition := custom_definition(hass, entity):
+        return definition["kind"] == "water"
     return bool(mqtt_profile(hass, entity, "water") or native_water(hass, entity))
+
+
+def is_configurable_level_contact(hass, entity):
+    """Firmware supplies wet/dry. Enrollment assigns the installed contact's role."""
+    return bool(entity and entity.platform == "esphome" and native_water(hass, entity))
+
+
+def is_profile_source(hass, entity, kind):
+    """Match a catalog input or a provider's dedicated, registered alarm."""
+    if definition := custom_definition(hass, entity):
+        return definition["kind"] == kind
+    if mqtt_profile(hass, entity, kind):
+        return True
+    if not entity or entity.domain != "binary_sensor":
+        return False
+    if kind == "level":
+        return is_configurable_level_contact(hass, entity)
+    if kind == "gas" and entity.platform == "bthome":
+        return entity.original_device_class == "gas" and bool(
+            source_device(hass, entity)
+        )
+    if kind == "heat" and entity.platform == "zha":
+        device = source_device(hass, entity)
+        # This heat detector reports IAS Fire on endpoint 35. Other IAS
+        # sensors, the siren, and a similarly named device have separate roles.
+        return bool(
+            device
+            and device.manufacturer in {"frient A/S", "Develco Products A/S"}
+            and device.model == "HESZB-120"
+            and entity.original_device_class in {"smoke", "heat"}
+            and any(
+                domain == "zha" and entity.unique_id == f"{ieee}-35-1280"
+                for domain, ieee in device.identifiers
+            )
+        )
+    return False
 
 
 def observed_state(kind, state):
@@ -116,7 +278,7 @@ def observed_state(kind, state):
         return state.state
     if kind == "level" and state.domain == "sensor":
         return {"high": "on", "normal": "off", "low": "off"}.get(state.state, "unknown")
-    if kind == "co" and state.domain == "sensor":
+    if kind in {"co", "water"} and state.domain == "sensor":
         return {"alarm": "on", "normal": "off"}.get(state.state, "unknown")
     return state.state if state.state in {"on", "off"} else "unknown"
 

@@ -161,7 +161,7 @@ class HouseholdEditor extends HTMLElement {
     for (const [kind,[en,nl]] of Object.entries(householdTypes)) {
       const picker = node("ha-selector");
       picker.hass=this.ha; picker.label=householdText(this.ha,en,nl);
-      const domains = ["smoke", "co", "level"].includes(kind) ? ["binary_sensor", "sensor"] : "binary_sensor";
+      const domains = ["smoke", "co", "water", "level"].includes(kind) ? ["binary_sensor", "sensor"] : "binary_sensor";
       picker.selector={entity:{multiple:true,domain:domains}};
       picker.value=this.config[kind] || [];
       picker.addEventListener("value-changed", event => {
@@ -239,7 +239,7 @@ class HouseholdCard extends HTMLElement {
         if (enumInput && kind === "level") {
           on = raw === "high";
           off = raw === "normal" || raw === "low";
-        } else if (enumInput && kind === "co") {
+        } else if (enumInput && (kind === "co" || kind === "water")) {
           on = raw === "alarm";
           off = raw === "normal";
         } else if (kind === "smoke") {

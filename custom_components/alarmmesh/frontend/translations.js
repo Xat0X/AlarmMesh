@@ -101,7 +101,7 @@ export const TEXT = {
     linkTogether: "Sound together", linkIntro: "Only selected smoke reports initiate linked sounding. Unsupported detectors can still be smoke sources.",
     enableLink: "Enable linked sounding", smokeSource: "Smoke source", proposedControl: "Proposed control",
     detection_only: "Smoke detection only", linkable: "Linkable", setting_needed: "Setting needed", not_confirmed: "Not yet confirmed",
-    zigbee2mqtt: "Zigbee2MQTT / MQTT", mqtt: "MQTT", zha: "ZHA", unknown_origin: "Origin unknown",
+    zigbee2mqtt: "Zigbee2MQTT / MQTT", mqtt: "MQTT", zha: "ZHA", unknown_origin: "Origin unknown", alarmmesh: "Custom alarm input",
     no_verified_profile: "This device can report smoke, but has no supported external sounder control for this model/provider.", source_identity_changed: "The source is no longer identified as a smoke detector.",
     aqara_linkage_required: "Home Assistant reports that Linkage alarm is off on this detector. Check the switch on its device page.", aqara_firmware_21: "Aqara firmware 21 has a documented alarm regression. This profile is blocked.",
     zha_route_unconfirmed: "Smoke reports work; an equivalent ZHA external sounder route is not confirmed for this model.",
@@ -254,7 +254,7 @@ export const TEXT = {
     linkTogether: "Samen laten afgaan", linkIntro: "Alleen rookmeldingen van geselecteerde bronnen starten koppeling. Niet-bedienbare melders kunnen wel rookbron zijn.",
     enableLink: "Samen afgaan inschakelen", smokeSource: "Rookbron", proposedControl: "Voorgestelde bediening",
     detection_only: "Alleen rookdetectie", linkable: "Koppelbaar", setting_needed: "Instelling nodig", not_confirmed: "Nog niet bevestigd",
-    zigbee2mqtt: "Zigbee2MQTT / MQTT", mqtt: "MQTT", zha: "ZHA", unknown_origin: "Herkomst onbekend",
+    zigbee2mqtt: "Zigbee2MQTT / MQTT", mqtt: "MQTT", zha: "ZHA", unknown_origin: "Herkomst onbekend", alarmmesh: "Eigen alarmingang",
     no_verified_profile: "Deze melder kan rook melden, maar heeft geen ondersteunde externe zoemerbediening voor dit model/deze provider.", source_identity_changed: "De bron wordt niet meer als rookmelder herkend.",
     aqara_linkage_required: "Home Assistant meldt dat Linkage alarm op deze melder uit staat. Controleer de schakelaar op de apparaatpagina.", aqara_firmware_21: "Aqara-firmware 21 heeft een gedocumenteerd alarmprobleem. Dit profiel is geblokkeerd.",
     zha_route_unconfirmed: "Rookmeldingen werken; een gelijkwaardige externe ZHA-zoemerroute is voor dit model nog niet bevestigd.",
@@ -1571,7 +1571,12 @@ TEXT.nl.quietHazards = "Melders zonder actief alarm";
 TEXT.en.hazardOpened = "First alarm report";
 TEXT.nl.hazardOpened = "Eerste alarmmelding";
 
-Object.assign(TEXT.en, {shelly: "Shelly", homekit_controller: "HomeKit Device"});
+const providerNames = {
+  bthome: "BTHome", deconz: "deCONZ", ecowitt: "Ecowitt", esphome: "ESPHome",
+  homematicip_cloud: "HomematicIP Cloud", shelly: "Shelly", smartthings: "SmartThings",
+  switchbot: "SwitchBot Bluetooth", tplink: "TP-Link Smart Home", tuya: "Tuya", yolink: "YoLink"
+};
+Object.assign(TEXT.en, providerNames, {homekit_controller: "HomeKit Device"});
 Object.assign(TEXT.en, {
   activeAlarms: "Active alarms", noActiveAlarm: "No alarm reported", checkReadings: "Check detector readings",
   pastIncidents: "Previous incidents", olderIncidents: "Show older incidents", noArchived: "No previous incidents available.",
@@ -1584,7 +1589,7 @@ Object.assign(TEXT.nl, {
   incidentTools: "Gebeurtenissen en tests", waitingClear: "Wachten op vrijmelding", readingsCount: "Melderstatus · {usable} van {total} beschikbaar",
   detectorReadings: "Status per alarmsoort", quickAccess: "Snel naar"
 });
-Object.assign(TEXT.nl, {shelly: "Shelly", homekit_controller: "HomeKit-apparaat"});
+Object.assign(TEXT.nl, providerNames, {homekit_controller: "HomeKit-apparaat"});
 
 Object.assign(TEXT.en, {
   "routingUnselected": "Previously selected detector, no longer monitored",

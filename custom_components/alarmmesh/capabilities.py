@@ -11,6 +11,7 @@ from homeassistant.helpers import entity_registry as er
 from . import matter, zwave
 from .catalog import action_profile, recognize
 from .const import DOMAIN
+from .custom_inputs import custom_definition
 from .profiles import PROFILES
 from .runtime import is_reviewed_mqtt_source, mqtt_source_parts, source_device_class
 
@@ -55,7 +56,11 @@ class Capabilities:
             return not is_reviewed_mqtt_source(self.hass, entity)
         return (
             source.partition(".")[0] != "binary_sensor"
-            or (entity is not None and entity.platform == DOMAIN)
+            or (
+                entity is not None
+                and entity.platform == DOMAIN
+                and (custom_definition(self.hass, entity) or {}).get("kind") != "smoke"
+            )
             or (device_class is not None and device_class != "smoke")
             or zwave.invalid_source(self.hass, source)
             or entity is not None
@@ -117,6 +122,8 @@ class Capabilities:
             if entity and entity.platform in {"mqtt", "zha", "matter", "zwave_js"}
             else "unknown_origin"
         )
+        if custom_definition(self.hass, entity):
+            origin = DOMAIN
         if is_reviewed_mqtt_source(self.hass, entity) or (
             entity
             and entity.domain == "binary_sensor"

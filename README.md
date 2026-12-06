@@ -76,6 +76,10 @@ In this example, a report from the landing would sound the bedroom detector and 
 
 Look up your **model and connection** to see which input to select for smoke, carbon monoxide, leaks, heat or high water. Each entry links to its source and identifies any missing capability. [Device and function lookup](docs/device-research.md)
 
+If your detector is missing from the list, open **Settings → Devices & services → AlarmMesh → Add custom alarm input**. Select the local reading and its alarm and recovery values. Water-level meters can use two thresholds in their reported unit. Then open **Configure** to select the new input and **Groups** to choose its phones. [Unlisted detectors and examples](docs/device-research.md#use-a-detector-that-isnt-listed)
+
+For water alerts, the guide also covers Tapo T300, SwitchBot, YoLink leak detectors, Ecowitt WH55 channels and ESPHome contacts. A wired float can open a high-water incident with its own recipients. [Choose the right contact for your installation](docs/device-research/native.md#additional-water-and-gas-integrations)
+
 For group sounders, check start, stop and self-test separately. The detailed smoke catalog covers 55 converter definitions and 70 model or variant entries. [Smoke catalog](docs/device-catalog.md) · [Linked sound and prerequisites](docs/linked-sounding.md)
 
 ## Guides and support

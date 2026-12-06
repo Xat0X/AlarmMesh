@@ -69,6 +69,7 @@ def report_context(panel, kind, ref):
             features.append("self_test")
     elif kind in KINDS:
         engine = panel.hazards[kind]
+        entity = engine.representative(ref)
         if ref not in engine.keys or not engine.matches(panel.hass, entity):
             raise AutomationError("report_source")
         profile = mqtt_profile(panel.hass, entity, kind)
@@ -81,8 +82,8 @@ def report_context(panel, kind, ref):
         json.dumps(
             [
                 kind,
-                entity.id,
-                entity.unique_id,
+                ref if ref.startswith("pair:") else entity.id,
+                kind if ref.startswith("pair:") else entity.unique_id,
                 entity.platform,
                 entity.config_entry_id,
                 entity.device_id,

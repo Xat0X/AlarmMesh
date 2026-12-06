@@ -1515,7 +1515,8 @@ export class AlarmMeshPanel extends HTMLElement {
         const li = el("li"), a = el("a", vendor+" "+model);
         a.href = "https://www.zigbee2mqtt.io/devices/"+encodeURIComponent(slug)+".html";
         a.target = "_blank"; a.rel = "noopener noreferrer";
-        li.append(a, el("small", " · Zigbee2MQTT · "+props[kind.value])); list.append(li);
+        const inputs = props[kind.value];
+        li.append(a, el("small", " · Zigbee2MQTT · "+(Array.isArray(inputs) ? inputs.join(" + ") : inputs))); list.append(li);
       }
     };
     kind.addEventListener("change",refresh); search.addEventListener("input",refresh);
@@ -2676,7 +2677,7 @@ export class AlarmMeshPanel extends HTMLElement {
         const status = {on:s.kind + "_on", off:s.kind + "_off", unavailable:"unusable", unknown:"UNKNOWN"}[s.state];
         return (!term || [s.name, s.area].some(label => label?.toLocaleLowerCase().includes(term)))
           && (!f.room || (s.area_id || "none") === f.room)
-          && (!f.provider || s.provider === f.provider)
+          && (!f.provider || (s.provider || "unknown_origin") === f.provider)
           && (!f.status || status === f.status);
       });
       if (rows.length || filtered.length) this.sourceList(results, rows, filtered);
@@ -2691,7 +2692,15 @@ export class AlarmMeshPanel extends HTMLElement {
     for (const s of other) rooms.set(s.area_id || "none", s.area || t.noRoom);
     field(t.detectorKind,"kind",[["smoke",t.smokeKind],...Object.keys(hazardKeys).filter(k => k === "co" || k === "water" || hazardData(data,k)?.sources.length).map(k => [k,t[k+"Title"]])]);
     field(t.findDetector,"name");
-    field(t.room,"room",[...rooms]); field(t.groups,"group",[...data.groups, ...(data.hazard_groups || [])].map(g=>[g.id,g.name])); field(t.provider,"provider",[["mqtt",t.zigbee2mqtt],["zha",t.zha],["matter",t.matter],["zwave_js",t.zwave_js],...["shelly","homekit_controller"].filter(provider=>otherSources(data).some(s=>s.provider===provider)).map(provider=>[provider,t[provider]]),["unknown_origin",t.unknown_origin]]);
+    field(t.room,"room",[...rooms]);
+    field(t.groups,"group",[...data.groups, ...(data.hazard_groups || [])].map(g=>[g.id,g.name]));
+    const providers = new Map([["mqtt", t.zigbee2mqtt], ["zha", t.zha], ["matter", t.matter], ["zwave_js", t.zwave_js]]);
+    if (data.sources.some(s => s.capability?.origin === "alarmmesh")) providers.set("alarmmesh", t.alarmmesh);
+    for (const {provider} of other) {
+      if (provider && !providers.has(provider)) providers.set(provider, t[provider] || provider);
+    }
+    providers.set("unknown_origin", t.unknown_origin);
+    field(t.provider,"provider",[...providers]);
     field(t.state,"status",[["SMOKE_REPORTED",t.SMOKE_REPORTED],...Object.keys(hazardKeys).filter(k => hazardData(data, k)?.sources.length).flatMap(k => ["on","off"].map(v => [k + "_" + v,t[k + "_" + v]])),["unusable",t.unavailable],["UNKNOWN",t.UNKNOWN]]); field(t.maintenance,"maintenance",[["attention",t.attention],["unknown",t.missingInformation]]);
     const filters = el("details", undefined, "more-filters");
     filters.open = Object.entries(f).some(([key, value]) => key !== "name" && key !== "kind" && value);

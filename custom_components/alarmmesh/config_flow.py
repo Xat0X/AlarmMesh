@@ -22,12 +22,18 @@ from .const import (
     DOMAIN,
     NAME,
 )
+from .custom_inputs import SUBENTRY, custom_definition
 from .hazards import (
     KINDS,
     SOURCES,
-    mqtt_profile,
+    is_configurable_level_contact,
+    is_profile_source,
     native_water,
+    paired_input,
+    paired_members,
+    paired_name,
 )
+from .input_flow import AlarmInputFlow, InputWizard
 from .runtime import (
     incompatible_smoke_source,
     is_local_co_alarm,
@@ -37,7 +43,9 @@ from .runtime import (
 )
 
 
-def _source_schema(hass: HomeAssistant, previous=None, groups=()) -> vol.Schema:
+def _source_schema(
+    hass: HomeAssistant, previous=None, groups=(), *, first=False
+) -> vol.Schema:
     """Offer reviewed MQTT sources alongside the existing smoke binary sensors."""
     registry = er.async_get(hass)
     previous = previous or {}
@@ -70,30 +78,36 @@ def _source_schema(hass: HomeAssistant, previous=None, groups=()) -> vol.Schema:
         e.entity_id
         for e in registry.entities.values()
         if incompatible_smoke_source(hass, e, hass.states.get(e.entity_id))
-        or (e.entity_id not in legacy and mqtt_profile(hass, e, "heat"))
+        or (e.entity_id not in legacy and is_profile_source(hass, e, "heat"))
     ]
     if excluded:
         config["exclude_entities"] = excluded
 
     def source_choices(kind):
-        choices = []
+        choices = {}
         for entity in registry.entities.values():
             if _matches(hass, entity, kind):
                 state = hass.states.get(entity.entity_id)
+                value = entity.entity_id
                 label = state.name if state else entity.entity_id
+                if pair := paired_input(hass, entity, kind):
+                    value = pair[0]
+                    label = (paired_name(hass, value) or label) + " · Alarm 1 + 2"
                 if kind == "heat" and entity.entity_id in legacy:
                     group_names = [
                         g["name"] for g in groups if entity.entity_id in g["members"]
                     ]
                     if group_names:
                         label += " · " + ", ".join(group_names)
-                choices.append(
-                    {
-                        "value": entity.entity_id,
-                        "label": label,
-                    }
+                choices[value] = label
+        for key in previous.get(SOURCES[kind], ()):
+            if key.startswith("pair:") and key not in choices:
+                choices[key] = paired_name(hass, key) or (
+                    "Onbeschikbare melder"
+                    if hass.config.language.startswith("nl")
+                    else "Unavailable detector"
                 )
-        return sorted(choices, key=lambda row: row["value"])
+        return [{"value": value, "label": choices[value]} for value in sorted(choices)]
 
     def multiple(choices):
         return selector.SelectSelector(
@@ -101,8 +115,15 @@ def _source_schema(hass: HomeAssistant, previous=None, groups=()) -> vol.Schema:
         )
 
     choices = {kind: source_choices(kind) for kind in KINDS}
+    offer_custom = first and any(
+        e.domain in ("sensor", "binary_sensor")
+        and e.platform != DOMAIN
+        and not e.disabled_by
+        and e.entity_category is None
+        for e in registry.entities.values()
+    )
     fields = {
-        (vol.Optional if any(choices.values()) else vol.Required)(
+        (vol.Optional if any(choices.values()) or offer_custom else vol.Required)(
             CONF_SOURCE_ENTITY_IDS
         ): selector.EntitySelector(config)
     }
@@ -111,8 +132,12 @@ def _source_schema(hass: HomeAssistant, previous=None, groups=()) -> vol.Schema:
             fields[vol.Optional(SOURCES[kind])] = multiple(options)
     if any(native_water(hass, e) for e in registry.entities.values()):
         fields[vol.Optional("confirm_water")] = selector.BooleanSelector()
-    if any(mqtt_profile(hass, registry.async_get(ref), "heat") for ref in legacy):
+    if any(is_configurable_level_contact(hass, e) for e in registry.entities.values()):
+        fields[vol.Optional("confirm_level_contact")] = selector.BooleanSelector()
+    if any(is_profile_source(hass, registry.async_get(ref), "heat") for ref in legacy):
         fields[vol.Optional("confirm_heat_move")] = selector.BooleanSelector()
+    if offer_custom:
+        fields[vol.Optional("add_input")] = selector.BooleanSelector()
     return vol.Schema(fields)
 
 
@@ -121,7 +146,7 @@ def _matches(hass, entity, kind):
         return is_local_co_alarm(hass, entity)
     if kind == "water":
         return is_water_leak_source(hass, entity)
-    return bool(mqtt_profile(hass, entity, kind))
+    return is_profile_source(hass, entity, kind)
 
 
 def _selection(hass, data, previous=None):
@@ -139,17 +164,37 @@ def _selection(hass, data, previous=None):
         sources = data.get(sources_key, [])
         if (
             not isinstance(sources, list)
-            or any(
-                not isinstance(s, str)
-                or not valid_entity_id(s)
-                or not _matches(hass, registry.async_get(s), kind)
-                for s in sources
-            )
+            or not all(isinstance(s, str) for s in sources)
             or len(set(sources)) != len(sources)
         ):
             return {}, {sources_key: "invalid_sources"}
+        keys = []
+        for ref in sources:
+            if ref.startswith("pair:"):
+                if ref not in previous.get(sources_key, ()) and not paired_members(
+                    hass, ref, kind
+                ):
+                    return {}, {sources_key: "invalid_sources"}
+                key = ref
+            else:
+                entity = registry.async_get(ref) if valid_entity_id(ref) else None
+                if not _matches(hass, entity, kind):
+                    return {}, {sources_key: "invalid_sources"}
+                pair = paired_input(hass, entity, kind)
+                key = pair[0] if pair else entity.id
+            if key not in keys:
+                keys.append(key)
         if kind == "heat" and set(sources).intersection(smoke):
             return {}, {sources_key: "heat_overlap"}
+        if kind == "level":
+            if set(keys).intersection(options.get(SOURCES["water"], ())):
+                return {}, {sources_key: "water_level_overlap"}
+            if not data.get("confirm_level_contact") and any(
+                is_configurable_level_contact(hass, registry.async_get(ref))
+                and registry.async_get(ref).id not in previous.get(sources_key, ())
+                for ref in sources
+            ):
+                return {}, {sources_key: "confirm_level_contact"}
         if (
             kind == "heat"
             and set(sources).intersection(legacy)
@@ -167,7 +212,7 @@ def _selection(hass, data, previous=None):
         ):
             return {}, {sources_key: "confirm_water"}
         if sources:
-            options[sources_key] = [registry.async_get(s).id for s in sources]
+            options[sources_key] = keys
     revision = previous.get("routing_revision", 0)
     if previous and any(
         set(options.get(k, ())) != set(previous.get(k, ())) for k in SOURCES.values()
@@ -175,6 +220,22 @@ def _selection(hass, data, previous=None):
         revision += 1
     if revision:
         options["routing_revision"] = revision
+    selected = list(smoke)
+    for kind in KINDS:
+        selected.extend(data.get(SOURCES[kind], ()))
+    raw_ids = set()
+    mapped_ids = set()
+    for ref in selected:
+        if ref.startswith("pair:"):
+            for kind in ("water", "co"):
+                raw_ids.update(e.id for e in paired_members(hass, ref, kind).values())
+        elif entity := registry.async_get(ref):
+            if definition := custom_definition(hass, entity):
+                mapped_ids.add(definition["source"])
+            else:
+                raw_ids.add(entity.id)
+    if raw_ids & mapped_ids:
+        return {}, {"base": "duplicate_input"}
     return options, {}
 
 
@@ -199,7 +260,7 @@ def _validate_sources(hass: HomeAssistant, sources: Any, legacy=()) -> str | Non
     for entity_id in sources:
         registered = registry.async_get(entity_id)
         if (
-            entity_id not in legacy and mqtt_profile(hass, registered, "heat")
+            entity_id not in legacy and is_profile_source(hass, registered, "heat")
         ) or incompatible_smoke_source(hass, registered, hass.states.get(entity_id)):
             return "wrong_device_class"
         if split_entity_id(entity_id)[0] != Platform.BINARY_SENSOR:
@@ -227,7 +288,8 @@ def _validate_sources(hass: HomeAssistant, sources: Any, legacy=()) -> str | Non
                 else None
             )
             if registered.platform == DOMAIN or (owner and owner.domain == DOMAIN):
-                return "own_source"
+                if (custom_definition(hass, registered) or {}).get("kind") != "smoke":
+                    return "own_source"
 
         device_class = source_device_class(registered, state)
         if (
@@ -238,10 +300,33 @@ def _validate_sources(hass: HomeAssistant, sources: Any, legacy=()) -> str | Non
     return None
 
 
-class AlarmMeshConfigFlow(ConfigFlow, domain=DOMAIN):
+class AlarmMeshConfigFlow(InputWizard, ConfigFlow, domain=DOMAIN):
     """Create one configuration with source selection stored only in options."""
 
     VERSION = 1
+
+    @classmethod
+    @callback
+    def async_get_supported_subentry_types(cls, config_entry):
+        return {SUBENTRY: AlarmInputFlow}
+
+    def _existing_rule(self, source, fault=None):
+        return False
+
+    def _finish_rule(self, data):
+        return self.async_create_entry(
+            title=NAME,
+            data={},
+            options=self._initial_options,
+            subentries=[
+                {
+                    "subentry_type": SUBENTRY,
+                    "title": self._title,
+                    "unique_id": data["source"],
+                    "data": data,
+                }
+            ],
+        )
 
     @staticmethod
     @callback
@@ -258,6 +343,15 @@ class AlarmMeshConfigFlow(ConfigFlow, domain=DOMAIN):
 
         errors: dict[str, str] = {}
         if user_input is not None:
+            if user_input.get("add_input"):
+                self._initial_options = {CONF_SOURCE_ENTITY_IDS: []}
+                if any(
+                    user_input.get(k)
+                    for k in (CONF_SOURCE_ENTITY_IDS, *SOURCES.values())
+                ):
+                    self._initial_options, errors = _selection(self.hass, user_input)
+                if not errors:
+                    return await self.async_step_input_source()
             options, errors = _selection(self.hass, user_input)
             if not errors:
                 return self.async_create_entry(
@@ -267,7 +361,9 @@ class AlarmMeshConfigFlow(ConfigFlow, domain=DOMAIN):
                 )
 
         return self.async_show_form(
-            step_id="user", data_schema=_source_schema(self.hass), errors=errors
+            step_id="user",
+            data_schema=_source_schema(self.hass, first=True),
+            errors=errors,
         )
 
 
@@ -299,10 +395,13 @@ class AlarmMeshOptionsFlow(OptionsFlowWithReload):
                     ),
                     **{
                         SOURCES[kind]: [
-                            e.entity_id
+                            key if key.startswith("pair:") else e.entity_id
                             for key in self.config_entry.options.get(SOURCES[kind], ())
-                            if (e := er.async_get(self.hass).async_get(key))
-                            and _matches(self.hass, e, kind)
+                            if key.startswith("pair:")
+                            or (
+                                (e := er.async_get(self.hass).async_get(key))
+                                and _matches(self.hass, e, kind)
+                            )
                         ]
                         for kind in KINDS
                     },

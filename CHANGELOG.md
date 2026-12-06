@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3-beta.17 — 2026-12-06
+
+- Add an unlisted detector from the AlarmMesh integration settings by choosing its Home Assistant entity, alarm type and recovery reading. Water-level meters accept separate alarm and recovery thresholds. The Bacchus meter also checks its fault signal and waits for a new reading after recovery.
+- Select **Alarm 1 + 2** for the Sunricher SR-ZG9060B-CS CO detector and four dual-input leak detectors. Either input opens one incident, and each selected phone receives one alert request. Both inputs must clear before the next incident.
+- Added leak and gas profiles and expanded the [compatibility guide](docs/device-research.md) with setup steps for Zigbee2MQTT and native Home Assistant devices.
+
 ## 0.1.3-beta.16 — 2026-12-03
 
 - Eight Zigbee2MQTT detector profiles cover heat (Heiman HM-5HA-E), leaks (Heiman L1-E, HYSYIOT HS222Z, Nous E13 and Sygonix W08-Z10T), carbon monoxide (Heiman HS-720ES-ZB and Lincukoo E04CF-Z10T) and high water (Bacchus Water_Station). For the Nous E13 and Sygonix W08-Z10T, use the wet-electrode input when wet means a leak in your installation.

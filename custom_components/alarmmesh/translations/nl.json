@@ -23,7 +23,9 @@
           "confirm_heat_move": "Verplaats de gekozen rookbron naar hitte",
           "private_alerts": "Verberg namen en ruimtes op telefoonmeldingen",
           "phone_dashboard": "Gedeeld dashboard voor telefoonmeldingen (optioneel)",
-          "urgent_kinds": "Gebruik het alarmprofiel van de telefoon voor"
+          "urgent_kinds": "Gebruik het alarmprofiel van de telefoon voor",
+          "confirm_level_contact": "Bij de gekozen ESPHome-contacten betekent aan dat het water te hoog staat",
+          "add_input": "Een melder instellen die niet in de lijst staat"
         },
         "data_description": {
           "source_entity_ids": "Kies de bestaande rookbronnen. Heeft een melder twee rookingangen, kies ze dan beide.",
@@ -37,11 +39,39 @@
           "gas_phones": "Optioneel. Alleen de gekozen telefoons krijgen deze melding.",
           "manual_sources": "Een melding opent een eigen incident.",
           "manual_phones": "Optioneel. Alleen de gekozen telefoons krijgen deze melding.",
-          "level_sources": "Een melding opent een eigen incident.",
+          "level_sources": "Kies een hoogwatermelder of een ESPHome-vlotter die aan meldt bij hoog water en uit zodra het peil zakt.",
           "level_phones": "Optioneel. Alleen de gekozen telefoons krijgen deze melding.",
           "confirm_heat_move": "Verwijder deze melder ook uit je rookselectie. Rookgroepen reageren daarna niet meer op deze bron.",
           "phone_dashboard": "Leeg opent het incident in het beheerderspaneel. Voor huisgenoten kun je een lokaal dashboard met de huishoudenkaart invullen, bijvoorbeeld /dashboard-home/alarmen. Dat toont de actuele situatie.",
-          "urgent_kinds": "Stelt de standaardprioriteit per alarmsoort in. Je kunt in een groep per telefoon een andere prioriteit kiezen."
+          "urgent_kinds": "Stelt de standaardprioriteit per alarmsoort in. Je kunt in een groep per telefoon een andere prioriteit kiezen.",
+          "add_input": "Kies de lokale ingang en de waarden voor alarm en herstel. Open na het opslaan Configureren en selecteer de nieuwe AlarmMesh-ingang."
+        }
+      },
+      "input_source": {
+        "title": "Eigen alarmingang instellen",
+        "description": "Kies de entiteit die de toestand van de lokale melder doorgeeft. Kies een aparte ingang per alarmsoort.",
+        "data": {
+          "kind": "Alarmsoort",
+          "entity": "Bron voor de melding",
+          "name": "Naam van de melder (optioneel)"
+        }
+      },
+      "input_values": {
+        "title": "Wanneer meldt deze melder alarm?",
+        "description": "Huidige waarde van {entity}: {value}. Vul de twee exacte Home Assistant-toestanden in, inclusief hoofdletters. Elke andere waarde geldt als onbekend. Selecteer de AlarmMesh-ingang na het opslaan via Configureren.",
+        "data": {
+          "active": "Waarde bij alarm",
+          "clear": "Waarde bij herstel",
+          "confirm": "Ik heb gecontroleerd dat deze waarden voor deze melder alarm en herstel betekenen."
+        }
+      },
+      "input_level": {
+        "title": "Stel de grenzen voor hoogwater en herstel in",
+        "description": "Huidige waarde van {entity}: {value} {unit}. Vul beide grenzen in {unit} in. Bij afstand tot het wateroppervlak is de alarmgrens de laagste waarde. Tussen beide grenzen blijft de laatst bekende toestand gelden. Selecteer de ingang na het opslaan via Configureren.",
+        "data": {
+          "active": "Meetwaarde bij hoogwater",
+          "clear": "Meetwaarde bij gezakt peil",
+          "confirm": "Ik heb de eenheid, meetrichting en beide grenzen van deze peilsensor gecontroleerd."
         }
       }
     },
@@ -63,10 +93,21 @@
       "heat_move": "Bevestig dat je de bestaande rookbron naar hitte verplaatst.",
       "confirm_water": "Nat betekent voor deze contacten waterlekkage",
       "invalid_dashboard": "Gebruik een lokaal dashboardpad zoals /dashboard-home/alarmen.",
-      "invalid_urgency": "Kies alarmsoorten uit de lijst."
+      "invalid_urgency": "Kies alarmsoorten uit de lijst.",
+      "confirm_level_contact": "Bevestig dat de gekozen ESPHome-vlotter aan meldt bij hoog water.",
+      "water_level_overlap": "Kies voor dit contact één functie: waterlekkage of hoogwater.",
+      "input_type": "Kies een geregistreerde, alleen-lezen melderingang voor deze alarmsoort. Een numerieke meting kan voor waterpeil met een ondersteunde eenheid.",
+      "input_values": "Vul twee verschillende geldige waarden in.",
+      "input_confirm": "Bevestig wat de twee waarden voor deze melder betekenen.",
+      "already_mapped": "Voor deze ingang bestaat al een definitie. Open de bestaande ingang om de waarden te wijzigen.",
+      "paired_input": "Kies deze melder rechtstreeks via Configureren. Alarm 1 + 2 volgt beide ingangen samen.",
+      "duplicate_input": "Kies de oorspronkelijke ingang of de bijbehorende AlarmMesh-ingang één keer.",
+      "input_unit_changed": "De eenheid is gewijzigd. Controleer beide grenzen in de getoonde eenheid.",
+      "level_fault_required": "Kies het waterpeil of vulpercentage van de Bacchus-peilmeter. Schakel ook de bijbehorende storingssensor (out_of_service) in Home Assistant in."
     },
     "abort": {
-      "already_configured": "AlarmMesh is al geconfigureerd."
+      "already_configured": "AlarmMesh is al geconfigureerd.",
+      "input_missing": "De oorspronkelijke bron is niet meer beschikbaar voor deze definitie. Controleer de bron in Home Assistant."
     }
   },
   "options": {
@@ -92,7 +133,8 @@
           "confirm_heat_move": "Verplaats de gekozen rookbron naar hitte",
           "private_alerts": "Verberg namen en ruimtes op telefoonmeldingen",
           "phone_dashboard": "Gedeeld dashboard voor telefoonmeldingen (optioneel)",
-          "urgent_kinds": "Gebruik het alarmprofiel van de telefoon voor"
+          "urgent_kinds": "Gebruik het alarmprofiel van de telefoon voor",
+          "confirm_level_contact": "Bij de gekozen ESPHome-contacten betekent aan dat het water te hoog staat"
         },
         "data_description": {
           "source_entity_ids": "Kies de bestaande rookbronnen. Heeft een melder twee rookingangen, kies ze dan beide.",
@@ -106,7 +148,7 @@
           "gas_phones": "Optioneel. Alleen de gekozen telefoons krijgen deze melding.",
           "manual_sources": "Een melding opent een eigen incident.",
           "manual_phones": "Optioneel. Alleen de gekozen telefoons krijgen deze melding.",
-          "level_sources": "Een melding opent een eigen incident.",
+          "level_sources": "Kies een hoogwatermelder of een ESPHome-vlotter die aan meldt bij hoog water en uit zodra het peil zakt.",
           "level_phones": "Optioneel. Alleen de gekozen telefoons krijgen deze melding.",
           "confirm_heat_move": "Verwijder deze melder ook uit je rookselectie. Rookgroepen reageren daarna niet meer op deze bron.",
           "phone_dashboard": "Leeg opent het incident in het beheerderspaneel. Voor huisgenoten kun je een lokaal dashboard met de huishoudenkaart invullen, bijvoorbeeld /dashboard-home/alarmen. Dat toont de actuele situatie.",
@@ -132,7 +174,10 @@
       "heat_move": "Bevestig dat je de bestaande rookbron naar hitte verplaatst.",
       "confirm_water": "Nat betekent voor deze contacten waterlekkage",
       "invalid_dashboard": "Gebruik een lokaal dashboardpad zoals /dashboard-home/alarmen.",
-      "invalid_urgency": "Kies alarmsoorten uit de lijst."
+      "invalid_urgency": "Kies alarmsoorten uit de lijst.",
+      "confirm_level_contact": "Bevestig dat de gekozen ESPHome-vlotter aan meldt bij hoog water.",
+      "water_level_overlap": "Kies voor dit contact één functie: waterlekkage of hoogwater.",
+      "duplicate_input": "Kies de oorspronkelijke ingang of de bijbehorende AlarmMesh-ingang één keer."
     }
   },
   "entity": {
@@ -161,6 +206,67 @@
         "gas": "Gasalarm",
         "level": "Hoog waterpeil",
         "manual": "Handalarm"
+      }
+    },
+    "input_kind": {
+      "options": {
+        "smoke": "Rook",
+        "co": "Koolmonoxide (CO)",
+        "water": "Waterlekkage",
+        "heat": "Hittealarm",
+        "gas": "Brandbaar gas",
+        "level": "Hoog waterpeil",
+        "manual": "Handalarm"
+      }
+    }
+  },
+  "config_subentries": {
+    "alarm_input": {
+      "entry_type": "Eigen alarmingang",
+      "initiate_flow": {
+        "user": "Eigen alarmingang toevoegen",
+        "reconfigure": "Alarmwaarden wijzigen"
+      },
+      "step": {
+        "input_source": {
+          "title": "Eigen alarmingang instellen",
+          "description": "Kies de entiteit die de toestand van de lokale melder doorgeeft. Kies een aparte ingang per alarmsoort.",
+          "data": {
+            "kind": "Alarmsoort",
+            "entity": "Bron voor de melding",
+            "name": "Naam van de melder (optioneel)"
+          }
+        },
+        "input_values": {
+          "title": "Wanneer meldt deze melder alarm?",
+          "description": "Huidige waarde van {entity}: {value}. Vul de twee exacte Home Assistant-toestanden in, inclusief hoofdletters. Elke andere waarde geldt als onbekend. Selecteer de AlarmMesh-ingang na het opslaan via Configureren.",
+          "data": {
+            "active": "Waarde bij alarm",
+            "clear": "Waarde bij herstel",
+            "confirm": "Ik heb gecontroleerd dat deze waarden voor deze melder alarm en herstel betekenen."
+          }
+        },
+        "input_level": {
+          "title": "Stel de grenzen voor hoogwater en herstel in",
+          "description": "Huidige waarde van {entity}: {value} {unit}. Vul beide grenzen in {unit} in. Bij afstand tot het wateroppervlak is de alarmgrens de laagste waarde. Tussen beide grenzen blijft de laatst bekende toestand gelden. Selecteer de ingang na het opslaan via Configureren.",
+          "data": {
+            "active": "Meetwaarde bij hoogwater",
+            "clear": "Meetwaarde bij gezakt peil",
+            "confirm": "Ik heb de eenheid, meetrichting en beide grenzen van deze peilsensor gecontroleerd."
+          }
+        }
+      },
+      "error": {
+        "input_type": "Kies een geregistreerde, alleen-lezen melderingang voor deze alarmsoort. Een numerieke meting kan voor waterpeil met een ondersteunde eenheid.",
+        "input_values": "Vul twee verschillende geldige waarden in.",
+        "input_confirm": "Bevestig wat de twee waarden voor deze melder betekenen.",
+        "already_mapped": "Voor deze ingang bestaat al een definitie. Open de bestaande ingang om de waarden te wijzigen.",
+        "paired_input": "Kies deze melder rechtstreeks via Configureren. Alarm 1 + 2 volgt beide ingangen samen.",
+        "input_unit_changed": "De eenheid is gewijzigd. Controleer beide grenzen in de getoonde eenheid.",
+        "level_fault_required": "Kies het waterpeil of vulpercentage van de Bacchus-peilmeter. Schakel ook de bijbehorende storingssensor (out_of_service) in Home Assistant in."
+      },
+      "abort": {
+        "input_missing": "De oorspronkelijke bron is niet meer beschikbaar voor deze definitie. Controleer de bron in Home Assistant."
       }
     }
   }

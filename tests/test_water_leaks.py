@@ -50,7 +50,13 @@ async def setup_entry(hass, options):
         k: v
         for k, v in options.items()
         if k.endswith("_sources")
-        or k in ("source_entity_ids", "confirm_water", "confirm_heat_move")
+        or k
+        in (
+            "source_entity_ids",
+            "confirm_water",
+            "confirm_heat_move",
+            "confirm_level_contact",
+        )
     }
     form = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}

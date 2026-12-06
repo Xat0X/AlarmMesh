@@ -28,24 +28,28 @@ EXCLUDE = {
     "W08-Z10T",
     "Water_Station",
     "Watermeter_TLSR8258",
-    "RM3500ZB",
     "AX_Valve_Controller",
     "E1842",
     "MiCASAGasCounter",
     "ZHEMI101",
     "DCR-RQJ",
-    # Gas-only additions await a gas-specific review.
-    "JKD-839Z",
-    "X7633",
-    "JT-ZL2010Z",
 }
 ROOT = Path(__file__).resolve().parents[2]
 MODEL_INPUTS = {
     ("Bacchus", "Water_Station"): ("level", "full"),
     ("Lincukoo", "E04CF-Z10T"): ("co", "co_state"),
+    ("Lincukoo", "W04-Z10T"): ("water", "alarm_status"),
+    ("Lincukoo", "W10-Z10T"): ("water", "alarm_status"),
     ("Heiman", "HM-5HA-E"): ("heat", "alarm"),
     ("Nous", "E13"): ("water", "water"),
     ("Sygonix", "W08-Z10T"): ("water", "water"),
+}
+PAIRED_MODELS = {
+    ("Sunricher", "SR-ZG9060B-CS"): ("co", "carbon_monoxide"),
+    ("ADEO", "83633206"): ("water", "water_leak"),
+    ("BlitzWolf", "BW-IS9"): ("water", "water_leak"),
+    ("Sunricher", "SR-ZG9050B-WS"): ("water", "water_leak"),
+    ("Sunricher", "SR-ZG9050C-WS"): ("water", "water_leak"),
 }
 
 
@@ -75,6 +79,7 @@ def main():
         for r in rows
         if set(r["exposes"]) & PROPERTIES.keys()
         or (r["vendor"], r["model"]) in MODEL_INPUTS
+        or (r["vendor"], r["model"]) in PAIRED_MODELS
         or "liquid_state" in r["exposes"]
         or r["model"] == "HESZB-120"
         or r["link"].endswith("/HESZB-120.html")
@@ -121,8 +126,16 @@ def main():
             ):
                 confirmed["heat"] = "smoke"
         special = MODEL_INPUTS.get((row["vendor"], row["model"]))
-        if special:
-            kind, prop = special
+        pair = PAIRED_MODELS.get((row["vendor"], row["model"]))
+        if pair:
+            kind, prefix = pair
+            properties = [f"{prefix}_alarm_1", f"{prefix}_alarm_2"]
+        elif special:
+            kind, single = special
+            properties = [single]
+        else:
+            return row, confirmed
+        for prop in properties:
             section = next(
                 (
                     s
@@ -131,14 +144,18 @@ def main():
                 ),
                 "",
             )
-            if prop == "co_state":
+            if prop in {"co_state", "alarm_status"}:
+                meaning = (
+                    "CO alarm status." if prop == "co_state" else "device alarm status."
+                )
                 contract = "(enum)" in section.partition("\n")[0] and (
-                    "CO alarm status." in section
+                    meaning in section
                     and "The possible values are: `normal`, `alarm`." in section
                 )
             else:
+                label = prop.replace("_", " ") if pair else prop
                 contract = "(binary)" in section.partition("\n")[0] and (
-                    f"If value equals `true` {prop} is ON, if `false` OFF" in section
+                    f"If value equals `true` {label} is ON, if `false` OFF" in section
                 )
             if (
                 prop not in row["exposes"]
@@ -146,7 +163,7 @@ def main():
                 or "not possible to read (`/get`) or write (`/set`)" not in section
             ):
                 raise ValueError(f"Changed input contract: {row['model']} {prop}")
-            confirmed[kind] = prop
+        confirmed[kind] = properties if pair else properties[0]
         return row, confirmed
 
     profiles = []

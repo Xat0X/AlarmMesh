@@ -25,8 +25,11 @@ from .hazards import (
     SOURCES,
     alert_destination,
     groups_for_source,
-    mqtt_profile,
+    is_profile_source,
     observed_state,
+    paired_input,
+    paired_members,
+    paired_name,
     routed_phones,
 )
 from .notification_profiles import ProfileError, build_plan, routed_profile
@@ -52,6 +55,9 @@ class DetectorIncidents:
         self.rows = []
         self.status = {}
         self.watched = {}
+        self.inputs = {}
+        self.readings = {}
+        self.pending_clears = {}
         self.unsubscribe = None
         self.tasks = set()
         self.lock = asyncio.Lock()
@@ -77,6 +83,7 @@ class DetectorIncidents:
                     not isinstance(row, dict)
                     or not required <= row.keys()
                     or not isinstance(row["id"], str)
+                    or not isinstance(row["source"], str)
                     or not isinstance(row["phones"], dict)
                     or row["status"] not in ("active", "cleared", "unmonitored")
                     for row in saved
@@ -88,12 +95,23 @@ class DetectorIncidents:
             self.storage_error = self.load_error = True
         self.running = True
         now = dt_util.utcnow().isoformat()
-        removed = False
-        for row in self.rows:
-            if row["source"] not in self.keys and row["status"] == "active":
+        changed = False
+        active_sources = set()
+        registry = er.async_get(self.hass)
+        for row in reversed(self.rows):
+            key = row["source"]
+            if not key.startswith("pair:") and (
+                match := paired_input(self.hass, registry.async_get(key), self.kind)
+            ):
+                key = row["source"] = match[0]
+                changed = True
+            if row["status"] != "active":
+                continue
+            if key not in self.keys or key in active_sources:
                 row.update(status="unmonitored", ended=now)
-                removed = True
-        if removed:
+                changed = True
+            active_sources.add(key)
+        if changed:
             self._schedule(self._save())
         self.refresh()
 
@@ -105,11 +123,17 @@ class DetectorIncidents:
         registry = er.async_get(self.hass)
         watched = {}
         for key in self.keys:
-            entity = registry.async_get(key)
-            if self.matches(self.hass, entity):
-                watched[entity.entity_id] = key
+            if key.startswith("pair:"):
+                members = paired_members(self.hass, key, self.kind)
+                self.inputs[key] = tuple(
+                    members[prop].entity_id for prop in sorted(members)
+                )
             else:
-                self.status[key] = "unavailable"
+                entity = registry.async_get(key)
+                self.inputs[key] = (
+                    (entity.entity_id,) if self.matches(self.hass, entity) else ()
+                )
+            watched.update(dict.fromkeys(self.inputs[key], key))
         if watched != self.watched:
             if self.unsubscribe:
                 self.unsubscribe()
@@ -119,34 +143,81 @@ class DetectorIncidents:
                 if watched
                 else None
             )
-        for source, key in watched.items():
-            self._observe(key, source, self.hass.states.get(source))
+        # Sample the entire pair before evaluating it, including on startup.
+        self.readings = {
+            source: observed_state(self.kind, self.hass.states.get(source))
+            for source in watched
+        }
+        for key in self.keys:
+            self._observe(key)
+
+    def representative(self, key):
+        if key.startswith("pair:"):
+            members = self.inputs.get(key, ())
+            return er.async_get(self.hass).async_get(members[0]) if members else None
+        return er.async_get(self.hass).async_get(key)
+
+    def _label(self, key, entity):
+        name, area = (
+            self.effects.source_label(entity.entity_id) if entity else (None, None)
+        )
+        if key.startswith("pair:"):
+            name = paired_name(self.hass, key) or name
+        return name, area
 
     @callback
     def _changed(self, event):
         source = event.data["entity_id"]
         key = self.watched.get(source)
         entity = er.async_get(self.hass).async_get(source)
-        if (
-            self.running
-            and key
-            and self.matches(self.hass, entity)
-            and entity.id == key
-        ):
-            self._observe(key, source, event.data["new_state"])
+        if not self.running or not key or not self.matches(self.hass, entity):
+            return
+        pair = paired_input(self.hass, entity, self.kind)
+        if key == (pair[0] if pair else entity.id):
+            self.readings[source] = observed_state(self.kind, event.data["new_state"])
+            self._observe(key)
 
-    def _observe(self, key, source, state):
-        value = observed_state(self.kind, state)
+    @callback
+    def _confirm_pair_clear(self, key):
+        self.pending_clears.pop(key, None)
+        if not self.running:
+            return
+        members = paired_members(self.hass, key, self.kind)
+        if len(members) == 2 and all(
+            observed_state(self.kind, self.hass.states.get(entity.entity_id)) == "off"
+            for entity in members.values()
+        ):
+            self._observe(key, confirm_clear=True)
+
+    def _observe(self, key, *, confirm_clear=False):
+        values = [self.readings[source] for source in self.inputs[key]]
+        if "on" in values:
+            value = "on"
+        elif (
+            len(values) < (2 if key.startswith("pair:") else 1)
+            or "unavailable" in values
+        ):
+            value = "unavailable"
+        else:
+            value = "unknown" if "unknown" in values else "off"
         if self.status.get(key) == value:
             return
-        self.status[key] = value
         active = next(
             (r for r in self.rows if r["source"] == key and r["status"] == "active"),
             None,
         )
+        if active and value == "off" and key.startswith("pair:") and not confirm_clear:
+            # MQTT can deliver both fields in one report. Allow HA to update both
+            # entities before closing an incident while the active bit changes.
+            if key not in self.pending_clears:
+                self.pending_clears[key] = self.hass.loop.call_soon(
+                    self._confirm_pair_clear, key
+                )
+            return
+        self.status[key] = value
         now = dt_util.utcnow().isoformat()
         if value == "on" and active is None:
-            name, area = self.effects.source_label(source)
+            name, area = self._label(key, self.representative(key))
             row = {
                 "id": f"{self.kind}-{uuid4().hex}",
                 "source": key,
@@ -206,7 +277,7 @@ class DetectorIncidents:
         self.publish()
 
     async def _notify(self, row, target):
-        entity = er.async_get(self.hass).async_get(row["source"])
+        entity = self.representative(row["source"])
         if (
             not self.running
             or self.hass.state is CoreState.stopping
@@ -271,13 +342,10 @@ class DetectorIncidents:
             row["phones"][target] = "accepted"
 
     def snapshot(self):
-        registry = er.async_get(self.hass)
         sources = []
         for key in self.keys:
-            entity = registry.async_get(key)
-            name, area = (
-                self.effects.source_label(entity.entity_id) if entity else (None, None)
-            )
+            entity = self.representative(key)
+            name, area = self._label(key, entity)
             device = (
                 dr.async_get(self.hass).async_get(entity.device_id)
                 if entity and entity.device_id
@@ -309,6 +377,9 @@ class DetectorIncidents:
 
     async def pause(self):
         self.running = False
+        for handle in self.pending_clears.values():
+            handle.cancel()
+        self.pending_clears.clear()
         if self.unsubscribe:
             self.unsubscribe()
             self.unsubscribe = None
@@ -350,4 +421,4 @@ class ProfileIncidents(DetectorIncidents):
         super().__init__(hass, entry, effects, publish)
 
     def matches(self, hass, entity):
-        return mqtt_profile(hass, entity, self.kind) is not None
+        return is_profile_source(hass, entity, self.kind)

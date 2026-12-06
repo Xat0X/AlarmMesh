@@ -25,8 +25,11 @@ def test_package_rejects_unreviewed_files(files: dict[str, bytes], extra: str) -
         validate_files(files)
 
 
-def test_package_rejects_missing_runtime_file(files: dict[str, bytes]) -> None:
-    del files["runtime.py"]
+@pytest.mark.parametrize("module", ["runtime.py", "custom_inputs.py", "input_flow.py"])
+def test_package_rejects_missing_runtime_file(
+    files: dict[str, bytes], module: str
+) -> None:
+    del files[module]
     with pytest.raises(ValueError, match="inventory"):
         validate_files(files)
 

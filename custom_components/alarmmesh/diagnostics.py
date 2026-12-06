@@ -3,15 +3,13 @@
 import re
 
 from .catalog import CATALOG
+from .hazards import NATIVE_LEAK_PROVIDERS
 
 PROVIDERS = {
+    "alarmmesh",
     "zigbee2mqtt",
     "mqtt",
-    "zha",
-    "matter",
-    "zwave_js",
-    "shelly",
-    "homekit_controller",
+    *NATIVE_LEAK_PROVIDERS,
     "unknown_origin",
 }
 ASSESSMENTS = {"linkable", "detection_only", "not_confirmed", "setting_needed"}

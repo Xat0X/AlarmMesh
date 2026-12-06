@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import TYPE_CHECKING
 
 from homeassistant.config_entries import ConfigEntry
@@ -17,9 +18,11 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from . import matter
+from .catalog import recognize
 from .catalog_data import CATALOG
+from .custom_inputs import allowed_input, custom_definition
+from .hazards import is_profile_source, mqtt_model_profile, mqtt_profile, native_water
 from .hazards import is_water_leak_source as is_water_leak_source
-from .hazards import mqtt_profile
 from .status import SourceStatus, StatusResult
 
 if TYPE_CHECKING:
@@ -140,6 +143,8 @@ def co_only_mqtt_device(hass, entity):
     vendor = (device.manufacturer or "").casefold()
     if vendor == "nous":
         return model in {"e12", "carbon monoxide alarm (e12)"}
+    if vendor == "sunricher":
+        return model in {"sr-zg9060b-cs", "smart carbon monoxide alarm (sr-zg9060b-cs)"}
     return vendor == "heiman" and model in {
         "hs1ca-e",
         "hs1ca-e-plus",
@@ -150,8 +155,10 @@ def co_only_mqtt_device(hass, entity):
 
 def is_local_co_alarm(hass, entity) -> bool:
     """Use the integration's native CO class and local device identity."""
-    if entity and entity.domain == "sensor":
-        return bool(mqtt_profile(hass, entity, "co"))
+    if definition := custom_definition(hass, entity):
+        return definition["kind"] == "co"
+    if mqtt_profile(hass, entity, "co"):
+        return True
     if (
         not entity
         or entity.disabled_by
@@ -168,6 +175,10 @@ def is_local_co_alarm(hass, entity) -> bool:
     if entity.platform == "matter":
         return matter.is_contract(entity, "co")
     if entity.platform == "mqtt":
+        profile = mqtt_model_profile(device)
+        if profile and isinstance(profile[4].get("co"), list):
+            # A different CO-looking property on a paired detector is not a third input.
+            return False
         identifiers = [
             value.removeprefix("zigbee2mqtt_")
             for domain, value in device.identifiers
@@ -247,11 +258,70 @@ def source_device_class(entity, state) -> str | None:
     )
 
 
+@lru_cache(maxsize=256)
+def _cataloged_smoke_device(platform, model, vendor):
+    return (
+        recognize("zigbee2mqtt" if platform == "mqtt" else "zha", model, vendor)
+        is not None
+    )
+
+
+def can_map_reading(hass, entity, kind, mode):
+    """Keep known hardware contracts and auxiliary signals out of custom rules."""
+    if not allowed_input(entity, kind, mode):
+        return False
+    if entity.platform in ("mqtt", "zha"):
+        device = (
+            dr.async_get(hass).async_get(entity.device_id) if entity.device_id else None
+        )
+        if device and (
+            _cataloged_smoke_device(
+                entity.platform,
+                device.model_id or device.model or "",
+                device.manufacturer or "",
+            )
+            or (entity.platform == "mqtt" and mqtt_model_profile(device))
+        ):
+            return False
+    if (path := matter.path(entity)) and path[3] == 92:
+        return False
+    if entity.platform == "xiaomi_aqara" and entity.original_device_class == "moisture":
+        # This gateway initializes the entity to dry before the first probe report.
+        return False
+    if entity.original_device_class == "moisture" and entity.platform in (
+        "ecowitt",
+        "homematicip_cloud",
+        "yolink",
+    ):
+        return native_water(hass, entity) and kind == "water"
+    if entity.original_device_class == "gas" and entity.platform in (
+        "shelly",
+        "smartthings",
+    ):
+        return False
+    if kind == "smoke":
+        return not is_profile_source(
+            hass, entity, "heat"
+        ) and not incompatible_smoke_source(
+            hass, entity, hass.states.get(entity.entity_id)
+        )
+    return True
+
+
 def source_status_from_state(hass, entity_id: str, state: State | None) -> SourceStatus:
     """Translate a cached local state; unexpected values remain unknown."""
     if state is None:
         return SourceStatus.MISSING
     entity = er.async_get(hass).async_get(entity_id)
+    if (
+        entity
+        and entity.platform == "alarmmesh"
+        and (
+            (custom_definition(hass, entity) or {}).get("kind") != "smoke"
+            or state.attributes.get("restored")
+        )
+    ):
+        return SourceStatus.UNKNOWN
     if incompatible_smoke_source(hass, entity, state):
         return SourceStatus.UNKNOWN
     if entity_id.startswith("sensor."):

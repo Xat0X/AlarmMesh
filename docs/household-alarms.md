@@ -9,7 +9,7 @@ AlarmMesh monitors the seven alarm types below. Silent practice shows the route 
 | Water leak | A reviewed leak input reports wet, or an owner-confirmed native leak contact reports wet | The same input reports dry |
 | Heat | The detector’s documented heat alarm activates | The heat alarm reports clear |
 | Gas | The detector’s dedicated gas alarm activates | The gas alarm reports clear |
-| High water | An enrolled level detector reports `high`, or the Bacchus station reports its tank is full | The level reports `normal` or `low`, or the station’s full contact turns off |
+| High water | An enrolled level detector reports `high`, the Bacchus station reports full, or a confirmed ESPHome float reports on | The level reports `normal` or `low`, or the binary high-water contact reports off |
 | Manual help | A supported button reports its SOS input active | That input reports release. This describes the button, not the outcome of the request for help. |
 
 Each non-smoke input owns its incident, time, notification recipients and link. Loss of contact, an unknown value or a restored state leaves an active incident open. Smoke and CO can remain active together with a leak or another hazard. AlarmMesh does not derive alarms from concentrations, battery levels or household temperature thresholds. CO is carbon monoxide. CO₂ is a different reading.
@@ -29,9 +29,9 @@ The phone route uses a local Home Assistant URL and the card uses the readings H
 
 ## What the research establishes
 
-The model matrix below was generated offline from a pinned copy of the Zigbee2MQTT supported-devices index and the linked model documentation. The review selected model pages with candidate alarm properties and checked the documented binary semantics or an explicit level enumeration. It excludes rain-only inputs, counters, valve controllers and configurable ambiguous inputs. A marketed variant can share its converter and documentation with another model. The matrix does not count individual physical tests.
+The model matrix below was generated offline from a pinned copy of the Zigbee2MQTT supported-devices index and the linked model documentation. The review selected model pages with candidate alarm properties and checked the documented binary semantics or an explicit level enumeration. Rain-only inputs, pulse counters and ambiguous controller states are excluded. The Sinopé water-heater controller qualifies only through its optional physical leak cable. A marketed variant can share its converter and documentation with another model. The matrix does not count individual physical tests.
 
-Discovery also checks Home Assistant's registry owner, device, original class, entity domain and Zigbee2MQTT discovery identifier. A matching display name alone cannot enroll an alarm. Native Home Assistant CO recognition and the existing smoke catalog continue to work. Native ZHA, Z-Wave JS, Matter, Shelly and HomeKit Device binary moisture contacts require an explicit owner confirmation that wet represents a leak. Recognition requires evidence for the specific provider. The Home Assistant device class describes the reported state. Each coordinator and device firmware still determine which entities appear. [ZHA](https://www.home-assistant.io/integrations/zha/) · [Z-Wave JS](https://www.home-assistant.io/integrations/zwave_js/) · [Matter](https://www.home-assistant.io/integrations/matter/)
+Discovery also checks Home Assistant's registry owner, device, original class, entity domain and Zigbee2MQTT discovery identifier. A matching display name alone cannot enroll an alarm. Native Home Assistant CO recognition and the existing smoke catalog continue to work. Native moisture contacts require confirmation that wet means a leak. See the [provider and input lookup](device-research/native.md#additional-water-and-gas-integrations) for supported integrations, channels and installation choices. Recognition requires evidence for the specific provider. The Home Assistant device class describes the reported state. Each coordinator and device firmware still determine which entities appear. [ZHA](https://www.home-assistant.io/integrations/zha/) · [Z-Wave JS](https://www.home-assistant.io/integrations/zwave_js/) · [Matter](https://www.home-assistant.io/integrations/matter/)
 
 A physical helper test, mute control or siren command is never inferred from a reporting capability.
 
@@ -87,12 +87,15 @@ Compare a volunteered report against the same model, provider and function. Keep
 
 ## Reviewed Zigbee2MQTT models
 
-The offline household profile builder checked 168 candidates across 158 distinct model pages from 6,037 index entries. It includes 152 model or variant records. Two offer more than one alarm type. For other connections, smoke, and unresolved candidates, see the [device and function lookup](device-research.md). [Pinned Zigbee2MQTT documentation](https://github.com/Koenkk/zigbee2mqtt.io/tree/bcbfd26f23a2b194a51d9b03cf407c58c98ef75a/docs/devices)
+For a detector listed with two numbered inputs, choose its **Alarm 1 + 2** entry once. Add that same detector to your group. Either input can open its incident, even when the other input is missing. Both must report clear before AlarmMesh closes the incident. Overlapping groups send one notification request per phone and incident.
 
-Water 90 | CO 22 | Gas 30 | Heat 6 | Level 5 | Manual 1
+The offline household profile builder checked 175 candidates across 165 distinct model pages from 6,037 index entries. It includes 163 model or variant records. Two offer more than one alarm type. For other connections, smoke, and unresolved candidates, see the [device and function lookup](device-research.md). [Pinned Zigbee2MQTT documentation](https://github.com/Koenkk/zigbee2mqtt.io/tree/bcbfd26f23a2b194a51d9b03cf407c58c98ef75a/docs/devices)
+
+Water 97 | CO 23 | Gas 33 | Heat 6 | Level 5 | Manual 1
 
 | Vendor | Model or variant | Alarm input | Software evidence | Model guide |
 | --- | --- | --- | --- | --- |
+| ADEO | 83633206 | water (`water_leak_alarm_1` + `water_leak_alarm_2`) | Paired-input incident simulation | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/83633206.html) |
 | AOYAN | AY222Z | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/AY222Z.html) |
 | Aqara | JT-BZ-01AQ/A | gas (`gas`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/JT-BZ-01AQ_A.html) |
 | Aqara | JT-BZ-03AQ/A | gas (`gas`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/JT-BZ-01AQ_A.html) |
@@ -104,6 +107,7 @@ Water 90 | CO 22 | Gas 30 | Heat 6 | Level 5 | Manual 1
 | Aubess | IH-K665 | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/IH-K665.html) |
 | Bacchus | Water_Station | level (`full`) | Registry and incident simulation | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/Water_Station.html) |
 | Besisglas | WL01 | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/WL01.html) |
+| BlitzWolf | BW-IS9 | water (`water_leak_alarm_1` + `water_leak_alarm_2`) | Paired-input incident simulation | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/BW-IS9.html) |
 | Bosch | BSEN-W | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/BSEN-W.html) |
 | BYUN | M415-5C | gas (`gas`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/M415-5C.html) |
 | Candeo | C-ZB-SEWA | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/C-ZB-SEWA.html) |
@@ -163,11 +167,14 @@ Water 90 | CO 22 | Gas 30 | Heat 6 | Level 5 | Manual 1
 | IKEA | E2202 | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/E2202.html) |
 | Immax | 07519L | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/07519L.html) |
 | Iris | 3315-L | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/3315-L.html) |
+| Jikaida | JKD-839Z | gas (`gas`) | MQTT discovery, incident and phone simulation | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/JKD-839Z.html) |
 | Konke | KK-WA-J01W | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/KK-WA-J01W.html) |
 | Konke | KK-WA-J01W-2020 | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/KK-WA-J01W-2020.html) |
 | Konke | LH07321 | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/LH07321.html) |
 | LifeControl | MCLH-07 | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/MCLH-07.html) |
 | Lincukoo | E04CF-Z10T | co (`co_state`) | Registry and incident simulation | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/E04CF-Z10T.html) |
+| Lincukoo | W04-Z10T | water (`alarm_status`) | MQTT discovery, incident and phone simulation | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/W04-Z10T.html) |
+| Lincukoo | W10-Z10T | water (`alarm_status`) | MQTT discovery, incident and phone simulation | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/W10-Z10T.html) |
 | Linkind | LS21001 | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/LS21001.html) |
 | Meian | GA01 | gas (`gas`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/GA01.html) |
 | Meian | SW02 | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SW02.html) |
@@ -201,6 +208,7 @@ Water 90 | CO 22 | Gas 30 | Heat 6 | Level 5 | Manual 1
 | Sercomm | SZ-WTD03 | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SZ-WTD03.html) |
 | Shelly | S4SN-0071A | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/S4SN-0071A.html) |
 | Shelly | S4SN-0071Z | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/S4SN-0071Z.html) |
+| Sinopé | RM3500ZB | water (`water_leak`) | MQTT discovery, incident and phone simulation | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/RM3500ZB.html) |
 | Sinopé | WL4200 | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/WL4200.html) |
 | Sinopé | WL4200S | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/WL4200S.html) |
 | Sinopé | WL4210 | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/WL4210.html) |
@@ -215,6 +223,9 @@ Water 90 | CO 22 | Gas 30 | Heat 6 | Level 5 | Manual 1
 | SONOFF | SNZB-05P | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SNZB-05P.html) |
 | Spacetronik | ZB-DG02 | gas (`gas`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/ZB-DG02.html) |
 | Spacetronik | ZB-DG03 | gas (`gas`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/ZB-DG03.html) |
+| Sunricher | SR-ZG9050B-WS | water (`water_leak_alarm_1` + `water_leak_alarm_2`) | Paired-input incident simulation | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SR-ZG9050B-WS.html) |
+| Sunricher | SR-ZG9050C-WS | water (`water_leak_alarm_1` + `water_leak_alarm_2`) | Paired-input incident simulation | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SR-ZG9050C-WS.html) |
+| Sunricher | SR-ZG9060B-CS | co (`carbon_monoxide_alarm_1` + `carbon_monoxide_alarm_2`) | Paired-input incident simulation | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SR-ZG9060B-CS.html) |
 | Sygonix | W08-Z10T | water (`water`) | Registry and incident simulation | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/W08-Z10T.html) |
 | TCL | P2-WT | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/P2-WT.html) |
 | Tesla Smart | TSL-SEN-GAS | gas (`gas`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/TS0204.html) |
@@ -241,9 +252,11 @@ Water 90 | CO 22 | Gas 30 | Heat 6 | Level 5 | Manual 1
 | Tuya | WLS-100z | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/WLS-100z.html) |
 | Wally | U02I007C.01 | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/U02I007C.01.html) |
 | Waxman | 8840100H | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/8840100H.html) |
+| Xenon Smart | X7633 | gas (`gas`) | MQTT discovery, incident and phone simulation | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/X7633.html) |
 | Xiaomi | JTQJ-BF-01LM/BW | gas (`gas`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/JTQJ-BF-01LM_BW.html) |
 | Xiaomi | YTC4019RT | gas (`gas`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/JTQJ-BF-01LM_BW.html) |
 | Yandex | YNDX-00521 | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/SJCGQ12LM.html) |
 | Yandex | YNDX_00527 | water (`water_leak`) | Registry fixture | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/YNDX_00527.html) |
+| Zorro Alert | JT-ZL2010Z | gas (`gas`) | MQTT discovery, incident and phone simulation | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/JT-ZL2010Z.html) |
 
 For one-tap access by household members, enter the local **Shared dashboard for phone alerts** path under **AlarmMesh → Settings → Phone alert preferences** (for example `/dashboard-home/alarms`). The phone opens that dashboard with its current readings. Leave the field empty to keep incident-specific links to the administrator panel.

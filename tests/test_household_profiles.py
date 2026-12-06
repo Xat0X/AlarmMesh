@@ -7,10 +7,12 @@ from test_water_leaks import setup_entry
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.alarmmesh.config_flow import _selection
+from custom_components.alarmmesh.config_flow import _selection, _source_schema
 from custom_components.alarmmesh.device_reports import report_context
 from custom_components.alarmmesh.hazard_profiles import PROFILES
 from custom_components.alarmmesh.hazards import mqtt_profile
+from custom_components.alarmmesh.panel import save_hazard_routing
+from custom_components.alarmmesh.runtime import can_map_reading
 
 CLASSES = {
     "carbon_monoxide": "carbon_monoxide",
@@ -22,6 +24,7 @@ CLASSES = {
     "alarm": None,
     "full": None,
     "co_state": "enum",
+    "alarm_status": "enum",
     "liquid_state": None,
     "sos": "safety",
 }
@@ -45,7 +48,9 @@ def factory(hass):
             model_id=model,
         )
         return er.async_get(hass).async_get_or_create(
-            "sensor" if prop in {"liquid_state", "co_state"} else "binary_sensor",
+            "sensor"
+            if prop in {"liquid_state", "co_state", "alarm_status"}
+            else "binary_sensor",
             provider,
             f"{ident}_{prop}_sim",
             config_entry=owner,
@@ -57,16 +62,32 @@ def factory(hass):
     return create
 
 
+@pytest.mark.parametrize(
+    ("vendor", "model", "prop", "kind"),
+    [
+        ("Heiman", "HS1SA-E-PLUS", "test", "smoke"),
+        ("Lincukoo", "E04CF-Z10T", "co_state", "smoke"),
+        ("Develco", "HESZB-120", "smoke", "smoke"),
+    ],
+)
+async def test_custom_source_cannot_override_reviewed_device(
+    hass, factory, vendor, model, prop, kind
+):
+    source = factory(vendor, model, prop, "reviewed_input")
+    assert not can_map_reading(hass, source, kind, "states")
+
+
 async def test_every_pinned_model_matches_only_its_alarm_properties(hass, factory):
     assert len(PROFILES) >= 140
     for i, (vendor, model, _, _, props) in enumerate(PROFILES):
-        for kind, prop in props.items():
-            e = factory(vendor, model, prop, i)
-            assert mqtt_profile(hass, e, kind)[1] == model
-            invalid = factory(
-                vendor, model, "battery_low", i, device_class=CLASSES[prop]
-            )
-            assert mqtt_profile(hass, invalid, kind) is None
+        for kind, properties in props.items():
+            for prop in properties if isinstance(properties, list) else (properties,):
+                e = factory(vendor, model, prop, i)
+                assert mqtt_profile(hass, e, kind)[1] == model
+                invalid = factory(
+                    vendor, model, "battery_low", i, device_class=CLASSES.get(prop)
+                )
+                assert mqtt_profile(hass, invalid, kind) is None
 
 
 @pytest.mark.parametrize(
@@ -81,6 +102,12 @@ async def test_every_pinned_model_matches_only_its_alarm_properties(hass, factor
         ("water", "Sygonix", "W08-Z10T", "water", "off", "on"),
         ("water", "HYSYIOT", "HS222Z", "water_leak", "off", "on"),
         ("water", "Heiman", "L1-E", "water_leak", "off", "on"),
+        ("water", "Lincukoo", "W04-Z10T", "alarm_status", "normal", "alarm"),
+        ("water", "Lincukoo", "W10-Z10T", "alarm_status", "normal", "alarm"),
+        ("water", "Sinopé", "RM3500ZB", "water_leak", "off", "on"),
+        ("gas", "Jikaida", "JKD-839Z", "gas", "off", "on"),
+        ("gas", "Xenon Smart", "X7633", "gas", "off", "on"),
+        ("gas", "Zorro Alert", "JT-ZL2010Z", "gas", "off", "on"),
         ("gas", "Heiman", "HS1CG-M", "gas", "off", "on"),
         ("level", "Tuya", "TLC2206", "liquid_state", "low", "high"),
         ("manual", "OWON", "PB206", "sos", "off", "on"),
@@ -89,8 +116,6 @@ async def test_every_pinned_model_matches_only_its_alarm_properties(hass, factor
 async def test_phone_groups_for_each_household_alarm(
     hass, factory, kind, vendor, model, prop, idle, active
 ):
-    from custom_components.alarmmesh.panel import save_hazard_routing
-
     detector = factory(vendor, model, prop, "grouped")
     default, chosen = "mobile_app_default", "mobile_app_chosen"
     calls = []
@@ -169,6 +194,12 @@ async def test_independent_contact_drives_incident(
     assert not entry.runtime_data.panel.linking.active
 
 
+async def test_leak_enum_cannot_enroll_a_sounder_or_a_shortage_alarm(hass, factory):
+    for model, prop in (("W10-Z10T", "alarm_switch"), ("SZW08", "alarm_status")):
+        auxiliary = factory("Lincukoo", model, prop, model)
+        assert _selection(hass, {"water_sources": [auxiliary.entity_id]})[1]
+
+
 @pytest.mark.parametrize(
     ("kind", "vendor", "model", "prop", "sequence"),
     [
@@ -186,6 +217,13 @@ async def test_independent_contact_drives_incident(
             "full",
             ("on", "low", "unavailable", "off"),
         ),
+        (
+            "water",
+            "Lincukoo",
+            "W04-Z10T",
+            "alarm_status",
+            ("alarm", "off", "unavailable", "normal"),
+        ),
     ],
 )
 async def test_clear_requires_exact_source_contract(
@@ -202,6 +240,195 @@ async def test_clear_requires_exact_source_contract(
         await hass.async_block_till_done()
         assert len(monitor.rows) == 1
         assert monitor.rows[0]["status"] == expected
+
+
+@pytest.mark.parametrize(
+    ("vendor", "model", "kind", "prefix"),
+    [
+        ("Sunricher", "SR-ZG9060B-CS", "co", "carbon_monoxide"),
+        ("ADEO", "83633206", "water", "water_leak"),
+        ("BlitzWolf", "BW-IS9", "water", "water_leak"),
+        ("Sunricher", "SR-ZG9050B-WS", "water", "water_leak"),
+        ("Sunricher", "SR-ZG9050C-WS", "water", "water_leak"),
+    ],
+)
+async def test_paired_detector_one_source_incident_and_phone_request(
+    hass, factory, vendor, model, kind, prefix
+):
+    a, b = [factory(vendor, model, f"{prefix}_alarm_{n}", "pair") for n in (1, 2)]
+    aux = factory(vendor, model, "tamper", "pair", device_class="tamper")
+    field = kind + "_sources"
+    choices = _source_schema(hass).schema[field].config["options"]
+    assert len(choices) == 1 and "1 + 2" in choices[0]["label"]
+    key = choices[0]["value"]
+    assert _selection(hass, {field: [a.entity_id, b.entity_id]})[0][field] == [key]
+    assert _selection(hass, {field: [aux.entity_id]})[1]
+    assert _selection(hass, {"source_entity_ids": [a.entity_id]})[1]
+    calls = []
+
+    async def receive(call):
+        calls.append(call.data["data"]["url"])
+
+    phone = "mobile_app_sim_pair"
+    hass.services.async_register("notify", phone, receive)
+    hass.states.async_set(a.entity_id, "off")
+    hass.states.async_set(b.entity_id, "off")
+    entry = await setup_entry(hass, {field: [key]})
+    for rev in range(2):
+        save_hazard_routing(
+            hass,
+            entry,
+            {
+                "kind": kind,
+                "operation": "create",
+                "revision": rev,
+                "members": [key],
+                "phones": [phone],
+                "name": f"Group {rev}",
+            },
+        )
+    panel = entry.runtime_data.panel
+    monitor = panel.hazards[kind]
+    (source,) = monitor.snapshot()["sources"]
+    assert source["state"] == "off" and source["phones"] == [phone]
+    assert report_context(panel, kind, key)[1]["model"] == model
+    hass.states.async_set(aux.entity_id, "on")
+    hass.states.async_set(b.entity_id, "on")
+    hass.states.async_set(a.entity_id, "on")
+    await hass.async_block_till_done()
+    (row,) = monitor.rows
+    url = "/alarmmesh?incident=" + row["id"]
+    # A single MQTT packet may move the active bit, with the old bit delivered first.
+    hass.states.async_set(b.entity_id, "off")
+    await hass.async_block_till_done()
+    hass.states.async_set(a.entity_id, "off")
+    hass.states.async_set(b.entity_id, "on")
+    await hass.async_block_till_done()
+    assert [r["id"] for r in monitor.rows] == [row["id"]] and calls == [url]
+    hass.states.async_set(a.entity_id, "on")
+    for entity, state, attrs, expected in [
+        (b, "off", {}, "on"),
+        (b, "unavailable", {}, "on"),
+        (a, "off", {}, "unavailable"),
+        (b, "off", {"restored": True}, "unavailable"),
+        (b, "unknown", {}, "unknown"),
+    ]:
+        hass.states.async_set(entity.entity_id, state, attrs)
+        await hass.async_block_till_done()
+        assert monitor.status[key] == expected
+        assert row["status"] == "active" and calls == [url]
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    monitor = entry.runtime_data.panel.hazards[kind]
+    hass.states.async_set(b.entity_id, "on")
+    await hass.async_block_till_done()
+    assert calls == [url] and monitor.rows[0]["id"] == row["id"]
+    hass.states.async_set(b.entity_id, "off")
+    await hass.async_block_till_done()
+    assert monitor.rows[0]["status"] == "cleared"
+    hass.states.async_set(a.entity_id, "on")
+    await hass.async_block_till_done()
+    assert len(monitor.rows) == 2 and calls == [
+        url,
+        "/alarmmesh?incident=" + monitor.rows[0]["id"],
+    ]
+    assert calls[0] != calls[1] and not entry.runtime_data.panel.linking.active
+
+
+async def test_partial_pair_tracks_surviving_input_and_isolates_devices(hass, factory):
+    def sensor(unit, slot):
+        return factory("BlitzWolf", "BW-IS9", f"water_leak_alarm_{slot}", unit)
+
+    first = sensor("A", 2)
+    other = sensor("B", 1)
+    hass.states.async_set(first.entity_id, "off")
+    hass.states.async_set(other.entity_id, "off")
+    keys = [
+        opt["value"]
+        for opt in _source_schema(hass).schema["water_sources"].config["options"]
+    ]
+    entry = await setup_entry(hass, {"water_sources": keys})
+    water = entry.runtime_data.panel.water
+    assert list(water.status.values()) == ["unavailable", "unavailable"]
+    for entity in (first, other):
+        hass.states.async_set(entity.entity_id, "on")
+    await hass.async_block_till_done()
+    assert len(water.rows) == 2 and water.rows[0]["source"] != water.rows[1]["source"]
+    before = {row["source"]: row["id"] for row in water.rows}
+    peer = sensor("A", 1)
+    hass.states.async_set(peer.entity_id, "off")
+    await hass.async_block_till_done()
+    er.async_get(hass).async_remove(first.entity_id)
+    await hass.async_block_till_done()
+    assert all(row["status"] == "active" for row in water.rows)
+    replacement = sensor("A", 2)
+    hass.states.async_set(replacement.entity_id, "off")
+    await hass.async_block_till_done()
+    assert sorted(row["status"] for row in water.rows) == ["active", "cleared"]
+    assert {row["source"]: row["id"] for row in water.rows} == before
+
+
+async def test_existing_co_route_and_active_incident_survive_pair_upgrade(
+    hass, factory
+):
+    a, b = [
+        factory(
+            "Sunricher",
+            "SR-ZG9060B-CS",
+            f"carbon_monoxide_alarm_{i}",
+            "legacy",
+            device_class="carbon_monoxide",
+        )
+        for i in (1, 2)
+    ]
+    field = "co_sources"
+    key = _source_schema(hass).schema[field].config["options"][0]["value"]
+    phone = "mobile_app_sim_legacy"
+    calls = []
+
+    async def receive(call):
+        calls.append(call.data["data"]["url"])
+
+    hass.services.async_register("notify", phone, receive)
+    hass.states.async_set(a.entity_id, "on")
+    hass.states.async_set(b.entity_id, "off")
+    entry = await setup_entry(hass, {field: [key]})
+    engine = entry.runtime_data.panel.co
+    old_row = dict(engine.rows[0], source=a.id, phones={phone: "accepted"})
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await engine.store.async_save([old_row])
+    groups = [
+        {
+            "id": "old-group",
+            "kind": "co",
+            "name": "Test group",
+            "members": [b.id, a.id],
+            "phones": [phone],
+        }
+    ]
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, field: [b.id, a.id], "hazard_groups": groups}
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    engine = entry.runtime_data.panel.co
+    assert list(entry.options[field]) == [key] and list(
+        entry.options["hazard_groups"][0]["members"]
+    ) == [key]
+    (active,) = engine.rows
+    assert (active["id"], active["source"], active["status"]) == (
+        old_row["id"],
+        key,
+        "active",
+    )
+    assert calls == [] and engine.snapshot()["sources"][0]["phones"] == [phone]
+    hass.states.async_set(a.entity_id, "off")
+    await hass.async_block_till_done()
+    hass.states.async_set(b.entity_id, "on")
+    await hass.async_block_till_done()
+    assert active["status"] == "cleared" and calls == [
+        "/alarmmesh?incident=" + engine.rows[0]["id"]
+    ]
 
 
 async def test_explicit_heat_transfer_and_native_moisture_consent(hass, factory):
@@ -364,7 +591,21 @@ async def test_phone_uses_chosen_urgency_and_dashboard(hass, factory, urgent):
 
 
 @pytest.mark.parametrize(
-    "provider", ["zha", "matter", "zwave_js", "shelly", "homekit_controller"]
+    "provider",
+    [
+        "zha",
+        "matter",
+        "zwave_js",
+        "shelly",
+        "homekit_controller",
+        "tplink",
+        "switchbot",
+        "bthome",
+        "deconz",
+        "smartthings",
+        "tuya",
+        "esphome",
+    ],
 )
 async def test_native_leak_routes_need_confirmation_and_a_real_dry_report(
     hass, factory, provider
@@ -384,6 +625,195 @@ async def test_native_leak_routes_need_confirmation_and_a_real_dry_report(
     hass.states.async_set(contact.entity_id, "off")
     await hass.async_block_till_done()
     assert water.rows[0]["status"] == "cleared"
+
+
+@pytest.mark.parametrize(
+    ("provider", "primary", "other"),
+    [
+        ("ecowitt", "-leak_ch1", "-rainstate"),
+        ("ecowitt", "-leak_ch4", "-leakbatt4"),
+        ("homematicip_cloud", "_1_water", "_1_rain"),
+        ("yolink", " leak_state", " pipe_leak_detected"),
+    ],
+)
+async def test_native_leak_input_identifies_its_station_and_channel(
+    hass, provider, primary, other
+):
+    owner = MockConfigEntry(domain=provider)
+    owner.add_to_hass(hass)
+    unit = "simulation-station"
+    dev = dr.async_get(hass).async_get_or_create(
+        config_entry_id=owner.entry_id,
+        identifiers={(provider, unit)},
+        model="LeakSensor",
+    )
+    reg = er.async_get(hass)
+
+    def channel(unique):
+        return reg.async_get_or_create(
+            "binary_sensor",
+            provider,
+            unique,
+            config_entry=owner,
+            device_id=dev.id,
+            original_device_class="moisture",
+        )
+
+    leak = channel(unit + primary)
+    rain = channel(unit + other)
+    foreign = channel("other" + primary)
+    options = {"water_sources": [leak.entity_id]}
+    assert _selection(hass, options)[1]
+    assert not _selection(hass, {**options, "confirm_water": True})[1]
+    for wrong in (rain, foreign):
+        assert _selection(
+            hass, {"water_sources": [wrong.entity_id], "confirm_water": True}
+        )[1]
+    second = channel(unit + "-leak_ch2") if provider == "ecowitt" else None
+    sources = [leak.entity_id] + ([second.entity_id] if second else [])
+    entry = await setup_entry(hass, {"water_sources": sources, "confirm_water": True})
+    monitor = entry.runtime_data.panel.water
+    for entity in [rain, leak, second]:
+        if entity is not None:
+            hass.states.async_set(entity.entity_id, "on")
+    await hass.async_block_till_done()
+    assert {row["source"] for row in monitor.rows} == {
+        item.id for item in (leak, second) if item
+    }
+    hass.states.async_set(leak.entity_id, "unavailable")
+    await hass.async_block_till_done()
+    assert all(row["status"] == "active" for row in monitor.rows)
+    hass.states.async_set(leak.entity_id, "off")
+    await hass.async_block_till_done()
+    assert {row["source"] for row in monitor.rows if row["status"] == "active"} == (
+        {second.id} if second else set()
+    )
+    assert not entry.runtime_data.panel.linking.active
+
+
+async def test_yolink_mode_dependent_contact_stays_out_of_leak_choices(hass):
+    owner = MockConfigEntry(domain="yolink")
+    owner.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=owner.entry_id,
+        identifiers={("yolink", "simulation")},
+        model="MultiCapsLeakSensor",
+    )
+    entity = er.async_get(hass).async_get_or_create(
+        "binary_sensor",
+        "yolink",
+        "simulation leak_state",
+        config_entry=owner,
+        device_id=device.id,
+        original_device_class="moisture",
+    )
+    assert _selection(
+        hass, {"water_sources": [entity.entity_id], "confirm_water": True}
+    )[1]
+
+
+@pytest.mark.parametrize("vendor", ["frient A/S", "Develco Products A/S"])
+async def test_zha_heat_matches_physical_alarm_and_legacy_transfer(hass, vendor):
+    owner = MockConfigEntry(domain="zha")
+    owner.add_to_hass(hass)
+    ieee = "00:00:00:00:00:00:00:35"
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=owner.entry_id,
+        identifiers={("zha", ieee)},
+        manufacturer=vendor,
+        model="HESZB-120",
+    )
+    reg = er.async_get(hass)
+
+    def create(unique):
+        return reg.async_get_or_create(
+            "binary_sensor",
+            "zha",
+            unique,
+            config_entry=owner,
+            device_id=device.id,
+            original_device_class="smoke",
+        )
+
+    heat = create(ieee + "-35-1280")
+    for wrong in (
+        create(ieee + "-1-1280"),
+        create(ieee + "-35-1282"),
+        create("other-35-1280"),
+    ):
+        assert _selection(hass, {"heat_sources": [wrong.entity_id]})[1]
+    legacy = {"source_entity_ids": [heat.entity_id]}
+    assert _selection(hass, legacy)[1]
+    assert not _selection(hass, legacy, legacy)[1]
+    options = {"heat_sources": [heat.entity_id]}
+    assert _selection(hass, options, legacy)[1]
+    assert not _selection(hass, {**options, "confirm_heat_move": True}, legacy)[1]
+    entry = await setup_entry(hass, options)
+    monitor = entry.runtime_data.panel.hazards["heat"]
+    for value, expected in (
+        ("on", "active"),
+        ("unknown", "active"),
+        ("off", "cleared"),
+    ):
+        hass.states.async_set(heat.entity_id, value)
+        await hass.async_block_till_done()
+        assert len(monitor.rows) == 1 and monitor.rows[0]["status"] == expected
+
+
+async def test_bthome_dedicated_gas_alarm_only(hass, factory):
+    gas = factory("Simulation", "Gas alarm", "gas", "bthome", "bthome")
+    for provider in ("shelly", "smartthings", "tuya"):
+        ambiguous = factory("Simulation", "Gas alarm", "gas", provider, provider)
+        assert _selection(hass, {"gas_sources": [ambiguous.entity_id]})[1]
+    assert _selection(hass, {"co_sources": [gas.entity_id]})[1]
+    assert _selection(hass, {"source_entity_ids": [gas.entity_id]})[1]
+    entry = await setup_entry(hass, {"gas_sources": [gas.entity_id]})
+    monitor = entry.runtime_data.panel.hazards["gas"]
+    for value, expected in (
+        ("on", "active"),
+        ("unavailable", "active"),
+        ("off", "cleared"),
+    ):
+        hass.states.async_set(gas.entity_id, value)
+        await hass.async_block_till_done()
+        assert len(monitor.rows) == 1 and monitor.rows[0]["status"] == expected
+
+
+async def test_esphome_float_requires_one_explicit_role_and_routes_once(hass, factory):
+    probe = factory("Simulation", "Float", "water_leak", "sump", "esphome")
+    contact = {"level_sources": [probe.entity_id]}
+    assert _selection(hass, contact)[1] == {"level_sources": "confirm_level_contact"}
+    confirmed = {**contact, "confirm_level_contact": True}
+    saved, errors = _selection(hass, confirmed)
+    assert not errors and not _selection(hass, contact, saved)[1]
+    both = {**confirmed, "water_sources": [probe.entity_id], "confirm_water": True}
+    assert _selection(hass, both)[1] == {"level_sources": "water_level_overlap"}
+    wrong = factory(
+        "Simulation", "Rain meter", "rain", "rain", "esphome", "precipitation"
+    )
+    assert _selection(hass, {**confirmed, "level_sources": [wrong.entity_id]})[1]
+    calls = []
+
+    async def receive(call):
+        calls.append(call.service)
+
+    hass.services.async_register("notify", "mobile_app_level", receive)
+    entry = await setup_entry(hass, {**confirmed, "level_phones": ["mobile_app_level"]})
+    panel = entry.runtime_data.panel
+    level = panel.hazards["level"]
+    for value, attrs in (
+        ("on", {}),
+        ("off", {"restored": True}),
+        ("unavailable", {}),
+        ("on", {}),
+    ):
+        hass.states.async_set(probe.entity_id, value, attrs)
+        await hass.async_block_till_done()
+        assert len(level.rows) == 1 and level.rows[0]["status"] == "active"
+        assert calls == ["mobile_app_level"] and not panel.water.rows
+    hass.states.async_set(probe.entity_id, "off")
+    await hass.async_block_till_done()
+    assert level.rows[0]["status"] == "cleared" and not panel.linking.active
 
 
 @pytest.mark.parametrize(

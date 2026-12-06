@@ -417,7 +417,11 @@ async def mqtt_incident_checks(
         "level": ("liquid_state", None),
         "manual": ("sos", "safety"),
     }[kind]
-    domain = "sensor" if kind == "level" else "binary_sensor"
+    if model in {"W04-Z10T", "W10-Z10T"}:
+        prop, device_class = "alarm_status", None
+    active_text = {"alarm_status": "alarm", "liquid_state": "high"}.get(prop)
+    domain = "sensor" if active_text else "binary_sensor"
+    clear_text = "normal" if active_text else "off"
     source_option = kind + "_sources"
     key = "simulated_" + model.lower().replace("-", "_")
     uid = f"{key}_{prop}_alarmmesh_simulation"
@@ -445,7 +449,7 @@ async def mqtt_incident_checks(
         },
     )
     await publish(topic + "/availability", "online")
-    await publish(topic, {prop: "normal" if kind == "level" else False})
+    await publish(topic, {prop: clear_text if active_text else False})
     reg = er.async_get(hass)
 
     def source():
@@ -453,10 +457,7 @@ async def mqtt_incident_checks(
 
     await until_state(
         hass,
-        lambda: (
-            source()
-            and hass.states.is_state(source(), "normal" if kind == "level" else "off")
-        ),
+        lambda: source() and hass.states.is_state(source(), clear_text),
     )
     phone = "mobile_app_simulated_" + prop
     received = []
@@ -516,16 +517,13 @@ async def mqtt_incident_checks(
         (False, True, "off"),
     ]:
         await publish(topic + "/availability", "online" if online else "offline")
-        await publish(
-            topic, {prop: ("high" if value else "normal") if kind == "level" else value}
-        )
+        payload = (active_text if value else clear_text) if active_text else value
+        await publish(topic, {prop: payload})
         await until_state(
             hass,
             lambda expected=expected: hass.states.is_state(
                 source(),
-                {"on": "high", "off": "normal"}.get(expected, expected)
-                if kind == "level"
-                else expected,
+                {"on": active_text or "on", "off": clear_text}.get(expected, expected),
             ),
         )
         await hass.async_block_till_done()
@@ -558,6 +556,149 @@ async def mqtt_incident_checks(
     )
     await hass.config_entries.async_remove(entry.entry_id)
     hass.services.async_remove("notify", phone)
+    await hass.async_block_till_done()
+
+
+async def custom_input_checks(hass, publish, messages, *, bacchus=False):
+    """MQTT level inputs through discovery, setup, routing and recovery."""
+    from custom_components.alarmmesh.panel import save_hazard_routing
+
+    uid = "simulated_bacchus" if bacchus else "simulated_unlisted_tank"
+    topic = f"alarmmesh_simulation/{uid}"
+    unique = f"{uid}_water_level_sim" if bacchus else uid
+    attributes = {}
+    if bacchus:
+        device = {
+            "identifiers": [f"zigbee2mqtt_{uid}"],
+            "manufacturer": "Bacchus",
+            "model_id": "Bacchus Water level meter",
+            "model": "Bacchus tank water level sensor",
+            "name": "Simulated Bacchus",
+        }
+        attributes["device"] = device
+        fault_uid = f"{uid}_out_of_service_sim"
+        await publish(
+            f"homeassistant/binary_sensor/{fault_uid}/config",
+            {
+                "unique_id": fault_uid,
+                "name": "Out of service",
+                "device": device,
+                "state_topic": topic + "/fault",
+            },
+        )
+        await publish(topic + "/fault", "OFF")
+    await publish(
+        f"homeassistant/sensor/{uid}/config",
+        {
+            "name": "Simulated tank distance",
+            "unique_id": unique,
+            "state_topic": topic,
+            "unit_of_measurement": "cm",
+            "device_class": "distance",
+            "availability_topic": topic + "/availability",
+            **attributes,
+        },
+    )
+    await publish(topic + "/availability", "online")
+    await publish(topic, "90")
+    registry = er.async_get(hass)
+
+    def raw():
+        return registry.async_get_entity_id("sensor", "mqtt", unique)
+
+    await until_state(hass, lambda: raw() and hass.states.is_state(raw(), "90"))
+    flow = hass.config_entries.flow
+    result = await flow.async_init("alarmmesh", context={"source": SOURCE_USER})
+    fid = result["flow_id"]
+    await flow.async_configure(fid, {"add_input": True})
+    await flow.async_configure(
+        fid, {"entity": raw(), "kind": "level", "name": "Simulation tank"}
+    )
+    result = await flow.async_configure(
+        fid, {"active": 20, "clear": 40, "confirm": True}
+    )
+    require(result["type"] is FlowResultType.CREATE_ENTRY, "Custom level setup failed")
+    entry = result["result"]
+    await hass.async_block_till_done()
+    (sub,) = entry.subentries.values()
+    source = registry.async_get_entity_id("binary_sensor", "alarmmesh", sub.subentry_id)
+    require(source and hass.states.is_state(source, "off"), "Initial custom reading")
+    options = hass.config_entries.options
+    select = await options.async_init(entry.entry_id)
+    result = await options.async_configure(
+        select["flow_id"], {"level_sources": [source]}
+    )
+    require(result["type"] is FlowResultType.CREATE_ENTRY, "Custom level enrollment")
+    await hass.async_block_till_done()
+    calls = []
+
+    async def receive(call):
+        calls.append(call.data["data"]["url"])
+
+    phone = "mobile_app_sim_custom_input"
+    hass.services.async_register("notify", phone, receive)
+    save_hazard_routing(
+        hass,
+        entry,
+        {
+            "revision": entry.options["routing_revision"],
+            "kind": "level",
+            "operation": "defaults",
+            "phones": [phone],
+        },
+    )
+    panel = entry.runtime_data.panel
+    monitor = panel.hazards["level"]
+    fault_steps = (
+        [
+            (topic + "/fault", "ON", "unavailable"),
+            (topic, "50", "unavailable"),
+            (topic + "/fault", "OFF", "unavailable"),
+        ]
+        if bacchus
+        else []
+    )
+    for channel, payload, expected in [
+        (topic, "19", "on"),
+        (topic, "30", "on"),
+        (topic + "/availability", "offline", "unavailable"),
+        (topic + "/availability", "online", None),
+        (topic, "18", "on"),
+        *fault_steps,
+        (topic, "40", "off"),
+    ]:
+        await publish(channel, payload)
+        if bacchus and channel == topic + "/fault":
+            await until_state(
+                hass,
+                lambda payload=payload: hass.states.is_state(
+                    registry.async_get_entity_id("binary_sensor", "mqtt", fault_uid),
+                    payload.lower(),
+                ),
+            )
+        elif bacchus and channel == topic:
+            await until_state(
+                hass, lambda payload=payload: hass.states.is_state(raw(), payload)
+            )
+        if expected is None:
+            continue
+        await until_state(
+            hass, lambda expected=expected: hass.states.is_state(source, expected)
+        )
+        await hass.async_block_till_done()
+        (row,) = monitor.rows
+        require(
+            row["status"] == ("cleared" if expected == "off" else "active"),
+            "Custom incident lifecycle",
+        )
+        require(
+            calls == ["/alarmmesh?incident=" + row["id"]]
+            and messages.empty()
+            and not panel.linking.active,
+            "Custom phone or sounder route",
+        )
+    hass.services.async_remove("notify", phone)
+    await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
 
 
@@ -900,6 +1041,19 @@ async def main(requested):
         )
         passed(current)
         for kind, vendor, model in (
+            ("water", "Lincukoo", "W04-Z10T"),
+            ("water", "Lincukoo", "W10-Z10T"),
+            ("water", "Sinopé", "RM3500ZB"),
+            ("gas", "Jikaida", "JKD-839Z"),
+            ("gas", "Xenon Smart", "X7633"),
+            ("gas", "Zorro Alert", "JT-ZL2010Z"),
+        ):
+            current = "mqtt_" + model.lower().replace("-", "_") + "_and_smoke"
+            await mqtt_incident_checks(
+                hass, publish, messages, vendor, model, sources[0], states[0], kind=kind
+            )
+            passed(current)
+        for kind, vendor, model in (
             ("heat", "Develco", "HESZB-120"),
             ("gas", "Heiman", "HS1CG-M"),
             ("manual", "OWON", "PB206"),
@@ -910,6 +1064,12 @@ async def main(requested):
                 hass, publish, messages, vendor, model, sources[0], states[0], kind=kind
             )
             passed(current)
+        current = "mqtt_custom_distance_input"
+        await custom_input_checks(hass, publish, messages)
+        passed(current)
+        current = "mqtt_bacchus_fault_and_recovery"
+        await custom_input_checks(hass, publish, messages, bacchus=True)
+        passed(current)
         current = "driver_profiles"
         from custom_components.alarmmesh.capabilities import Capabilities
         from custom_components.alarmmesh.const import CONF_SOURCE_ENTITY_IDS

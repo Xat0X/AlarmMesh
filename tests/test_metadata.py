@@ -48,7 +48,11 @@ def test_translation_keys() -> None:
             assert form["data_description"]["source_entity_ids"]
             for key in ("water_sources", "water_phones"):
                 assert form["data"][key] and form["data_description"][key]
-            assert set(translated[flow]["error"]) == {
+            assert (
+                form["data"]["confirm_level_contact"]
+                and form["data_description"]["level_sources"]
+            )
+            expected_errors = {
                 "no_sources",
                 "invalid_sources",
                 "invalid_co_phones",
@@ -60,6 +64,8 @@ def test_translation_keys() -> None:
                 "heat_overlap",
                 "heat_move",
                 "confirm_water",
+                "confirm_level_contact",
+                "water_level_overlap",
                 "invalid_dashboard",
                 "invalid_urgency",
                 "duplicate_sources",
@@ -67,5 +73,11 @@ def test_translation_keys() -> None:
                 "wrong_domain",
                 "wrong_device_class",
                 "own_source",
+                "duplicate_input",
             }
+            if flow == "config":
+                expected_errors.update(
+                    translated["config_subentries"]["alarm_input"]["error"]
+                )
+            assert set(translated[flow]["error"]) == expected_errors
             assert all(translated[flow]["error"].values())

@@ -23,7 +23,9 @@
           "confirm_heat_move": "Move the selected smoke input to heat",
           "private_alerts": "Hide detector names and rooms in phone alerts",
           "phone_dashboard": "Shared dashboard for phone alerts (optional)",
-          "urgent_kinds": "Use the phone’s alarm profile for"
+          "urgent_kinds": "Use the phone’s alarm profile for",
+          "confirm_level_contact": "On means high water for the selected ESPHome contacts",
+          "add_input": "Set up a detector that isn't listed"
         },
         "data_description": {
           "source_entity_ids": "Choose existing smoke sources. If a detector has two smoke inputs, select both.",
@@ -37,11 +39,39 @@
           "gas_phones": "Optional. Only the selected phones receive this alert.",
           "manual_sources": "Each alarm opens its own incident.",
           "manual_phones": "Optional. Only the selected phones receive this alert.",
-          "level_sources": "Each alarm opens its own incident.",
+          "level_sources": "Select a high-water detector or an ESPHome float that turns on at high water and off when the level drops.",
           "level_phones": "Optional. Only the selected phones receive this alert.",
           "confirm_heat_move": "Remove this detector from your smoke selection. Smoke groups will stop responding to this input.",
           "phone_dashboard": "Leave empty to open the incident in the admin panel. For household members, enter a local dashboard with the household card, for example /dashboard-home/alarms. It shows current readings.",
-          "urgent_kinds": "Sets the default priority for each alarm type. You can choose a different priority for an individual phone in a group."
+          "urgent_kinds": "Sets the default priority for each alarm type. You can choose a different priority for an individual phone in a group.",
+          "add_input": "Choose the local input and its alarm and recovery readings. After saving, open Configure to select the new AlarmMesh input."
+        }
+      },
+      "input_source": {
+        "title": "Set up a custom alarm input",
+        "description": "Choose the entity that reports the local detector reading. Use a separate input for each alarm type.",
+        "data": {
+          "kind": "Alarm type",
+          "entity": "Source reading",
+          "name": "Detector name (optional)"
+        }
+      },
+      "input_values": {
+        "title": "When does this detector report an alarm?",
+        "description": "Current reading of {entity}: {value}. Enter the two exact Home Assistant states, including capitalization. Other readings are treated as unknown. After saving, select the AlarmMesh input under Configure.",
+        "data": {
+          "active": "Alarm state",
+          "clear": "Recovery state",
+          "confirm": "I checked that these values mean alarm and recovery on this detector."
+        }
+      },
+      "input_level": {
+        "title": "Set the high-water and recovery marks",
+        "description": "Current reading of {entity}: {value} {unit}. Enter both marks in {unit}. If the sensor measures distance down to the water surface, use a lower value for the alarm. Between the marks the last known decision holds. After saving, select the input under Configure.",
+        "data": {
+          "active": "Reading at high water",
+          "clear": "Reading when the water has receded",
+          "confirm": "I checked the unit, direction and both marks for this water sensor."
         }
       }
     },
@@ -63,10 +93,21 @@
       "heat_move": "Confirm moving the existing smoke input to heat.",
       "confirm_water": "Wet means a leak for these moisture contacts",
       "invalid_dashboard": "Use a local dashboard path such as /dashboard-home/alarms.",
-      "invalid_urgency": "Select alarm types from the list."
+      "invalid_urgency": "Select alarm types from the list.",
+      "confirm_level_contact": "Confirm that the selected ESPHome float reports on at high water.",
+      "water_level_overlap": "Choose one role for this contact: water leak or high water.",
+      "input_type": "Choose a registered read-only detector input for this alarm type. Numeric readings are accepted for water level in a supported unit.",
+      "input_values": "Enter two different, valid readings.",
+      "input_confirm": "Confirm what the two readings mean on this detector.",
+      "already_mapped": "This input already has a definition. Open its existing entry to edit the readings.",
+      "paired_input": "Choose this detector directly under Configure. Alarm 1 + 2 monitors both inputs together.",
+      "duplicate_input": "Choose the original input or its AlarmMesh equivalent once.",
+      "input_unit_changed": "The unit changed. Check both marks in the unit shown.",
+      "level_fault_required": "Choose the Bacchus water level or filling percentage. Also enable its matching out_of_service binary sensor in Home Assistant."
     },
     "abort": {
-      "already_configured": "AlarmMesh is already configured."
+      "already_configured": "AlarmMesh is already configured.",
+      "input_missing": "The original source is no longer available for this definition. Check the source in Home Assistant."
     }
   },
   "options": {
@@ -92,7 +133,8 @@
           "confirm_heat_move": "Move the selected smoke input to heat",
           "private_alerts": "Hide detector names and rooms in phone alerts",
           "phone_dashboard": "Shared dashboard for phone alerts (optional)",
-          "urgent_kinds": "Use the phone’s alarm profile for"
+          "urgent_kinds": "Use the phone’s alarm profile for",
+          "confirm_level_contact": "On means high water for the selected ESPHome contacts"
         },
         "data_description": {
           "source_entity_ids": "Choose existing smoke sources. If a detector has two smoke inputs, select both.",
@@ -106,7 +148,7 @@
           "gas_phones": "Optional. Only the selected phones receive this alert.",
           "manual_sources": "Each alarm opens its own incident.",
           "manual_phones": "Optional. Only the selected phones receive this alert.",
-          "level_sources": "Each alarm opens its own incident.",
+          "level_sources": "Select a high-water detector or an ESPHome float that turns on at high water and off when the level drops.",
           "level_phones": "Optional. Only the selected phones receive this alert.",
           "confirm_heat_move": "Remove this detector from your smoke selection. Smoke groups will stop responding to this input.",
           "phone_dashboard": "Leave empty to open the incident in the admin panel. For household members, enter a local dashboard with the household card, for example /dashboard-home/alarms. It shows current readings.",
@@ -132,7 +174,10 @@
       "heat_move": "Confirm moving the existing smoke input to heat.",
       "confirm_water": "Wet means a leak for these moisture contacts",
       "invalid_dashboard": "Use a local dashboard path such as /dashboard-home/alarms.",
-      "invalid_urgency": "Select alarm types from the list."
+      "invalid_urgency": "Select alarm types from the list.",
+      "confirm_level_contact": "Confirm that the selected ESPHome float reports on at high water.",
+      "water_level_overlap": "Choose one role for this contact: water leak or high water.",
+      "duplicate_input": "Choose the original input or its AlarmMesh equivalent once."
     }
   },
   "entity": {
@@ -161,6 +206,67 @@
         "gas": "Gas alarm",
         "level": "High water level",
         "manual": "Manual help"
+      }
+    },
+    "input_kind": {
+      "options": {
+        "smoke": "Smoke",
+        "co": "Carbon monoxide (CO)",
+        "water": "Water leak",
+        "heat": "Heat alarm",
+        "gas": "Combustible gas",
+        "level": "High water level",
+        "manual": "Manual alarm"
+      }
+    }
+  },
+  "config_subentries": {
+    "alarm_input": {
+      "entry_type": "Custom alarm input",
+      "initiate_flow": {
+        "user": "Add custom alarm input",
+        "reconfigure": "Change alarm readings"
+      },
+      "step": {
+        "input_source": {
+          "title": "Set up a custom alarm input",
+          "description": "Choose the entity that reports the local detector reading. Use a separate input for each alarm type.",
+          "data": {
+            "kind": "Alarm type",
+            "entity": "Source reading",
+            "name": "Detector name (optional)"
+          }
+        },
+        "input_values": {
+          "title": "When does this detector report an alarm?",
+          "description": "Current reading of {entity}: {value}. Enter the two exact Home Assistant states, including capitalization. Other readings are treated as unknown. After saving, select the AlarmMesh input under Configure.",
+          "data": {
+            "active": "Alarm state",
+            "clear": "Recovery state",
+            "confirm": "I checked that these values mean alarm and recovery on this detector."
+          }
+        },
+        "input_level": {
+          "title": "Set the high-water and recovery marks",
+          "description": "Current reading of {entity}: {value} {unit}. Enter both marks in {unit}. If the sensor measures distance down to the water surface, use a lower value for the alarm. Between the marks the last known decision holds. After saving, select the input under Configure.",
+          "data": {
+            "active": "Reading at high water",
+            "clear": "Reading when the water has receded",
+            "confirm": "I checked the unit, direction and both marks for this water sensor."
+          }
+        }
+      },
+      "error": {
+        "input_type": "Choose a registered read-only detector input for this alarm type. Numeric readings are accepted for water level in a supported unit.",
+        "input_values": "Enter two different, valid readings.",
+        "input_confirm": "Confirm what the two readings mean on this detector.",
+        "already_mapped": "This input already has a definition. Open its existing entry to edit the readings.",
+        "paired_input": "Choose this detector directly under Configure. Alarm 1 + 2 monitors both inputs together.",
+        "input_unit_changed": "The unit changed. Check both marks in the unit shown.",
+        "level_fault_required": "Choose the Bacchus water level or filling percentage. Also enable its matching out_of_service binary sensor in Home Assistant."
+      },
+      "abort": {
+        "input_missing": "The original source is no longer available for this definition. Check the source in Home Assistant."
       }
     }
   }

@@ -31,6 +31,7 @@ from homeassistant.helpers.storage import Store
 from .automation import NotificationStore
 from .const import CONF_SOURCE_ENTITY_IDS
 from .groups import GroupStore
+from .hazards import migrate_pair_selections
 from .matter import is_co_source
 from .panel import PanelController, async_prepare
 from .runtime import (
@@ -46,6 +47,7 @@ PLATFORMS = (Platform.BINARY_SENSOR, Platform.SENSOR)
 
 async def async_setup_entry(hass: HomeAssistant, entry: AlarmMeshConfigEntry) -> bool:
     """Subscribe before taking the initial snapshot, without yielding in between."""
+    migrate_pair_selections(hass, entry)
     sources = tuple(entry.options.get(CONF_SOURCE_ENTITY_IDS, ()))
     runtime = AlarmMeshRuntimeData(sources, {}, evaluate_status(()))
     entry.runtime_data = runtime
