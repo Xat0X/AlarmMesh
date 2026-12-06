@@ -66,7 +66,10 @@ PRE_HAZARD_FILES = PRE_REPORT_FILES | {
     "frontend/device-reports.js",
 }
 PRE_CUSTOM_INPUT_FILES = PRE_HAZARD_FILES | {"hazards.py", "hazard_profiles.py"}
-PRE_PHONE_INCIDENT_FILES = PRE_CUSTOM_INPUT_FILES | {"custom_inputs.py", "input_flow.py"}
+PRE_PHONE_INCIDENT_FILES = PRE_CUSTOM_INPUT_FILES | {
+    "custom_inputs.py",
+    "input_flow.py",
+}
 REQUIRED_FILES = PRE_PHONE_INCIDENT_FILES | {
     "incident_view.py",
     "frontend/phone-incident.js",
