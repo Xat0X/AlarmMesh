@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3-beta.18 — 2026-12-06
+
+- When there are no active alarms, the overview shows your detectors by Home Assistant floor. Detectors without a floor remain visible.
+- During an alarm, active incidents take priority. Tap a phone alert to open the incident that triggered it, including when several alarms are active.
+- Configure groups by alarm type and review the selected detectors and phone recipients before saving. Smoke groups show which phone settings they share. Detector linking is off by default.
+
 ## 0.1.3-beta.17 — 2026-12-06
 
 - Add an unlisted detector from the AlarmMesh integration settings by choosing its Home Assistant entity, alarm type and recovery reading. Water-level meters accept separate alarm and recovery thresholds. The Bacchus meter also checks its fault signal and waits for a new reading after recovery.

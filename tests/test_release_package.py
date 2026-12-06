@@ -25,7 +25,17 @@ def test_package_rejects_unreviewed_files(files: dict[str, bytes], extra: str) -
         validate_files(files)
 
 
-@pytest.mark.parametrize("module", ["runtime.py", "custom_inputs.py", "input_flow.py"])
+@pytest.mark.parametrize(
+    "module",
+    [
+        "runtime.py",
+        "custom_inputs.py",
+        "input_flow.py",
+        "incident_view.py",
+        "frontend/phone-incident.js",
+        "frontend/phone-incident.css",
+    ],
+)
 def test_package_rejects_missing_runtime_file(
     files: dict[str, bytes], module: str
 ) -> None:
