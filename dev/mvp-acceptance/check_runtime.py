@@ -601,6 +601,7 @@ async def main(requested: str, config_dir: Path) -> int:
             "h": "bosch_twinguard_mqtt",
             "i": "bosch_bsd_mqtt",
             "k": "ias_mqtt",
+            "q": "heiman_lover_zha",
         }
         for name, profile in expected.items():
             info = caps.describe(fixtures[name]["source"])
@@ -633,7 +634,7 @@ async def main(requested: str, config_dir: Path) -> int:
             hass.states.async_set(f"input_boolean.catalog_{name}_permission", "on")
         hass.states.async_set("input_boolean.catalog_c_failure", "on")
         await settle()
-        names = "cefghijk"
+        names = "cefghijkq"
         targets = []
         for name in names:
             control = caps.describe(fixtures[name]["source"])["controls"][0]
@@ -659,7 +660,7 @@ async def main(requested: str, config_dir: Path) -> int:
         await settle()
         require(len(requests) == len(names), "Adapter requests missing or duplicated")
         observed = {request["target"]: request["data"] for request in requests}
-        for name in "fk":
+        for name in "fkq":
             require(
                 observed[fixtures[name]["target"]]["duration"] == 60, "IAS duration"
             )
@@ -706,10 +707,15 @@ async def main(requested: str, config_dir: Path) -> int:
         hass.states.async_set("input_boolean.catalog_m_smoke", "off")
         registry.async_update_entity(fixtures["m"]["source"], device_class="smoke")
         await settle()
+        stops = requests[len(names) :]
         require(
-            [(r["target"], r["data"].get("option")) for r in requests[len(names) :]]
-            == [(fixtures["e"]["target"], "stop")],
-            "Expected exactly one automation-only stop for the Heiman",
+            len(stops) == 2
+            and {(r["target"], r["service"], r["data"].get("option")) for r in stops}
+            == {
+                (fixtures["e"]["target"], "select_option", "stop"),
+                (fixtures["q"]["target"], "turn_off", None),
+            },
+            "Each owned Heiman must stop once via its own provider contract",
         )
         hass.states.async_set("input_boolean.catalog_j_permission", "off")
         await settle()
@@ -725,7 +731,7 @@ async def main(requested: str, config_dir: Path) -> int:
         old_engine.changed()
         require(
             old_engine._closed
-            and len(requests) == len(names) + 1
+            and len(requests) == len(names) + 2
             and identity() == original_identity,
             "Retired catalog engine or identity leak",
         )

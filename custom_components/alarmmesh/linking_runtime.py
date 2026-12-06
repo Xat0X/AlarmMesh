@@ -1,7 +1,7 @@
 """Entry-owned, bounded HA action execution. No MQTT/Zigbee/device access."""
 
 import asyncio
-from contextlib import suppress
+from contextlib import ExitStack, suppress
 from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -72,7 +72,7 @@ class GroupStopFeedback:
                 return
         elif (
             state
-            and state.state == "stop"
+            and state.state in self.control.idle_states
             and not state.attributes.get("assumed_state")
         ):
             self.result = "group_stop_idle"
@@ -87,19 +87,21 @@ class GroupStopFeedback:
 def _reports_linked_tone(state: State | None, control: Control) -> bool:
     return bool(
         state
-        and state.state == control.option
+        and state.state == control.active_state
         and not state.attributes.get("assumed_state")
     )
 
 
-def _tone_loss_reason(state: State | None) -> str:
+def _tone_loss_reason(state: State | None, control: Control) -> str:
     if (
         not state
         or state.attributes.get("assumed_state")
         or state.state in {"unknown", "unavailable"}
     ):
         return "feedback_unavailable"
-    return "feedback_idle" if state.state == "stop" else "feedback_other_tone"
+    return (
+        "feedback_idle" if state.state in control.idle_states else "feedback_other_tone"
+    )
 
 
 class LinkingRuntime:
@@ -125,7 +127,7 @@ class LinkingRuntime:
         self._paused = True
         self._closed = False
         self._dirty = False
-        self._unsubscribe = None
+        self._watches = ExitStack()
         self._observation_unsub = None
         self._semaphore = asyncio.Semaphore(8)
         self._last_snapshot = self.snapshot()
@@ -140,9 +142,7 @@ class LinkingRuntime:
 
     @callback
     def refresh_watch(self, *_args):
-        if self._unsubscribe:
-            self._unsubscribe()
-            self._unsubscribe = None
+        self._watches.close()
         if self._closed:
             return
         related = {
@@ -151,10 +151,42 @@ class LinkingRuntime:
             for e in self.capabilities.related(source)
         } - set(self.runtime.source_entity_ids)
         if related:
-            self._unsubscribe = async_track_state_change_event(
-                self.hass, related, self._related_changed
+            self._watches.callback(
+                async_track_state_change_event(
+                    self.hass, related, self._related_changed
+                )
+            )
+        sirens = [entity_id for entity_id in related if entity_id.startswith("siren.")]
+        if sirens:
+            self._watches.callback(
+                async_track_state_report_event(self.hass, sirens, self._siren_reported)
             )
         self.changed()
+
+    @callback
+    def _siren_reported(self, event):
+        # HA keeps the old State object when a second turn_on reports the same
+        # value. The event context distinguishes a new user/automation command.
+        target = event.data["entity_id"]
+        owned = self.owned.get(target)
+        late = self._unconfirmed.get(target)
+        control = owned or (late.control if late and late.manual_stop else None)
+        context = event.context
+        if (
+            control
+            and control.profile == "heiman_lover_zha"
+            and target not in self._stopping
+            and (context.user_id or context.parent_id)
+            and self.records[target]["start_id"] not in {context.id, context.parent_id}
+        ):
+            self.owned.pop(target, None)
+            self._unconfirmed.pop(target, None)
+            self._no_stop(
+                self.records[target],
+                "feedback_context_missing",
+                event.time_fired.isoformat(),
+            )
+            self.changed()
 
     @callback
     def _related_changed(self, event):
@@ -162,13 +194,23 @@ class LinkingRuntime:
         state = event.data["new_state"]
         observed_at = (state.last_updated if state else event.time_fired).isoformat()
         owned = self.owned.get(target)
+        if (
+            owned
+            and owned.profile == "heiman_lover_zha"
+            and _reports_linked_tone(state, owned)
+            and self.records[target]["start_id"]
+            not in {state.context.id, state.context.parent_id}
+        ):
+            # A binary siren has no separate linked tone to identify a new activation.
+            self.owned.pop(target)
+            self._no_stop(self.records[target], "feedback_context_missing", observed_at)
         if owned and owned.safe_stop and not _reports_linked_tone(state, owned):
             # A manual stop followed by a rapid new sound can fit in one HA
             # loop iteration. The later sound no longer belongs to AlarmMesh.
             self.owned.pop(target)
             if self.records[target]["status"] != "stopping":
                 self._no_stop(
-                    self.records[target], _tone_loss_reason(state), observed_at
+                    self.records[target], _tone_loss_reason(state, owned), observed_at
                 )
         if pending := self._pending_starts.get(target):
             self._pending_starts.pop(target)
@@ -343,6 +385,15 @@ class LinkingRuntime:
         ):
             return None, "preview_origin_blocked"
         control = self.capabilities.resolve(activation.binding)
+        if (
+            control
+            and control.profile == "heiman_lover_zha"
+            and (
+                not self._reports_clear(source)
+                or self.capabilities.test_blocked(source)
+            )
+        ):
+            return None, "preview_source_not_clear"
         reason = (
             self.capabilities.describe(source)["reason"]
             if control is None
@@ -387,22 +438,22 @@ class LinkingRuntime:
                 state, followup.control
             ) or followup.context_id not in {state.context.id, state.context.parent_id}:
                 if followup.manual_stop:
-                    if state.state == "stop":
+                    if state.state in followup.control.idle_states:
                         record["stop_reason"] = "feedback_idle_observed"
                     else:
                         reason = (
                             "feedback_context_missing"
                             if _reports_linked_tone(state, followup.control)
-                            else _tone_loss_reason(state)
+                            else _tone_loss_reason(state, followup.control)
                         )
                         self._no_stop(record, reason, observed_at)
                     followup.manual_stop = False
-            if state.state != "stop":
+            if state.state not in followup.control.idle_states:
                 return
             result = "feedback_idle_observed"
             self._unconfirmed.pop(target)
         else:
-            if state.state != followup.control.option:
+            if state.state != followup.control.active_state:
                 return
             followup.awaiting_idle = True
             if record["stop_reason"] == "feedback_window_expired":
@@ -427,7 +478,7 @@ class LinkingRuntime:
 
     def _confirm_start(self, record, control, state, context_id, observed_at):
         if not _reports_linked_tone(state, control):
-            reason = _tone_loss_reason(state)
+            reason = _tone_loss_reason(state, control)
         elif context_id not in {state.context.id, state.context.parent_id}:
             reason = "feedback_context_missing"
         elif (
@@ -713,7 +764,9 @@ class LinkingRuntime:
         target_state = self.hass.states.get(target)
         if not _reports_linked_tone(target_state, control):
             # A later manual tone/stop or lost feedback cannot remain our action.
-            self._no_stop(self.records[target], _tone_loss_reason(target_state))
+            self._no_stop(
+                self.records[target], _tone_loss_reason(target_state, control)
+            )
             self.owned.pop(target, None)
             return
         resolved = self.capabilities.resolve(control.binding())
@@ -723,6 +776,17 @@ class LinkingRuntime:
         if not resolved or not resolved.safe_stop:
             self._no_stop(self.records[target], "stop_binding_changed")
             return
+        if control.profile == "heiman_lover_zha":
+            if self.records[target]["start_id"] not in {
+                target_state.context.id,
+                target_state.context.parent_id,
+            }:
+                self.owned.pop(target, None)
+                self._no_stop(self.records[target], "feedback_context_missing")
+                return
+            if self.capabilities.test_blocked(control.source):
+                self._no_stop(self.records[target], "stop_target_not_clear")
+                return
         if not self._reports_clear(control.source):
             reason = (
                 "stop_target_smoke"
@@ -744,7 +808,7 @@ class LinkingRuntime:
         # A source becoming unknown never clears its latched incident.
         if any(origin in self.active for origin in self.records[target]["origins"]):
             return
-        await self._send_stop(target, "stop_requested")
+        await self._send_stop(control, "stop_requested")
 
     def _retry_scope_current(self, check):
         return (
@@ -761,7 +825,7 @@ class LinkingRuntime:
         unsub = async_track_state_report_event(self.hass, target, check.observe)
         try:
             accepted = await self._send_stop(
-                target, "group_stop_requested", check.context
+                control, "group_stop_requested", check.context
             )
             if not accepted:
                 return False
@@ -786,7 +850,9 @@ class LinkingRuntime:
                 check.context = Context()
                 check.issued_at = dt_util.utcnow()
                 check.active_reported_at = None
-                if not await self._send_stop(target, "group_stop_retry", check.context):
+                if not await self._send_stop(
+                    control, "group_stop_retry", check.context
+                ):
                     break
             check.record["stop_feedback"] = check.result
             self.observe_sounder(check.record, check.result, self.groups.groups)
@@ -795,8 +861,16 @@ class LinkingRuntime:
             unsub()
             self._group_checks.pop(target, None)
 
-    async def _send_stop(self, target, event, context=None):
+    async def _send_stop(self, control, event, context=None):
         # Claim the target before handing control back to the HA event loop.
+        target = control.target
+        if control.profile == "heiman_lover_zha":
+            domain, service, data = "siren", "turn_off", {"entity_id": target}
+        elif control.profile in {"heiman_mqtt", "heiman_cascade_mqtt"}:
+            domain, service = "select", "select_option"
+            data = {"entity_id": target, "option": "stop"}
+        else:
+            return False
         self._stopping.add(target)
         record = self.records[target]
         record["status"] = "stopping"
@@ -805,9 +879,9 @@ class LinkingRuntime:
             async with asyncio.timeout(10):
                 self.observe_sounder(record, event, self.groups.groups)
                 await self.hass.services.async_call(
-                    "select",
-                    "select_option",
-                    {"entity_id": target, "option": "stop"},
+                    domain,
+                    service,
+                    data,
                     blocking=True,
                     context=context,
                 )
@@ -833,7 +907,9 @@ class LinkingRuntime:
                         continue
                     state = self.hass.states.get(target)
                     if control.safe_stop and not _reports_linked_tone(state, control):
-                        self._no_stop(self.records[target], _tone_loss_reason(state))
+                        self._no_stop(
+                            self.records[target], _tone_loss_reason(state, control)
+                        )
                         self.owned.pop(target, None)
                 desired = self._plan()
                 for activation in desired:
@@ -892,7 +968,6 @@ class LinkingRuntime:
     async def close(self):
         self._closed = True
         await self.pause()
-        if self._unsubscribe:
-            self._unsubscribe()
+        self._watches.close()
         if self._observation_unsub:
             self._observation_unsub()

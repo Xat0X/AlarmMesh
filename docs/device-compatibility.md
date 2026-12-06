@@ -61,9 +61,9 @@ an actual eligible HA smoke entity; none is automatically selected or fabricated
 | --- | --- | --- |
 | Catalog assessed | 52/52 definitions; 67/67 rows | 52/52 definitions; 67/67 rows |
 | Read smoke | Generic eligible HA smoke entities; documented smoke expose for 50 definitions, including three non-optical types; two dedicated sirens excluded as smoke-detector claims | Generic eligible HA smoke entities; standard IAS/quirk availability is conditional on the actual signature and provider-created entities |
-| Reviewed activation contract | 17/52 definitions, covering 21 website rows | 10/52 definitions, conditional on the exact raw model/manufacturer and actual control/features; marketing aliases alone do not authorize ZHA |
-| Activation only | 10/52 definitions | All 10 action definitions |
-| Automatic stop | 7/52: reviewed Heiman automation-only routes | 0/52 |
+| Reviewed activation contract | 17/52 definitions, covering 21 website rows | 11/52 definitions with matching registry identity and siren capabilities |
+| Activation only | 10/52 definitions | 10/52 definitions |
+| Automatic stop | 7/52: reviewed Heiman automation-only routes | 1/52 (Heiman HS1SA-E Lover) |
 | Read self-test status | 28/52 have a reviewed readable flag/enum; read only if HA exposes it | Read only when HA exposes known test-status keys; no blanket model-count claim |
 | Physical acceptance in this work | **0** | **0** |
 
@@ -77,13 +77,14 @@ The catalog filter uses each variant's own provider assessment.
 
 ## Implemented action families
 
-The four published beta.2 profile identities remain stable. Eight additional
+The four published beta.2 profile identities remain stable. Nine additional
 profile contracts share three small adapters: HA select, siren and switch.
 
 | Family | Added or expanded route | Limits |
 | --- | --- | --- |
 | Heiman | MQTT automation select for Lover, HM-636THV-AC-M, S1-M, S1-TL, S1-TL-AI, S2-E; PLUS keeps its existing route | Own external tone may be stopped after every contributing source and the target explicitly clear |
 | Heiman ZHA | Actual basic IAS siren for PLUS raw identities, HM-636THV-AC-M and S1-TL | Different from MQTT cascade control; one 60 s request, no automatic stop |
+| Heiman HS1SA-E Lover via ZHA | Select the smoke detector and confirm its **Siren** in the smoke group. ZHA identifies the device as `HEIMAN / SmokeSensor-EF2-3.0` or `HS1SA-E-Lover`. | One 60 s start request. AlarmMesh can stop its own activation while the target reports clear. Automatic stop also waits for every initiating source to clear. ZHA's on/off state tracks commands and the timer. Physical sound remains unverified. [ZHA device handler](https://github.com/zigpy/zha-device-handlers/blob/b07fa76876e081d48744968f9fb806e7f1fee0ee/zhaquirks/heiman/hs1sa_e_lover.py) |
 | Aqara | Documented JY-GZ-03AQ MQTT alias; ZHA `buzzer_manual_alarm` switch for `LUMI/lumi.sensor_smoke.acn03` | Existing `linkage_alarm` must already report on; firmware 21/0021/0.0.0_0021 blocked; no mute or stop |
 | Develco/frient/Cavius | SMSZB-120 MQTT aliases 94430 and 2103; existing raw ZHA SMSZB-120 route retained | Marketing ID 94430 is not assumed to be a ZHA raw model; one 60 s IAS request |
 | Standard IAS warning | MQTT HS15A-M, Climax SD-8SCZBS, SMaBiT AV2010/24 and /24A, HESZB-120 (+Frient 94431); conditional ZHA raw-model routes | Actual HA siren required; explicit burglar/Burglar and duration support; basic HESZB ZHA uses fixed tone; heat identity is not optical smoke |

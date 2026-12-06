@@ -2001,7 +2001,10 @@
             "model": "hs1sa-e lover"
           }
         ],
-        "zha": []
+        "zha": [
+          {"vendor": "heiman", "model": "smokesensor-ef2-3.0"},
+          {"vendor": "heiman", "model": "hs1sa-e-lover"}
+        ]
       },
       "providers": {
         "zigbee2mqtt": {
@@ -2037,18 +2040,20 @@
           "information": [
             "HA battery/problem attributes when exposed; model-specific availability is conditional"
           ],
-          "activation": "unconfirmed",
-          "profile": null,
-          "stop": "not_authorized",
+          "activation": "implemented",
+          "profile": "heiman_lover_zha",
+          "stop": "implemented",
           "self_test": "conditional_read_only",
           "requirements": [
-            "Eligible selected binary_sensor smoke entity on the same registry device/config entry; exact matching control, features/options and explicit admin confirmation."
+            "One enabled ZHA siren on the selected smoke detector's registry device and config entry, with turn on, turn off and duration support. Linking requires explicit group confirmation.",
+            "Start requests 60 seconds. Automatic stop requires an attributable HA on state and explicit clearance from the detector and all initiating sources."
           ],
           "gaps": [
-            "No reviewed external activation contract via an eligible HA smoke source.",
-            "A quirk reference is not evidence for every fingerprint or feature; default IAS smoke can work without a model quirk. No radio/hardware validation."
+            "ZHA reports its command state and timer. Audibility and physical stopping have not been verified by AlarmMesh."
           ],
           "sources": [
+            "https://github.com/zigpy/zha-device-handlers/blob/b07fa76876e081d48744968f9fb806e7f1fee0ee/zhaquirks/heiman/hs1sa_e_lover.py",
+            "https://github.com/Xat0X/AlarmMesh/issues/2",
             "https://github.com/zigpy/zha/blob/2da1a5b5676158ac7b603ce6b9f42641cb90e7a0/zha/application/platforms/binary_sensor.py",
             "https://github.com/zigpy/zha/blob/2da1a5b5676158ac7b603ce6b9f42641cb90e7a0/zha/application/platforms/siren.py"
           ]

@@ -211,6 +211,15 @@ async def zha_checks(passed):
             endpoint.request.await_count == previous_requests + 1,
             "IAS serialization did not reach mock endpoint",
         )
+        if cls is BasicSiren:
+            await action.async_turn_off()
+            stop = action._cluster.start_warning.call_args.kwargs
+            require(
+                endpoint.request.await_count == previous_requests + 2
+                and stop["warning"].mode == WarningMode.Stop
+                and not action._attr_is_on,
+                "Lover ZHA siren failed to serialize an IAS stop to the mock endpoint",
+            )
         action._cancel_off_listener()
         passed(name)
 

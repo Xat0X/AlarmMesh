@@ -32,6 +32,10 @@ class Control:
     safe_stop: bool = False
     idle_states: tuple[str, ...] = ("off",)
 
+    @property
+    def active_state(self) -> str:
+        return self.option if self.option is not None else "on"
+
     def binding(self) -> dict:
         return {
             key: getattr(self, key)
@@ -467,6 +471,13 @@ class Capabilities:
                 return result
         elif profile.domain == "siren":
             features = state.attributes.get("supported_features", 0)
+            if profile.safe_stop and (
+                state.state not in {"on", "off"}
+                or state.attributes.get("assumed_state")
+                or not self.hass.services.has_service("siren", "turn_off")
+            ):
+                result.update(status="not_confirmed", reason="control_unavailable")
+                return result
             if (
                 not isinstance(features, int)
                 or isinstance(features, bool)

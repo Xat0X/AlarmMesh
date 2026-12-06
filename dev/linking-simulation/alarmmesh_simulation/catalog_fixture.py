@@ -111,6 +111,18 @@ DEVICES = (
         None,
     ),
     ("p", "mqtt", "R7049", "Woox", None, None, 0, [], "off", None),
+    (
+        "q",
+        "zha",
+        "SmokeSensor-EF2-3.0",
+        "HEIMAN",
+        "siren",
+        "siren",
+        19,
+        [],
+        "off",
+        None,
+    ),
 )
 
 
@@ -295,13 +307,16 @@ async def async_setup_catalog(hass, entry):
         if enabled(f"{name}_failure"):
             update()
             raise HomeAssistantError("Simulated failure, no transport")
-        outputs[target] = call.data.get("option", "on")
+        outputs[target] = call.data.get(
+            "option", "off" if call.service == "turn_off" else "on"
+        )
         update(command_target=target, context=call.context)
 
     for domain, service in (
         ("select", "select_option"),
         ("switch", "turn_on"),
         ("siren", "turn_on"),
+        ("siren", "turn_off"),
     ):
         hass.services.async_register(domain, service, command)
     helpers = [

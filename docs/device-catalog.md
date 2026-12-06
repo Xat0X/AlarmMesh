@@ -32,7 +32,7 @@ Read each direction separately. Start with a selected HA smoke source, then look
 | [Heiman HM-636THV-AC-M](https://www.zigbee2mqtt.io/devices/HM-636THV-AC-M.html) | smoke | documented | heiman_cascade_mqtt / stop | conditional | basic_ias_zha / — |
 | [Heiman HS15A-M](https://www.zigbee2mqtt.io/devices/HS15A-M.html) | smoke | documented | ias_mqtt / — | conditional | ias_zha / — |
 | [Heiman HS1SA-E](https://www.zigbee2mqtt.io/devices/HS1SA-E.html) | smoke | documented | — / — | conditional | — / — |
-| [Heiman HS1SA-E Lover](https://www.zigbee2mqtt.io/devices/HS1SA-E_Lover.html) | smoke | documented | heiman_cascade_mqtt / stop | conditional | — / — |
+| [Heiman HS1SA-E Lover](https://www.zigbee2mqtt.io/devices/HS1SA-E_Lover.html) | smoke | documented | heiman_cascade_mqtt / stop | conditional | heiman_lover_zha / stop |
 | [Heiman HS1SA-E-PLUS](https://www.zigbee2mqtt.io/devices/HS1SA-E-PLUS.html) | smoke | documented | heiman_mqtt / stop | conditional | basic_ias_zha / — |
 | [Heiman HS2SA-1](https://www.zigbee2mqtt.io/devices/HS2SA-1.html) | smoke | documented | — / — | conditional | — / — |
 | [Heiman HS2SA-EF-3.0](https://www.zigbee2mqtt.io/devices/HS2SA-EF-3.0.html) | smoke | documented | — / — | conditional | — / — |

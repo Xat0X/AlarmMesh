@@ -12,6 +12,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from test_linking_runtime import configure, flush, setup
 
 from homeassistant.components.siren import SirenEntityFeature
+from homeassistant.core import Context
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
@@ -313,7 +314,7 @@ def test_stop_is_limited_to_the_reviewed_models_and_external_tone(monkeypatch):
         for provider, review in model["providers"].items()
         if review["stop"] == "implemented"
     }
-    assert stops == {
+    assert stops == {("zha", "HS1SA-E Lover")} | {
         ("zigbee2mqtt", model)
         for model in (
             "HS1SA-E-PLUS",
@@ -346,6 +347,22 @@ def test_legacy_contract_does_not_silently_expand(monkeypatch):
 
 
 CASES = (
+    (
+        "SmokeSensor-EF2-3.0",
+        "HEIMAN",
+        "zha",
+        "siren",
+        "siren",
+        "off",
+        {
+            "supported_features": SirenEntityFeature.TURN_ON
+            | SirenEntityFeature.TURN_OFF
+            | SirenEntityFeature.DURATION
+        },
+        None,
+        "heiman_lover_zha",
+        {"duration": 60},
+    ),
     (
         "S1-M",
         "Heiman",
@@ -478,7 +495,7 @@ async def test_adapter_commands_and_reviewed_stop(hass, catalog_devices, case):
     entry = await setup(hass, [target["source"], source["source"]])
     info = Capabilities(hass).describe(target["source"])
     assert info["status"] == "linkable" and info["controls"][0]["profile"] == profile
-    can_stop = profile == "heiman_cascade_mqtt"
+    can_stop = profile in {"heiman_cascade_mqtt", "heiman_lover_zha"}
     assert info["controls"][0]["safe_stop"] is can_stop
     assert not calls  # Discovery, setup and snapshots never actuate.
     await configure(hass, entry, [target["source"], source["source"]], [target])
@@ -500,11 +517,172 @@ async def test_adapter_commands_and_reviewed_stop(hass, catalog_devices, case):
     assert len(calls) == 1
     hass.states.async_set(target["source"], "off")
     await flush(hass, entry)
-    assert calls[1:] == (
-        [("select", "select_option", {"entity_id": target["target"], "option": "stop"})]
-        if can_stop
-        else []
+    assert calls[1:] == expected_stop(profile, target["target"])
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    ("model", "vendor", "domain", "state", "features", "assumed"),
+    [
+        ("HS1SA-E", "HEIMAN", "siren", "off", 19, False),
+        ("HS1SA-E-Lover", "Other", "siren", "off", 19, False),
+        ("SmokeSensor-EF2-3.0", "HEIMAN", "switch", "off", 19, False),
+        ("SmokeSensor-EF2-3.0", "HEIMAN", "siren", "off", 17, False),
+        ("SmokeSensor-EF2-3.0", "HEIMAN", "siren", "off", 3, False),
+        ("SmokeSensor-EF2-3.0", "HEIMAN", "siren", "unavailable", 19, False),
+        ("SmokeSensor-EF2-3.0", "HEIMAN", "siren", "off", 19, True),
+    ],
+)
+async def test_lover_only_offers_verified_siren(
+    hass, catalog_devices, model, vendor, domain, state, features, assumed
+):
+    add, calls = catalog_devices
+    device = add(
+        model,
+        vendor,
+        "zha",
+        domain,
+        "siren",
+        {"supported_features": features, "assumed_state": assumed},
+        state,
     )
+    assert not Capabilities(hass).describe(device["source"])["controls"]
+    assert not calls
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "previously_on",
+        "restart_manual",
+        "unknown",
+        "unavailable",
+        "foreign_on",
+        "manual_same_state",
+    ],
+)
+async def test_lover_never_stops_an_unattributed_siren(hass, catalog_devices, change):
+    add, calls = catalog_devices
+    attrs = {"supported_features": 19}
+    target = add(
+        "HS1SA-E-Lover",
+        "HEIMAN",
+        "zha",
+        "siren",
+        "siren",
+        attrs,
+        "on" if change == "previously_on" else "off",
+    )
+    origin = add("Unlisted", "Simulation")["source"]
+    members = [origin, target["source"]]
+    entry = await setup(hass, members)
+    await configure(hass, entry, members, [target])
+    hass.states.async_set(origin, "on")
+    await flush(hass, entry)
+    siren = target["target"]
+    if change == "previously_on":
+        assert not calls
+    else:
+        assert calls == [("siren", "turn_on", {"entity_id": siren, "duration": 60})]
+        if change == "restart_manual":
+            hass.states.async_set(siren, "off", attrs)
+            hass.states.async_set(siren, "on", attrs)
+        elif change == "foreign_on":
+            hass.states.async_set(siren, "on", {**attrs, "external_update": True})
+        elif change == "manual_same_state":
+            hass.states.async_set(
+                siren, "on", attrs, context=Context(user_id="simulated_user")
+            )
+        else:
+            hass.states.async_set(siren, change, attrs)
+    hass.states.async_set(origin, "off")
+    await flush(hass, entry)
+    assert all(service != "turn_off" for _, service, _ in calls)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_lover_default_off_and_unavailable_origin(hass, catalog_devices):
+    add, calls = catalog_devices
+    target = add(
+        "HS1SA-E-Lover",
+        "HEIMAN",
+        "zha",
+        "siren",
+        "siren",
+        {"supported_features": 19},
+        "off",
+    )
+    origin = add("Unlisted", "Simulation")["source"]
+    members = [origin, target["source"]]
+    entry = await setup(hass, members)
+    panel = entry.runtime_data.panel
+    await panel.groups.async_mutate(
+        {
+            "operation": "create",
+            "revision": panel.groups.revision,
+            "name": "Lover",
+            "members": members,
+        },
+        tuple(members),
+    )
+    group = panel.groups.groups[-1]
+    assert not group["linking"]["enabled"]
+    hass.states.async_set(origin, "on")
+    await flush(hass, entry)
+    assert not calls
+    hass.states.async_set(origin, "off")
+    await flush(hass, entry)
+    await configure(hass, entry, members, [target], group_id=group["id"])
+    hass.states.async_set(origin, "on")
+    await flush(hass, entry)
+    hass.states.async_set(origin, "unavailable")
+    await flush(hass, entry)
+    assert len(calls) == 1
+    hass.states.async_set(origin, "off")
+    await flush(hass, entry)
+    assert calls[1:] == [("siren", "turn_off", {"entity_id": target["target"]})]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("target_smoke", ["off", "on", "unavailable"])
+async def test_lover_group_stop_rechecks_detector_and_reports_idle(
+    hass, catalog_devices, target_smoke
+):
+    add, calls = catalog_devices
+    target = add(
+        "HS1SA-E-Lover",
+        "HEIMAN",
+        "zha",
+        "siren",
+        "siren",
+        {"supported_features": 19},
+        "off",
+    )
+    origin = add("Unlisted", "Simulation")["source"]
+    members = [origin, target["source"]]
+    entry = await setup(hass, members)
+    await configure(hass, entry, members, [target])
+    panel = entry.runtime_data.panel
+    group = panel.groups.groups[-1]
+    hass.states.async_set(origin, "on")
+    await flush(hass, entry)
+    (choice,) = panel.linking.group_stop_choices(group)
+    assert choice["source"] == target["source"]
+    hass.states.async_set(target["source"], target_smoke, {"device_class": "smoke"})
+    await flush(hass, entry)
+    result = await panel.linking.stop_group(
+        group["id"], panel.groups.revision, [choice["start_id"]]
+    )
+    assert result["accepted"] == (target_smoke == "off")
+    if target_smoke == "off":
+        assert calls[1:] == [("siren", "turn_off", {"entity_id": target["target"]})]
+        assert (
+            panel.linking.records[target["target"]]["stop_feedback"]
+            == "group_stop_idle"
+        )
+    else:
+        assert len(calls) == 1
+    assert hass.states.is_state(origin, "on")
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -966,6 +1144,14 @@ async def test_bsd_gate_rechecked_after_waiting_before_dispatch(hass, catalog_de
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
+def expected_stop(profile, target):
+    if profile == "heiman_lover_zha":
+        return [("siren", "turn_off", {"entity_id": target})]
+    if profile in {"heiman_mqtt", "heiman_cascade_mqtt"}:
+        return [("select", "select_option", {"entity_id": target, "option": "stop"})]
+    return []
+
+
 def catalog_variants():
     for definition in CATALOG["entries"]:
         for row in [definition, *definition["aliases"]]:
@@ -1028,7 +1214,7 @@ async def test_all_catalog_variants_as_directional_routes(hass, catalog_devices)
             # Use two devices when pairing the same model.
             origin = add(row["model"], row["vendor"], integration)["source"]
             origins.append(origin)
-    assert len(origins) == 125 and provider_counts == {"mqtt": 21, "zha": 10}
+    assert len(origins) == 125 and provider_counts == {"mqtt": 21, "zha": 11}
     members = origins + [b["source"] for b in bindings]
     group = {
         "members": members,
@@ -1087,10 +1273,8 @@ async def test_link_across_providers_records_only_actual_call(
     hass.states.async_set(target["source"], "off", {"device_class": "smoke"})
     await flush(hass, entry)
     stop = row["providers"][provider]["stop"] == "implemented"
-    assert calls[1:] == (
-        [("select", "select_option", {"entity_id": target["target"], "option": "stop"})]
-        if stop
-        else []
+    assert calls[1:] == expected_stop(
+        row["providers"][provider]["profile"], target["target"]
     )
     recorded = [
         r["result"]

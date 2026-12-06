@@ -38,6 +38,17 @@ HEIMAN_LINKED_TONE = Profile(
     safe_stop=True,
 )
 
+# ZHA BasicSiren exposes turn on (1), turn off (2) and duration (16).
+HEIMAN_LOVER_ZHA = Profile(
+    "zha",
+    "siren",
+    features=19,
+    tone="Burglar",
+    optional_tone=True,
+    duration=60,
+    safe_stop=True,
+)
+
 PROFILES = {
     "heiman_mqtt": replace(HEIMAN_LINKED_TONE, legacy_identity=True),
     "aqara_mqtt": Profile(
@@ -69,6 +80,7 @@ PROFILES = {
         legacy_identity=True,
     ),
     "heiman_cascade_mqtt": HEIMAN_LINKED_TONE,
+    "heiman_lover_zha": HEIMAN_LOVER_ZHA,
     "ias_mqtt": Profile(
         "zigbee2mqtt", "siren", features=21, tone="burglar", duration=60
     ),
@@ -123,6 +135,11 @@ LEGACY_DIGESTS = {
 
 
 def validate_profiles() -> None:
+    stop_contracts = {
+        "heiman_mqtt": HEIMAN_LINKED_TONE,
+        "heiman_cascade_mqtt": HEIMAN_LINKED_TONE,
+        "heiman_lover_zha": HEIMAN_LOVER_ZHA,
+    }
     for name, profile in PROFILES.items():
         if profile.provider not in {"zigbee2mqtt", "zha"} or profile.domain not in {
             "select",
@@ -138,9 +155,8 @@ def validate_profiles() -> None:
             raise ValueError("Invalid prerequisite contract")
         if profile.duration is not None and not 1 <= profile.duration <= 60:
             raise ValueError("Unbounded sounder duration")
-        if profile.safe_stop and (
-            name not in {"heiman_mqtt", "heiman_cascade_mqtt"}
-            or replace(profile, legacy_identity=False) != HEIMAN_LINKED_TONE
+        if profile.safe_stop and replace(profile, legacy_identity=False) != (
+            stop_contracts.get(name)
         ):
             raise ValueError("Unreviewed stop authority")
         if profile.legacy_identity and LEGACY_DIGESTS.get(name) != profile.digest():
