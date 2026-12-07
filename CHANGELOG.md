@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3 — 2026-12-07
+
+- Stable release of 0.1.3-beta.1 to 0.1.3-beta.22. AlarmMesh now handles CO, water leak, heat, gas, high-water and manual help alarms alongside smoke, each with its own incidents, groups and phone recipients. The panel shows your home by floor, with silent practice and phone settings one tap from **Home**. See the [release notes](docs/releases/0.1.3.md).
+- No functional changes since 0.1.3-beta.22. Detector linking stays off by default for new groups.
+
 ## 0.1.3-beta.22 — 2026-12-07
 
 - The **Phones** shortcut on **Home** opens a new **Phones** view under **Alarm groups**. It shows who receives each alert per alarm type and group, and the default phones for detectors without a group. Select a line to change it.
