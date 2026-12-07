@@ -1895,7 +1895,14 @@ test("house tabs, detector rooms, group phones, maintenance and settings are rea
     assert.equal(root.querySelector('nav [aria-current="location"]').dataset.page, "devices");
     root.querySelector('nav [data-page="overview"]').click();
     root.querySelector('[data-task="phones"]').click();
+    assert.equal(panel.page, "phones");
+    assert.equal(root.querySelector("main h1").textContent, language === "nl" ? "Telefoons" : "Phones");
+    assert.equal(root.querySelector('nav [aria-current="location"]').dataset.page, "groups");
+    assert.equal(root.querySelector(".back-link"), null);
+    root.querySelector('.detector-views [data-page="groups"]').click();
     assert.equal(panel.page, "groups");
+    root.querySelector('.detector-views [data-page="phones"]').click();
+    assert.equal(panel.page, "phones");
     root.querySelector('nav [data-page="overview"]').click();
     root.querySelector('[data-task="maintenance"]').click();
     assert.equal(panel.page, "maintenance");
@@ -1911,7 +1918,7 @@ test("house tabs, detector rooms, group phones, maintenance and settings are rea
 test("daily routes keep the live incident separate from practice and archived links", () => {
   const { panel, root, transport, calls } = setup();
   root.querySelector('[data-task="drill"]').click();
-  assert.equal(panel.detail.kind, "drill");
+  assert.deepEqual([panel.detail.kind, panel.detail.id], ["route", normal().sources[0].entity_id]);
   panel.closeDialog();
   const snapshot = normal();
   snapshot.result.smoke = snapshot.sources[0].status = "SMOKE_REPORTED";
@@ -1925,8 +1932,8 @@ test("daily routes keep the live incident separate from practice and archived li
   assert.equal(panel.page, "incidents"); assert.equal(panel.linkedIncident, null);
   panel.go("settings");
   transport.event("disconnected");
-  assert.equal(root.querySelector(".page-smoke"), null);
-  assert.deepEqual(calls, []);
+  assert.ok(!root.querySelector(".page-smoke"));
+  assert.deepEqual(calls, [{type:"alarmmesh/route", source:source.entity_id}]);
   panel.remove();
 });
 
@@ -2697,6 +2704,135 @@ test("logbook filters keep local dates and show hazard and group names in event 
   row.click(); assert.match(root.querySelector("dialog dd").textContent,/12\/2\/2026|02\/12\/2026/);
   assert.match(root.querySelector("dialog").textContent,/Downstairs/);
   assert.deepEqual(calls,[]); panel.remove();
+});
+
+test("practice, phones and each group setting are one step from home or the group list", context => {
+  const {panel, root, transport, calls} = setup("nl");
+  const data = featureData();
+  const [first, second] = data.sources.map(s => s.entity_id);
+  data.groups = [
+    {id:"up", name:"Boven", members:[first, second], unselected:[], result:data.result, linking_status:"disabled",
+      linking:{enabled:false, bindings:[]}, actions:{enabled:false, start:[], recovery:[]}},
+    {id:"attic", name:"Zolder", members:[second], unselected:[], result:data.result, linking_status:"disabled",
+      linking:{enabled:false, bindings:[]}, actions:{enabled:false, start:[], recovery:[]}}];
+  data.water_leak = {sources:[{key:"sink", name:"Gootsteen", area:"Keuken", state:"off", groups:["water-down"]},
+    {key:"boiler", name:"Boiler", area:"Zolder", state:"off", groups:[]}],
+    incidents:[], configured_phones:["mobile_app_simulated_phone"]};
+  data.hazard_groups = [{id:"water-down", kind:"water", name:"Beneden", members:["sink"], phones:[]}];
+  data.phone_preferences = {urgent_kinds:[], private_alerts:false, phone_dashboard:"", inherited:{}, profiles:{}};
+  data.routing_revision = 1;
+  transport.callbacks.at(-1)(data);
+
+  // Several detectors: the practice tile asks which one; the phones tile opens the phone overview.
+  root.querySelector('[data-task="drill"]').click();
+  assert.equal(panel.detail.kind, "drill");
+  assert.equal(root.querySelectorAll("dialog .exercise-choices button").length, 4);
+  panel.closeDialog();
+  root.querySelector('[data-task="phones"]').click();
+  assert.equal(panel.page, "phones");
+  assert.deepEqual([...root.querySelectorAll(".phone-kind")].map(box => box.dataset.kind), ["smoke", "water"]);
+  const rows = [...root.querySelectorAll(".phone-route")];
+  assert.deepEqual(rows.map(row => row.dataset.sticky), ["phones-smoke", "phones-group-water-down", "phones-defaults-water"]);
+  assert.match(rows[1].textContent, /Beneden.*1 melder.*Geen telefoons gekozen voor deze groep/);
+  assert.match(rows[2].textContent, /Melders zonder groep: 1 melder.*SIMULATED phone/);
+  rows[0].click(); assert.equal(panel.detail.kind, "settings"); panel.closeDialog();
+  root.querySelector('[data-sticky="phones-group-water-down"]').click();
+  assert.deepEqual([panel.detail.kind, panel.detail.mode, panel.detail.group.id], ["hazardRouting", "group", "water-down"]);
+  panel.closeDialog();
+  root.querySelector('[data-sticky="phones-defaults-water"]').click();
+  assert.deepEqual([panel.detail.kind, panel.detail.mode, panel.detail.hazard], ["hazardRouting", "defaults", "water"]);
+  panel.closeDialog();
+  root.querySelector(".phone-preferences").click();
+  assert.equal(panel.detail.mode, "preferences");
+  panel.closeDialog();
+
+  // A smoke group practises with its own detectors, and its settings open at the right section.
+  root.querySelector('.detector-views [data-page="groups"]').click();
+  root.querySelector('[data-sticky="practice-up"]').click();
+  assert.deepEqual([panel.detail.kind, panel.detail.groupId], ["drill", "up"]);
+  assert.deepEqual([...root.querySelectorAll("dialog .exercise-choices button")].map(b => b.textContent.split(" ·")[0]),
+    data.sources.map(s => panel.sourceName(s.entity_id).split(" ·")[0]));
+  panel.closeDialog();
+  root.querySelector('[data-sticky="practice-attic"]').click();
+  assert.deepEqual([panel.detail.kind, panel.detail.id], ["route", second]);
+  panel.closeDialog();
+  // Linkedom emits focus events but does not track the shadow root's activeElement.
+  const focus = context.mock.method(HTMLElement.prototype, "focus");
+  root.querySelector('[data-sticky="group-linking-up"]').click();
+  assert.equal(panel.detail.section, "linking");
+  assert.ok(root.querySelector("dialog .advanced-options").open);
+  assert.ok(root.querySelector('dialog [data-section="linking"]').open);
+  assert.equal(root.querySelector('dialog [data-section="scripts"]').open, false);
+  assert.ok(focus.mock.calls.at(-1)?.this?.matches('dialog [data-section="linking"] > summary'));
+  // Opening the section only shows the choice: linking itself stays off until someone turns it on.
+  assert.equal(root.querySelector('dialog [name="link-enabled"]').checked, false);
+  const targets = [...root.querySelectorAll('dialog [name="link-target"]')];
+  assert.ok(targets.length && targets.every(target => target.type === "checkbox" ? !target.checked : !target.value));
+  panel.closeDialog();
+  panel.openDialog({kind:"edit", group:null, section:"linking"});
+  assert.equal(root.querySelector('dialog [name="link-enabled"]').checked, false);
+  panel.closeDialog();
+  root.querySelector('[data-sticky="group-scripts-attic"]').click();
+  assert.ok(root.querySelector('dialog [data-section="scripts"]').open);
+  assert.ok(focus.mock.calls.at(-1)?.this?.matches('dialog [data-section="scripts"] > summary'));
+  panel.closeDialog();
+  assert.ok(!root.querySelector(".group-phone-defaults"));
+  assert.deepEqual(calls, [{type:"alarmmesh/route", source:second}]);
+  panel.remove();
+});
+
+test("a water-only home shows leaks as leaks in the logbook, filters and settings", () => {
+  for (const language of ["nl", "en"]) {
+    const {panel, root, transport, calls} = setup(language);
+    panel._hass.config = {time_zone:"Europe/Brussels"};
+    const data = phoneData();
+    data.sources = []; data.rooms = []; data.groups = [];
+    data.automation.settings.recipients = [];
+    data.water_leak = {sources:[{key:"sink", name:"Gootsteen", area:"Keuken", state:"off", groups:[]}], configured_phones:[],
+      incidents:[{id:"water-1", source:"sink", name:"Gootsteen", area:"Keuken", started:"2026-12-03T08:00:00Z",
+        ended:"2026-12-03T08:20:00Z", status:"cleared", phones:{}}]};
+    data.phone_preferences = {urgent_kinds:[], private_alerts:false, phone_dashboard:"", inherited:{}, profiles:{}};
+    data.activity = {incomplete:false, events:[
+      {kind:"source", source:"sink", groups:[], category:"alarm", result:"on", observed_at:"2026-12-03T08:00:01Z"},
+      {kind:"configuration", source:null, groups:[], category:"configuration", result:"changed", observed_at:"2026-12-03T07:00:00Z"}]};
+    transport.callbacks.at(-1)(data);
+    const smoke = language === "nl" ? /Rook/ : /Smoke/;
+
+    panel.go("activity");
+    const rows = [...root.querySelectorAll(".activity-row")];
+    assert.deepEqual(rows.map(row => row.querySelector("strong").textContent), [
+      `${panel.t.waterTitle} · ${panel.t.water_cleared}`, `${panel.t.waterTitle} · ${panel.t.water_on}`,
+      `${panel.t.waterTitle} · ${panel.t.water_on}`, `${panel.t.activity_configuration} · ${panel.activityResult(data.activity.events[1])}`]);
+    for (const row of rows.slice(0, 3)) assert.equal(row.querySelector("ha-icon").getAttribute("icon"), "mdi:water-alert");
+    assert.doesNotMatch(root.querySelector(".activity-list").textContent, smoke);
+    assert.ok(!root.querySelector(".sounder-history"), "water-only history excludes smoke and sounder commands");
+    const kinds = [...root.querySelectorAll('[name="activity-kind"] option')].map(option => option.textContent);
+    assert.ok(kinds.includes(panel.t.waterTitle));
+    assert.ok(!kinds.some(label => smoke.test(label)));
+    rows[0].click();
+    assert.deepEqual([panel.page, panel.linkedIncident], ["incidents", "water-1"]);
+    panel.go("activity");
+    const reading = [...root.querySelectorAll(".activity-row")].find(row =>
+      row.querySelector("time").dateTime === new Date(data.activity.events[0].observed_at).toISOString());
+    assert.ok(reading, "recorded water reading is available separately from its incident");
+    reading.click();
+    assert.equal(root.querySelector("dialog h2").textContent, panel.t.waterTitle);
+    assert.doesNotMatch(root.querySelector("dialog").textContent, smoke);
+    panel.closeDialog();
+
+    panel.go("devices");
+    for (const name of ["device-kind", "device-status"]) {
+      assert.ok(![...root.querySelectorAll(`[name="${name}"] option`)].some(option => smoke.test(option.textContent)), name);
+    }
+    panel.go("settings");
+    assert.ok(!root.querySelector('[data-setting="phones"]'));
+    root.querySelector('[data-setting="hazard-phones"] .all-phones').click();
+    assert.equal(panel.page, "phones");
+    assert.deepEqual([...root.querySelectorAll(".phone-kind")].map(box => box.dataset.kind), ["water"]);
+    assert.ok(root.querySelector('[data-sticky="phones-defaults-water"]').textContent.includes(panel.t.noDefaultPhones));
+    assert.deepEqual(calls, []);
+    panel.remove();
+  }
 });
 
 test("the shared smoke list opens from a group and returns to the same unsaved choices", async () => {

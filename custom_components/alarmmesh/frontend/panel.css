@@ -473,8 +473,6 @@ main > h1 { width:fit-content; max-width:100%; overflow-wrap:anywhere; margin-bl
 .group-create { margin:12px 0 18px; }
 .group-create > summary { width:fit-content; max-width:100%; min-height:44px; padding:8px 17px; color:var(--surface); background:var(--teal); border-radius:10px; }
 .group-create[open] .group-choices { padding:12px 0 0; }
-.group-phone-defaults { margin-block:1rem; padding:.3rem .85rem; border:1px solid var(--line); border-radius:12px; background:var(--surface); }
-.group-phone-defaults > summary { cursor:pointer; padding-block:.65rem; font-weight:600; }
 .group-kind { display:inline-flex; align-items:center; gap:6px; margin-bottom:12px; font-size:.82rem; font-weight:650; color:var(--teal); }
 .hazard-group > .button { margin:8px 6px 0 0; }
 .hazard-group > p { overflow-wrap:anywhere; }
@@ -652,7 +650,7 @@ dialog .routing-preview { border-radius:0 12px 12px 0; background:var(--soft); }
 .group-editor-columns .group-phones-info {margin:0}
 .group-editor-columns .check {overflow-wrap:anywhere;min-height:44px}
 @container (max-width:780px) {
-  .overview-layout:has(.floor-overview) {grid-template-areas:"status" "floors" "actions" "stats"}
+  .overview-layout:has(.floor-overview) {grid-template-areas:"status" "actions" "floors" "stats"}
 }
 
 /* The home panel uses the same horizontal navigation on every screen. */
@@ -734,7 +732,7 @@ dialog .routing-preview { border-radius:0 12px 12px 0; background:var(--soft); }
   .workspace .brand { font-size:18px; }
   .workspace .brand img { width:26px; height:26px; }
   .workspace main { padding:18px 12px; }
-  .overview-layout,.overview-layout:has(.floor-overview),.overview-layout:not(:has(.floor-overview)) { grid-template-columns:minmax(0,1fr); grid-template-areas:"status" "floors" "actions"; gap:14px; }
+  .overview-layout,.overview-layout:has(.floor-overview),.overview-layout:not(:has(.floor-overview)) { grid-template-columns:minmax(0,1fr); grid-template-areas:"status" "actions" "floors"; gap:14px; }
 }
 @container alarmmesh (max-width:460px) {
   .status-board .status-lead:has(.house-diagram) { grid-template-columns:minmax(0,1fr); gap:8px; }
@@ -758,6 +756,25 @@ dialog .routing-preview { border-radius:0 12px 12px 0; background:var(--soft); }
 .group-summary .group-recipients,.group-summary p { margin:0; font-size:.86rem; }
 .group-summary p:last-child:not(.group-recipients) { flex-basis:100%; }
 .group-card-actions { justify-content:flex-end; margin:0; }
+.group-summary .group-options { display:flex; flex-wrap:wrap; flex-basis:100%; gap:2px 6px; margin-inline-start:-6px; }
+.group-option-link { min-height:36px; padding:4px 6px; border:0; border-radius:6px; background:transparent; color:var(--teal); font:inherit; font-size:.86rem; text-align:start; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+.group-option-link:hover { background:var(--soft); }
+.phone-routes { display:grid; gap:14px; margin-top:8px; }
+.phone-kind { border:1px solid var(--line); border-radius:12px; overflow:hidden; background:var(--surface); }
+.phone-kind > h2 { display:flex; align-items:center; gap:8px; margin:0; padding:9px 14px; font-size:1rem; background:var(--bg); border-bottom:1px solid var(--line); }
+.phone-kind > h2 ha-icon { width:18px; --mdc-icon-size:18px; color:var(--teal); }
+.phone-route { display:flex; width:100%; min-height:56px; align-items:center; gap:12px; padding:12px 14px; text-align:start; font:inherit; color:var(--ink); background:transparent; border:0; border-radius:0; cursor:pointer; }
+.phone-route + .phone-route { border-top:1px solid var(--line); }
+.phone-route:hover { background:var(--soft); }
+.phone-route > span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.phone-route strong,.phone-route small { display:block; }
+.phone-route small { color:var(--muted); font-size:.85rem; }
+.phone-route .phone-route-phones { display:flex; align-items:center; gap:6px; margin-top:3px; color:var(--ink); }
+.phone-route-phones ha-icon { flex:none; width:16px; --mdc-icon-size:16px; color:var(--teal); }
+.phone-route > ha-icon:first-child { flex:none; display:grid; place-items:center; width:30px; height:30px; --mdc-icon-size:18px; color:var(--teal); background:var(--soft); border-radius:9px; }
+.phone-route > ha-icon:last-child { flex:none; width:16px; --mdc-icon-size:16px; color:var(--muted); }
+.phone-preferences { display:inline-flex; align-items:center; gap:8px; margin-top:14px; }
+.phone-preferences ha-icon { width:18px; --mdc-icon-size:18px; }
 .shared-phones-link { display:flex; width:100%; align-items:center; gap:12px; text-align:start; font:inherit; color:var(--ink); margin:16px 0 8px; padding:12px 14px; background:var(--surface); border:1px solid var(--line); border-radius:12px; }
 .shared-phones-link small,.event-copy small { display:block; color:var(--muted); font-size:.85rem; }
 .shared-phones-link > span { flex:1; min-width:0; overflow-wrap:anywhere; }

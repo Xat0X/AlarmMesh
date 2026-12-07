@@ -86,7 +86,8 @@ const server=http.createServer((req,res)=>{
     data.automation.ios_sounds = {default:"sound_default","US-EN-Alexa-Water-Detected-Generic.wav":"sound_water","US-EN-Alexa-Smoke-Detected-Generic.wav":"sound_smoke"};
     data.phone_preferences = {profiles:{}, inherited:{water:{mobile_app_fixture:{...meta, version:1, critical:true, volume:1, sound_source:"bundled", sound:"default"}}}};
     data.review = {issues:[],steps:[]};
-    data.activity = {events:["2026-11-30T12:05:11Z","2026-11-30T12:00:04Z","2026-11-29T11:16:10Z"].map((observed_at,i)=>({
+    // Smoke readings from a detector test the day before; the leak on 30 November has no smoke events.
+    data.activity = {events:["2026-11-29T11:16:10Z","2026-11-29T11:15:04Z","2026-11-28T19:40:00Z"].map((observed_at,i)=>({
        id:"demo-"+i, observed_at, kind:"source", source:data.sources[0].entity_id,
        result:i===1?"SMOKE_REPORTED":"NO_SMOKE_REPORTED",groups:[],category:"alarm"}))};
     source.groups = ["leaks"]; source.phones = ["mobile_app_fixture"];
@@ -109,7 +110,8 @@ const server=http.createServer((req,res)=>{
    if (width >= 768) {
      assert.ok(Math.abs(floors.y-shortcuts.y) < 2 && floors.x + floors.width <= shortcuts.x);
      assert.ok(hero.width >= floors.width + shortcuts.width);
-   } else assert.ok(floors.y + floors.height <= shortcuts.y + 1);
+   } else assert.ok(hero.y + hero.height <= shortcuts.y + 1 && shortcuts.y + shortcuts.height <= floors.y + 1,
+     "narrow screens show the shortcuts before the floor list");
    await check("quiet");
    await panel.locator(".quiet-sources summary").click();
    await panel.locator(".water-status button").click();
@@ -145,13 +147,27 @@ const server=http.createServer((req,res)=>{
    }
    await page.evaluate(()=>{const data=structuredClone(window.panel.data);data.water_leak.sources[0].state="off";window.sendMock(data);});
    await panel.locator("nav [data-page=activity]").click();
-   assert.equal(await panel.locator(".activity-day").count(),2);await check("activity");
+   assert.equal(await panel.locator(".activity-day").count(),3);await check("activity");
+   const leakRows = panel.locator('.activity-row[data-hazard="water"]');
+   assert.equal(await leakRows.count(),2);
+   assert.ok((await leakRows.allInnerTexts()).every(text => /Waterlekkage|Water leak/.test(text) && !/Rook|Smoke/.test(text)));
+   const leakDay = await panel.locator(".activity-list").evaluate(list => {
+     const rows = []; let day = 0;
+     for (const node of list.children) { if (node.matches(".activity-day")) day++; else if (day === 1) rows.push(node.innerText); }
+     return rows;
+   });
+   assert.ok(leakDay.length === 2 && leakDay.every(text => !/Rook|Smoke/.test(text)), "the leak day holds only leak events");
    assert.ok(await panel.locator(".activity-row time").evaluateAll(times => times.every(time =>
      time.getBoundingClientRect().right <= time.closest(".activity-list").getBoundingClientRect().right)));
    await panel.locator("nav [data-page=overview]").click();
    await panel.locator('[data-task="maintenance"]').click(); await check("maintenance");
    await panel.locator(".house-settings").click(); await check("settings");
    await panel.locator("nav [data-page=groups]").click(); await check("groups");
+   await panel.locator('.detector-views [data-page="phones"]').click();
+   assert.deepEqual(await panel.locator(".phone-kind").evaluateAll(boxes => boxes.map(box => box.dataset.kind)),["smoke","heat","gas","water","level"]);
+   assert.equal(await panel.locator(".phone-route").count(),6);
+   await check("phones");
+   await panel.locator('.detector-views [data-page="groups"]').click();
    const compactFixture = await page.evaluate(() => structuredClone(window.panel.data));
    await panel.evaluate((el, lang) => {
      const data = structuredClone(el.data), nl = lang === "nl";
@@ -174,6 +190,12 @@ const server=http.createServer((req,res)=>{
      window.sendMock(data);
    },lang);
    await check("compact-groups");
+   const linking = panel.locator('.smoke-group [data-sticky="group-linking-smoke-group"]');
+   await linking.focus(); await page.keyboard.press("Enter");
+   assert.ok(await panel.locator('dialog [data-section="linking"]').evaluate(node => node.open));
+   assert.ok(await panel.locator('dialog [data-section="linking"] > summary').evaluate(node => node.getRootNode().activeElement === node));
+   assert.equal(await panel.locator('dialog [name=link-enabled]').isChecked(),false);
+   await panel.locator("dialog .dialog-close").click();
    await panel.locator(".smoke-group .group-card-actions button").first().click();
    const groupName = panel.locator("dialog #group-name");
    await groupName.fill("Draft");

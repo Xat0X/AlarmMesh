@@ -1658,7 +1658,7 @@ Object.assign(TEXT.nl, {
 
 Object.assign(TEXT.nl, {
   phoneCritical: "Kritieke melding", phoneSound: "Meldingsgeluid",
-  groupSoundSettings: "Geluid en prioriteit", groupPhoneDefaults: "Standaardtelefoons per alarmsoort",
+  groupSoundSettings: "Geluid en prioriteit",
   overlappingAlertGroups: "Bij overlap krijgt elke telefoon één melding. Kritiek heeft voorrang.",
   smokePhoneSettings: "Telefoons voor alle rookgroepen", useAlarmDefault: "Standaard voor deze alarmsoort gebruiken",
   iosCriticalPermission: "Sta kritieke meldingen toe bij Instellingen → Meldingen → Home Assistant op je iPhone.",
@@ -1671,7 +1671,7 @@ Object.assign(TEXT.nl, {
 });
 Object.assign(TEXT.en, {
   phoneCritical: "Critical alert", phoneSound: "Alert sound",
-  groupSoundSettings: "Sound and priority", groupPhoneDefaults: "Default phones by alarm type",
+  groupSoundSettings: "Sound and priority",
   overlappingAlertGroups: "Each phone gets one alert across these groups. Critical alerts take priority.",
   smokePhoneSettings: "Phones for all smoke groups", useAlarmDefault: "Use the default for this alarm type",
   iosCriticalPermission: "On your iPhone, allow Critical Alerts under Settings → Notifications → Home Assistant.",
@@ -1697,7 +1697,10 @@ Object.assign(TEXT.en, {
   oneDetectorReporting: "Your detector reports a usable status.",
   allDetectorsReporting: "All {total} detectors report a usable status.",
   readingCount: "Detectors reporting a usable status: {usable} of {total}.",
-  groupPhonesShortcut: "Phones by group", groupPhonesHint: "Choose recipients and notification sounds.",
+  phonesTab: "Phones", phonesHint: "See and change who receives which alert.", groupView: "Alarm group view",
+  groupList: "Groups", phonesIntro: "Who receives which alert, per alarm type and group. Open a line to change the phones or their sound.",
+  ungroupedDetectors: "Detectors without a group", noPhoneRoutes: "No detectors or phone choices yet.",
+  viewAllPhones: "View all phones", noDefaultPhones: "No default phones selected",
   careShortcutHint: "Check availability and local test reports."
 });
 Object.assign(TEXT.nl, {
@@ -1712,6 +1715,9 @@ Object.assign(TEXT.nl, {
   oneDetectorReporting: "Je melder geeft een bruikbare status.",
   allDetectorsReporting: "Alle {total} melders geven een bruikbare status.",
   readingCount: "Melders met een bruikbare status: {usable} van {total}.",
-  groupPhonesShortcut: "Telefoons per groep", groupPhonesHint: "Kies ontvangers en het meldgeluid.",
+  phonesTab: "Telefoons", phonesHint: "Bekijk en wijzig wie welke melding krijgt.", groupView: "Weergave alarmgroepen",
+  groupList: "Groepen", phonesIntro: "Wie welke melding krijgt, per alarmsoort en groep. Open een regel om de telefoons of hun geluid te wijzigen.",
+  ungroupedDetectors: "Melders zonder groep", noPhoneRoutes: "Nog geen melders of telefoonkeuzes.",
+  viewAllPhones: "Bekijk alle telefoons", noDefaultPhones: "Geen standaardtelefoons gekozen",
   careShortcutHint: "Bekijk bereikbaarheid en lokale testverslagen."
 });

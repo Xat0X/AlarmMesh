@@ -311,7 +311,7 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=house-collections",
+            module_url=f"{ASSET_URL}/panel.js?v=ux-navigation",
             require_admin=True,
         )
         await panel_custom.async_register_panel(
