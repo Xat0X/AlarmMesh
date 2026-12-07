@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3-beta.22 — 2026-12-07
+
+- The **Phones** shortcut on **Home** opens a new **Phones** view under **Alarm groups**. It shows who receives each alert per alarm type and group, and the default phones for detectors without a group. Select a line to change it.
+- On a smoke group card, **Sound together** and **Extra smoke actions** open the group editor at that section. Opening a section switches nothing on; linking stays off by default. Each smoke group has its own **Silent practice**. With a single detector, **Silent practice** on Home opens its route directly. Narrow screens show the shortcuts above the floor list.
+- Water leaks and other alarm types appear in the **Logbook** under their own type, for example **Water leaks · Water leak reported**, instead of as smoke detector events. Homes with only leak sensors no longer show smoke filters or the smoke phone card.
+
 ## 0.1.3-beta.21 — 2026-12-06
 
 - The Heiman HS1SA-E with Lover firmware can now sound with a smoke group through ZHA. Select the detector and confirm its **Siren** in the group. Linking is off by default.
