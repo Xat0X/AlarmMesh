@@ -431,7 +431,8 @@ export function incidentDetail(panel, parent, id, other = null) {
       episode.origins.includes(source.entity_id) && source.status === "SMOKE_REPORTED");
     if (reporting.length) {
       live.classList.add("has-smoke");
-      live.append(node("h2", say("Rook gemeld door", "Smoke reported by")));
+      live.dataset.state = "alarm";
+      live.append(panel.stateChip("alarm"), node("h2", say("Rook gemeld door", "Smoke reported by")));
       const sources = node("ul");
       sources.className = "phone-incident-sources";
       for (const source of reporting) {

@@ -1721,3 +1721,22 @@ Object.assign(TEXT.nl, {
   viewAllPhones: "Bekijk alle telefoons", noDefaultPhones: "Geen standaardtelefoons gekozen",
   careShortcutHint: "Bekijk bereikbaarheid en lokale testverslagen."
 });
+// Shared state vocabulary: every state has its own symbol and word, never colour alone.
+Object.assign(TEXT.en, {
+  stateAlarm: "Alarm", stateFault: "Fault", stateUnknown: "Unknown", stateRecovered: "Restored", stateOk: "OK",
+  oneActiveAlarm: "1 active alarm", activeAlarmCount: "{count} active alarms",
+  incidentWhere: "Where", incidentDevice: "Detector", incidentSince: "Since", incidentPhones: "Phones",
+  openIncident: "Open incident", floorAllOk: "All OK", floorIssues: "{count} need attention", floorIssue: "1 needs attention",
+  groupDetectors: "Detectors", groupPhones: "Phones", editDetectors: "Change detectors", editPhones: "Change phones",
+  sharedSmokePhonesNote: "Shared by every smoke group", noGroupDetectors: "No detectors in this group",
+  needsAttention: "Needs attention", phonesOff: "Off", changeShort: "Change",
+});
+Object.assign(TEXT.nl, {
+  stateAlarm: "Alarm", stateFault: "Storing", stateUnknown: "Onbekend", stateRecovered: "Herstel", stateOk: "In orde",
+  oneActiveAlarm: "1 actief alarm", activeAlarmCount: "{count} actieve alarmen",
+  incidentWhere: "Waar", incidentDevice: "Melder", incidentSince: "Sinds", incidentPhones: "Telefoons",
+  openIncident: "Incident openen", floorAllOk: "Alles in orde", floorIssues: "{count} vragen aandacht", floorIssue: "1 vraagt aandacht",
+  groupDetectors: "Melders", groupPhones: "Telefoons", editDetectors: "Melders wijzigen", editPhones: "Telefoons wijzigen",
+  sharedSmokePhonesNote: "Gedeeld door alle rookgroepen", noGroupDetectors: "Geen melders in deze groep",
+  needsAttention: "Vraagt aandacht", phonesOff: "Uit", changeShort: "Wijzigen",
+});

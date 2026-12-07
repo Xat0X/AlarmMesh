@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3-beta.23 — 2026-12-08
+
+- New panel design for light and dark themes. Every state has a symbol and a word as well as a colour: **Alarm**, **Fault**, **Unknown** and **Restored**. Leak and water-level readings keep their own words and never mention smoke.
+- **Home** shows the current situation and its main action first. On a wide screen the shortcuts sit beside it and every floor gets its own column. With two alarms at once, the title counts them. Each alarm card names the alarm type, place, detector, start time and the phones that accepted the alert.
+- Each **Alarm groups** card lists its detectors and phones, and each list has its own **Change** button. Smoke groups still share one phone list. **Detectors** lists readings that need attention first.
+- An open incident shows the other active incidents beside it on a wide screen and directly below the alarm on a phone. On a phone, dialogs open at full width and follow the on-screen keyboard. Water leak, CO and other group editors keep **Cancel** and **Review group** at the bottom, as smoke groups already did. Detector linking stays off by default.
+
 ## 0.1.3 — 2026-12-07
 
 - Stable release of 0.1.3-beta.1 to 0.1.3-beta.22. AlarmMesh now handles CO, water leak, heat, gas, high-water and manual help alarms alongside smoke, each with its own incidents, groups and phone recipients. The panel shows your home by floor, with silent practice and phone settings one tap from **Home**. See the [release notes](docs/releases/0.1.3.md).

@@ -1,10 +1,16 @@
-import { exercise, incidentDetail, careView, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=floor-overview";
-import { TEXT } from "./translations.js?v=ux-navigation";
+import { exercise, incidentDetail, careView, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=panel-redesign";
+import { TEXT } from "./translations.js?v=panel-redesign";
 import { deviceReportView } from "./device-reports.js?v=family-beta9";
 import { Drafts } from "./drafts.js?v=alecto-source";
 
 const hazardKeys = {co: "carbon_monoxide", heat: "heat", gas: "gas", manual: "manual", water: "water_leak", level: "level"};
 const hazardIcons = {co:"molecule-co", heat:"thermometer-alert", gas:"gas-cylinder", manual:"gesture-tap-button", water:"water-alert", level:"waves-arrow-up"};
+// Calm device symbols for resting overviews; hazardIcons keep their alert form for incidents.
+const kindIcons = {smoke:"smoke-detector-variant", co:"molecule-co", heat:"thermometer", gas:"gas-cylinder", manual:"gesture-tap-button", water:"water-outline", level:"waves"};
+const stateIcons = {alarm:"alarm-light-outline", fault:"alert-outline", unknown:"help-circle-outline", recovered:"restore", ok:"check-circle-outline"};
+const stateLabels = {alarm:"stateAlarm", fault:"stateFault", unknown:"stateUnknown", recovered:"stateRecovered", ok:"stateOk"};
+const stateRank = {alarm:0, fault:1, unknown:2, recovered:3, ok:4};
+const worstState = states => states.reduce((worst, state) => stateRank[state] < stateRank[worst] ? state : worst, "ok");
 const hazardData = (data, kind) => data?.[hazardKeys[kind]];
 const otherSources = data => Object.entries(hazardKeys).flatMap(([kind, key]) =>
   (data?.[key]?.sources || []).map(source => ({...source, kind})));
@@ -202,9 +208,26 @@ export class AlarmMeshPanel extends HTMLElement {
   }
   badge(result) {
     const state = result.smoke || result.status;
-    const node = el("span", this.t[state] || this.t.unknown, `badge ${state === "SMOKE_REPORTED" ? "danger" : state === "NO_SMOKE_REPORTED" ? "clear" : "warning"}`);
-    node.prepend(icon(state === "SMOKE_REPORTED" ? "fire" : state === "NO_SMOKE_REPORTED" ? "check-circle-outline" : "alert-circle-outline"));
+    const node = this.stateChip(this.sourceState(result), this.t[state] || this.t.unknown);
+    node.classList.add("badge", state === "SMOKE_REPORTED" ? "danger" : state === "NO_SMOKE_REPORTED" ? "clear" : "warning");
     return node;
+  }
+  // alarm, fault, unknown or ok for a smoke source, a smoke result or another detector reading.
+  sourceState(source) {
+    if (source.identity_changed) return "fault";
+    if (source.kind && source.kind !== "smoke") return source.state === "on" ? "alarm" : source.state === "off" ? "ok"
+      : ["unavailable", "missing"].includes(source.state) ? "fault" : "unknown";
+    const state = source.status || source.smoke;
+    return state === "SMOKE_REPORTED" ? "alarm" : state === "NO_SMOKE_REPORTED" ? "ok" : ["UNREACHABLE", "MISSING"].includes(state) ? "fault" : "unknown";
+  }
+  // A state always shows its own symbol and word; the calm "ok" state shows only the reading.
+  stateChip(state, detail) {
+    const chip = el("span", undefined, "state-chip");
+    chip.dataset.state = state;
+    chip.append(icon(stateIcons[state]));
+    if (state !== "ok" || !detail) chip.append(el("strong", this.t[stateLabels[state]]));
+    if (detail) chip.append(el("span", detail));
+    return chip;
   }
   choose() {
     // HA's integration page owns the existing config/options flow and validation.
@@ -264,7 +287,7 @@ export class AlarmMeshPanel extends HTMLElement {
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=ux-navigation";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=panel-redesign";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const brand = el("div", undefined, "brand");
@@ -388,12 +411,24 @@ export class AlarmMeshPanel extends HTMLElement {
         } else collectionTitle.append(create);
         if (!data.groups.length && !hazardGroups.length) main.append(el("p", t.noGroups, "notice"));
         const cards = el("div", undefined, "cards group-cards");
+        const settings = data.automation?.settings;
+        // Each card shows its detectors and phones side by side, each with its own edit button.
         for (const group of data.groups) {
-          const card = el("section", undefined, "card smoke-group");
-          const kind = el("span",t.smokeKind,"group-kind"); kind.prepend(icon("smoke-detector"));
-          card.append(kind, el("h3", group.name), this.badge(group.result), el("small", this.detectorCount(group.members.length)));
-          card.append(el("small", t.smokePhoneSettings + " · " + this.smokeRecipientSummary(), "group-recipients"));
+          const card = el("section", undefined, "card smoke-group group-card");
+          const members = data.sources.filter(s => group.members.includes(s.entity_id));
+          // An unreachable member marks the card even while the group itself reports no smoke.
+          card.dataset.state = worstState([this.sourceState(group.result), ...members.map(s => this.sourceState(s))]);
+          const kind = el("span",t.smokeKind,"group-kind"); kind.prepend(icon(kindIcons.smoke));
+          const head = el("div", undefined, "group-head");
+          head.append(kind, el("h3", group.name), this.badge(group.result));
+          card.append(head);
           if (group.unselected.length) card.append(el("p", `${group.unselected.length} · ${t.stale}`, "warning-text"));
+          const lists = el("div", undefined, "group-lists");
+          lists.append(this.groupMembers(group.name, members.map(s => ({name:s.name || s.entity_id, note:s.area_name,
+            state:this.sourceState(s), label:t[s.status]})), () => this.openDialog({kind:"edit", group, section:"members"}), "group-members-" + group.id));
+          lists.append(this.groupPhones(group.name, settings ? settings.recipients.filter(r => r.enabled).map(r => this.routingPhoneName(r.service)) : [],
+            settings && !settings.enabled ? t.smokePhonesOff : t.sharedSmokePhonesNote, () => this.openDialog({kind:"settings"}), "group-phones-" + group.id, Boolean(settings)));
+          card.append(lists);
           // Each setting opens the editor at its own section instead of behind "Optional actions".
           const options = el("div", undefined, "group-options");
           for (const [section, label, state] of [["linking", t.linkTogether, t[group.linking_status || "disabled"]],
@@ -407,44 +442,51 @@ export class AlarmMeshPanel extends HTMLElement {
           const actions = el("div",undefined,"group-card-actions");
           actions.append(button(t.edit,() => this.openDialog({kind:"edit",group})),
             button(t.groupDetails,() => this.openDialog({kind:"group",id:group.id})));
-          const members = data.sources.filter(s => group.members.includes(s.entity_id));
           if (members.length && !this.hasLiveAlarm(data)) {
             const practice = button(t.silentDrill, () => this.openDialog(members.length === 1
               ? {kind:"route", id:members[0].entity_id}
               : {kind:"drill", groupId:group.id, smoke:true}));
             practice.setAttribute("aria-label", t.silentDrill + " · " + group.name);
             practice.dataset.sticky = "practice-" + group.id;
+            practice.prepend(icon("map-marker-path"));
             actions.append(practice);
           }
-          const summary = el("div", undefined, "group-summary");
-          summary.append(...card.children); card.append(summary, actions);
+          card.append(actions);
           cards.append(card);
         }
         for (const group of hazardGroups) {
           const card = el("section", undefined, "card");
-          card.classList.add("hazard-group");
-          const kind = el("span", t[group.kind + "Title"], "group-kind"); kind.prepend(icon(hazardIcons[group.kind]));
-          const recipients = el("p", group.phones.map(id => this.routingPhoneName(id)).join(", ") || t.noGroupPhones, "group-recipients");
-          recipients.prepend(icon("cellphone"));
-          card.append(kind, el("h3", group.name), el("small", this.detectorCount(group.members.length)), recipients);
-          const actions = el("div", undefined, "group-card-actions");
-          actions.append(button(t.edit, () => this.openDialog({kind:"hazardRouting", mode:"group", hazard:group.kind, group})));
+          card.classList.add("hazard-group", "group-card");
+          const kind = el("span", t[group.kind + "Title"], "group-kind"); kind.prepend(icon(kindIcons[group.kind] || hazardIcons[group.kind]));
           const sources = hazardData(data, group.kind)?.sources || [];
+          const members = sources.filter(s => group.members.includes(s.key));
+          const states = members.map(s => this.sourceState(s));
+          card.dataset.state = worstState(states);
+          const head = el("div", undefined, "group-head");
+          const reading = members.find(s => this.sourceState(s) === card.dataset.state);
+          head.append(kind, el("h3", group.name), this.stateChip(card.dataset.state,
+            reading ? t[group.kind + "_" + reading.state] : t.floorAllOk));
+          card.append(head);
           const missing = group.members.filter(id => !sources.some(s => s.key === id));
           if (missing.length) card.append(el("p", missing.length + " · " + t.routingUnselected, "warning-text"));
-          const members = sources.filter(s => group.members.includes(s.key));
-          if (this.hasLiveAlarm(data)) {
-            for (const s of members) card.append(el("p", [s.name || s.key, s.area].filter(Boolean).join(" · ")));
-          } else if (members.length) {
+          const edit = section => this.openDialog({kind:"hazardRouting", mode:"group", hazard:group.kind, group, section});
+          const lists = el("div", undefined, "group-lists");
+          lists.append(this.groupMembers(group.name, members.map(s => ({name:s.name || s.key, note:s.area,
+            state:this.sourceState(s), label:t[group.kind + "_" + s.state]})), () => edit("members"), "group-members-" + group.id));
+          lists.append(this.groupPhones(group.name, group.phones.map(id => this.routingPhoneName(id)), null, () => edit("phones"), "group-phones-" + group.id, true));
+          card.append(lists);
+          const actions = el("div", undefined, "group-card-actions");
+          actions.append(button(t.edit, () => this.openDialog({kind:"hazardRouting", mode:"group", hazard:group.kind, group})));
+          if (!this.hasLiveAlarm(data) && members.length) {
             const practice = button(t.silentDrill, () => this.openDialog(members.length === 1
               ? {kind:"coDrill", hazard:group.kind, id:members[0].key}
               : {kind:"drill", groupId:group.id}));
             practice.setAttribute("aria-label", t.silentDrill + " · " + group.name);
             practice.dataset.sticky = "practice-" + group.id;
+            practice.prepend(icon("map-marker-path"));
             actions.append(practice);
           }
-          const summary = el("div", undefined, "group-summary");
-          summary.append(...card.children); card.append(summary, actions);
+          card.append(actions);
           cards.append(card);
         }
         main.append(cards);
@@ -481,6 +523,52 @@ export class AlarmMeshPanel extends HTMLElement {
     if (stickyKey) { const field = [...shell.querySelectorAll('[data-sticky]')].find(n=>n.dataset.sticky === stickyKey); field?.focus({preventScroll:true}); if (field?.setSelectionRange && selection[0] != null) field.setSelectionRange(...selection); }
   }
   section(title, action) { const node = el("div", undefined, "section-head"); if (title) node.append(el("h2", title)); if (action) node.append(action); return node; }
+  // One labelled list on a group card with a direct edit button; long lists show the first few.
+  groupList(kind, title, count, editLabel, groupName, edit, sticky) {
+    const box = el("section", undefined, "group-list");
+    box.dataset.list = kind;
+    const head = el("div", undefined, "group-list-head");
+    const heading = el("h4", title); heading.append(el("span", String(count), "group-list-count"));
+    // The visible word stays short; the accessible name says which list of which group changes.
+    const change = button(this.t.changeShort, edit, "group-edit-link");
+    change.prepend(icon("pencil-outline"));
+    change.setAttribute("aria-label", `${editLabel} · ${groupName}`);
+    change.dataset.sticky = sticky;
+    head.append(heading, change);
+    box.append(head);
+    return box;
+  }
+  groupMembers(groupName, rows, edit, sticky) {
+    const t = this.t, box = this.groupList("detectors", t.groupDetectors, rows.length, t.editDetectors, groupName, edit, sticky);
+    if (!rows.length) { box.append(el("p", t.noGroupDetectors, "group-list-empty")); return box; }
+    const list = el("ul");
+    const shown = rows.length > 6 ? 5 : rows.length;
+    for (const row of rows.slice(0, shown)) {
+      const item = el("li");
+      item.dataset.state = row.state;
+      const copy = el("span");
+      copy.append(el("strong", row.name));
+      if (row.note && row.note !== row.name) copy.append(el("small", row.note));
+      item.append(icon(row.state === "ok" ? "circle-small" : stateIcons[row.state]), copy);
+      if (row.state !== "ok") item.append(this.stateChip(row.state, row.label));
+      list.append(item);
+    }
+    if (rows.length > shown) list.append(el("li", "+" + (rows.length - shown) + " " + t.detectors, "group-list-more"));
+    box.append(list);
+    return box;
+  }
+  groupPhones(groupName, names, note, edit, sticky, editable) {
+    const t = this.t, box = this.groupList("phones", t.groupPhones, names.length, t.editPhones, groupName, edit, sticky);
+    if (!editable) box.querySelector(".group-edit-link").remove();
+    if (!names.length) box.append(el("p", t.noGroupPhones, "group-list-empty"));
+    else {
+      const list = el("ul");
+      for (const name of names) { const item = el("li"); item.append(icon("cellphone"), el("strong", name)); list.append(item); }
+      box.append(list);
+    }
+    if (note) box.append(el("p", note, "group-list-note"));
+    return box;
+  }
   updatePageSmoke(main) {
     const existing = main?.querySelector(".page-smoke");
     if (!main || this.data?.result.smoke !== "SMOKE_REPORTED" || this.page === "overview" ||
@@ -571,13 +659,17 @@ export class AlarmMeshPanel extends HTMLElement {
       Object.keys(hazardKeys).some(kind => hazardData(this.data,kind)?.storage_error);
     const board = el("section", undefined, "status-board");
     board.dataset.state = active ? "alarm" : incomplete ? "attention" : "quiet";
+    // The board names its state in words as well: alarm, fault, unknown or OK.
+    const sourceStates = [...this.data.sources.map(s => this.sourceState(s)), ...otherSources(this.data).map(s => this.sourceState(s))];
+    const tone = active ? "alarm" : incomplete ? (sourceStates.includes("fault") ? "fault" : "unknown") : "ok";
+    board.dataset.tone = tone;
     const title = el("h2", active ? t.activeAlarms : incomplete ? t.checkReadings : t.noActiveAlarm);
     title.id = "home-alarm-status";
     board.setAttribute("aria-labelledby", title.id);
     const lead = el("div", undefined, "status-lead");
     const copy = el("div", undefined, "situation-copy");
-    const label = el("div", t.currentSituation, "situation-label");
-    label.prepend(icon(active ? "bell-alert-outline" : incomplete ? "alert-circle-outline" : "pulse"));
+    const label = el("div", undefined, "situation-label");
+    label.append(this.stateChip(tone), el("span", t.currentSituation));
     copy.append(label, title);
     if (!active && readings.total) {
       const message = readings.usable === readings.total
@@ -594,7 +686,11 @@ export class AlarmMeshPanel extends HTMLElement {
       if (drawing) lead.append(drawing);
     }
     board.append(lead);
-    if (active) this.priorityList(board);
+    if (active) {
+      this.priorityList(board);
+      const count = board.querySelectorAll(".priority-incident").length;
+      if (count) title.textContent = count === 1 ? t.oneActiveAlarm : t.activeAlarmCount.replace("{count}", count);
+    }
     const quiet = el("details", undefined, "quiet-sources");
     const summary = el("summary", t.detectorReadings);
     summary.dataset.sticky = "overview-readings"; quiet.append(summary);
@@ -614,11 +710,11 @@ export class AlarmMeshPanel extends HTMLElement {
       const shortcuts = el("section", undefined, "house-shortcuts");
       shortcuts.append(el("h2", t.quickAccess), actions); layout.append(shortcuts);
     }
+    const stats = main.querySelector(".stats");
     if (board.dataset.state === "quiet") {
       layout.classList.add("overview-quiet");
-      const stats = main.querySelector(".stats");
       if (stats) quiet.append(stats);
-    }
+    } else if (stats) (layout.querySelector(".house-shortcuts") || layout).append(stats);
     heading.after(layout);
   }
   renderOverview(main, floors) {
@@ -749,46 +845,75 @@ export class AlarmMeshPanel extends HTMLElement {
       const card = el("section", undefined, "floor-card"), title = el("h3", floor?.name || t.unassignedFloor);
       const head = el("div", undefined, "floor-head");
       const devices = new Set([...rooms.values()].flatMap(room => room.sources.map(s => s.device_id || s.entity_id || s.key)));
-      title.prepend(icon("layers-outline")); head.append(title, el("small", this.detectorCount(devices.size))); card.append(head);
+      const states = [...rooms.values()].flatMap(room => room.sources.map(s => this.sourceState(s)));
+      const issues = states.filter(state => state !== "ok").length, floorState = worstState(states);
+      card.dataset.state = floorState;
+      title.prepend(icon("layers-outline"));
+      head.append(title, el("small", this.detectorCount(devices.size)),
+        this.stateChip(floorState, floorState === "ok" ? t.floorAllOk : issues === 1 ? t.floorIssue : t.floorIssues.replace("{count}", issues)));
+      card.append(head);
+      const list = el("div", undefined, "floor-rooms");
       for (const room of [...rooms.values()].sort((a,b) => a.name.localeCompare(b.name))) {
         const row = button("", () => this.openDialog({kind:"room", id:room.id || null}), "floor-room");
         row.dataset.sticky = "floor-room-" + (room.id || "unassigned");
-        row.append(icon(room.sources[0].kind === "smoke" ? "fire" : hazardIcons[room.sources[0].kind]));
+        row.dataset.state = worstState(room.sources.map(s => this.sourceState(s)));
+        row.append(icon(kindIcons[room.sources[0].kind] || kindIcons.smoke));
         const contents = el("span", undefined, "room-copy");
         contents.append(el("strong",room.name));
         for (const s of room.sources) {
           const line = el("span", undefined, "floor-reading");
           const usable = s.kind === "smoke" ? ["SMOKE_REPORTED","NO_SMOKE_REPORTED"].includes(s.status) : ["on","off"].includes(s.state);
+          const state = this.sourceState(s);
           line.dataset.attention = String(!usable || Boolean(s.identity_changed));
+          line.dataset.state = state;
           const label = s.identity_changed ? t.source_identity_changed : t[s.kind === "smoke" ? s.status : s.kind + "_" + s.state];
-          if (room.sources.length > 1 || !room.id || !usable || s.identity_changed) line.append(el("span", s.name || s.entity_id || s.key));
-          line.append(el("small", label || t.unavailable)); contents.append(line);
+          if (room.sources.length > 1 || !room.id || !usable || s.identity_changed) line.append(el("span", s.name || s.entity_id || s.key, "reading-name"));
+          if (state === "ok") line.append(el("small", label || t.unavailable));
+          else line.append(this.stateChip(state, label || t.unavailable));
+          contents.append(line);
         }
         row.append(contents, icon("chevron-right"));
-        card.append(row);
+        list.append(row);
       }
+      card.append(list);
       grid.append(card);
     }
     section.append(grid); parent.append(section);
   }
+  // Short clock time for today, date and time otherwise.
+  shortTime(value) {
+    const date = new Date(value);
+    if (!value || !Number.isFinite(date.getTime())) return this.t.guide_unknown;
+    const zone = this._hass?.config?.time_zone, language = this._hass?.language || "en";
+    const day = d => new Intl.DateTimeFormat(language, {dateStyle:"short", timeZone:zone}).format(d);
+    const options = day(date) === day(new Date()) ? {timeStyle:"short"} : {dateStyle:"medium", timeStyle:"short"};
+    return new Intl.DateTimeFormat(language, {...options, timeZone:zone}).format(date);
+  }
   priorityList(parent) {
     const t = this.t, data = this.data, items = new Map();
-    const add = (key, id, kind, name, area, floor, time, open) => {
-      if (!items.has(key)) items.set(key, {id,kind,labels:new Set(),time,open});
-      items.get(key).labels.add([...new Set([name, area, floor?.name].filter(Boolean))].join(" · "));
+    const add = (key, id, kind, name, area, floor, time, open, phones = []) => {
+      if (!items.has(key)) items.set(key, {id,kind,labels:new Set(),names:new Set(),places:new Set(),phones:new Set(),time,open});
+      const item = items.get(key);
+      item.labels.add([...new Set([name, area, floor?.name].filter(Boolean))].join(" · "));
+      if (name) item.names.add(name);
+      const place = [...new Set([area, floor?.name].filter(Boolean))].join(" · ");
+      if (place) item.places.add(place);
+      for (const phone of phones) item.phones.add(this.routingPhoneName(phone));
     };
     for (const source of data.sources.filter(s => s.status === "SMOKE_REPORTED")) {
       const episode = data.automation?.episodes?.find(e => e.group_id === "notifications" && e.phase === "start" && e.origins.includes(source.entity_id));
       const id = episode?.id || data.activity?.source_incidents?.[source.entity_id];
+      const phones = Object.values(episode?.receipts || {}).filter(r => r.kind !== "script" && r.status === "accepted").map(r => r.target);
       add(id || source.entity_id,id,"smoke",source.name || source.entity_id,source.area_name,source.floor,episode?.started,
-        () => this.openDialog({kind:"source", id:source.entity_id}));
+        () => this.openDialog({kind:"source", id:source.entity_id}), phones);
     }
     for (const kind of Object.keys(hazardKeys)) {
       const hazard = hazardData(data,kind);
       const active = (hazard?.incidents || []).filter(r => r.status === "active");
       for (const row of active) {
         const source = hazard.sources?.find(s => s.key === row.source);
-        add(row.id,row.id,kind,row.name || source?.name || t[kind + "Title"],row.area || source?.area,source?.floor,row.started);
+        const phones = Object.entries(row.phones || {}).filter(([, status]) => status === "accepted").map(([id]) => id);
+        add(row.id,row.id,kind,row.name || source?.name || t[kind + "Title"],row.area || source?.area,source?.floor,row.started,undefined,phones);
       }
       for (const s of hazard?.sources || []) if (s.state === "on" && !active.some(r => r.source === s.key)) {
         add(kind + ":" + s.key,null,kind,s.name || s.key,s.area,s.floor,null,() => {this.linkedIncident = null; this.go("incidents");});
@@ -802,11 +927,26 @@ export class AlarmMeshPanel extends HTMLElement {
         if (item.id) {this.linkedIncident = item.id; this.go("incidents");} else item.open();
       }, "priority-incident");
       row.dataset.kind = item.kind;
+      row.dataset.state = "alarm";
       row.dataset.sticky = "priority-" + (item.id || [...item.labels].join("-"));
-      const copy = el("span");
-      copy.append(el("strong", [...item.labels].join(", ")), el("small",
-        [t[item.kind === "smoke" ? "SMOKE_REPORTED" : item.kind + "_active"],item.time && this.formatTime(item.time)].filter(Boolean).join(" · ")));
-      row.append(icon(hazardIcons[item.kind] || "smoke-detector"), copy, icon("chevron-right"));
+      // What, where, which detector and since when, readable without opening the incident.
+      const what = t[item.kind === "smoke" ? "SMOKE_REPORTED" : item.kind + "_on"] || t[item.kind + "_active"];
+      const copy = el("span", undefined, "incident-copy");
+      copy.append(this.stateChip("alarm", what));
+      copy.append(el("strong", [...item.places].join(", ") || [...item.names].join(", "), "incident-place"));
+      const facts = el("span", undefined, "incident-facts");
+      if (item.places.size) facts.append(el("small", [...item.names].join(", "), "incident-device"));
+      if (item.time) facts.append(el("small", t.incidentSince + " " + this.shortTime(item.time), "incident-time"));
+      if (item.phones.size) {
+        const phones = el("small", [...item.phones].join(", "), "incident-phones");
+        phones.prepend(icon("cellphone-message"));
+        facts.append(phones);
+      }
+      copy.append(facts);
+      const open = el("span", t.openIncident, "incident-open");
+      open.append(icon("chevron-right"));
+      row.setAttribute("aria-label", [what, ...item.labels, item.time && t.incidentSince + " " + this.shortTime(item.time), t.openIncident].filter(Boolean).join(" · "));
+      row.append(icon(hazardIcons[item.kind] || "fire"), copy, open);
       li.append(row); list.append(li);
     }
     if (list.children.length) parent.append(list);
@@ -899,9 +1039,12 @@ export class AlarmMeshPanel extends HTMLElement {
       config.append(row);
     }
     parent.append(config, this.section(t.deviceReports));
+    // Device cards sit side by side on wide panels so each label stays next to its value.
+    const devices = el("div", undefined, "maintenance-devices");
+    if (data.sources.length) parent.append(devices);
     for (const source of data.sources) {
       const card = el("section", undefined, "notice maintenance-device"); card.dataset.source = source.entity_id;
-      card.append(el("h3", source.name), el("p", source.area_name || t.noRoom));
+      card.append(el("h3", source.name), el("p", source.area_name || t.noRoom), this.badge(source));
       const health = source.capability?.details?.maintenance;
       const table = el("dl");
       const field = (label, value, warn = false) => { table.append(el("dt", label), el("dd", value, warn ? "warning-text" : "")); };
@@ -919,7 +1062,7 @@ export class AlarmMeshPanel extends HTMLElement {
       card.append(el("p", record ? `${t.lastTest}: ${this.formatTime(record.started)} · ${t['test_' + record.status] || t.guide_unknown}` : `${t.lastTest}: ${t.noTestRequest}`));
       if (record) card.append(el("small", t.deviceResultNote));
       card.append(button(t.inspectDetector, () => this.openDialog({kind: "source", id: source.entity_id})));
-      parent.append(card);
+      devices.append(card);
     }
     if (data.reminders) this.renderReminders(parent);
     if (!data.sources.length) parent.append(button(t.choose, () => this.choose()));
@@ -1001,7 +1144,7 @@ export class AlarmMeshPanel extends HTMLElement {
       const battery = el("span", valid ? `${this.t.battery}: ${percent}%${low ? ` · ${this.t.lowBatteryShort}` : ''}` : low ? this.t.batteryLowShort : this.t.batteryUnknown, `source-battery${low ? ' warning-text' : ''}`);
       battery.prepend(icon(low ? "battery-alert-variant-outline" : valid ? "battery-outline" : "battery-unknown"));
       if (!compact) name.append(battery);
-      row.append(icon("smoke-detector"), name);
+      row.append(icon(kindIcons.smoke), name);
       if (compact) {
         const readings = el("span", undefined, "source-readings");
         readings.append(battery, this.badge(source));
@@ -1036,12 +1179,9 @@ export class AlarmMeshPanel extends HTMLElement {
         copy.append(el("small", [source.area || this.t.noRoom, this.t[kind + "Title"]].join(" · ")));
         title.append(copy);
       }
-      title.prepend(icon(hazardIcons[kind]));
-      const state = el("p", this.t[kind + "_" + source.state]);
-      if (compact) {
-        state.className = "badge " + (source.state === "on" ? "danger" : source.state === "off" ? "clear" : "warning");
-        state.prepend(icon(source.state === "off" ? "check-circle-outline" : "alert-circle-outline"));
-      }
+      title.prepend(icon(source.state === "on" ? hazardIcons[kind] : kindIcons[kind] || hazardIcons[kind]));
+      const state = compact ? this.stateChip(this.sourceState({...source, kind}), this.t[kind + "_" + source.state]) : el("p", this.t[kind + "_" + source.state]);
+      if (compact) state.classList.add("badge", source.state === "on" ? "danger" : source.state === "off" ? "clear" : "warning");
       reading.append(title, state);
       const incident = hazardData(this.data, kind).incidents.find(r => r.source === source.key && r.status === "active");
       if (incident) reading.append(button(this.t[kind + "Open"], () => {
@@ -1090,7 +1230,9 @@ export class AlarmMeshPanel extends HTMLElement {
     this.renderDialog();
     const dialog = this.shadowRoot.querySelector("dialog");
     if (dialog) {
-      const section = detail.section && dialog.querySelector(`[data-section="${detail.section}"] > summary`);
+      // Sections are details (focus the summary) or choice lists (focus the first choice, never the search field).
+      const section = detail.section && (dialog.querySelector(`[data-section="${detail.section}"] > summary`) ||
+        dialog.querySelector(`[data-section="${detail.section}"] .check input[type=checkbox]`));
       if (section) {
         section.focus();
         section.scrollIntoView?.({block:"start"});
@@ -1099,6 +1241,18 @@ export class AlarmMeshPanel extends HTMLElement {
         dialog.scrollTop = 0;
       }
     }
+  }
+  // The on-screen keyboard shrinks the visible area; the open dialog follows it so Save stays visible.
+  watchViewport(dialog) {
+    const viewport = globalThis.visualViewport;
+    if (!viewport) return;
+    const update = () => {
+      if (!dialog.isConnected) { viewport.removeEventListener("resize", update); viewport.removeEventListener("scroll", update); return; }
+      const covered = Math.max(0, Math.round(globalThis.innerHeight - viewport.height - viewport.offsetTop));
+      dialog.style.setProperty("--keyboard-inset", covered + "px");
+      dialog.style.setProperty("--viewport-height", Math.round(viewport.height) + "px");
+    };
+    viewport.addEventListener("resize", update); viewport.addEventListener("scroll", update); update();
   }
   finishDialog() {
     const back = this.detail?.returnGroup;
@@ -1128,7 +1282,7 @@ export class AlarmMeshPanel extends HTMLElement {
     let dialog = this.shadowRoot.querySelector("dialog");
     const focusIndex = dialog ? [...dialog.querySelectorAll("button,input")].indexOf(this.shadowRoot.activeElement) : -1;
     const first = !dialog;
-    if (first) { dialog = el("dialog"); this.shadowRoot.append(dialog); }
+    if (first) { dialog = el("dialog"); this.shadowRoot.append(dialog); this.watchViewport(dialog); }
     else dialog.replaceChildren();
     dialog.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     dialog.removeAttribute("aria-labelledby");
@@ -1512,7 +1666,10 @@ export class AlarmMeshPanel extends HTMLElement {
     }
     const error = el("p", "", "form-error"); error.setAttribute("role", "alert");
     const submit = el("button", isGroup ? t.reviewGroup : t.saveSettings, "button primary"); submit.type = "submit";
-    fields.append(submit);
+    // Cancel and save stay in reach at the bottom of a long form, as in the smoke group editor.
+    const actions = el("div", undefined, "actions");
+    actions.append(button(t.cancel, () => this.closeDialog()), submit);
+    fields.append(actions);
     const send = async payload => {
       if (fields.disabled || detail !== this.detail) return;
       fields.disabled = true;
@@ -1546,6 +1703,8 @@ export class AlarmMeshPanel extends HTMLElement {
       fields.append(button(t.remove, () => {verify.hidden = false; confirm.focus();}), verify);
     }
     if (isGroup) this.groupEditorColumns(fields,fields.querySelector(".group-members"),fields.querySelector(".group-phone-picker"));
+    fields.querySelector(".group-members")?.setAttribute("data-section", "members");
+    fields.querySelector(".group-phone-picker")?.setAttribute("data-section", "phones");
     form.append(error); dialog.append(form);
   }
   groupForm(dialog, group) {
@@ -1561,6 +1720,7 @@ export class AlarmMeshPanel extends HTMLElement {
     const error = el("p", "", "form-error"); error.id = "group-error"; error.setAttribute("role", "alert"); name.setAttribute("aria-describedby", error.id);
     const memberBox = el("fieldset", undefined, "group-members");
     memberBox.append(el("legend", t.members)); form.append(label, name, memberBox);
+    memberBox.dataset.section = "members";
     const selected = new Set(group?.members || []);
     const choices = [...this.data.sources.map(s => ({ id: s.entity_id, name: s.name, note: s.area_name || t.noRoom })), ...(group?.unselected || []).map(id => ({ id, name: id, note: t.stale }))];
     for (const source of choices) {
@@ -2787,7 +2947,8 @@ export class AlarmMeshPanel extends HTMLElement {
     if (!routes.size) return null;
     notice.append(el("h3", this.t.otherActiveIncidents));
     for (const [id, labels] of routes) {
-      const link = el("a", [...labels].join(", "));
+      const link = el("a");
+      link.append(this.stateChip("alarm"), el("span", [...labels].join(", ")), icon("chevron-right"));
       link.href = id ? "/alarmmesh?incident=" + encodeURIComponent(id) : "/alarmmesh?view=incidents";
       link.dataset.sticky = "other-incident-" + (id || "current");
       link.addEventListener("click", event => {
@@ -2804,7 +2965,8 @@ export class AlarmMeshPanel extends HTMLElement {
     const t = this.t;
     const card = el("section", undefined, "notice " + kind + "-incident");
     if (this.linkedIncident === row.id) {
-      card.append(el("h2", t[kind + "_" + row.status]));
+      card.dataset.state = row.status === "active" ? "alarm" : row.status === "cleared" ? "recovered" : "unknown";
+      card.append(this.stateChip(card.dataset.state), el("h2", t[kind + "_" + row.status]));
       if (row.area && row.area !== row.name) card.append(el("p", row.area));
     } else {
       card.append(el("h2", t[kind + "Title"]),el("h3", [...new Set([row.name,row.area].filter(Boolean))].join(" · ")),el("p",t[kind + "_" + row.status]));
@@ -2814,8 +2976,9 @@ export class AlarmMeshPanel extends HTMLElement {
     const source = hazardData(this.data, kind).sources.find(s => s.key === row.source);
     if (source && source.state !== "on" && row.status === "active") card.append(el("p", t[kind + "_" + source.state]));
     if (other) card.append(other);
-    detectorFloorRoute(this, card, source, row, kind);
+    // A linked incident shows its route as a block of its own, so a second incident can follow the alarm directly.
     parent.append(card);
+    detectorFloorRoute(this, this.linkedIncident === row.id ? parent : card, source, row, kind);
   }
   incidentStatus() {
     const data = this.data, t = this.t;
@@ -2839,11 +3002,12 @@ export class AlarmMeshPanel extends HTMLElement {
     const section = el("section", undefined, "incident-summary");
     section.dataset.state = state;
     section.setAttribute("aria-labelledby","incident-state-title");
-    const symbol = {alarm:"bell-alert-outline", attention:"alert-circle-outline", quiet:"check-circle-outline"}[section.dataset.state];
+    const states = [...data.sources, ...otherSources(data)].map(s => this.sourceState(s));
+    const tone = state === "alarm" ? "alarm" : state === "quiet" ? "ok" : states.includes("fault") ? "fault" : "unknown";
     const heading = el("div", undefined, "incident-summary-head");
     const headingText = el("h2", title);
     headingText.id = "incident-state-title";
-    heading.append(icon(symbol), headingText);
+    heading.append(this.stateChip(tone), headingText);
     if (total) heading.append(el("small", t.readingsCount.replace("{usable}", usable).replace("{total}", total)));
     section.append(heading);
     for (const message of alarms) section.append(el("p", message, "incident-signal"));
@@ -2857,7 +3021,7 @@ export class AlarmMeshPanel extends HTMLElement {
         if (row.status === "active") continue;
         entries.push({id:row.id, symbol:hazardIcons[kind], kind:t[kind + "Title"],
           location:[...new Set([row.name, row.area].filter(Boolean))].join(" · "),
-          status:t[kind + "_" + row.status], time:row.ended || row.started});
+          status:t[kind + "_" + row.status], time:row.ended || row.started, state:row.status === "cleared" ? "recovered" : "unknown"});
       }
     }
     const events = this.data.activity?.events || [];
@@ -2875,7 +3039,7 @@ export class AlarmMeshPanel extends HTMLElement {
     }
     for (const [id, time] of cleared) {
       entries.push({id, time, symbol:"smoke-detector", kind:t.smokeKind,
-        location:[...(origins.get(id) || [])].join(", "), status:t.NO_SMOKE_REPORTED});
+        location:[...(origins.get(id) || [])].join(", "), status:t.NO_SMOKE_REPORTED, state:"recovered"});
     }
     const archive = el("section", undefined, "incident-archive");
     archive.append(el("h2", t.pastIncidents));
@@ -2888,7 +3052,7 @@ export class AlarmMeshPanel extends HTMLElement {
         const row = button("", () => { this.linkedIncident = item.id; this.go("incidents"); }, "archive-row");
         row.dataset.sticky = "archive-" + item.id;
         const label = el("span");
-        label.append(el("strong", [item.kind, item.location].filter(Boolean).join(" · ")), el("small", item.status));
+        label.append(el("strong", [item.kind, item.location].filter(Boolean).join(" · ")), this.stateChip(item.state, item.status));
         row.append(icon(item.symbol), label, el("time", this.formatTime(item.time)), icon("chevron-right"));
         (index < 3 ? archive : older).append(row);
       }
@@ -2904,14 +3068,22 @@ export class AlarmMeshPanel extends HTMLElement {
   renderIncidents(parent) {
     const t = this.t, data = this.data;
     const other = this.linkedIncident ? this.otherIncidents() : null;
+    // One incident keeps its own story in the main column; the other active incidents and the
+    // history stay beside it on wide panels and follow it on narrow ones.
+    let aside = null;
+    if (this.linkedIncident) {
+      const layout = el("div", undefined, "incident-layout linked-incident"), primary = el("div", undefined, "incident-primary");
+      aside = el("div", undefined, "incident-side");
+      if (other) aside.append(other);
+      layout.append(primary, aside);
+      parent.append(layout);
+      parent = primary;
+    }
     const kind = this.linkedIncident && Object.keys(hazardKeys).find(k => this.linkedIncident.startsWith(k + "-"));
     if (kind) {
       const row = hazardData(data, kind)?.incidents.find(r => r.id === this.linkedIncident);
-      if (row) this.renderDetectorIncident(parent, row, kind, other);
-      else {
-        parent.append(el("p", t[kind + "Missing"], "notice"));
-        if (other) parent.append(other);
-      }
+      if (row) this.renderDetectorIncident(parent, row, kind);
+      else parent.append(el("p", t[kind + "Missing"], "notice"));
       return;
     }
     if (this.returnSource && this.data.sources.some(s => s.entity_id === this.returnSource)) {
@@ -2921,7 +3093,18 @@ export class AlarmMeshPanel extends HTMLElement {
         this.openDialog({kind:"source", id});
       }, "button return-detector"));
     }
-    if(this.linkedIncident){incidentDetail(this,parent,this.linkedIncident,other);parent.append(button(this.t.traceTitle,()=>this.go("activity")));return;}
+    if (this.linkedIncident) {
+      incidentDetail(this, parent, this.linkedIncident);
+      const history = parent.querySelector(":scope > .phone-incident-history");
+      if (history) aside.append(history);
+      aside.append(button(this.t.traceTitle, () => this.go("activity")));
+      return;
+    }
+    // Wide panels keep the current incidents beside the archive and tools; narrow panels stack them.
+    const layout = el("div", undefined, "incident-layout"), side = el("div", undefined, "incident-side");
+    const page = parent;
+    parent = el("div", undefined, "incident-primary");
+    layout.append(parent, side); page.append(layout);
     parent.append(this.incidentStatus());
     for (const group of data.groups) this.renderGroupStop(parent, group, true);
     for (const kind of Object.keys(hazardKeys)) {
@@ -2986,8 +3169,8 @@ export class AlarmMeshPanel extends HTMLElement {
       self.append(el("h2", t.selfTests), el("p", `${data.sources.find(s => s.entity_id === data.selftest.source)?.name || data.selftest.source}: ${t['test_' + data.selftest.status]}`), el("p", t.deviceResultNote));
       tools.append(self);
     }
-    this.incidentArchive(parent);
-    parent.append(tools);
+    this.incidentArchive(side);
+    side.append(tools);
   }
   sourceName(id, omitMissingRoom = false) {
     const source = this.data.sources.find(s => s.entity_id === id);
@@ -3081,6 +3264,27 @@ export class AlarmMeshPanel extends HTMLElement {
     readingSummary.prepend(icon(usable === total ? "check-circle-outline" : "alert-circle-outline"));
     if (usable < total) readingSummary.classList.add("warning-text");
     parent.append(readingSummary);
+    // Detectors without a usable reading come first, so nobody has to search the full list for them.
+    const problems = [
+      ...data.sources.filter(s => !["ok", "alarm"].includes(this.sourceState(s))).map(s => ({name:s.name || s.entity_id, room:s.area_name,
+        state:this.sourceState(s), label:s.identity_changed ? t.source_identity_changed : t[s.status] || t.UNKNOWN,
+        open:() => this.openDialog({kind:"source", id:s.entity_id}), key:s.entity_id})),
+      ...other.filter(s => !["ok", "alarm"].includes(this.sourceState(s))).map(s => ({name:s.name || t[s.kind + "Unnamed"], room:s.area,
+        state:this.sourceState(s), label:t[s.kind + "_" + s.state] || t.UNKNOWN,
+        open:() => this.openDialog({kind:"room", id:s.area_id || null}), key:s.kind + "-" + s.key}))];
+    if (problems.length) {
+      const box = el("section", undefined, "attention-list");
+      box.append(el("h2", t.needsAttention));
+      for (const problem of problems) {
+        const row = button("", problem.open, "attention-row");
+        row.dataset.state = problem.state; row.dataset.sticky = "attention-" + problem.key;
+        const copy = el("span");
+        copy.append(el("strong", problem.name), el("small", problem.room || t.noRoom));
+        row.append(icon(stateIcons[problem.state]), copy, this.stateChip(problem.state, problem.label), icon("chevron-right"));
+        box.append(row);
+      }
+      parent.append(box);
+    }
     const clearFilters = () => {
       for (const key of Object.keys(f)) f[key] = "";
       this.render();

@@ -20,6 +20,15 @@ separate from current smoke. See the [five-minute tour and local evidence](alarm
 - An active smoke report has a direct link to current incident details while you browse other pages.
 - In **Settings**, new installations start with detector selection. Once a detector is selected, phone notifications appear first.
 
+## Read the panel at a glance
+
+- Each state shows a symbol and a word, not only a colour: **Alarm**, **Fault** (for example an unreachable detector), **Unknown** and **Restored**. Leak and water-level readings use their own words and never mention smoke.
+- **Home** shows the current situation and its main action first. On a wide panel, the shortcuts sit beside it and each floor has its own column below. On a phone, they follow one another. Each floor card says how many readings need attention.
+- With several active alarms, the title counts them. Each alarm card names the alarm type, place, detector, start time and the phones that accepted the alert. Open a card for its incident. Other active incidents stay beside it on a wide panel and directly below the alarm on a phone.
+- **Detectors** starts with **Needs attention**, listing every reading that is not clear or alarming.
+- Each **Alarm groups** card lists its detectors and phones. **Change** beside a list opens that part of the group editor. Smoke groups share one phone list, so **Change** next to their phones opens the phone notification settings.
+- On a phone, dialogs open at full width and follow the visible area when the on-screen keyboard opens. Every group editor keeps **Cancel** and **Review group** at the bottom, so the last choice and the save step stay reachable.
+
 ## Record what works on a detector
 
 Open **Detectors**, select a smoke detector and choose **What works on my device?**. CO detectors have the same button on their CO reading. Choose a function and record your own observation separately from what you saw in Home Assistant. You can mark a simulator run explicitly. **Save locally** keeps the report in this installation. Open **Preview of what you can share** to see the exact fields before copying. Each saved report also has its own preview and delete option. Device names, room names, local identifiers and exact times stay out of the copy. A report records your experience without changing detector settings.

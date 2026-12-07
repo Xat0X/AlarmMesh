@@ -59,10 +59,14 @@ const server=http.createServer((req,res)=>{
     result.push({key,view,...size});
    }
    await check("overview");
+   // Tab moves through the four page tabs with a visible focus ring.
+   await panel.locator(".house-tabs [data-page]").first().focus(); await page.keyboard.press("Tab");
+   const tabFocus = await page.evaluate(() => { const a = panel.shadowRoot.activeElement; return {page:a?.dataset.page, outline:getComputedStyle(a).outlineStyle}; });
+   assert.equal(tabFocus.page, "devices"); assert.notEqual(tabFocus.outline, "none");
    assert.equal(await panel.locator(".status-board").getAttribute("data-state"),"alarm");
    assert.ok(await panel.locator(".status-board .priority-incident[data-kind=heat]").isVisible());
    await panel.locator(".priority-incident[data-kind=heat]").focus();await page.keyboard.press("Enter");
-   await panel.locator(".heat-incident .floor-route-map").waitFor();await check("incident");
+   await panel.locator(".linked-incident:has(.heat-incident) .floor-route-map").waitFor();await check("incident");
    await panel.locator(".back-link").click();
    const incidentSummary = panel.locator(".incident-summary");
    assert.equal(await incidentSummary.getAttribute("data-state"),"alarm");
@@ -100,16 +104,18 @@ const server=http.createServer((req,res)=>{
    // Capture the resting page after checking keyboard navigation to an incident.
    await panel.locator("main h1").evaluate(el=>el.blur());
    assert.ok(await panel.locator(".floor-overview .floor-card").first().isVisible());
-   assert.ok(await panel.locator(".house-diagram svg").isVisible());
+   // Phones keep the current situation and the shortcuts on top; the house drawing returns on wider panels.
+   assert.equal(await panel.locator(".house-diagram svg").isVisible(), width > 520);
    const tabs = await panel.locator(".house-tabs button").allTextContents();
    assert.deepEqual(tabs,lang==="nl"?["Woning","Melders","Alarmgroepen","Logboek"]:["Home","Detectors","Alarm groups","Logbook"]);
    const hero = await panel.locator(".status-board").boundingBox(), nav = await panel.locator(".house-tabs").boundingBox();
    const floors = await panel.locator(".floor-overview").boundingBox(), shortcuts = await panel.locator(".house-shortcuts").boundingBox();
    assert.ok(nav.y + nav.height <= hero.y + 1);
    assert.ok(hero.y + hero.height <= floors.y + 1);
-   if (width >= 768) {
-     assert.ok(Math.abs(floors.y-shortcuts.y) < 2 && floors.x + floors.width <= shortcuts.x);
-     assert.ok(hero.width >= floors.width + shortcuts.width);
+   if (width >= 900) {
+     // Wide panels: situation and shortcuts side by side, every floor in its own column below them.
+     assert.ok(Math.abs(hero.y-shortcuts.y) < 2 && hero.x + hero.width <= shortcuts.x, "situation beside the shortcuts");
+     assert.ok(shortcuts.y + shortcuts.height <= floors.y + 1 && floors.width >= hero.width + shortcuts.width);
    } else assert.ok(hero.y + hero.height <= shortcuts.y + 1 && shortcuts.y + shortcuts.height <= floors.y + 1,
      "narrow screens show the shortcuts before the floor list");
    await check("quiet");
@@ -121,7 +127,7 @@ const server=http.createServer((req,res)=>{
    assert.ok(await historyRow.evaluate(el=>el.getBoundingClientRect().bottom < innerHeight-70));
    await check("incident-after-leak");
    await historyRow.focus(); await page.keyboard.press("Enter");
-   await panel.locator(".water-incident .floor-route-map").waitFor();
+   await panel.locator(".linked-incident:has(.water-incident) .floor-route-map").waitFor();
    await panel.locator(".back-link").click();
    await panel.locator(".incident-tools > summary").click();
    await panel.evaluate(el=>{const data=structuredClone(el.data);data.water_leak.sources[0].state="unavailable";window.sendMock(data);});
@@ -190,6 +196,17 @@ const server=http.createServer((req,res)=>{
      window.sendMock(data);
    },lang);
    await check("compact-groups");
+   // Each list on a group card has its own edit button; it opens that part of the editor and Escape returns focus.
+   const phonesEdit = panel.locator('.hazard-group .group-list[data-list="phones"] .group-edit-link').first();
+   const phonesLabel = await phonesEdit.getAttribute("aria-label");
+   assert.match(phonesLabel, lang === "nl" ? /^Telefoons wijzigen · / : /^Change phones · /);
+   await phonesEdit.focus(); await page.keyboard.press("Enter");
+   await panel.locator('dialog [data-section="phones"]').waitFor();
+   assert.ok(await panel.locator('dialog [data-section="phones"]').evaluate(node => node.contains(node.getRootNode().activeElement)));
+   await page.keyboard.press("Escape");
+   await page.waitForTimeout(100);
+   assert.equal(await panel.locator("dialog[open]").count(), 0);
+   assert.equal(await page.evaluate(() => panel.shadowRoot.activeElement?.getAttribute("aria-label")), phonesLabel);
    const linking = panel.locator('.smoke-group [data-sticky="group-linking-smoke-group"]');
    await linking.focus(); await page.keyboard.press("Enter");
    assert.ok(await panel.locator('dialog [data-section="linking"]').evaluate(node => node.open));
@@ -277,7 +294,7 @@ const server=http.createServer((req,res)=>{
    assert.doesNotMatch(await preview.innerText(), /Alexa/);
    const fits = await panel.locator("dialog").evaluate(node => node.scrollWidth <= node.clientWidth + 2 && node.getBoundingClientRect().right <= innerWidth);
    const mode = await panel.locator("dialog").evaluate(node => getComputedStyle(node).backgroundColor);
-   assert.equal(mode, dark ? "rgb(27, 48, 52)" : "rgb(255, 255, 255)");
+   assert.equal(mode, dark ? "rgb(23, 33, 39)" : "rgb(255, 255, 255)");
    assert.ok(fits, key + " group editor"); await check("water-group");
    await panel.locator("dialog .phone-profile > summary").click();
    await sound.selectOption("US-EN-Alexa-Water-Detected-Generic.wav");

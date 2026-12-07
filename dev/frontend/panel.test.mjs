@@ -2935,3 +2935,107 @@ test("settings edit the default phones and keep the saved lock-screen and urgenc
     private_alerts:true, phone_dashboard:"/dashboard-home/alerts", urgent_kinds:["co"]});
   panel.remove();
 });
+
+test("group cards list detectors and phones, name a fault in words and open the matching editor part", () => {
+  const {panel, root, transport, calls} = setup("nl");
+  const data = featureData();
+  const [first, second] = data.sources.map(s => s.entity_id);
+  data.sources[1].status = "UNREACHABLE";
+  data.groups = [{id:"up", name:"Boven", members:[first, second], unselected:[], result:data.result, linking_status:"disabled",
+    linking:{enabled:false, bindings:[]}, actions:{enabled:false, start:[], recovery:[]}}];
+  data.automation.settings = {revision:0, enabled:true, recovery:false, recipients:[{service:"mobile_app_simulated_phone", enabled:true}]};
+  data.water_leak = {sources:[{key:"sink", name:"Gootsteen", area:"Keuken", state:"off", groups:["leaks"]}], incidents:[], configured_phones:[]};
+  data.hazard_groups = [{id:"leaks", kind:"water", name:"Lekken", members:["sink"], phones:["mobile_app_simulated_phone"]}];
+  transport.callbacks.at(-1)(data); panel.go("groups");
+  const smoke = root.querySelector(".smoke-group");
+  const members = smoke.querySelector('[data-list="detectors"]');
+  assert.equal(members.querySelectorAll("li").length, 2);
+  assert.equal(members.querySelector('li[data-state="fault"] .state-chip strong').textContent, "Storing");
+  assert.equal(smoke.dataset.state, "fault");
+  const phones = smoke.querySelector('[data-list="phones"]');
+  assert.match(phones.textContent, /SIMULATED phone/);
+  assert.match(phones.textContent, /Gedeeld door alle rookgroepen/);
+  const water = root.querySelector(".hazard-group");
+  assert.match(water.querySelector('[data-list="detectors"]').textContent, /Gootsteen/);
+  assert.doesNotMatch(water.textContent, /rook/i);
+  const editPhones = water.querySelector('[data-list="phones"] .group-edit-link');
+  assert.equal(editPhones.textContent, "Wijzigen");
+  assert.equal(editPhones.getAttribute("aria-label"), "Telefoons wijzigen · Lekken");
+  assert.deepEqual(calls, []);
+  editPhones.click();
+  assert.equal(panel.detail.kind, "hazardRouting");
+  assert.equal(panel.detail.section, "phones");
+  assert.ok(root.querySelector('dialog[open] [data-section="phones"]'));
+  panel.closeDialog();
+  root.querySelector('.hazard-group [data-list="detectors"] .group-edit-link').click();
+  assert.equal(panel.detail.section, "members");
+  panel.closeDialog();
+  root.querySelector('.smoke-group [data-list="phones"] .group-edit-link').click();
+  assert.equal(panel.detail.kind, "settings");
+  panel.remove();
+});
+
+test("detectors page puts unreachable and unknown readings first, in words", () => {
+  const {panel, root, transport, calls} = setup("nl");
+  const data = featureData();
+  data.sources[1].status = "UNREACHABLE";
+  data.water_leak = {sources:[{key:"sink", name:"Gootsteen", area:"Keuken", area_id:"kitchen", state:"unknown"}], incidents:[]};
+  transport.callbacks.at(-1)(data); panel.go("devices");
+  const rows = [...root.querySelectorAll(".attention-list .attention-row")];
+  assert.equal(rows.length, 2);
+  assert.equal(root.querySelector(".attention-list h2").textContent, "Vraagt aandacht");
+  assert.deepEqual(rows.map(row => row.dataset.state), ["fault", "unknown"]);
+  assert.match(rows[0].textContent, /Storing/);
+  assert.match(rows[1].textContent, /Gootsteen.*Onbekend/);
+  assert.doesNotMatch(rows[1].textContent, /rook/i);
+  rows[0].click();
+  assert.equal(panel.detail.kind, "source");
+  assert.equal(panel.detail.id, data.sources[1].entity_id);
+  assert.deepEqual(calls, []); panel.remove();
+});
+
+test("two simultaneous alarms are counted and each card names its own hazard, place and phones", () => {
+  const {panel, root, transport, calls} = setup("nl");
+  const data = normal();
+  data.sources[0].status = data.result.smoke = "SMOKE_REPORTED";
+  data.sources[0].area_name = "Keuken";
+  data.rooms[0].result.smoke = "SMOKE_REPORTED";
+  data.automation = {settings:{enabled:false, recipients:[]}, episodes:[], scripts:[], missing_recipients:[],
+    recipients:[{service:"mobile_app_a", name:"Telefoon A"}]};
+  data.water_leak = {sources:[{key:"sink", name:"Lekmelder wasmachine", area:"Bijkeuken", state:"on"}],
+    incidents:[{id:"water-1", source:"sink", name:"Lekmelder wasmachine", area:"Bijkeuken", status:"active",
+      started:new Date().toISOString(), phones:{mobile_app_a:"accepted"}}]};
+  transport.callbacks.at(-1)(data);
+  assert.equal(root.querySelector("#home-alarm-status").textContent, "2 actieve alarmen");
+  const smoke = root.querySelector('.priority-incident[data-kind="smoke"]');
+  const leak = root.querySelector('.priority-incident[data-kind="water"]');
+  assert.match(smoke.textContent, /Rook gemeld/);
+  assert.match(smoke.querySelector(".incident-place").textContent, /Keuken/);
+  assert.match(leak.textContent, /Lekkage gemeld/);
+  assert.doesNotMatch(leak.textContent, /rook/i);
+  assert.match(leak.querySelector(".incident-place").textContent, /Bijkeuken/);
+  assert.match(leak.querySelector(".incident-phones").textContent, /Telefoon A/);
+  assert.match(leak.querySelector(".incident-time").textContent, /^Sinds \d{1,2}:\d{2}$/);
+  assert.equal(leak.querySelector(".state-chip").dataset.state, "alarm");
+  leak.click();
+  assert.equal(panel.linkedIncident, "water-1");
+  const other = root.querySelector(".linked-incident .incident-side .other-incidents a");
+  assert.match(other.textContent, /Rook gemeld/);
+  assert.ok(root.querySelector(".linked-incident .incident-primary .water-incident .state-chip[data-state=alarm]"));
+  assert.deepEqual(calls, []); panel.remove();
+});
+
+test("a single alarm and the English state words read without colour", () => {
+  const {panel, root, transport, calls} = setup("en");
+  const data = normal();
+  data.water_leak = {sources:[{key:"sink", name:"Washer", area:"Laundry", state:"on"}],
+    incidents:[{id:"water-1", source:"sink", name:"Washer", area:"Laundry", status:"active", started:"2026-01-02T03:04:05Z", phones:{}}]};
+  transport.callbacks.at(-1)(data);
+  assert.equal(root.querySelector("#home-alarm-status").textContent, "1 active alarm");
+  assert.equal(root.querySelector('.priority-incident[data-kind="water"] .state-chip strong').textContent, "Alarm");
+  assert.match(root.querySelector('.priority-incident[data-kind="water"]').textContent, /Water leak reported/);
+  data.water_leak.sources[0].state = "unavailable"; data.water_leak.incidents = [];
+  transport.callbacks.at(-1)(structuredClone(data));
+  assert.match(root.querySelector(".status-board .state-chip").textContent, /Fault/);
+  assert.deepEqual(calls, []); panel.remove();
+});
