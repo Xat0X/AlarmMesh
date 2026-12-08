@@ -149,6 +149,26 @@ def _matches(hass, entity, kind):
     return is_profile_source(hass, entity, kind)
 
 
+def listed_kinds(hass, entity, options):
+    """Return (kind, already selected) for each regular list that offers entity.
+
+    Uses the same checks as the lists themselves: a recognized model alone does
+    not offer its battery, test or measurement entities.
+    """
+    if not entity or entity.disabled_by:
+        return []
+    legacy = options.get(CONF_SOURCE_ENTITY_IDS, ())
+    found = []
+    if not _validate_sources(hass, [entity.entity_id], legacy):
+        found.append(("smoke", entity.entity_id in legacy))
+    for kind in KINDS:
+        if _matches(hass, entity, kind):
+            pair = paired_input(hass, entity, kind)
+            key = pair[0] if pair else entity.id
+            found.append((kind, key in options.get(SOURCES[kind], ())))
+    return found
+
+
 def _selection(hass, data, previous=None):
     previous = previous or {}
     legacy = previous.get(CONF_SOURCE_ENTITY_IDS, ())
@@ -313,6 +333,30 @@ class AlarmMeshConfigFlow(InputWizard, ConfigFlow, domain=DOMAIN):
     def _existing_rule(self, source, fault=None):
         return False
 
+    def _listed_options(self):
+        return getattr(self, "_initial_options", {})
+
+    def _supported_fields(self):
+        return {vol.Optional("use_list", default=False): selector.BooleanSelector()}
+
+    async def _return_to_list(self, entity, found):
+        """Reopen the detector lists with this detector selected in its own list."""
+        values = dict(getattr(self, "_user_values", {}))
+        if found:
+            field = CONF_SOURCE_ENTITY_IDS if found == "smoke" else SOURCES[found]
+            pair = paired_input(self.hass, entity, found) if found != "smoke" else None
+            values[field] = list(
+                dict.fromkeys(
+                    [*values.get(field, ()), pair[0] if pair else entity.entity_id]
+                )
+            )
+        return self.async_show_form(
+            step_id="user",
+            data_schema=self.add_suggested_values_to_schema(
+                _source_schema(self.hass, first=True), values
+            ),
+        )
+
     def _finish_rule(self, data):
         return self.async_create_entry(
             title=NAME,
@@ -344,6 +388,9 @@ class AlarmMeshConfigFlow(InputWizard, ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             if user_input.get("add_input"):
+                self._user_values = {
+                    k: v for k, v in user_input.items() if k != "add_input"
+                }
                 self._initial_options = {CONF_SOURCE_ENTITY_IDS: []}
                 if any(
                     user_input.get(k)

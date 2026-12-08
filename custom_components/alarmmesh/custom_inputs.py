@@ -32,6 +32,16 @@ NON_ALARM_REPORTS = {
     "error",
     "out_of_service",
 }
+# Readings about the device itself, such as its battery or a concentration.
+NON_ALARM_CLASSES = {
+    "battery",
+    "battery_charging",
+    "carbon_dioxide",
+    "humidity",
+    "signal_strength",
+    "temperature",
+    "voltage",
+}
 
 
 def allowed_input(entity, kind, mode):

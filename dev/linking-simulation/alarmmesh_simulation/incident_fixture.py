@@ -73,6 +73,9 @@ async def async_setup_incidents(hass, entry):
     from .zwave_fixture import async_setup_zwave_fixture
 
     await async_setup_zwave_fixture(hass, entry)
+    from .support_fixture import async_setup_support_fixture
+
+    await async_setup_support_fixture(hass, entry)
 
     async def audit_started(_event):
         """Local mock-only evidence, without account data or raw HA snapshots."""
@@ -192,6 +195,15 @@ async def async_setup_incidents(hass, entry):
             {
                 "kind": "notification",
                 "target": call.service,
+                # Recorded locally only; the simulated phones have no transport.
+                "title": call.data.get("title"),
+                "message": call.data.get("message"),
+                "link": data.get("url") or data.get("clickAction"),
+                "link_field": "url"
+                if "url" in data
+                else "clickAction"
+                if "clickAction" in data
+                else None,
                 "alarm_fields": {
                     k: data[k]
                     for k in ("push", "channel", "priority", "ttl")

@@ -49,11 +49,21 @@
       },
       "input_source": {
         "title": "Eigen alarmingang instellen",
-        "description": "Kies de entiteit die de toestand van de lokale melder doorgeeft. Kies een aparte ingang per alarmsoort.",
+        "description": "Kies de entiteit die de toestand van de lokale melder doorgeeft. Kies een aparte ingang per alarmsoort. Een melder die AlarmMesh al onder Configureren toont, heeft geen eigen ingang nodig.",
         "data": {
           "kind": "Alarmsoort",
           "entity": "Bron voor de melding",
           "name": "Naam van de melder (optioneel)"
+        }
+      },
+      "input_supported": {
+        "title": "Deze melder wordt al ondersteund",
+        "description": "AlarmMesh kan deze melder volgen zonder eigen ingang. Zet **Terug naar de melderlijsten** aan om hem daar te selecteren. Daar krijgt hij dezelfde controles, groepen en telefoonmeldingen als je andere melders.\n\nWil je toch een andere entiteit instellen? Pas je keuze hieronder aan en laat de schakelaar uit.",
+        "data": {
+          "kind": "Alarmsoort",
+          "entity": "Bron voor de melding",
+          "name": "Naam van de melder (optioneel)",
+          "use_list": "Terug naar de melderlijsten"
         }
       },
       "input_values": {
@@ -103,7 +113,23 @@
       "paired_input": "Kies deze melder rechtstreeks via Configureren. Alarm 1 + 2 volgt beide ingangen samen.",
       "duplicate_input": "Kies de oorspronkelijke ingang of de bijbehorende AlarmMesh-ingang één keer.",
       "input_unit_changed": "De eenheid is gewijzigd. Controleer beide grenzen in de getoonde eenheid.",
-      "level_fault_required": "Kies het waterpeil of vulpercentage van de Bacchus-peilmeter. Schakel ook de bijbehorende storingssensor (out_of_service) in Home Assistant in."
+      "level_fault_required": "Kies het waterpeil of vulpercentage van de Bacchus-peilmeter. Schakel ook de bijbehorende storingssensor (out_of_service) in Home Assistant in.",
+      "supported_smoke": "Deze rookmelder wordt al ondersteund. Zet hieronder Terug naar de melderlijsten aan om hem te selecteren onder Rookmelders.",
+      "followed_smoke": "Je hebt deze rookmelder in de vorige stap al geselecteerd onder Rookmelders. AlarmMesh volgt hem zodra je de installatie afrondt.",
+      "supported_co": "Deze CO-melder wordt al ondersteund. Zet hieronder Terug naar de melderlijsten aan om hem te selecteren onder Koolmonoxidemelders (CO).",
+      "followed_co": "Je hebt deze CO-melder in de vorige stap al geselecteerd onder Koolmonoxidemelders (CO). AlarmMesh volgt hem zodra je de installatie afrondt.",
+      "supported_water": "Deze waterlekmelder wordt al ondersteund. Zet hieronder Terug naar de melderlijsten aan om hem te selecteren onder Waterlekmelders.",
+      "followed_water": "Je hebt deze waterlekmelder in de vorige stap al geselecteerd onder Waterlekmelders. AlarmMesh volgt hem zodra je de installatie afrondt.",
+      "supported_heat": "Deze hittemelder wordt al ondersteund. Zet hieronder Terug naar de melderlijsten aan om hem te selecteren onder Hittemelders.",
+      "followed_heat": "Je hebt deze hittemelder in de vorige stap al geselecteerd onder Hittemelders. AlarmMesh volgt hem zodra je de installatie afrondt.",
+      "supported_gas": "Deze gasmelder wordt al ondersteund. Zet hieronder Terug naar de melderlijsten aan om hem te selecteren onder Gasmelders.",
+      "followed_gas": "Je hebt deze gasmelder in de vorige stap al geselecteerd onder Gasmelders. AlarmMesh volgt hem zodra je de installatie afrondt.",
+      "supported_level": "Deze hoogwatermelder wordt al ondersteund. Zet hieronder Terug naar de melderlijsten aan om hem te selecteren onder Hoogwatermelders.",
+      "followed_level": "Je hebt deze hoogwatermelder in de vorige stap al geselecteerd onder Hoogwatermelders. AlarmMesh volgt hem zodra je de installatie afrondt.",
+      "supported_manual": "Deze handmelder wordt al ondersteund. Zet hieronder Terug naar de melderlijsten aan om hem te selecteren onder Handmelders.",
+      "followed_manual": "Je hebt deze handmelder in de vorige stap al geselecteerd onder Handmelders. AlarmMesh volgt hem zodra je de installatie afrondt.",
+      "device_supported": "Deze entiteit is een batterij-, test- of meetwaarde, niet de alarmingang. AlarmMesh ondersteunt de alarmingang van dit toestel al: zet hieronder Terug naar de melderlijsten aan en selecteer de melder daar.",
+      "not_alarm_input": "Deze entiteit geeft een meting, batterijstand of diagnose door, geen alarm. Kies de entiteit die zowel alarm als herstel meldt."
     },
     "abort": {
       "already_configured": "AlarmMesh is al geconfigureerd.",
@@ -230,7 +256,16 @@
       "step": {
         "input_source": {
           "title": "Eigen alarmingang instellen",
-          "description": "Kies de entiteit die de toestand van de lokale melder doorgeeft. Kies een aparte ingang per alarmsoort.",
+          "description": "Kies de entiteit die de toestand van de lokale melder doorgeeft. Kies een aparte ingang per alarmsoort. Een melder die AlarmMesh al onder Configureren toont, heeft geen eigen ingang nodig.",
+          "data": {
+            "kind": "Alarmsoort",
+            "entity": "Bron voor de melding",
+            "name": "Naam van de melder (optioneel)"
+          }
+        },
+        "input_supported": {
+          "title": "Deze melder wordt al ondersteund",
+          "description": "AlarmMesh kan deze melder volgen zonder eigen ingang.\n\n**[Open AlarmMesh → Configureren](/config/integrations/integration/alarmmesh)** en selecteer hem in de gewone melderlijst. Daar krijgt hij dezelfde controles, groepen en telefoonmeldingen als je andere melders.\n\nWil je toch een andere entiteit instellen? Pas je keuze hieronder aan.",
           "data": {
             "kind": "Alarmsoort",
             "entity": "Bron voor de melding",
@@ -263,7 +298,23 @@
         "already_mapped": "Voor deze ingang bestaat al een definitie. Open de bestaande ingang om de waarden te wijzigen.",
         "paired_input": "Kies deze melder rechtstreeks via Configureren. Alarm 1 + 2 volgt beide ingangen samen.",
         "input_unit_changed": "De eenheid is gewijzigd. Controleer beide grenzen in de getoonde eenheid.",
-        "level_fault_required": "Kies het waterpeil of vulpercentage van de Bacchus-peilmeter. Schakel ook de bijbehorende storingssensor (out_of_service) in Home Assistant in."
+        "level_fault_required": "Kies het waterpeil of vulpercentage van de Bacchus-peilmeter. Schakel ook de bijbehorende storingssensor (out_of_service) in Home Assistant in.",
+        "supported_smoke": "Deze rookmelder wordt al ondersteund. Open AlarmMesh → Configureren en selecteer deze melder onder Rookmelders.",
+        "followed_smoke": "AlarmMesh volgt deze rookmelder al onder Rookmelders. Je hoeft hem niet opnieuw toe te voegen.",
+        "supported_co": "Deze CO-melder wordt al ondersteund. Open AlarmMesh → Configureren en selecteer deze melder onder Koolmonoxidemelders (CO).",
+        "followed_co": "AlarmMesh volgt deze CO-melder al onder Koolmonoxidemelders (CO). Je hoeft hem niet opnieuw toe te voegen.",
+        "supported_water": "Deze waterlekmelder wordt al ondersteund. Open AlarmMesh → Configureren en selecteer deze melder onder Waterlekmelders.",
+        "followed_water": "AlarmMesh volgt deze waterlekmelder al onder Waterlekmelders. Je hoeft hem niet opnieuw toe te voegen.",
+        "supported_heat": "Deze hittemelder wordt al ondersteund. Open AlarmMesh → Configureren en selecteer deze melder onder Hittemelders.",
+        "followed_heat": "AlarmMesh volgt deze hittemelder al onder Hittemelders. Je hoeft hem niet opnieuw toe te voegen.",
+        "supported_gas": "Deze gasmelder wordt al ondersteund. Open AlarmMesh → Configureren en selecteer deze melder onder Gasmelders.",
+        "followed_gas": "AlarmMesh volgt deze gasmelder al onder Gasmelders. Je hoeft hem niet opnieuw toe te voegen.",
+        "supported_level": "Deze hoogwatermelder wordt al ondersteund. Open AlarmMesh → Configureren en selecteer deze melder onder Hoogwatermelders.",
+        "followed_level": "AlarmMesh volgt deze hoogwatermelder al onder Hoogwatermelders. Je hoeft hem niet opnieuw toe te voegen.",
+        "supported_manual": "Deze handmelder wordt al ondersteund. Open AlarmMesh → Configureren en selecteer deze melder onder Handmelders.",
+        "followed_manual": "AlarmMesh volgt deze handmelder al onder Handmelders. Je hoeft hem niet opnieuw toe te voegen.",
+        "device_supported": "Deze entiteit is een batterij-, test- of meetwaarde, niet de alarmingang. AlarmMesh ondersteunt de alarmingang van dit toestel al: open AlarmMesh → Configureren en selecteer de melder in de gewone melderlijst.",
+        "not_alarm_input": "Deze entiteit geeft een meting, batterijstand of diagnose door, geen alarm. Kies de entiteit die zowel alarm als herstel meldt."
       },
       "abort": {
         "input_missing": "De oorspronkelijke bron is niet meer beschikbaar voor deze definitie. Controleer de bron in Home Assistant."

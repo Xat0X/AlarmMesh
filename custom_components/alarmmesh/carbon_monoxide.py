@@ -287,29 +287,19 @@ class DetectorIncidents:
         ):
             row["phones"][target] = "skipped"
             return
-        nl = self.hass.config.language.startswith("nl")
-        url = alert_destination(self.entry.options, row["id"])
-        name, area = row["name"], row["area"]
-        label = self.title_nl if nl else self.title_en
-        detail = name
-        if row["status"] == "cleared":
-            detail += " · " + ("Inmiddels vrijgegeven" if nl else "Since cleared")
-        elif self.status.get(row["source"]) != "on":
-            detail += " · " + (
-                "Actuele toestand onbekend" if nl else "Current state unknown"
-            )
-        message = {
-            "title": f"{label} · {area or name}",
-            "message": detail,
-            "data": {"url": url, "clickAction": url},
-        }
-        if self.entry.options.get("private_alerts"):
-            message["title"] = label
-            message["message"] = (
-                "Open het incident in AlarmMesh."
-                if nl
-                else "Open the incident in AlarmMesh."
-            )
+        state = (
+            "cleared"
+            if row["status"] == "cleared"
+            else "active"
+            if self.status.get(row["source"]) == "on"
+            else "unknown"
+        )
+        words = (
+            self.effects.alert_text(self.kind, row["source"])
+            if state == "active" and self.effects.alert_text
+            else None
+        )
+        message = self.alert_message(row["id"], row["name"], row["area"], state, words)
         try:
             profile, use_sound = routed_profile(
                 self.hass,
@@ -340,6 +330,34 @@ class DetectorIncidents:
             row["phones"][target] = "failed"
         else:
             row["phones"][target] = "accepted"
+
+    def alert_message(self, incident, name, area, state, words=None):
+        """Title names the alarm and place; own words lead only an active alarm."""
+        nl = self.hass.config.language.startswith("nl")
+        url = alert_destination(self.entry.options, incident)
+        label = self.title_nl if nl else self.title_en
+        detail = name
+        if state == "cleared":
+            detail += " · " + ("Inmiddels vrijgegeven" if nl else "Since cleared")
+        elif state != "active":
+            detail += " · " + (
+                "Actuele toestand onbekend" if nl else "Current state unknown"
+            )
+        elif words:
+            detail = f"{words}\n{detail}"
+        message = {
+            "title": f"{label} · {area or name}",
+            "message": detail,
+            "data": {"url": url, "clickAction": url},
+        }
+        if self.entry.options.get("private_alerts"):
+            message["title"] = label
+            message["message"] = (
+                "Open het incident in AlarmMesh."
+                if nl
+                else "Open the incident in AlarmMesh."
+            )
+        return message
 
     def snapshot(self):
         sources = []

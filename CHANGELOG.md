@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3-beta.24 — 2026-12-08
+
+- **Add custom alarm input** recognises detectors that a regular detector list already supports, using the same check as that list. Choosing the alarm entity of a Nous E12 now explains that it belongs under **Configure → Carbon monoxide (CO) detectors**, links to the AlarmMesh page and keeps your alarm type and entity selected. A detector AlarmMesh already follows is reported as followed. Battery, test and measurement entities are no longer offered as the detector. [Issue #1](https://github.com/Xat0X/AlarmMesh/issues/1)
+- More iPhone sounds under **Phones**: the standard sound, iOS alarm tones (import them first) and English spoken alerts, grouped and marked **English**. CO and water offer only fitting sounds. Your own imported sound stays available. Android shows the notification channel AlarmMesh uses and where to change its sound. Sound and critical alert remain separate choices; the summary names the sound and whether it comes from the group or the default.
+- **Text on phone** per detector, with a live preview. Your words appear below the title of that detector's active alarm, never in recovery or test alerts. With **Hide names and rooms** on, the words are not sent and a room-naming voice plays without the room. The text stays with the detector after a rename, not with a replacement device.
+
 ## 0.1.3-beta.23 — 2026-12-08
 
 - New panel design for light and dark themes. Every state has a symbol and a word as well as a colour: **Alarm**, **Fault**, **Unknown** and **Restored**. Leak and water-level readings keep their own words and never mention smoke.

@@ -9,6 +9,7 @@ from homeassistant.helpers import selector
 from .custom_inputs import (
     CLASSES,
     INVALID,
+    NON_ALARM_CLASSES,
     NON_ALARM_REPORTS,
     SUBENTRY,
     allowed_input,
@@ -19,25 +20,89 @@ from .hazards import paired_input
 from .runtime import can_map_reading
 
 
+def non_alarm_reading(entity):
+    """A battery level, measurement or diagnostic value never reports an alarm."""
+    return (
+        entity.entity_category is not None
+        or entity.original_device_class in NON_ALARM_CLASSES
+        or (entity.domain == "sensor" and bool(entity.unit_of_measurement))
+    )
+
+
+def _listed(hass, entity, options):
+    # The regular lists live in the config flow, which imports this module.
+    from .config_flow import listed_kinds
+
+    return listed_kinds(hass, entity, options)
+
+
 class InputWizard:
     """Shared by the first detector setup and later config subentries."""
+
+    def _guidance(self, entity, kind):
+        """Send a detector the regular list already offers there, never by model."""
+        if not entity:
+            return None
+        options = self._listed_options()
+        listed = sorted(
+            _listed(self.hass, entity, options), key=lambda item: item[0] != kind
+        )
+        if listed:
+            found, followed = listed[0]
+            return f"{'followed' if followed else 'supported'}_{found}", found
+        return None
+
+    def _device_listed(self, entity):
+        """The device's own alarm input is listed; this entity is another reading."""
+        if not entity or not entity.device_id:
+            return False
+        registry = er.async_get(self.hass)
+        options = self._listed_options()
+        return any(
+            sibling.id != entity.id and _listed(self.hass, sibling, options)
+            for sibling in er.async_entries_for_device(registry, entity.device_id)
+        )
+
+    def _supported_fields(self):
+        return {}
+
+    async def _return_to_list(self, entity, found):
+        return None
+
+    async def async_step_input_supported(self, user_input=None):
+        return await self.async_step_input_source(user_input)
 
     async def async_step_input_source(self, user_input=None):
         registry = er.async_get(self.hass)
         errors = {}
+        step_id = "input_source"
         if user_input is not None:
             entity = registry.async_get(user_input["entity"])
             kind = user_input["kind"]
             mode = "threshold" if allowed_input(entity, kind, "threshold") else "states"
             fault = bacchus_fault_input(self.hass, entity)
-            if any(paired_input(self.hass, entity, k) for k in ("water", "co")):
+            guidance = self._guidance(entity, kind)
+            if user_input.get("use_list") and (guidance or self._device_listed(entity)):
+                result = await self._return_to_list(
+                    entity, guidance[1] if guidance else None
+                )
+                if result is not None:
+                    return result
+            if guidance:
+                step_id, errors["entity"] = "input_supported", guidance[0]
+            elif any(paired_input(self.hass, entity, k) for k in ("water", "co")):
                 errors["entity"] = "paired_input"
             elif fault is not None and (
                 not fault or kind != "level" or mode != "threshold"
             ):
                 errors["entity"] = "level_fault_required"
             elif not can_map_reading(self.hass, entity, kind, mode):
-                errors["entity"] = "input_type"
+                if self._device_listed(entity):
+                    step_id, errors["entity"] = "input_supported", "device_supported"
+                elif entity and non_alarm_reading(entity):
+                    errors["entity"] = "not_alarm_input"
+                else:
+                    errors["entity"] = "input_type"
             elif self._existing_rule(entity.id, fault):
                 errors["entity"] = "already_mapped"
             else:
@@ -69,8 +134,17 @@ class InputWizard:
             ),
             vol.Optional("name"): selector.TextSelector(),
         }
+        if step_id == "input_supported":
+            schema.update(self._supported_fields())
+        data_schema = vol.Schema(schema)
+        if user_input is not None:
+            # Keep the chosen alarm type and entity after any error.
+            data_schema = self.add_suggested_values_to_schema(
+                data_schema,
+                {k: v for k, v in user_input.items() if k != "use_list"},
+            )
         return self.async_show_form(
-            step_id="input_source", data_schema=vol.Schema(schema), errors=errors
+            step_id=step_id, data_schema=data_schema, errors=errors
         )
 
     async def async_step_input_values(self, user_input=None):
@@ -173,6 +247,9 @@ class InputWizard:
 class AlarmInputFlow(InputWizard, ConfigSubentryFlow):
     async def async_step_user(self, user_input=None):
         return await self.async_step_input_source(user_input)
+
+    def _listed_options(self):
+        return self._get_entry().options
 
     async def async_step_reconfigure(self, user_input=None):
         sub = self._get_reconfigure_subentry()

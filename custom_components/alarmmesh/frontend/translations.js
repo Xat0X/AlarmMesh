@@ -1740,3 +1740,73 @@ Object.assign(TEXT.nl, {
   sharedSmokePhonesNote: "Gedeeld door alle rookgroepen", noGroupDetectors: "Geen melders in deze groep",
   needsAttention: "Vraagt aandacht", phonesOff: "Uit", changeShort: "Wijzigen",
 });
+
+// Phone sounds: grouped Companion sounds, Android channel and where the profile comes from.
+Object.assign(TEXT.en, {
+  soundGroup_default: "Default", soundGroup_tone: "Alarm tones (iOS system sound, import first)",
+  soundGroup_voice: "Spoken alert (English)", soundGroup_imported: "Your own sound",
+  sound_default: "Default phone sound", sound_imported: "Your own imported sound (exact filename)",
+  sound_tone_alarm: "Alarm", sound_tone_low_high: "Long low, short high", sound_tone_double_high: "Two short high tones", sound_tone_telegraph: "Telegraph",
+  sound_smoke: "Smoke detected · Alexa (English)", sound_kitchen: "Smoke in the kitchen · Alexa (English)",
+  sound_garage: "Smoke in the garage · Alexa (English)", sound_smoke_basement: "Smoke in the basement · Alexa (English)",
+  sound_vacate: "Vacate the premises · Morgan Freeman (English)",
+  sound_water: "Water detected · Alexa (English)", sound_water_kitchen: "Water in the kitchen · Alexa (English)",
+  sound_water_garage: "Water in the garage · Alexa (English)", sound_water_basement: "Water in the basement · Alexa (English)",
+  sound_leak_sink: "Kitchen sink leak · Daisy (English)", sound_leak_laundry: "Laundry room leak · Daisy (English)",
+  sound_leak_heater: "Water heater leak · Daisy (English)",
+  soundDefaultHelp: "The iPhone's usual notification sound.",
+  soundToneHelp: "Import the iOS system sounds first: Home Assistant app > Settings > Companion App > Notifications > Sounds > System > Import system sounds. Then restart the iPhone. Without that import the alert stays silent.",
+  soundVoiceHelp: "An English recording that ships with the Home Assistant app.",
+  soundPrivateRoom: "Names and rooms are hidden, so the phone plays the same voice without the room.",
+  androidChannelShort: "channel", androidChannelUsed: "AlarmMesh uses the notification channel {channel}.",
+  androidChannelHelp: "Change the sound on the phone: Home Assistant app > Settings > Companion App > Notification channels > choose the channel > Sound. The channel appears after the first alert. Critical alerts keep using alarm_stream. Menus vary by phone.",
+  soundFrom_group: "from this group", soundFrom_default: "from the default profile",
+});
+Object.assign(TEXT.nl, {
+  soundGroup_default: "Standaard", soundGroup_tone: "Alarmtonen (iOS-systeemgeluid, eerst importeren)",
+  soundGroup_voice: "Gesproken melding (Engels)", soundGroup_imported: "Eigen geluid",
+  sound_default: "Standaard telefoongeluid", sound_imported: "Eigen geïmporteerd geluid (exacte bestandsnaam)",
+  sound_tone_alarm: "Alarm", sound_tone_low_high: "Lang laag, kort hoog", sound_tone_double_high: "Twee korte hoge tonen", sound_tone_telegraph: "Telegraaf",
+  sound_smoke: "Rook gedetecteerd · Alexa (Engels)", sound_kitchen: "Rook in de keuken · Alexa (Engels)",
+  sound_garage: "Rook in de garage · Alexa (Engels)", sound_smoke_basement: "Rook in de kelder · Alexa (Engels)",
+  sound_vacate: "Verlaat het gebouw · Morgan Freeman (Engels)",
+  sound_water: "Water gedetecteerd · Alexa (Engels)", sound_water_kitchen: "Water in de keuken · Alexa (Engels)",
+  sound_water_garage: "Water in de garage · Alexa (Engels)", sound_water_basement: "Water in de kelder · Alexa (Engels)",
+  sound_leak_sink: "Lek bij de gootsteen · Daisy (Engels)", sound_leak_laundry: "Lek in de wasruimte · Daisy (Engels)",
+  sound_leak_heater: "Lek bij de boiler · Daisy (Engels)",
+  soundDefaultHelp: "Het gewone meldingsgeluid van de iPhone.",
+  soundToneHelp: "Importeer eerst de iOS-systeemgeluiden: Home Assistant-app > Instellingen > Companion App > Meldingen > Geluiden > Systeem > Systeemgeluiden importeren. Herstart daarna de iPhone. Zonder die import blijft de melding stil.",
+  soundVoiceHelp: "Een Engelstalige opname die al in de Home Assistant-app zit.",
+  soundPrivateRoom: "Namen en ruimtes zijn verborgen, dus de telefoon speelt dezelfde stem zonder ruimte.",
+  androidChannelShort: "kanaal", androidChannelUsed: "AlarmMesh gebruikt het meldingskanaal {channel}.",
+  androidChannelHelp: "Wijzig het geluid op de telefoon: Home Assistant-app > Instellingen > Companion App > Meldingskanalen > kies het kanaal > Geluid. Het kanaal verschijnt na de eerste melding. Kritieke meldingen blijven alarm_stream gebruiken. Menu's verschillen per telefoon.",
+  soundFrom_group: "uit deze groep", soundFrom_default: "uit het standaardprofiel",
+});
+
+// A detector's own words on the phone, with a live preview of the real alert.
+Object.assign(TEXT.en, {
+  alertTextTitle: "Text on phone", alertTextShort: "Text on phone", alertTextLabel: "Your own words for this alarm (optional)",
+  alertTextHelp: "Added to this detector's alarm alert, below the title with the alarm type and place. Leave empty for the standard alert. Recovery and test alerts never use these words.",
+  alertTextPlaceholder: "For example: Children sleep upstairs, wake them first",
+  alertTextCount: "{count}/{max} characters", alertTextPreview: "Preview on the phone",
+  alertTextPreviewNote: "This is how an active alarm from this detector looks. Tapping opens this incident.",
+  alertTextPrivate: "Hide names and rooms is on. The phone only receives this general alert; your own words and room names are not sent.",
+  alertTextPreviewError: "Preview not available.", alertTextSave: "Save text", alertTextSaved: "Text saved.", alertTextCleared: "Standard alert restored.",
+  alertTextStale: "This detector was replaced or changed. The old text “{text}” is no longer used.", alertTextReuse: "Use the old text again",
+  alert_text_too_long: "Use at most 120 characters.", alert_text_invalid: "Use plain text on one line.",
+  alert_text_changed: "The texts changed in the meantime. Open the detector again.", alert_text_source: "This detector is no longer selected.",
+  alert_text_storage_error: "The alert texts could not be read or saved. Alerts use the standard text.",
+});
+Object.assign(TEXT.nl, {
+  alertTextTitle: "Tekst op telefoon", alertTextShort: "Tekst op telefoon", alertTextLabel: "Eigen tekst bij dit alarm (optioneel)",
+  alertTextHelp: "Komt in de alarmmelding van deze melder, onder de titel met alarmsoort en plaats. Laat leeg voor de standaardmelding. Herstel- en testmeldingen gebruiken deze tekst nooit.",
+  alertTextPlaceholder: "Bijvoorbeeld: Kinderen slapen boven, maak hen eerst wakker",
+  alertTextCount: "{count}/{max} tekens", alertTextPreview: "Voorbeeld op de telefoon",
+  alertTextPreviewNote: "Zo ziet een actief alarm van deze melder eruit. Tikken opent dit incident.",
+  alertTextPrivate: "Verberg namen en ruimtes staat aan. De telefoon krijgt alleen deze algemene melding; je eigen tekst en kamernamen worden niet meegestuurd.",
+  alertTextPreviewError: "Voorbeeld niet beschikbaar.", alertTextSave: "Tekst opslaan", alertTextSaved: "Tekst opgeslagen.", alertTextCleared: "Standaardmelding hersteld.",
+  alertTextStale: "Deze melder is vervangen of gewijzigd. De oude tekst „{text}” wordt niet meer gebruikt.", alertTextReuse: "Oude tekst opnieuw gebruiken",
+  alert_text_too_long: "Gebruik maximaal 120 tekens.", alert_text_invalid: "Gebruik gewone tekst op één regel.",
+  alert_text_changed: "De teksten zijn intussen gewijzigd. Open de melder opnieuw.", alert_text_source: "Deze melder is niet meer geselecteerd.",
+  alert_text_storage_error: "De meldingsteksten konden niet worden gelezen of opgeslagen. Meldingen gebruiken de standaardtekst.",
+});

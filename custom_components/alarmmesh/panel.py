@@ -24,6 +24,7 @@ from homeassistant.helpers import floor_registry as fr
 from homeassistant.helpers.event import async_track_state_change_event
 
 from .activity import Activity
+from .alert_texts import AlertTexts, normalize_text
 from .automation import MAX_RECIPIENTS, AutomationError, recipients
 from .carbon_monoxide import (
     CarbonMonoxideIncidents,
@@ -261,6 +262,10 @@ class PanelController:
         self.maintenance = Maintenance(hass, entry, self.linking, hub.publish)
         self.effects.record_activity = self.activity.record
         self.device_reports = DeviceReports(hass, entry.entry_id)
+        self.alert_texts = AlertTexts(hass, entry.entry_id)
+        self.effects.alert_text = lambda kind, ref: self.alert_texts.text(
+            self, kind, ref
+        )
         self.care = CareJournal(hass, entry)
         self.phone_evidence = PhoneEvidence(hass, entry, self.effects, hub.publish)
         self.effects.phone_evidence = self.phone_evidence
@@ -287,6 +292,7 @@ class PanelController:
         await self.activity.load()
         await self.care.load()
         await self.device_reports.load()
+        await self.alert_texts.load()
         await self.phone_evidence.load()
         await self.reminders.load()
         self.unsubscribers.append(self.runtime.async_add_observer(self.hub.publish))
@@ -311,7 +317,7 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=panel-redesign",
+            module_url=f"{ASSET_URL}/panel.js?v=detector-help-sounds-text",
             require_admin=True,
         )
         await panel_custom.async_register_panel(
@@ -590,6 +596,13 @@ class PanelController:
         hazards = {
             SNAPSHOT_KEYS[k]: engine.snapshot() for k, engine in self.hazards.items()
         }
+        for source in sources:
+            source["alert_text"] = self.alert_texts.view(
+                self, "smoke", source["entity_id"]
+            )
+        for kind in self.hazards:
+            for source in hazards[SNAPSHOT_KEYS[kind]]["sources"]:
+                source["alert_text"] = self.alert_texts.view(self, kind, source["key"])
         floors = fr.async_get(self.hass)
         for source in [
             *sources,
@@ -657,6 +670,7 @@ class PanelController:
             "phone_evidence": self.phone_evidence.snapshot(),
             "reminders": self.reminders.snapshot(),
             "review": review,
+            "alert_texts": self.alert_texts.snapshot(),
             "matter_revision": self.matter_sources.revision,
             "matter_error": self.matter_sources.error,
         }
@@ -698,6 +712,8 @@ async def async_prepare(hass: HomeAssistant) -> PanelHub:
         websocket_api.async_register_command(hass, ws_reminder)
         websocket_api.async_register_command(hass, ws_group_copy)
         websocket_api.async_register_command(hass, ws_matter_review)
+        websocket_api.async_register_command(hass, ws_alert_text)
+        websocket_api.async_register_command(hass, ws_alert_text_preview)
     return hass.data[DATA_HUB]
 
 
@@ -1050,6 +1066,82 @@ async def ws_reminder(hass, connection, msg):
         connection.send_error(msg["id"], code, code)
         return
     connection.send_result(msg["id"], {"revision": controller.reminders.revision})
+
+
+ALERT_TEXT_KINDS = ("smoke", *KINDS)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "alarmmesh/alert_text",
+        vol.Required("kind"): vol.In(ALERT_TEXT_KINDS),
+        vol.Required("source"): vol.All(str, vol.Length(max=255)),
+        vol.Required("revision"): vol.All(int, vol.Range(min=0)),
+        vol.Required("text"): vol.All(str, vol.Length(max=500)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_alert_text(hass, connection, msg):
+    controller = hass.data[DATA_HUB].controller
+    if controller is None:
+        connection.send_error(msg["id"], "not_loaded", "AlarmMesh is not loaded")
+        return
+    try:
+        revision = await controller.alert_texts.save(
+            controller, msg["kind"], msg["source"], msg["revision"], msg["text"]
+        )
+    except AutomationError as err:
+        connection.send_error(msg["id"], str(err), str(err))
+        return
+    connection.send_result(msg["id"], {"revision": revision})
+    hass.data[DATA_HUB].publish()
+
+
+def alert_text_preview(controller, kind, ref, words):
+    """Build the alert exactly as a phone would receive it for an active alarm."""
+    if kind == "smoke":
+        if ref not in controller.runtime.source_entity_ids:
+            raise AutomationError("alert_text_source")
+        episode = {"id": "preview", "phase": "start", "origins": [ref]}
+        message = controller.effects.message(episode, example=True, custom={ref: words})
+    else:
+        engine = controller.hazards[kind]
+        if ref not in engine.keys:
+            raise AutomationError("alert_text_source")
+        name, area = engine._label(ref, engine.representative(ref))
+        message = engine.alert_message("preview", name or ref, area, "active", words)
+    return {
+        "title": message["title"],
+        "message": message["message"],
+        "private": bool(controller.entry.options.get("private_alerts")),
+        "opens_incident": True,
+    }
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "alarmmesh/alert_text_preview",
+        vol.Required("kind"): vol.In(ALERT_TEXT_KINDS),
+        vol.Required("source"): vol.All(str, vol.Length(max=255)),
+        vol.Required("text"): vol.All(str, vol.Length(max=500)),
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_alert_text_preview(hass, connection, msg):
+    controller = hass.data[DATA_HUB].controller
+    if controller is None:
+        connection.send_error(msg["id"], "not_loaded", "AlarmMesh is not loaded")
+        return
+    try:
+        preview = alert_text_preview(
+            controller, msg["kind"], msg["source"], normalize_text(msg["text"])
+        )
+    except AutomationError as err:
+        connection.send_error(msg["id"], str(err), str(err))
+        return
+    connection.send_result(msg["id"], preview)
 
 
 @websocket_api.websocket_command(

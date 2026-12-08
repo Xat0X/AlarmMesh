@@ -3039,3 +3039,199 @@ test("a single alarm and the English state words read without colour", () => {
   assert.match(root.querySelector(".status-board .state-chip").textContent, /Fault/);
   assert.deepEqual(calls, []); panel.remove();
 });
+
+// Phone sounds per alarm type and the detector's own words: simulated data only, nothing is sent.
+const vacate = "US-EN-Morgan-Freeman-Vacate-The-Premises.wav", smokeVoice = "US-EN-Alexa-Smoke-Detected-Generic.wav";
+const waterVoice = "US-EN-Alexa-Water-Detected-Generic.wav", sinkVoice = "US-EN-Daisy-Kitchen-Sink-Leak.wav";
+const soundCatalog = {
+  default:{group:"default", label:"sound_default"},
+  "alarm.caf":{group:"tone", label:"sound_tone_alarm"}, "Telegraph.caf":{group:"tone", label:"sound_tone_telegraph"},
+  [smokeVoice]:{group:"voice", label:"sound_smoke", kinds:["smoke"]},
+  "US-EN-Alexa-Smoke-Detected-In-Kitchen.wav":{group:"voice", label:"sound_kitchen", kinds:["smoke"], generic:smokeVoice},
+  [vacate]:{group:"voice", label:"sound_vacate", kinds:["smoke","co","heat","gas"]},
+  [waterVoice]:{group:"voice", label:"sound_water", kinds:["water","level"]},
+  [sinkVoice]:{group:"voice", label:"sound_leak_sink", kinds:["water","level"], generic:waterVoice},
+};
+function soundData(kind, field, platform = "ios", profile) {
+  const data = phoneData(), target = data.automation.recipients[0].service;
+  data.automation.ios_sounds = soundCatalog;
+  data.automation.android_channels = {ordinary:"General", critical:"alarm_stream"};
+  data.automation.phone_metadata[target].platform = platform;
+  const group = {kind, id:"attic", name:"Zolder", members:["watch"], phones:[target], ...(profile ? {phone_profiles:{[target]:profile}} : {})};
+  data.hazard_groups = [group]; data.routing_revision = 4;
+  data[field] = {configured_phones:[], incidents:[], sources:[{key:"watch", name:"Melder", area:"Zolder", state:"off"}]};
+  return {data, group, target};
+}
+const choose = (select, value) => {
+  for (const option of select.querySelectorAll("option")) option.selected = false;
+  select.querySelector(`option[value="${value}"]`).selected = true;
+  select.dispatchEvent(new Event("change", {bubbles:true}));
+};
+const iosProfile = (sound, extra = {}) => ({version:1, platform:"ios", origin:"metadata", identity:"b".repeat(64), critical:true, sound, sound_source:"bundled", volume:0.8, ...extra});
+
+test("iPhone sounds are grouped, English voices are marked and CO or water offer only fitting sounds", () => {
+  for (const [kind, field, offered, hidden] of [
+    ["co", "carbon_monoxide", ["default", "alarm.caf", "Telegraph.caf", vacate, "imported"], [smokeVoice, waterVoice, sinkVoice]],
+    ["water", "water_leak", ["default", "alarm.caf", "Telegraph.caf", waterVoice, sinkVoice, "imported"], [smokeVoice, vacate]],
+  ]) {
+    const {panel, root, transport} = setup("nl"), {data, group} = soundData(kind, field);
+    transport.callbacks.at(-1)(data);
+    panel.openDialog({kind:"hazardRouting", mode:"group", hazard:kind, group});
+    const sound = root.querySelector('.hazard-routing [name="phone-sound"]');
+    assert.deepEqual([...sound.querySelectorAll("option")].map(o => o.value), offered);
+    for (const value of hidden) assert.equal(sound.querySelector(`option[value="${value}"]`), null);
+    assert.deepEqual([...sound.querySelectorAll("optgroup")].map(g => g.label).filter(Boolean),
+      ["Standaard", "Alarmtonen (iOS-systeemgeluid, eerst importeren)", "Gesproken melding (Engels)", "Eigen geluid"]);
+    for (const option of sound.querySelectorAll('optgroup[label^="Gesproken"] option')) assert.match(option.textContent, /Engels/);
+    panel.remove();
+  }
+});
+
+test("a tone keeps the urgency, is stored as an imported sound and the summary names its origin", async () => {
+  const {panel, root, transport, calls} = setup("nl"), {data, group, target} = soundData("co", "carbon_monoxide", "ios", iosProfile("default"));
+  transport.callbacks.at(-1)(data);
+  panel.openDialog({kind:"hazardRouting", mode:"group", hazard:"co", group});
+  const form = root.querySelector(".hazard-routing"), sound = form.querySelector('[name="phone-sound"]');
+  const critical = form.querySelector('[name="phone-critical"]');
+  assert.equal(sound.value, "default"); assert.equal(critical.checked, true);
+  assert.match(form.querySelector(".phone-profile summary").textContent, /Kritieke melding · Standaard.* · 80% · uit deze groep/);
+  choose(sound, "alarm.caf");
+  assert.equal(critical.checked, true);
+  assert.match(form.querySelector(".phone-sound-note").textContent, /importeer/i);
+  assert.ok(form.querySelector('[name="phone-sound-file"]').parentElement.hidden);
+  assert.match(form.querySelector(".phone-profile summary").textContent, /Kritieke melding · Alarm · 80% · uit deze groep/);
+  assert.match(form.querySelector(".routing-preview").textContent, /Alarm · 80% · uit deze groep/);
+  form.dispatchEvent(new Event("submit", {cancelable:true}));
+  form.querySelector(".save-reviewed-group").click(); await tick();
+  assert.deepEqual(calls.at(-1).phone_profiles, {[target]:iosProfile("alarm.caf", {sound_source:"imported"})});
+  panel.remove();
+  // Reopened, the saved tone shows as that tone and not as a file name to type.
+  const again = setup("nl"), saved = soundData("co", "carbon_monoxide", "ios", iosProfile("alarm.caf", {sound_source:"imported"}));
+  again.transport.callbacks.at(-1)(saved.data);
+  again.panel.openDialog({kind:"hazardRouting", mode:"group", hazard:"co", group:saved.group});
+  assert.equal(again.root.querySelector('[name="phone-sound"]').value, "alarm.caf");
+  assert.equal(again.root.querySelector('[name="phone-sound-file"]').value, "");
+  again.panel.remove();
+});
+
+test("an own imported sound and a room voice under hidden rooms stay separate from urgency", () => {
+  const {panel, root, transport} = setup("en");
+  const {data, group} = soundData("water", "water_leak", "ios", iosProfile("doorbell.caf", {sound_source:"imported", critical:false}));
+  data.phone_preferences = {private_alerts:true, urgent_kinds:["co"]};
+  transport.callbacks.at(-1)(data);
+  panel.openDialog({kind:"hazardRouting", mode:"group", hazard:"water", group});
+  const form = root.querySelector(".hazard-routing"), sound = form.querySelector('[name="phone-sound"]');
+  assert.equal(sound.value, "imported"); assert.equal(form.querySelector('[name="phone-sound-file"]').value, "doorbell.caf");
+  assert.equal(form.querySelector('[name="phone-critical"]').checked, false);
+  choose(sound, sinkVoice);
+  assert.equal(form.querySelector('[name="phone-critical"]').checked, false);
+  assert.match(form.querySelector(".phone-sound-note").textContent, /English/);
+  assert.match(form.querySelector(".phone-sound-note").textContent, /without the room/);
+  // The route preview names the sound the phone actually plays with rooms hidden.
+  assert.match(form.querySelector(".routing-preview").textContent, /Ordinary alert · Water detected · Alexa \(English\) · from this group/);
+  assert.doesNotMatch(form.querySelector(".routing-preview").textContent, /sink/i);
+  panel.remove();
+});
+
+test("Android shows the channel AlarmMesh uses, where to change its sound and the default origin", () => {
+  const {panel, root, transport} = setup("nl"), {data, group} = soundData("co", "carbon_monoxide", "android");
+  transport.callbacks.at(-1)(data);
+  panel.openDialog({kind:"hazardRouting", mode:"group", hazard:"co", group});
+  const form = root.querySelector(".hazard-routing");
+  assert.ok(form.querySelector(".phone-ios").hidden); assert.equal(form.querySelector(".phone-android").hidden, false);
+  assert.equal(form.querySelector(".phone-channel").textContent, "AlarmMesh gebruikt het meldingskanaal General.");
+  assert.match(form.querySelector(".phone-channel-help").textContent, /Companion|instellingen/i);
+  assert.match(form.querySelector(".phone-profile summary").textContent, /uit het standaardprofiel/);
+  const critical = form.querySelector('[name="phone-critical"]');
+  critical.checked = true; critical.dispatchEvent(new Event("change", {bubbles:true}));
+  assert.equal(form.querySelector(".phone-channel").textContent, "AlarmMesh gebruikt het meldingskanaal alarm_stream.");
+  assert.match(form.querySelector(".phone-profile summary").textContent, /Android · Kritieke melding · kanaal: alarm_stream · uit deze groep/);
+  panel.remove();
+});
+
+function wordsData() {
+  const data = featureData();
+  data.alert_texts = {revision:3, error:null, max_length:120};
+  data.water_leak = {sources:[{key:"sink", name:"Gootsteen", area:"Keuken", state:"off", alert_text:{text:"", current:true}}], incidents:[], configured_phones:[]};
+  return data;
+}
+function previewPhone(panel, calls) {
+  panel._hass.callWS = async m => {
+    calls.push(m);
+    if (m.type !== "alarmmesh/alert_text_preview") return {};
+    if (m.text === "Kraan dicht" && panel.data.phone_preferences?.private_alerts) return {title:"Waterlek gemeld", message:"Open het incident in AlarmMesh.", private:true, opens_incident:true};
+    return {title:"Waterlek gemeld · Keuken", message:m.text ? m.text + "\nGootsteen" : "Gootsteen", private:false, opens_incident:true};
+  };
+}
+
+test("detector text on phone previews live, keeps the draft through updates and saves with the revision", async () => {
+  const {panel, root, transport} = setup("nl"), data = wordsData(), calls = [];
+  transport.callbacks.at(-1)(data); previewPhone(panel, calls); panel.go("devices");
+  const open = root.querySelector(".alert-text-open");
+  assert.match(open.getAttribute("aria-label"), /Tekst op telefoon · Gootsteen/);
+  open.click(); await tick();
+  let dialog = root.querySelector("dialog");
+  assert.deepEqual(calls.map(c => [c.type, c.text]), [["alarmmesh/alert_text_preview", ""]]);
+  assert.equal(dialog.querySelector(".phone-alert strong").textContent, "Waterlek gemeld · Keuken");
+  assert.equal(dialog.querySelector(".alert-text-save").disabled, true);
+  const input = dialog.querySelector('[name="alert-text"]');
+  input.value = "Kraan  dicht"; input.dispatchEvent(new Event("input"));
+  assert.equal(dialog.querySelector(".alert-text-count").textContent, "12/120 tekens");
+  await new Promise(resolve => setTimeout(resolve, 300));
+  assert.deepEqual(calls.at(-1), {type:"alarmmesh/alert_text_preview", kind:"water", source:"sink", text:"Kraan dicht"});
+  assert.equal(dialog.querySelector(".phone-alert span").textContent, "Kraan dicht\nGootsteen");
+  assert.match(dialog.querySelector(".alert-preview small").textContent, /Tikken opent dit incident/);
+  transport.callbacks.at(-1)(wordsData()); await tick();
+  dialog = root.querySelector("dialog");
+  assert.equal(dialog.querySelector('[name="alert-text"]').value, "Kraan  dicht");
+  assert.equal(dialog.querySelector(".phone-alert span").textContent, "Kraan dicht\nGootsteen");
+  const before = calls.length;
+  dialog.querySelector(".alert-text-save").click(); await tick();
+  assert.deepEqual(calls.slice(before), [{type:"alarmmesh/alert_text", kind:"water", source:"sink", text:"Kraan dicht", revision:3}]);
+  assert.equal(dialog.querySelector(".alert-text-status").textContent, "Tekst opgeslagen.");
+  // Hidden names and rooms: the preview is asked again and shows only the general alert.
+  const hidden = wordsData(); hidden.alert_texts.revision = 4; hidden.water_leak.sources[0].alert_text = {text:"Kraan dicht", current:true};
+  hidden.phone_preferences = {private_alerts:true};
+  transport.callbacks.at(-1)(hidden); await tick(); await tick();
+  dialog = root.querySelector("dialog");
+  assert.equal(dialog.querySelector(".phone-alert span").textContent, "Open het incident in AlarmMesh.");
+  assert.ok(dialog.querySelector(".phone-alert").classList.contains("private"));
+  assert.match(dialog.querySelector(".alert-preview small").textContent, /Verberg namen en ruimtes staat aan/);
+  panel.remove();
+  const list = setup("nl"); list.transport.callbacks.at(-1)(hidden); list.panel.go("devices");
+  assert.match(list.root.querySelector(".alert-text-current").textContent, /Tekst op telefoon: Kraan dicht/);
+  list.panel.remove();
+});
+
+test("smoke detector dialog offers its text field, warns about a replaced detector and hides without identity", async () => {
+  const {panel, root, transport} = setup("en"), data = wordsData(), calls = [];
+  data.sources[0].alert_text = {text:"Kids sleep upstairs", current:false};
+  data.sources[1].alert_text = null;
+  transport.callbacks.at(-1)(data); previewPhone(panel, calls);
+  panel.openDialog({kind:"source", id:data.sources[0].entity_id}); await tick();
+  const box = root.querySelector('dialog [data-section="alert-text"]');
+  assert.match(box.textContent, /The old text “Kids sleep upstairs” is no longer used/);
+  const input = box.querySelector('[name="alert-text"]');
+  assert.equal(input.value, ""); assert.equal(box.querySelector(".alert-text-save").disabled, false);
+  [...box.querySelectorAll("button")].find(b => b.textContent === "Use the old text again").click();
+  assert.equal(input.value, "Kids sleep upstairs");
+  panel.closeDialog(); panel.openDialog({kind:"source", id:data.sources[1].entity_id}); await tick();
+  assert.equal(root.querySelector('dialog [data-section="alert-text"]'), null);
+  panel.remove();
+});
+
+test("the saved message shows even when the saved update redraws the dialog first", async () => {
+  const {panel, root, transport} = setup("nl"), data = wordsData(), calls = [];
+  transport.callbacks.at(-1)(data); previewPhone(panel, calls);
+  panel.openDialog({kind:"alertText", hazard:"water", id:"sink"}); await tick();
+  const input = root.querySelector('dialog [name="alert-text"]');
+  input.value = "Kraan dicht"; input.dispatchEvent(new Event("input"));
+  const saved = wordsData(); saved.alert_texts.revision = 4; saved.water_leak.sources[0].alert_text = {text:"Kraan dicht", current:true};
+  const preview = panel._hass.callWS;
+  panel._hass.callWS = async m => { if (m.type === "alarmmesh/alert_text") { transport.callbacks.at(-1)(saved); return {}; } return preview(m); };
+  root.querySelector("dialog .alert-text-save").click(); await tick(); await tick();
+  assert.equal(root.querySelector("dialog .alert-text-status").textContent, "Tekst opgeslagen.");
+  assert.equal(root.querySelector('dialog [name="alert-text"]').value, "Kraan dicht");
+  assert.equal(root.querySelector("dialog .alert-text-save").disabled, true);
+  panel.remove();
+});

@@ -30,9 +30,11 @@ from .automation import (
 )
 from .hazards import alert_destination
 from .notification_profiles import (
-    IOS_SOUNDS,
+    ANDROID_CHANNELS,
+    IOS_SOUND_CATALOG,
     ProfileError,
     build_plan,
+    private_sound,
     receiver_metadata,
 )
 from .runtime import valid_source_ref
@@ -58,6 +60,8 @@ class IncidentEffects:
         )
         self.episodes = {}
         self.record_activity = None
+        # Set by the panel: (kind, source) -> the detector's own words or None.
+        self.alert_text = None
         self.lock = asyncio.Lock()
         self._task = None
         self.manual_tasks = set()
@@ -318,7 +322,30 @@ class IncidentEffects:
             name = source
         return name, area.name if area else None
 
-    def message(self, episode=None, *, test=False, example=False, include_time=True):
+    def custom_lines(self, ids, labels, custom=None):
+        """The reporting detectors' own words, for the active smoke alert only."""
+        found = []
+        for source, (name, _area) in zip(ids, labels, strict=False):
+            if custom is not None:
+                words = custom.get(source)
+            else:
+                words = self.alert_text("smoke", source) if self.alert_text else None
+            if words and all(words != seen for _, seen in found):
+                found.append((name, words))
+        found = found[:3]
+        if len(found) > 1:
+            return [f"{' '.join(name.split())}: {words}" for name, words in found]
+        return [words for _, words in found]
+
+    def message(
+        self,
+        episode=None,
+        *,
+        test=False,
+        example=False,
+        include_time=True,
+        custom=None,
+    ):
         nl = self.hass.config.language.startswith("nl")
         phase = episode["phase"] if episode else "start"
         title = "AlarmMesh · " + (
@@ -362,6 +389,9 @@ class IncidentEffects:
         )
         time = dt_util.as_local(dt_util.utcnow()).isoformat(timespec="seconds")
         body = names
+        if smoke_alert and episode:
+            # Recovery and test messages never repeat an alarm's own words.
+            body = "\n".join([*self.custom_lines(ids, labels, custom), names])
         if groups or not smoke_alert:
             body += f"\n{('Groepen' if nl else 'Groups')}: {groups or '—'}"
         if include_time:
@@ -646,7 +676,7 @@ class IncidentEffects:
             message = build_plan(
                 self.hass,
                 target,
-                profile,
+                private_sound(profile, self.entry.options.get("private_alerts")),
                 self.message(episode, test=test, include_time=include_time),
                 apply_sound=test or not episode or episode["phase"] == "start",
             )
@@ -692,7 +722,8 @@ class IncidentEffects:
                 target: receiver_metadata(self.hass, target) for target in available
             },
             "phone_plans": plans,
-            "ios_sounds": IOS_SOUNDS,
+            "ios_sounds": IOS_SOUND_CATALOG,
+            "android_channels": ANDROID_CHANNELS,
             "settings": {
                 **deepcopy(self.settings.value),
                 "revision": self.settings.revision,

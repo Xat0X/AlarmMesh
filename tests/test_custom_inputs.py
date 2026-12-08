@@ -306,24 +306,26 @@ async def test_add_existing_duplicate_and_raw_rename(hass):
 
 
 async def test_raw_and_adapter_cannot_both_enroll(hass):
-    raw = raw_input(hass, domain="binary_sensor", cls="smoke")
+    raw = raw_input(hass, domain="binary_sensor")
     entry = await first_input(hass, raw, "smoke", "on", "off")
     sensor = normalized(hass, entry, raw)
+    # The provider later classifies the raw input, so the smoke list offers it too.
+    er.async_get(hass).async_update_entity(raw.entity_id, original_device_class="smoke")
     assert _selection(hass, {"source_entity_ids": [raw.entity_id, sensor.entity_id]})[
         1
     ] == {"base": "duplicate_input"}
 
 
 @pytest.mark.parametrize(
-    ("cls", "kind", "unit"),
+    ("cls", "kind", "unit", "error"),
     [
-        ("temperature", "heat", "°C"),
-        ("carbon_dioxide", "co", "ppm"),
-        ("battery", "level", "%"),
-        ("moisture", "smoke", None),
+        ("temperature", "heat", "°C", "not_alarm_input"),
+        ("carbon_dioxide", "co", "ppm", "not_alarm_input"),
+        ("battery", "level", "%", "not_alarm_input"),
+        ("moisture", "smoke", None, "input_type"),
     ],
 )
-async def test_incompatible_inputs(hass, cls, kind, unit):
+async def test_incompatible_inputs(hass, cls, kind, unit, error):
     sensor = raw_input(
         hass, domain="sensor" if unit else "binary_sensor", cls=cls, unit=unit
     )
@@ -333,7 +335,7 @@ async def test_incompatible_inputs(hass, cls, kind, unit):
     result = await manager.async_configure(
         flow["flow_id"], {"entity": sensor.entity_id, "kind": kind}
     )
-    assert result["errors"]["entity"] == "input_type"
+    assert result["errors"]["entity"] == error
 
 
 async def test_edit_level_keeps_selection_and_requires_current_unit(hass):

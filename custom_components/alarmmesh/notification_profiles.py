@@ -14,16 +14,72 @@ from homeassistant.util import slugify
 
 from .hazards import DEFAULT_URGENT, groups_for_source
 
-IOS_SOUNDS = {
-    "default": "sound_default",
-    "US-EN-Alexa-Smoke-Detected-Generic.wav": "sound_smoke",
-    "US-EN-Alexa-Smoke-Detected-In-Kitchen.wav": "sound_kitchen",
-    "US-EN-Alexa-Smoke-Detected-In-Garage.wav": "sound_garage",
-    "US-EN-Alexa-Water-Detected-Generic.wav": "sound_water",
-    "US-EN-Alexa-Water-Detected-In-Basement.wav": "sound_water_basement",
-    "US-EN-Alexa-Water-Detected-In-Garage.wav": "sound_water_garage",
-    "US-EN-Alexa-Water-Detected-In-Kitchen.wav": "sound_water_kitchen",
+_SMOKE = ("smoke",)
+_WATER = ("water", "level")
+_SMOKE_GENERIC = "US-EN-Alexa-Smoke-Detected-Generic.wav"
+_WATER_GENERIC = "US-EN-Alexa-Water-Detected-Generic.wav"
+
+
+def _voice(label, kinds, generic=None):
+    entry = {"group": "voice", "label": label, "kinds": kinds}
+    if generic:
+        entry["generic"] = generic
+    return entry
+
+
+# Documented Companion sounds (docs/phone-alerts.md). Voices are pre-installed
+# English recordings. iOS system tones play only after the user imports them in
+# Companion, so a profile stores them as imported files. "kinds" lists the alarms
+# a sound describes (absent: every alarm). "generic" replaces a voice that names a
+# room when phone alerts hide names and rooms.
+IOS_SOUND_CATALOG = {
+    "default": {"group": "default", "label": "sound_default"},
+    "alarm.caf": {"group": "tone", "label": "sound_tone_alarm"},
+    "long_low_short_high.caf": {"group": "tone", "label": "sound_tone_low_high"},
+    "short_double_high.caf": {"group": "tone", "label": "sound_tone_double_high"},
+    "Telegraph.caf": {"group": "tone", "label": "sound_tone_telegraph"},
+    _SMOKE_GENERIC: _voice("sound_smoke", _SMOKE),
+    "US-EN-Alexa-Smoke-Detected-In-Kitchen.wav": _voice(
+        "sound_kitchen", _SMOKE, _SMOKE_GENERIC
+    ),
+    "US-EN-Alexa-Smoke-Detected-In-Garage.wav": _voice(
+        "sound_garage", _SMOKE, _SMOKE_GENERIC
+    ),
+    "US-EN-Alexa-Smoke-Detected-In-Basement.wav": _voice(
+        "sound_smoke_basement", _SMOKE, _SMOKE_GENERIC
+    ),
+    "US-EN-Morgan-Freeman-Vacate-The-Premises.wav": _voice(
+        "sound_vacate", ("smoke", "co", "heat", "gas")
+    ),
+    _WATER_GENERIC: _voice("sound_water", _WATER),
+    "US-EN-Alexa-Water-Detected-In-Basement.wav": _voice(
+        "sound_water_basement", _WATER, _WATER_GENERIC
+    ),
+    "US-EN-Alexa-Water-Detected-In-Garage.wav": _voice(
+        "sound_water_garage", _WATER, _WATER_GENERIC
+    ),
+    "US-EN-Alexa-Water-Detected-In-Kitchen.wav": _voice(
+        "sound_water_kitchen", _WATER, _WATER_GENERIC
+    ),
+    "US-EN-Daisy-Kitchen-Sink-Leak.wav": _voice(
+        "sound_leak_sink", _WATER, _WATER_GENERIC
+    ),
+    "US-EN-Daisy-Laundry-Room-Leak.wav": _voice(
+        "sound_leak_laundry", _WATER, _WATER_GENERIC
+    ),
+    "US-EN-Daisy-Water-Heater-Leak.wav": _voice(
+        "sound_leak_heater", _WATER, _WATER_GENERIC
+    ),
 }
+# Pre-installed sounds, valid as a "bundled" profile sound.
+IOS_SOUNDS = {
+    sound: entry["label"]
+    for sound, entry in IOS_SOUND_CATALOG.items()
+    if entry["group"] != "tone"
+}
+# Android: ordinary alerts use Companion's default channel, critical alerts the
+# alarm stream (docs: notifications-basic and critical-notifications).
+ANDROID_CHANNELS = {"ordinary": "General", "critical": "alarm_stream"}
 
 
 class ProfileError(ValueError):
@@ -117,10 +173,16 @@ def check_profile(hass, target, profile):
 
 
 def sound_matches_kind(profile, kind):
-    sound = profile.get("sound", "default")
-    if sound not in IOS_SOUNDS or sound == "default":
-        return True
-    return kind == ("water" if IOS_SOUNDS[sound].startswith("sound_water") else "smoke")
+    entry = IOS_SOUND_CATALOG.get(profile.get("sound", "default"))
+    return not entry or "kinds" not in entry or kind in entry["kinds"]
+
+
+def private_sound(profile, private):
+    """A voice that names a room would reveal it; use its generic wording."""
+    generic = (IOS_SOUND_CATALOG.get((profile or {}).get("sound")) or {}).get("generic")
+    if private and generic:
+        return {**profile, "sound": generic, "sound_source": "bundled"}
+    return profile
 
 
 def inherited_profile(options, kind, shared, meta):
@@ -173,13 +235,7 @@ def routed_profile(hass, options, kind, source, target, shared):
         key=lambda p: (bool((p or default or {}).get("critical")), p is not None),
     )
     profile, use_sound = (winner, True) if winner else (default, use_default_sound)
-    if (
-        profile
-        and options.get("private_alerts")
-        and profile.get("sound", "").startswith("US-EN-Alexa-Water-Detected-In-")
-    ):
-        profile = {**profile, "sound": "US-EN-Alexa-Water-Detected-Generic.wav"}
-    return profile, use_sound
+    return private_sound(profile, options.get("private_alerts")), use_sound
 
 
 def build_plan(hass, target, profile, message, *, apply_sound):

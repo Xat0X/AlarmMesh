@@ -53,6 +53,25 @@ page, then **Configure**. This is the original entity selector and backend
 validation. Saving changed options reloads the integration. Cancelling or invalid
 input leaves the saved selection unchanged. No second source selection is stored.
 
+**Add custom alarm input** is only for detectors that no regular list offers.
+When you choose an entity that a regular list already accepts, for example the
+alarm entity of a Nous E12 CO detector, the wizard says so and names the list:
+*Carbon monoxide (CO) detectors* under **Configure**. It uses the same check as
+that list and links to the AlarmMesh integration page. Your alarm type and
+entity stay selected. A detector AlarmMesh already follows is reported as such.
+A battery, test or measurement entity of a supported device points to the
+device's alarm entity in the regular list. A measurement or diagnostic entity on
+another device is refused with an explanation. Real candidates, such as a float
+switch on a dry contact, continue as before.
+
+## Text on phone
+
+Open **Detectors**, select a detector and fill in **Text on phone**. Smoke
+detectors show the field in their detail view; CO, water and other readings have
+a **Text on phone** button on their card. The live preview shows the alert the
+phone receives for an active alarm from that detector, including the effect of
+**Hide names and rooms**. See [phone alerts](phone-alerts.md#eigen-tekst-per-melder).
+
 ## Panel screens
 
 The current local additions are [activity, optional check reminders, detector

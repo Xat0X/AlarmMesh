@@ -49,11 +49,21 @@
       },
       "input_source": {
         "title": "Set up a custom alarm input",
-        "description": "Choose the entity that reports the local detector reading. Use a separate input for each alarm type.",
+        "description": "Choose the entity that reports the local detector reading. Use a separate input for each alarm type. A detector that AlarmMesh already lists under Configure doesn't need a custom input.",
         "data": {
           "kind": "Alarm type",
           "entity": "Source reading",
           "name": "Detector name (optional)"
+        }
+      },
+      "input_supported": {
+        "title": "This detector is already supported",
+        "description": "AlarmMesh can follow this detector without a custom input. Turn on **Back to the detector lists** to select it there. It then gets the same checks, groups and phone alerts as your other detectors.\n\nDo you want to set up a different entity instead? Change your choice below and leave the switch off.",
+        "data": {
+          "kind": "Alarm type",
+          "entity": "Source reading",
+          "name": "Detector name (optional)",
+          "use_list": "Back to the detector lists"
         }
       },
       "input_values": {
@@ -103,7 +113,23 @@
       "paired_input": "Choose this detector directly under Configure. Alarm 1 + 2 monitors both inputs together.",
       "duplicate_input": "Choose the original input or its AlarmMesh equivalent once.",
       "input_unit_changed": "The unit changed. Check both marks in the unit shown.",
-      "level_fault_required": "Choose the Bacchus water level or filling percentage. Also enable its matching out_of_service binary sensor in Home Assistant."
+      "level_fault_required": "Choose the Bacchus water level or filling percentage. Also enable its matching out_of_service binary sensor in Home Assistant.",
+      "supported_smoke": "This smoke detector is already supported. Turn on Back to the detector lists below to select it under Smoke detectors.",
+      "followed_smoke": "You already selected this smoke detector under Smoke detectors in the previous step. AlarmMesh follows it once you finish.",
+      "supported_co": "This CO detector is already supported. Turn on Back to the detector lists below to select it under Carbon monoxide (CO) detectors.",
+      "followed_co": "You already selected this CO detector under Carbon monoxide (CO) detectors in the previous step. AlarmMesh follows it once you finish.",
+      "supported_water": "This water leak detector is already supported. Turn on Back to the detector lists below to select it under Water leak detectors.",
+      "followed_water": "You already selected this water leak detector under Water leak detectors in the previous step. AlarmMesh follows it once you finish.",
+      "supported_heat": "This heat detector is already supported. Turn on Back to the detector lists below to select it under Heat.",
+      "followed_heat": "You already selected this heat detector under Heat in the previous step. AlarmMesh follows it once you finish.",
+      "supported_gas": "This gas detector is already supported. Turn on Back to the detector lists below to select it under Combustible gas.",
+      "followed_gas": "You already selected this gas detector under Combustible gas in the previous step. AlarmMesh follows it once you finish.",
+      "supported_level": "This high water detector is already supported. Turn on Back to the detector lists below to select it under High water level.",
+      "followed_level": "You already selected this high water detector under High water level in the previous step. AlarmMesh follows it once you finish.",
+      "supported_manual": "This manual call point is already supported. Turn on Back to the detector lists below to select it under Manual alarm.",
+      "followed_manual": "You already selected this manual call point under Manual alarm in the previous step. AlarmMesh follows it once you finish.",
+      "device_supported": "This entity is a battery, test or measurement value, not the alarm input. AlarmMesh already supports this device's alarm input: turn on Back to the detector lists below and select the detector there.",
+      "not_alarm_input": "This entity reports a measurement, battery level or diagnostic value, not an alarm. Choose the entity that reports both alarm and recovery."
     },
     "abort": {
       "already_configured": "AlarmMesh is already configured.",
@@ -230,7 +256,16 @@
       "step": {
         "input_source": {
           "title": "Set up a custom alarm input",
-          "description": "Choose the entity that reports the local detector reading. Use a separate input for each alarm type.",
+          "description": "Choose the entity that reports the local detector reading. Use a separate input for each alarm type. A detector that AlarmMesh already lists under Configure doesn't need a custom input.",
+          "data": {
+            "kind": "Alarm type",
+            "entity": "Source reading",
+            "name": "Detector name (optional)"
+          }
+        },
+        "input_supported": {
+          "title": "This detector is already supported",
+          "description": "AlarmMesh can follow this detector without a custom input.\n\n**[Open AlarmMesh → Configure](/config/integrations/integration/alarmmesh)** and select it in its regular detector list. It then gets the same checks, groups and phone alerts as your other detectors.\n\nDo you want to set up a different entity instead? Change your choice below.",
           "data": {
             "kind": "Alarm type",
             "entity": "Source reading",
@@ -263,7 +298,23 @@
         "already_mapped": "This input already has a definition. Open its existing entry to edit the readings.",
         "paired_input": "Choose this detector directly under Configure. Alarm 1 + 2 monitors both inputs together.",
         "input_unit_changed": "The unit changed. Check both marks in the unit shown.",
-        "level_fault_required": "Choose the Bacchus water level or filling percentage. Also enable its matching out_of_service binary sensor in Home Assistant."
+        "level_fault_required": "Choose the Bacchus water level or filling percentage. Also enable its matching out_of_service binary sensor in Home Assistant.",
+        "supported_smoke": "This smoke detector is already supported. Open AlarmMesh → Configure and select this detector under Smoke detectors.",
+        "followed_smoke": "AlarmMesh already follows this smoke detector under Smoke detectors. You don't need to add it again.",
+        "supported_co": "This CO detector is already supported. Open AlarmMesh → Configure and select this detector under Carbon monoxide (CO) detectors.",
+        "followed_co": "AlarmMesh already follows this CO detector under Carbon monoxide (CO) detectors. You don't need to add it again.",
+        "supported_water": "This water leak detector is already supported. Open AlarmMesh → Configure and select this detector under Water leak detectors.",
+        "followed_water": "AlarmMesh already follows this water leak detector under Water leak detectors. You don't need to add it again.",
+        "supported_heat": "This heat detector is already supported. Open AlarmMesh → Configure and select this detector under Heat.",
+        "followed_heat": "AlarmMesh already follows this heat detector under Heat. You don't need to add it again.",
+        "supported_gas": "This gas detector is already supported. Open AlarmMesh → Configure and select this detector under Combustible gas.",
+        "followed_gas": "AlarmMesh already follows this gas detector under Combustible gas. You don't need to add it again.",
+        "supported_level": "This high water detector is already supported. Open AlarmMesh → Configure and select this detector under High water level.",
+        "followed_level": "AlarmMesh already follows this high water detector under High water level. You don't need to add it again.",
+        "supported_manual": "This manual call point is already supported. Open AlarmMesh → Configure and select this detector under Manual alarm.",
+        "followed_manual": "AlarmMesh already follows this manual call point under Manual alarm. You don't need to add it again.",
+        "device_supported": "This entity is a battery, test or measurement value, not the alarm input. AlarmMesh already supports this device's alarm input: open AlarmMesh → Configure and select the detector in its regular list.",
+        "not_alarm_input": "This entity reports a measurement, battery level or diagnostic value, not an alarm. Choose the entity that reports both alarm and recovery."
       },
       "abort": {
         "input_missing": "The original source is no longer available for this definition. Check the source in Home Assistant."
