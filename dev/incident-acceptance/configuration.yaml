@@ -7,6 +7,12 @@ homeassistant:
   time_zone: Europe/Brussels
   country: BE
 frontend:
+# Support the HA frontend's recorder/info query without keeping a history on disk.
+recorder:
+  db_url: "sqlite:///:memory:"
+  include:
+    entities:
+      - sensor.incident_simulated_requests
 config:
 api:
 http:

@@ -9,7 +9,7 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from .custom_inputs import custom_definition
+from .custom_inputs import custom_definition, device_has_owner
 from .hazard_profiles import PROFILES
 
 KINDS = ("co", "water", "heat", "gas", "level", "manual")
@@ -69,7 +69,7 @@ def source_device(hass, entity):
         device
         and owner
         and owner.domain == entity.platform
-        and owner.entry_id in device.config_entries
+        and device_has_owner(device, owner.entry_id)
     ):
         return device
     return None

@@ -1,0 +1,31 @@
+set_detector:
+  name: Simulate a detector report
+  description: Change a local AlarmMesh fixture only.
+  fields:
+    entity_id:
+      name: Simulated detector
+      required: true
+      selector:
+        entity:
+          domain: binary_sensor
+    state:
+      name: Reading
+      required: true
+      selector:
+        select:
+          options:
+            - "on"
+            - "off"
+            - "unavailable"
+notification_mode:
+  name: Simulate phone availability
+  fields:
+    mode:
+      name: Simulated delivery
+      required: true
+      selector:
+        select:
+          options:
+            - normal
+            - timeout
+            - missing

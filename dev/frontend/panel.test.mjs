@@ -3240,7 +3240,7 @@ test("water group previews the valve before save and in silent practice", async 
   for (const language of ["en","nl"]) {
     const {panel,root,transport,calls} = setup(language), data = normal();
     const binding = {target:"valve.main",identity:"main"};
-    data.valve_choices = [{name:"Main valve",binding}];
+    data.valve_choices = [{name:"Main valve",area:"Utility",binding}];
     data.water_leak = {sources:[{key:"washer",name:"Laundry",state:"off"}],incidents:[],configured_phones:[]};
     data.phone_preferences = {profiles:{},inherited:{}};
     data.routing_revision = 0;
@@ -3252,7 +3252,7 @@ test("water group previews the valve before save and in silent practice", async 
     assert.deepEqual(choices.map(c => c.checked),[false,false]);
     for (const c of choices) c.checked = true;
     form.dispatchEvent(new Event("submit",{cancelable:true}));
-    assert.match(form.querySelector(".group-review .routing-preview").textContent,/Laundry.*Main valve/);
+    assert.match(form.querySelector(".group-review .routing-preview").textContent,/Laundry.*Main valve.*Utility.*valve\.main/);
     form.querySelector(".save-reviewed-group").click();
     await tick();
     assert.deepEqual(calls[0].valves,[binding]);
@@ -3273,6 +3273,22 @@ test("water group previews the valve before save and in silent practice", async 
     assert.match(log,/Sluitopdracht verstuurd|Close request sent/);
     assert.match(log,/Sluiten bevestigd|Closure confirmed/);
     assert.match(log,/valve.main/);
+    const [original] = data.water_leak.incidents;
+    const [action] = original.valves;
+    action.incident = original.id;
+    data.water_leak.incidents.push({...original, id:"water-2"});
+    for (const [result, message] of [
+      ["valve_failed", /Sluiten mislukt|Close failed/],
+      ["valve_unconfirmed", /Sluiten onbevestigd|Closure unconfirmed/],
+      ["valve_lost", /verbinding verbroken|connection lost/],
+      ["valve_timeout", /geen antwoord|no response/]
+    ]) {
+      action.events[1].result = result;
+      transport.callbacks.at(-1)(data);
+      const text = root.querySelector(".activity-list").textContent;
+      assert.match(text, message);
+      assert.equal(text.match(/Sluitopdracht verstuurd|Close request sent/g)?.length, 1);
+    }
     assert.equal(calls.length,1);
     panel.remove();
   }

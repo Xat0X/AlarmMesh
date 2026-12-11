@@ -92,6 +92,13 @@ def custom_definition(hass, entity):
     return None
 
 
+def device_has_owner(device, entry_id):
+    """Check registry ownership on both single- and multi-entry HA versions."""
+    if hasattr(device, "config_entry_id"):
+        return entry_id is not None and device.config_entry_id == entry_id
+    return entry_id in device.config_entries
+
+
 def bacchus_fault_input(hass, entity):
     """Return the fault ID, an empty ID if missing, or None for other models."""
     if not entity or entity.platform != "mqtt" or not entity.device_id:
@@ -115,7 +122,7 @@ def bacchus_fault_input(hass, entity):
     if (
         len(nodes) != 1
         or not nodes[0]
-        or entity.config_entry_id not in device.config_entries
+        or not device_has_owner(device, entity.config_entry_id)
     ):
         return ""
     registry = er.async_get(hass)

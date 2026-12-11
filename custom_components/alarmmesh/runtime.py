@@ -20,7 +20,7 @@ from homeassistant.helpers import entity_registry as er
 from . import matter
 from .catalog import recognize
 from .catalog_data import CATALOG
-from .custom_inputs import allowed_input, custom_definition
+from .custom_inputs import allowed_input, custom_definition, device_has_owner
 from .hazards import is_profile_source, mqtt_model_profile, mqtt_profile, native_water
 from .hazards import is_water_leak_source as is_water_leak_source
 from .status import SourceStatus, StatusResult
@@ -137,7 +137,7 @@ def co_only_mqtt_device(hass, entity):
     if not entity or entity.platform != "mqtt" or not entity.device_id:
         return False
     device = dr.async_get(hass).async_get(entity.device_id)
-    if not device or entity.config_entry_id not in device.config_entries:
+    if not device or not device_has_owner(device, entity.config_entry_id):
         return False
     model = (device.model_id or device.model or "").casefold()
     vendor = (device.manufacturer or "").casefold()
@@ -170,7 +170,7 @@ def is_local_co_alarm(hass, entity) -> bool:
     ):
         return False
     device = dr.async_get(hass).async_get(entity.device_id)
-    if not device or entity.config_entry_id not in device.config_entries:
+    if not device or not device_has_owner(device, entity.config_entry_id):
         return False
     if entity.platform == "matter":
         return matter.is_contract(entity, "co")
@@ -244,7 +244,7 @@ def is_reviewed_mqtt_source(hass, entity) -> bool:
         device
         and owner
         and owner.domain == "mqtt"
-        and entity.config_entry_id in device.config_entries
+        and device_has_owner(device, entity.config_entry_id)
         and mqtt_source_parts(entity, device, reviewed_only=True)
     )
 
