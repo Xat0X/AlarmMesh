@@ -1,126 +1,159 @@
-# Telefoonmeldingen bij rook en waterlekkage
+# Telefoonmeldingen
 
-Open **Groepen**, kies een waterlekgroep en vink de gewenste telefoons aan.
-Open de geluidsinstellingen van een telefoon. Een herkende iPhone krijgt bij een
-nieuw lek standaard een kritieke melding op 100%. Een eerder opgeslagen keuze
-voor gewone watermeldingen kun je hier per groep aanpassen. Kies een geluid,
-bijvoorbeeld de Engelse Alexa-stem voor water, en controleer het voorbeeld.
-Bij overlappende groepen krijgt de telefoon één melding per incident. Kritiek
-gaat voor gewoon. Bij gelijke prioriteit gaat een eigen groepskeuze voor de
-standaard en geldt vervolgens de volgorde waarin de groepen zijn aangemaakt.
+Open **Woning → Telefoons** voor een overzicht van alle ontvangers. Je komt er ook via
+**Alarmgroepen → Telefoons**. Zoek op een telefoon, groep of alarmsoort.
 
-## Telefoonmeldingen bij rook instellen
+- **Per alarm** toont de groepen met hun ontvangers. Kies een groepsnaam of
+  **Standaardtelefoons** om de lijst te wijzigen.
+- **Per telefoon** laat alle gekozen alarmen van een toestel bij elkaar zien.
+  Hier zie je ook telefoons waarvoor nog geen alarmen zijn gekozen.
+- **Geluid** opent direct het profiel van die telefoon bij dat alarm. Je kunt de
+  hele regel aantikken. De regel toont de prioriteit, het iPhone-geluid met
+  eventueel het volume, of het Android-kanaal.
+- **Privacy en voorkeuren** bevat de instellingen voor het vergrendelscherm,
+  de standaardprioriteit per alarmsoort en het optionele gedeelde dashboard.
 
-1. Open **Instellingen > Telefoonmeldingen instellen** in AlarmMesh. Kies de telefoons.
-2. Open hun geluidsinstellingen. Controleer iPhone of Android. AlarmMesh gebruikt
-   een unieke Companion-registratie wanneer beschikbaar, nooit een gok op basis
-   van de naam. Zonder zulke metadata kies je zelf het platform.
-3. Kies desgewenst **Kritieke melding**. Op iPhone kun je geluid en volume
-   kiezen. `Default` is het standaard telefoongeluid; 0% volume is stil.
-4. Open **Waarom hoor ik niets?** en controleer de afzonderlijke telefoonstappen.
-5. Controleer de samenvatting en sla op. Opslaan en de tekstpreview verzenden niets.
-   **Testmelding voorbereiden** toont eerst het voorbeeld. Alleen de afzonderlijk
-   bevestigde knop **Testmelding versturen** vraagt een bericht aan.
-   Een test kan geluid maken. Deze ontwikkelopdracht heeft alleen mocks gebruikt.
+Een ingestelde telefoon kan uitgeschakeld of niet beschikbaar zijn. AlarmMesh
+toont dit bij de betreffende keuze. Ontbreekt je telefoon helemaal? Stel de
+Home Assistant Companion App in voor deze woning en geef de app meldingsrechten.
 
-Automatische rookmeldingen en ontvangerkeuzes zijn afzonderlijk. Bij rook kiest
-de gebruiker per telefoon voor een kritieke melding. Bewaar voor een
-terugkeer naar beta.11 een pre-updatebackup: beta.11 kent de nieuwe profielvelden
-niet en mag ze niet als gewone melding herinterpreteren. Bestaande gewone
-meldingen behouden hun instellingen. Opslaan tijdens bestaande rook verstuurt
-geen inhaalmelding; een nieuwe rookgebeurtenis kan wel een melding veroorzaken.
-Herstel, onderhoud en herinneringen gebruiken geen kritisch rookalarmprofiel.
+## Eén rooklijst voor de hele woning
+
+1. Open **Woning → Telefoons → Telefoons voor alle rookgroepen**.
+2. Kies bij **Automatische meldingen** of je incidentmeldingen wilt inschakelen
+   en of je na bevestigd herstel ook een bericht wilt. De ontvangers kun je al
+   kiezen terwijl automatische meldingen uitstaan.
+3. Vink de telefoons aan. Open **Geluid en prioriteit** voor een voorbeeld en
+   controleer het platform. AlarmMesh gebruikt de Companion-registratie voor
+   herkenning. Zonder deze informatie kies je zelf iPhone of Android.
+4. Kies desgewenst **Kritieke melding**. Controleer op de telefoon de
+   toestemmingen die bij **Waarom hoor ik niets?** staan.
+5. Kies **Instellingen bewaren**. Controleer de samenvatting en bevestig waar
+   nodig. Opslaan en voorbeelden bekijken versturen niets.
+
+Een al lopend rookincident veroorzaakt bij opslaan geen inhaalmelding.
+Een nieuw rookincident kan wel een melding veroorzaken. Herstel, onderhoud en
+herinneringen gebruiken geen kritisch rookalarmprofiel. Bestaande gewone
+meldingen behouden hun instellingen. Bewaar bij terugkeer naar bèta 11 een
+backup van vóór de upgrade, omdat die versie de profielvelden nog niet kent.
+
+## Groepen en standaardtelefoons
+
+Voor onder meer hitte, CO en waterlekkage kies je de ontvangers per groep.
+De **Standaardtelefoons** gelden voor melders buiten groepen. Zodra een melder
+bij een groep hoort, gelden de lijsten van de betrokken groepen. Een groep
+zonder gekozen ontvangers voegt geen telefoons toe. Ook wanneer alle melders
+in groepen zitten, kan een groep het standaardgeluid van de alarmsoort gebruiken.
+
+**Overgenomen** betekent dat de telefoon het standaardprofiel voor deze
+alarmsoort gebruikt. Wijzig je het geluid in de groep, dan verschijnt
+**Eigen groepskeuze**. Met **Standaard voor deze alarmsoort gebruiken** verwijder
+je de afwijkende keuze. De andere groepen behouden hun eigen instellingen.
+
+Een nieuw lek gebruikt voor een herkende iPhone standaard een kritieke melding
+op 100% als het alarmprofiel voor water actief is. Een eerder gekozen gewone
+melding blijft behouden. Je kunt bijvoorbeeld bij een waterlekgroep de Engelse
+Alexa-stem voor water kiezen en de tekst van de wasmachinemelder bekijken.
+
+Bij overlappende groepen krijgt een telefoon één melding per incident. Een
+kritieke melding gaat voor een gewone melding. Bij gelijke prioriteit gaat een
+eigen groepskeuze voor de standaard. Daarna geldt de volgorde waarin de groepen
+zijn aangemaakt. Het voorbeeld voor de gekozen melder houdt hiermee rekening.
+
+## Zo ziet een melding eruit
+
+Kies **Woning → Telefoons → Geluid** op de regel van een gekozen telefoon.
+Bij meerdere melders wissel je met **Voorbeeld van melder**. Het voorbeeld
+gebruikt de opgeslagen tekst van die melder en het profiel dat je bewerkt.
+Een andere voorbeeldmelder kiezen verandert geen instellingen. Op een breed
+scherm staan het voorbeeld en de instellingen naast elkaar. Op een smaller
+scherm staat het voorbeeld eronder.
+
+De weergave is een benadering van de melding op iPhone of Android. Home
+Assistant bepaalt de taal van de melding. De telefoon bepaalt de uiteindelijke
+weergave en wat je hoort. Het voorbeeld speelt geen audio en bevestigt geen
+aflevering. Tikken op een ontvangen alarmmelding opent het bijbehorende incident.
+
+## Eigen tekst en privacy
+
+Kies **Melders → Tekst op telefoon** bij de gewenste melder. De titel houdt de
+alarmsoort en de plaats. Daaronder verschijnt je eigen regel van maximaal 120
+tekens. Laat het veld leeg voor de standaardtekst. De eigen tekst geldt alleen
+voor een actief alarm. Herstel-, test- en onderhoudsmeldingen hebben hun eigen tekst.
+
+De tekst blijft lokaal in Home Assistant bewaard bij de identiteit van de
+melder. Een nieuwe naam houdt de tekst. Bij een vervangen toestel kun je de
+oude tekst eerst controleren en bewust hergebruiken.
+
+Onder **Telefoons → Privacy en voorkeuren → Vergrendelscherm** kun je
+**Verberg namen van melders en ruimtes** inschakelen. De telefoon krijgt dan
+een algemene melding zonder kamernaam, naam van de melder of persoonlijke tekst.
+Bij een meegeleverde stem die een ruimte noemt kiest AlarmMesh de algemene
+variant. Het ingestelde geluid blijft bewaard. Controleer zelf of je eigen
+geïmporteerde audio een locatie prijsgeeft.
 
 ## iPhone
 
 Sta in de iPhone-instellingen meldingen en **kritieke meldingen** voor Home
-Assistant toe. Tijdgevoelige meldingen zijn een andere toestemming. AlarmMesh
-kan niet controleren of deze toestemming is verleend of het geluid is gehoord.
+Assistant toe. Tijdgevoelige meldingen hebben een andere toestemming. Met
+**Kritieke melding** aan kun je het volume instellen. Bij 0% is het geluid stil.
+Een ander geluid kiezen wijzigt de prioriteit niet.
 
-De geluidskiezer staat bij **Telefoons**, in de standaardtelefoons per alarmsoort
-en in elke groep. Hij groepeert de keuzes:
+| Keuze | Wat je hoort en wat je moet instellen |
+| --- | --- |
+| **Standaard** | Het gebruikelijke meldingsgeluid van de iPhone. |
+| **Alarmtonen** | iOS-systeemgeluiden zoals Alarm en Telegraaf. Importeer deze eerst op de iPhone. |
+| **Gesproken melding (Engels)** | Meegeleverde Engelse opnamen die passen bij de alarmsoort. Een rookstem verschijnt bij rook, een water- of lekstem bij waterlekkage en hoogwater. De evacuatiestem van Morgan Freeman is beschikbaar bij rook, CO, hitte en gas. |
+| **Eigen geluid** | Geef de exacte bestandsnaam op van een bestand dat je zelf hebt geïmporteerd. |
 
-- **Standaard**: het gewone meldingsgeluid van de iPhone.
-- **Alarmtonen**: iOS-systeemgeluiden (Alarm, Lang laag kort hoog, Twee korte
-  hoge tonen, Telegraaf). Importeer ze eerst: Home Assistant-app > Instellingen >
-  Companion App > Meldingen > Geluiden > Systeem > Systeemgeluiden importeren, en
-  herstart de iPhone. Zonder import blijft de melding stil. AlarmMesh bewaart een
-  toon daarom als geïmporteerd geluid.
-- **Gesproken melding (Engels)**: opnamen die met de app worden meegeleverd. Elke
-  stem staat als **Engels** gemarkeerd. Bij CO of water toont de lijst alleen
-  passende stemmen: rookstemmen alleen bij rook, water- en lekstemmen bij water
-  en hoogwater, de evacuatiestem van Morgan Freeman bij rook, CO, hitte en gas.
-- **Eigen geluid**: een zelf geïmporteerd bestand met de exacte bestandsnaam.
-
-Een stem die een ruimte noemt (bijvoorbeeld "in the kitchen") verraadt een plek.
-Met **Verberg namen en ruimtes** aan speelt de telefoon dezelfde stem zonder
-ruimte. De gekozen instelling blijft bewaard. Geluid en **Kritieke melding**
-zijn aparte keuzes: een ander geluid verandert de urgentie nooit. De samenvatting
-noemt het geluid en of het uit de groep of uit het standaardprofiel komt.
-Aanwezigheid van een geluid op het toestel is niet bewezen. AlarmMesh levert of
-speelt geen audiobestanden af.
+Voor de alarmtonen open je in de Home Assistant-app **Instellingen → Companion
+App → Meldingen → Geluiden → Systeem → Systeemgeluiden importeren**. Herstart
+daarna de iPhone. Zonder import kan het stil blijven. AlarmMesh kan niet
+controleren of een bestand op de telefoon staat.
 
 ## Android
 
-Android speelt het geluid van een meldingskanaal; dat kies je op de telefoon.
-De geluidsinstellingen tonen welk kanaal AlarmMesh gebruikt: `alarm_stream` voor
-een kritieke melding en het algemene Companion-kanaal `General` voor een gewone
-melding. Wijzig het geluid via Home Assistant-app > Instellingen > Companion App >
-Meldingskanalen > kies het kanaal > Geluid. Kritieke meldingen blijven
-`alarm_stream` gebruiken met hoge prioriteit en `ttl: 0`.
+De telefoon speelt het geluid van het gekozen meldingskanaal. Je ziet bij
+**Geluid en prioriteit** welk kanaal van toepassing is. Een gewone melding
+gebruikt het algemene Companion-kanaal `General`. Een kritieke melding gebruikt
+`alarm_stream` met hoge prioriteit.
 
-Controleer Home Assistant > Instellingen > Companion app > Meldingskanalen en
-het kanaal `alarm_stream`. Controleer afzonderlijk het kanaalgeluid, alarmvolume
-(en dus niet alleen beltoonvolume) en Niet storen. Menu's verschillen per toestel.
-Het kanaal kan pas na de eerste ontvangen aanvraag zichtbaar worden. AlarmMesh
-verwijdert of hermaakt het kanaal niet en verandert geen telefoonvolume.
-Een toestel dat een melding niet direct kan ontvangen, kan deze missen: `ttl: 0`
-bewaart de melding niet voor latere aflevering. Er is geen TTS-route toegevoegd.
+Kies in de Home Assistant-app **Instellingen → Companion App → Meldingskanalen**,
+open het betreffende kanaal en kies **Geluid**. Controleer het kanaalgeluid,
+alarmvolume en Niet storen. Menu's verschillen per toestel. Het kanaal kan pas
+na de eerste ontvangen aanvraag zichtbaar worden. AlarmMesh maakt geen bestaand
+kanaal opnieuw aan en verandert geen telefoonvolume. Een kritieke melding met
+`ttl: 0` blijft niet bewaard voor latere aflevering.
 
-## Eigen tekst per melder
+## Testen en uitkomsten begrijpen
 
-Open **Melders**, kies een melder en vul **Tekst op telefoon** in, bijvoorbeeld
-"Ramen open en iedereen naar buiten". Het voorbeeld eronder toont direct wat de
-telefoon bij een actief alarm van die melder krijgt. De titel houdt alarmsoort
-en plaats; je tekst staat op de eerste regel eronder. Laat het veld leeg voor
-de standaardmelding. De tekst is maximaal 120 tekens en één regel.
+**Testmelding voorbereiden** bij een rooktelefoon toont eerst een voorbeeld.
+Alleen na afzonderlijke bevestiging met **Testmelding versturen** vraagt
+AlarmMesh een bericht aan. Die test kan geluid maken.
 
-- Alleen de melding voor een actief alarm gebruikt de tekst. Herstel-, test- en
-  onderhoudsmeldingen nooit.
-- Tikken op de melding opent het incident van die melder. Elke telefoon krijgt
-  per incident één melding, ook met overlappende groepen.
-- Met **Verberg namen en ruimtes** aan stuurt AlarmMesh de tekst niet mee: een
-  eigen tekst kan een plek verraden. Het voorbeeld toont dan de algemene melding.
-- De tekst blijft lokaal in Home Assistant bewaard bij de vaste identiteit van de
-  melder. Een nieuwe naam houdt de tekst; een vervangen toestel neemt hem niet
-  over. De melder toont de oude tekst dan ter controle, zonder hem te versturen.
+- **Door Home Assistant verwerkt** betekent dat de dienstaanvraag is afgerond.
+  De ontvanger kan zelf aangeven of de telefoon het bericht kreeg en liet horen.
+- **Uitkomst onbekend** kan door een time-out of onderbroken verbinding komen.
+  Na herstel haalt AlarmMesh de bestaande aanvraagstatus op zonder de aanvraag
+  automatisch te herhalen.
+- Bij **Telefoon gewijzigd** controleer je de opgeslagen registratie. AlarmMesh
+  blokkeert een ongeldig profiel. Zonder unieke registratie is de koppeling aan
+  het profiel sessiegebonden. Na een herstart of vervanging van de dienst moet
+  je het profiel opnieuw beoordelen.
 
-## Uitkomsten begrijpen
-
-- Door Home Assistant verwerkt: de dienstaanvraag is afgerond; ontvangst of
-  hoorbaar geluid is niet bewezen.
-- Uitkomst onbekend: de wachttijd is verlopen of de verbinding is onderbroken.
-  AlarmMesh herhaalt de aanvraag niet automatisch. Bij reconnect wordt de
-  bestaande aanvraagstatus opgehaald.
-- Telefoon gewijzigd: controleer de opgeslagen keuze. Een ongeldig profiel wordt
-  geblokkeerd, niet stilzwijgend een gewone melding.
-- Zonder unieke registratie is de binding sessiegebonden; na een herstart of
-  dienstvervanging is opnieuw beoordelen nodig. Instellingen worden niet gewist.
-
-Laatste testaanvragen staan tijdens de runtime per ontvanger; begrensde activiteit
-blijft de historische bron na herstart. Er bestaat geen automatisch vastgesteld
-bewijs van geluid, toestemming of fysieke rookdetectie.
+De laatste testaanvragen staan per ontvanger in de lopende sessie. Na een
+herstart kun je de eerder vastgelegde activiteit terugvinden in het Logboek.
 
 ## Onderzoek en contracten (gecontroleerd 2026-11-17)
 
-| Onderwerp | Officiele bron | Toepassing en grens |
+| Onderwerp | Officiële bron | Toepassing en grens |
 |---|---|---|
-| Kritiek op iOS/Android | [Companion critical notifications](https://companion.home-assistant.io/docs/notifications/critical-notifications/) | iOS `push.sound` met naam, critical=1 en volume 0-1; Android high/ttl=0/alarm_stream. Geen bewijs van telefoonrechten. |
-| Geluiden | [Notification sounds](https://companion.home-assistant.io/docs/notifications/notification-sounds/) | Import en exacte bestandsnaam; geen browservoorbeluistering. De lijst van meegeleverde geluiden noemt ook de gebruikte Alexa-water-, Daisy-lek- en Morgan Freeman-evacuatieopnamen, en de systeemgeluiden die eerst geïmporteerd moeten worden (gecontroleerd 2026-12-08). |
-| Meegeleverde bronbestanden | [iOS Sounds op gecontroleerde commit](https://github.com/home-assistant/iOS/tree/ac2896d2f14a0e80d18e612eef7633d06b5be501/Sources/App/Resources/Sounds/Alexa) | `US-EN-Alexa-Smoke-Detected-Generic.wav`, `US-EN-Alexa-Smoke-Detected-In-Kitchen.wav`, `US-EN-Alexa-Smoke-Detected-In-Garage.wav`. Broncode-aanwezigheid, niet geinspecteerd toestel. |
-| Normale meldingen en kanalen | [Basic notifications](https://companion.home-assistant.io/docs/notifications/notifications-basic/) | Bestaande Companion-dienst; Android kanaalinstellingen blijven van de gebruiker. |
-| Links en aanvullende velden | [Notification details](https://companion.home-assistant.io/docs/notifications/notification-details/) | Android clickAction, iOS url; geen ongedocumenteerde instellingen-deeplink. |
-| App en toestemming | [Getting started](https://companion.home-assistant.io/docs/getting_started/) | Eigen HA Companion-installatie nodig; geen eigen telefoon-tokenopslag. |
+| Kritiek op iOS/Android | [Companion critical notifications](https://companion.home-assistant.io/docs/notifications/critical-notifications/) | iOS `push.sound` met naam, critical=1 en volume 0-1. Android high/ttl=0/alarm_stream. Geen bewijs van telefoonrechten. |
+| Geluiden | [Notification sounds](https://companion.home-assistant.io/docs/notifications/notification-sounds/) | Import en exacte bestandsnaam. Het voorbeeld speelt geen geluid af. De lijst van meegeleverde geluiden noemt ook de gebruikte Alexa-water-, Daisy-lek- en Morgan Freeman-evacuatieopnamen, en de systeemgeluiden die eerst geïmporteerd moeten worden (gecontroleerd 2026-12-08). |
+| Meegeleverde bronbestanden | [iOS Sounds op gecontroleerde commit](https://github.com/home-assistant/iOS/tree/ac2896d2f14a0e80d18e612eef7633d06b5be501/Sources/App/Resources/Sounds/Alexa) | `US-EN-Alexa-Smoke-Detected-Generic.wav`, `US-EN-Alexa-Smoke-Detected-In-Kitchen.wav`, `US-EN-Alexa-Smoke-Detected-In-Garage.wav`. Aanwezigheid in de broncode. Het toestel is niet onderzocht. |
+| Normale meldingen en kanalen | [Basic notifications](https://companion.home-assistant.io/docs/notifications/notifications-basic/) | Bestaande Companion-dienst. Android-kanaalinstellingen blijven van de gebruiker. |
+| Links en aanvullende velden | [Notification details](https://companion.home-assistant.io/docs/notifications/notification-details/) | Android clickAction, iOS url. Alleen gedocumenteerde links. |
+| App en toestemming | [Getting started](https://companion.home-assistant.io/docs/getting_started/) | Eigen HA Companion-installatie nodig. AlarmMesh bewaart zelf geen telefoontokens. |
 | TTL=0 | [Firebase message lifespan](https://firebase.google.com/docs/cloud-messaging/customize-messages/setting-message-lifespan) | Niet direct afleverbare berichten worden niet bewaard. |
 | Registratiemetadata | [Core 2026.11.1 mobile_app notify](https://github.com/home-assistant/core/blob/2026.11.1/homeassistant/components/mobile_app/notify.py) | Unieke device_name/dienst-koppeling plus os_name; identiteit gebonden aan registratie. Geen webhook of token gekopieerd. |
 
@@ -141,10 +174,10 @@ is op zichzelf geen bewijs van ontvangst of hoorbaarheid.
 De registratie bewaart datum en het gebruikte profiel. Een gewijzigd platform,
 kritieke instelling, geluid, volume of ontvangeridentiteit maakt die eerdere
 waarneming niet actueel voor de nieuwe instelling. Historie blijft zichtbaar
-binnen de begrensde bewaarruimte: 100 aanvragen, vijf waarnemingen per aanvraag,
-30 dagen zichtbaar; opschonen gebeurt bij laden of schrijven. Wijzigingen in
+tot 30 dagen. AlarmMesh bewaart maximaal 100 aanvragen en vijf waarnemingen per
+aanvraag. Opschonen gebeurt bij laden of schrijven. Wijzigingen in
 telefoonrechten kan AlarmMesh niet vanzelf zien. Na een verloren opslagantwoord
-kun je teruglezen wat is opgeslagen; opnieuw verzenden gebeurt niet automatisch.
+kun je teruglezen wat is opgeslagen. Opnieuw verzenden gebeurt niet automatisch.
 
 De gebruiker meldt inmiddels een geslaagde kritieke melding op zijn iPhone met
 de geteste instellingen. Dat is gebruikersrapportage, geen zelfstandige controle

@@ -88,7 +88,7 @@ test("detail shows actual source state and closes without writing", () => {
   assert.ok(root.querySelector("dialog").textContent.includes(source.entity_id));
   assert.ok(root.querySelector("dialog").textContent.includes("off"));
   assert.ok(root.querySelector("dialog").textContent.includes("Geen ruimte"));
-  root.querySelector("dialog > button").click();
+  root.querySelector("dialog .dialog-close").click();
   assert.equal(root.querySelector("dialog"), null); assert.deepEqual(calls, []);
   panel.remove();
 });
@@ -3430,4 +3430,143 @@ test("practice is searchable within the visit without persisting an event or dis
   assert.deepEqual(calls,[]);
   panel.remove();
   assert.equal(panel.practices.length,0);
+});
+
+// The phone list and live examples are simulated, read-only views of real choices.
+test("phone views keep disabled smoke, unused defaults and missing phones distinct", () => {
+  for (const language of ["nl","en"]) {
+    const {panel, root, calls, transport} = setup(language);
+    const {data, group, target} = soundData("water", "water_leak", "ios", iosProfile("alarm.caf"));
+    data.automation.settings.recipients = [{service:target, enabled:true}];
+    data.automation.recipients.push({service:"mobile_app_spare", name:"Spare"});
+    data.water_leak.configured_phones = [target];
+    group.phones.push("mobile_app_missing");
+    transport.callbacks.at(-1)(data); panel.go("phones");
+    assert.ok(root.querySelector('.phone-kind[data-kind=smoke]').textContent.includes(panel.t.smokePhonesOff));
+    assert.ok(root.querySelector('.phone-kind[data-kind=water]').textContent.includes(panel.t.phoneNoSources));
+    const byDevice = root.querySelector(".phone-tab[data-mode=device]");
+    byDevice.click();
+    assert.equal(byDevice.getAttribute("aria-pressed"), "true");
+    const devices = [...root.querySelectorAll(".phone-kind")];
+    assert.equal(devices.length, 3);
+    assert.equal(devices[0].querySelectorAll(".phone-shortcut").length, 3);
+    assert.ok(devices[0].textContent.includes(panel.t.phoneFromGroup));
+    assert.ok(devices[1].textContent.includes(panel.t.phoneRoutesEmpty));
+    assert.ok(devices[2].textContent.includes(panel.t.recipient_unavailable));
+    const field = root.querySelector(".phone-filter input");
+    field.value = "zOlDeR"; field.dispatchEvent(new Event("input"));
+    assert.equal(root.querySelectorAll(".phone-shortcut").length, 2);
+    field.value = "never-here"; field.dispatchEvent(new Event("input"));
+    assert.equal(root.querySelector(".phone-empty").textContent, panel.t.phoneNoRouteMatch);
+    assert.deepEqual(calls, []); panel.remove();
+  }
+});
+
+test("phone sound shortcut opens the right shared profile, keeps smoke off and sends nothing", async () => {
+  const {panel, root, calls, transport} = setup("nl"), data = phoneData();
+  const id = "mobile_app_android", first = data.automation.recipients[0].service;
+  data.automation.recipients.push({service:id, name:data.automation.recipients[0].name});
+  data.automation.phone_metadata[id] = {platform:"android", origin:"metadata", identity:"c".repeat(64)};
+  data.automation.settings.recipients = [{service:first, enabled:true}, {service:id, enabled:true}];
+  data.alert_texts = {revision:2, max_length:120};
+  data.sources[0].alert_text = {text:"Watch the stairs", current:true};
+  panel._hass.callWS = async request => {
+    calls.push(request);
+    return {title:"Smoke", message:request.text || "Alarm", private:false, opens_incident:true};
+  };
+  transport.callbacks.at(-1)(data);
+  root.querySelector('[data-task="phones"]').click();
+  const links = root.querySelectorAll(".phone-shortcut");
+  assert.notEqual(links[0].querySelector("strong").textContent, links[1].querySelector("strong").textContent);
+  links[1].click(); await tick();
+  const profile = root.querySelectorAll(".phone-profile")[1];
+  assert.equal(profile.open, true);
+  assert.equal(profile.querySelector(".phone-example").dataset.platform, "android");
+  assert.match(profile.querySelector(".phone-example").textContent, /Watch the stairs/);
+  assert.match(profile.querySelector(".phone-example-sound").textContent, /General/);
+  assert.equal(profile.querySelector(".phone-example-state").textContent, panel.t.phoneAutomaticOff);
+  const critical = profile.querySelector("[name=phone-critical]");
+  critical.checked = true; critical.dispatchEvent(new Event("change", {bubbles:true}));
+  assert.match(profile.querySelector(".phone-example-sound").textContent, /alarm_stream/);
+  assert.equal(root.querySelector("[name=notifications-enabled]").checked, false);
+  assert.deepEqual(calls.map(c => c.type), ["alarmmesh/alert_text_preview"]);
+  panel.remove();
+});
+
+test("phone example selection never creates a group override or uses a replaced detector's old text", async () => {
+  const {panel, root, calls, transport} = setup("en"), {data, group, target} = soundData("water", "water_leak");
+  data.alert_texts = {revision:1, max_length:120};
+  data.phone_preferences = {profiles:{}, inherited:{water:{[target]:iosProfile("default")}}};
+  data.water_leak.sources[0].alert_text = {current:true, text:"Laundry"};
+  data.water_leak.sources.push({key:"new", name:"Sink", area:"Kitchen", state:"off", alert_text:{current:false, text:"Old address"}});
+  group.members.push("new");
+  panel._hass.callWS = async request => {
+    calls.push(request);
+    return {title:"Leak", message:request.text || "Water", private:false, opens_incident:true};
+  };
+  transport.callbacks.at(-1)(data); panel.go("phones");
+  root.querySelector(".phone-tab[data-mode=device]").click();
+  root.querySelector(".phone-shortcut").click(); await tick();
+  assert.equal(panel.detail.group.id, "attic");
+  assert.equal(root.querySelector(".phone-example").dataset.platform, "ios");
+  assert.equal(root.querySelector(".phone-alert span").textContent, "Laundry");
+  const source = root.querySelector(".phone-example select");
+  choose(source, "new"); await tick();
+  assert.equal(root.querySelector(".phone-alert span").textContent, "Water");
+  assert.deepEqual(calls.map(c => [c.type, c.source, c.text]),
+    [["alarmmesh/alert_text_preview","watch","Laundry"], ["alarmmesh/alert_text_preview","new",""]]);
+  assert.ok(root.querySelector(".phone-profile summary").textContent.includes(panel.t.soundFrom_default));
+  const form = root.querySelector(".hazard-routing");
+  form.dispatchEvent(new Event("submit", {cancelable:true}));
+  form.querySelector(".save-reviewed-group").click(); await tick();
+  assert.equal(calls.at(-1).type, "alarmmesh/hazard_routing");
+  assert.equal(calls.at(-1).phone_profiles, undefined);
+  panel.remove();
+});
+
+test("phone preview rejects late room details, switches the spoken room and clears on disconnect", async () => {
+  const {panel, root, calls, transport} = setup("en");
+  const {data} = soundData("water", "water_leak", "ios", iosProfile(sinkVoice));
+  data.alert_texts = {revision:1, max_length:120};
+  data.water_leak.sources[0].alert_text = {current:true, text:"My own words"};
+  data.phone_preferences = {private_alerts:false};
+  let delayed;
+  panel._hass.callWS = async request => {
+    calls.push(request);
+    if (!request.text) return {title:"Leak", message:"Open AlarmMesh", private:true, opens_incident:true};
+    return new Promise(resolve => { delayed = resolve; });
+  };
+  transport.callbacks.at(-1)(data); panel.go("phones");
+  root.querySelector('.phone-kind[data-kind=water] .phone-shortcut').click(); await tick();
+  const preview = root.querySelector(".phone-example");
+  const hidden = structuredClone(data); hidden.phone_preferences.private_alerts = true;
+  transport.callbacks.at(-1)(hidden); await tick();
+  assert.equal(preview.querySelector(".phone-alert span").textContent, "Open AlarmMesh");
+  delayed({title:"Kitchen", message:"My own words", private:false}); await tick();
+  assert.doesNotMatch(preview.textContent, /kitchen|sink|my own words/i);
+  assert.match(preview.querySelector(".phone-example-sound").textContent, /Alexa/);
+  assert.equal(root.querySelector("[name=phone-sound]").value, sinkVoice);
+  assert.deepEqual(calls.map(c => [c.type, c.text]), [["alarmmesh/alert_text_preview","My own words"], ["alarmmesh/alert_text_preview",""]]);
+  transport.event("disconnected"); await tick();
+  assert.doesNotMatch(preview.textContent, /Open AlarmMesh/);
+  panel.remove();
+});
+
+test("phone preview resolves overlap once, prioritising critical alerts before explicit group settings", async () => {
+  const {panel, root, calls, transport} = setup("nl");
+  const {data, group, target} = soundData("water", "water_leak", "ios", iosProfile("alarm.caf", {critical:false, sound_source:"imported"}));
+  data.alert_texts = {revision:1, max_length:120};
+  data.phone_preferences = {profiles:{water:{[target]:iosProfile(waterVoice)}}};
+  data.hazard_groups.push({kind:"water", name:"Overlap", id:"also", members:group.members, phones:[target]});
+  previewPhone(panel, calls);
+  transport.callbacks.at(-1)(data); panel.go("phones");
+  root.querySelector('.phone-kind[data-kind=water] .phone-shortcut').click(); await tick();
+  const sound = root.querySelector(".phone-example-sound");
+  assert.match(sound.textContent, /Kritieke melding.*Alexa/);
+  const critical = root.querySelector("[name=phone-critical]");
+  critical.checked = true; critical.dispatchEvent(new Event("change", {bubbles:true}));
+  assert.match(sound.textContent, /Kritieke melding.*Alarm · 80%/);
+  assert.doesNotMatch(sound.textContent, /Alexa/);
+  assert.deepEqual(calls.map(c => c.type), ["alarmmesh/alert_text_preview"]);
+  panel.remove();
 });

@@ -1,1 +1,166 @@
-/* Phones */
+/* A recipient is reachable either from an alarm list or from its phone. */
+.shell .phone-back { margin:0; }
+.shell .phone-back .detector-views { margin:0; padding:0; background:none; }
+.shell .phone-back [data-page=phones] { display:none; }
+.shell .phone-back .detector-views [data-page=groups] {
+  display:flex; align-items:center; gap:8px; padding:8px 10px;
+  color:var(--teal); border:1px solid var(--line); background:var(--surface);
+}
+.shell .phone-back [data-page=groups] ha-icon { width:18px; --mdc-icon-size:18px; }
+.shell .phone-tools {
+  display:grid; grid-template-columns:max-content minmax(210px,1fr) minmax(240px,max-content);
+  gap:14px; align-items:center; margin:16px 0 0;
+}
+.phone-tabs, .phone-tab, .phone-filter, .phone-preferences, .phone-edit-sound {
+  display:flex; align-items:center; gap:8px;
+}
+.shell .phone-tabs { padding:4px; background:var(--soft); border-radius:14px; gap:4px; }
+.shell .phone-tab {
+  flex:1 1 auto; justify-content:center; padding:8px 16px; background:transparent;
+  font:inherit; font-weight:600; color:var(--muted); border:0; border-radius:11px;
+}
+.shell .phone-tab[aria-pressed=true] { color:var(--teal); background:var(--surface); box-shadow:var(--shadow); }
+.shell .phone-tab[aria-pressed=false]:hover { color:var(--ink); }
+.phone-tools ha-icon, .phone-shortcut ha-icon { flex:none; width:20px; --mdc-icon-size:20px; }
+.shell .phone-tools .phone-filter {
+  margin:0; padding:0 12px; min-height:48px; color:var(--muted); background:var(--field);
+  border:1px solid var(--field-line); border-radius:12px;
+}
+.shell .phone-filter input[type=search] {
+  flex:1; width:100%; min-height:44px; margin:0; border:0; padding:0;
+  background:transparent; color:var(--ink); outline:none;
+}
+.shell .phone-filter input::placeholder { color:var(--muted); opacity:1; }
+.shell .phone-filter:focus-within { outline:3px solid var(--focus); outline-offset:2px; }
+.shell .phone-preferences {
+  color:var(--ink); font:inherit; text-align:start; gap:12px;
+  padding:8px 14px; background:var(--surface); border:1px solid var(--line); border-radius:14px;
+}
+.phone-preferences span { flex:1; }
+.phone-preferences small, .phone-shortcut small { color:var(--muted); font-size:14px; line-height:1.4; display:block; }
+.phone-preferences ha-icon { color:var(--teal); }
+.shell .phone-guide, .shell .phone-empty { color:var(--muted); margin:12px 0 16px; font-size:14px; }
+.shell .phone-guide:empty, .shell .phone-empty:empty { display:none; }
+.shell .phone-routes { grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); gap:16px; }
+.shell .phone-kind:only-child { max-width:760px; }
+.shell .phone-kind { min-width:0; border-radius:16px; }
+.shell .phone-kind > h2 {
+  font-size:18px; line-height:1.3; font-weight:650; letter-spacing:-.02em;
+  gap:10px; padding:14px 16px; background:var(--surface);
+}
+.shell .phone-kind > h2 ha-icon {
+  display:grid; place-content:center; flex:none; width:32px; height:32px; border-radius:10px;
+  --mdc-icon-size:21px; color:var(--teal); background:var(--accent-soft);
+}
+.shell .phone-route { gap:8px; padding:12px 16px; background:var(--raised); }
+.shell .phone-route > ha-icon:last-child { color:var(--teal); --mdc-icon-size:20px; width:20px; }
+.shell .phone-route small { font-size:14px; line-height:1.45; }
+.shell .phone-shortcut {
+  display:flex; text-align:start; align-items:flex-start; gap:10px; width:100%;
+  color:var(--ink); font:inherit; background:var(--surface); padding:14px 16px;
+  border:none; border-radius:0;
+}
+.shell .phone-shortcut + button { border-top:1px solid var(--line); }
+.shell .phone-shortcut > span:first-of-type { flex:1; min-width:0; }
+.phone-shortcut > ha-icon { color:var(--muted); margin-top:1px; }
+.shell .phone-edit-sound {
+  flex-direction:column; gap:3px; align-self:center; color:var(--teal);
+  line-height:1.35; font-size:13px; font-weight:600;
+}
+.shell .phone-not-used { font-style:italic; }
+.shell .phone-route-off { color:var(--warn); font-weight:600; }
+.shell .phone-unused { margin:0; padding:14px 16px; color:var(--muted); }
+.shell .phone-kind > button:hover, .shell .phone-preferences:hover { background:var(--soft); }
+.shell .phone-kind > button:focus-visible { outline-offset:-4px; }
+.shell .phone-route .phone-a11y {
+  position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+}
+@container alarmmesh (max-width:980px) {
+  .shell .phone-tools { grid-template-columns:1fr 1fr; gap:10px; }
+  .shell .phone-routes { grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr)); }
+  .shell .phone-tabs { grid-column:1 / -1; }
+}
+@container alarmmesh (max-width:610px) {
+  .shell .phone-tools { grid-template-columns:1fr; margin-top:10px; gap:8px; }
+  .shell .phone-tab { flex:1 1 0; padding:8px 6px; }
+  .shell .phone-routes { gap:12px; }
+  .shell .phone-route, .shell .phone-shortcut, .shell .phone-kind > h2 { padding:12px 14px; }
+  .shell .phone-guide { margin:10px 0 12px; }
+  .shell .phone-preferences { padding:7px 12px; }
+}
+@container alarmmesh (max-width:360px) {
+  .shell .phone-tab ha-icon, .shell .phone-edit-sound span { display:none; }
+}
+
+/* Shared smoke list. Group and shared editors use the same profile controls. */
+dialog .phone-form > fieldset { margin-block:14px; min-width:0; }
+dialog .phone-delivery {
+  display:grid; padding:4px 14px 12px; border:1px solid var(--line); border-radius:16px;
+}
+dialog .phone-form legend { font-weight:650; font-size:16px; padding-inline:5px; }
+dialog .phone-form small { color:var(--muted); font-size:14px; }
+dialog .phone-form .check { margin:0; }
+dialog .phone-form .phone-test-help:empty, dialog .phone-example small:empty { display:none; }
+dialog .phone-form .recipient-row { padding:8px 12px 12px; }
+dialog .choice-picker > .recipient-row:has(> .check input:checked):has(.phone-profile[open]) {
+  background:var(--surface); border-radius:12px; border:1px solid var(--line);
+  box-shadow:inset 3px 0 var(--teal); margin:6px 0;
+}
+dialog .phone-form .recipient-row > label { font-weight:650; }
+dialog .phone-form .phone-test { margin-top:6px; }
+dialog .phone-form .phone-actions .button { flex:1 1 auto; }
+dialog .phone-form .phone-more { display:block; margin-top:4px; color:var(--muted); }
+dialog .phone-form .phone-actions {
+  display:flex; align-items:center; justify-content:end; flex-wrap:wrap; gap:10px;
+  position:sticky; z-index:2;
+}
+dialog .phone-form:has(.request-confirmation) .phone-actions { position:static; }
+dialog .recipient-row .phone-profile {
+  min-width:0; margin-top:0;
+  border-top:1px solid var(--line);
+}
+dialog .phone-profile > summary {
+  color:var(--teal); line-height:1.4; padding-block:10px; scroll-margin-top:44px;
+}
+dialog .phone-profile > summary > span { margin-inline-start:18px; color:var(--muted); font-size:14px; }
+/* Native details/summary can lose their layout under Chromium's inline-size
+   containment when a neighbouring fieldset control becomes visible. */
+dialog .phone-profile-body { display:flex; flex-wrap:wrap; gap:12px 18px; }
+dialog .phone-controls, dialog .phone-example { flex:1 1 260px; min-width:0; }
+dialog .phone-profile .phone-controls :is(label,.check) { margin:4px 0; }
+dialog .phone-profile :is(select,input[type=number],input:not([type])) {
+  display:block; min-height:44px; margin-top:5px; width:100%; max-width:100%;
+  color:var(--ink); background:var(--field); border:1px solid var(--field-line); border-radius:10px; padding:8px;
+}
+dialog .phone-profile :is(.phone-sound-note,.phone-permission,.phone-channel-help) {
+  font-size:14px; line-height:1.45; margin:6px 0; color:var(--muted);
+}
+dialog .phone-help > summary { color:var(--teal); margin-top:4px; }
+dialog .phone-example {
+  display:grid; gap:8px; align-self:start; margin:0;
+  background:var(--raised); border:1px solid var(--line); border-radius:16px; padding:12px;
+}
+dialog .phone-example figcaption { font-size:14px; font-weight:650; color:var(--teal); }
+dialog .phone-example label:not(.check) { margin:0; }
+dialog .phone-example .phone-alert {
+  margin:0; padding:12px; gap:4px 10px; background:var(--soft); line-height:1.4;
+  grid-template-columns:30px minmax(0,1fr);
+}
+dialog .phone-example .phone-alert > ha-icon {
+  grid-row:1 / span 3; width:30px; height:30px; --mdc-icon-size:22px; background:var(--teal);
+  border-radius:9px; color:var(--accent-ink); display:grid; place-content:center;
+}
+dialog .phone-example .phone-app { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px; }
+dialog .phone-example .phone-app small { font-size:12px; }
+dialog .phone-example[data-platform=android] .phone-alert > ha-icon {
+  width:24px; height:24px; border-radius:50%; --mdc-icon-size:18px;
+}
+dialog .phone-example[data-platform=android] .phone-alert {
+  background:var(--surface); border-radius:10px; border-inline-start:4px solid var(--teal);
+}
+dialog .phone-example small { display:block; color:var(--muted); font-size:14px; line-height:1.45; }
+dialog .phone-example .phone-example-sound { font-weight:600; color:var(--ink); }
+dialog .phone-example .phone-route-off { color:var(--warn); }
+@media(min-width:801px) {
+  dialog:has(.phone-form) { width:min(820px,calc(100vw - 32px)); }
+}

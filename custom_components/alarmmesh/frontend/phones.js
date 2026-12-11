@@ -1,4 +1,46 @@
-import { hazardKeys, hazardIcons, hazardData, soundEntry, soundGroups, el, icon, button } from "./ui.js?v=beta26";
+import { hazardKeys, kindIcons, hazardData, soundEntry, soundGroups, el, icon, button } from "./ui.js?v=beta26";
+import { TEXT } from "./translations.js?v=beta26";
+
+Object.assign(TEXT.nl, {
+  phonesByKind: "Per alarm", phonesByDevice: "Per telefoon", phoneView: "Telefoonmeldingen tonen",
+  findPhoneRoute: "Zoek telefoon, groep of alarm", phonePrivacy: "Privacy en voorkeuren",
+  phonePrivacyOn: "Namen en ruimtes verborgen", phonePrivacyOff: "Meldingsdetails zichtbaar",
+  phoneEditRoute: "Telefoons kiezen", phoneRoutesEmpty: "Geen alarmen gekozen voor deze telefoon.",
+  phoneNoSources: "Geen melders voor deze lijst", phoneFromGroup: "Eigen groepskeuze", phoneInherited: "Overgenomen",
+  soundFrom_shared: "gedeeld voor rook", phoneReviewRecipient: "Bekijken",
+  phoneSoundShort: "Geluid", phoneGuide: "Kies een groep om ontvangers te wijzigen.",
+  phoneDeviceGuide: "Wijzig de ontvangers via Per alarm.",
+  phonePreviewSource: "Voorbeeld van melder", phoneExampleQuiet: "Voorbeeld · verstuurt niets",
+  phonePreviewOpen: "Tikken opent dit incident.", phonePreviewNone: "Kies een melder om de melding te bekijken.",
+  phoneAutomaticOff: "Automatische rookmeldingen staan uit.", phoneNotSelected: "Deze telefoon is niet gekozen.",
+  phonePreviewBusy: "Voorbeeld ophalen…", phonePreviewRoute: "Eén melding bij overlap",
+  phonePreviewHelp: "Pas de tekst aan bij de melder.", phoneNoDetails: "Namen, ruimtes en eigen teksten zijn verborgen.",
+  phoneExampleBlocked: "Bekijk de telefooninstellingen voor je dit profiel gebruikt.",
+  phoneSaveUnused: "Kies deze telefoon om de instellingen op te slaan.",
+  phoneAutomatic: "Automatische meldingen", phoneCustomFile: "Eigen geluid", phoneVolume: "Volume bij kritieke melding (%)",
+  phonePreviewSilent: "De instellingen op de telefoon bepalen wat je ziet en hoort.",
+  phoneNoRouteMatch: "Geen resultaten. Zoek op een andere telefoon, groep of alarmsoort.",
+});
+Object.assign(TEXT.en, {
+  phonesByKind: "By alarm", phonesByDevice: "By phone", phoneView: "Show phone alerts",
+  findPhoneRoute: "Find a phone, group or alarm", phonePrivacy: "Privacy and preferences",
+  phonePrivacyOn: "Names and rooms hidden", phonePrivacyOff: "Alert details visible",
+  phoneEditRoute: "Choose phones", phoneRoutesEmpty: "No alarms selected for this phone.",
+  phoneNoSources: "No detectors for this list", phoneFromGroup: "Group setting", phoneInherited: "Inherited",
+  soundFrom_shared: "shared for smoke", phoneReviewRecipient: "Review",
+  phoneSoundShort: "Sound", phoneGuide: "Choose a group to change recipients.",
+  phoneDeviceGuide: "Choose recipients under By alarm.",
+  phonePreviewSource: "Preview detector", phoneExampleQuiet: "Preview · sends nothing",
+  phonePreviewOpen: "Tapping opens this incident.", phonePreviewNone: "Choose a detector to preview its alert.",
+  phoneAutomaticOff: "Automatic smoke alerts are off.", phoneNotSelected: "This phone is not selected.",
+  phonePreviewBusy: "Loading preview…", phonePreviewRoute: "One alert for overlapping groups",
+  phonePreviewHelp: "Edit the wording in the detector settings.", phoneNoDetails: "Names, rooms and personal messages are hidden.",
+  phoneExampleBlocked: "Review phone settings before using this profile.",
+  phoneSaveUnused: "Choose this phone to save its settings.",
+  phoneAutomatic: "Automatic alerts", phoneCustomFile: "Custom sound", phoneVolume: "Critical alert volume (%)",
+  phonePreviewSilent: "Phone settings determine what you see and hear.",
+  phoneNoRouteMatch: "No results. Try a different phone, group or alarm type.",
+});
 
 export const withPhones = Base => class extends Base {
   alertTextSection(parent, kind, ref) {
@@ -56,18 +98,30 @@ export const withPhones = Base => class extends Base {
       phone.classList.toggle("private", Boolean(result?.private));
     };
     // The preview depends on the words and on hidden names and rooms; either change asks again.
-    const hidden = Boolean(data.phone_preferences?.private_alerts);
+    let hidden = Boolean(data.phone_preferences?.private_alerts);
     const cached = text => detail.alertPreview?.ref === ref && detail.alertPreview.text === text && detail.alertPreview.hidden === hidden;
-    let timer, asked = "";
+    let timer, serial = 0;
     const refresh = async () => {
-      const text = tidy(input.value);
+      if (!this.data?.available || this.detail !== detail || !box.isConnected) return;
+      const text = tidy(input.value), request = ++serial;
+      const current = () => request === serial && this.data?.available && this.detail === detail && box.isConnected
+        && text === tidy(input.value) && hidden === Boolean(this.data.phone_preferences?.private_alerts);
       if (cached(text)) { show(detail.alertPreview.result); return; }
-      asked = text;
       try {
         const result = await this._hass.callWS({type:"alarmmesh/alert_text_preview", kind, source:ref, text});
+        if (!current()) return;
+        if (hidden && !result?.private) { show(null); return; }
         detail.alertPreview = {ref, text, hidden, result};
-        if (asked === text && box.isConnected) show(result);
-      } catch { if (asked === text && box.isConnected) show(null); }
+        show(result);
+      } catch { if (current()) show(null); }
+      finally { if (request === serial && !box.isConnected) box.pendingPreview = true; }
+    };
+    box.refreshPreview = () => {
+      if (this.data?.available && hidden === Boolean(this.data.phone_preferences?.private_alerts) && !box.pendingPreview) return;
+      serial++; clearTimeout(timer); delete detail.alertPreview; show(null);
+      box.pendingPreview = !this.data?.available;
+      hidden = Boolean(this.data?.phone_preferences?.private_alerts);
+      if (!box.pendingPreview) refresh();
     };
     const changed = () => {
       const text = tidy(input.value);
@@ -83,79 +137,213 @@ export const withPhones = Base => class extends Base {
     input.addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); save.click(); } });
     // A live update redraws the dialog; keep the caret where the user was typing.
     if (draft) input.addEventListener("focus", () => input.setSelectionRange(draft.start ?? input.value.length, draft.end ?? input.value.length), {once:true});
-    changed();
+    changed(); parent.append(box);
+    // The form is composed before the dialog is attached to the document.
     if (cached(tidy(input.value))) show(detail.alertPreview.result);
-    else refresh();
-    parent.append(box);
+    else queueMicrotask(refresh);
   }
   routingPhoneName(id) {
-    return this.data.automation?.recipients?.find(p => p.service === id)?.name || id.replace(/^mobile_app_/, "");
+    const recipients = this.data?.automation?.recipients || [];
+    const name = recipients.find(p => p.service === id)?.name;
+    const fallback = id.replace(/^mobile_app_/, "");
+    if (!name) return fallback.replaceAll("_", " ");
+    return recipients.some(p => p.service !== id && p.name === name) ? name + " · " + fallback : name;
   }
   smokeRecipientSummary() {
     const settings = this.data?.automation?.settings;
     if (!settings) return this.t.guide_unknown;
     const names = settings.recipients.filter(r => r.enabled).map(r =>
-      this.routingPhoneName(r.service) + (r.profile ? " · " + this.phoneSummary(r.profile) : ""));
+      this.routingPhoneName(r.service) + (r.profile ? " · " + this.phoneSummary(this.privateSound(r.profile)) : ""));
     if (!settings.enabled) return [this.t.smokePhonesOff, ...names].join(" · ");
     return names.join(", ") || this.t.noSharedPhones;
   }
+  phoneRoutes() {
+    // Keep the recipient list and the sound profile separate. A default profile
+    // can still be inherited by a group when no detectors use the default list.
+    const t = this.t, d = this.data, settings = d.automation?.settings, routes = [];
+    const smoke = settings?.recipients.filter(row => row.enabled) || [];
+    if (settings && (d.sources.length || d.groups.length || smoke.length)) {
+      routes.push({
+        kind:"smoke", label:t.smokeKind, title:t.smokePhoneSettings,
+        note:d.groups.map(g => g.name).join(", ") || this.detectorCount(d.sources.length),
+        targets:smoke.map(row => row.service), empty:t.noSharedPhones,
+        off:!settings.enabled ? t.smokePhonesOff : !d.sources.length ? t.phoneNoSources : "",
+        sticky:"phones-smoke", detail:{kind:"settings"}
+      });
+    }
+    for (const kind of Object.keys(hazardKeys)) {
+      const hazard = hazardData(d, kind), label = t[kind + "Title"];
+      const groups = (d.hazard_groups || []).filter(g => g.kind === kind);
+      if (!hazard?.sources.length && !groups.length && !hazard?.configured_phones?.length) continue;
+      for (const group of groups) {
+        routes.push({
+          kind, label, title:group.name, note:this.detectorCount(group.members.length),
+          targets:group.phones, empty:t.noGroupPhones, off:group.members.length ? "" : t.phoneNoSources,
+          sticky:"phones-group-" + group.id, detail:{kind:"hazardRouting", mode:"group", hazard:kind, group}
+        });
+      }
+      const grouped = new Set(groups.flatMap(g => g.members));
+      const count = (hazard?.sources || []).filter(s => !grouped.has(s.key)).length;
+      routes.push({
+        kind, label, title:t.defaultPhones,
+        note:(groups.length ? t.ungroupedDetectors + ": " : "") + this.detectorCount(count),
+        targets:hazard?.configured_phones || [], empty:t.noDefaultPhones, off:count ? "" : t.phoneNoSources,
+        sticky:"phones-defaults-" + kind, detail:{kind:"hazardRouting", mode:"defaults", hazard:kind}
+      });
+    }
+    return routes;
+  }
+  phoneProblem(id, profile) {
+    const automation = this.data?.automation, meta = automation?.phone_metadata?.[id];
+    if (!automation?.recipients?.some(p => p.service === id)) return this.t.recipient_unavailable;
+    if (profile?.identity && meta?.identity && profile.identity !== meta.identity) return this.t.phone_identity_changed;
+    if (profile && ["ios", "android"].includes(meta?.platform) && profile.platform !== meta.platform) return this.t.phone_platform_changed;
+    return "";
+  }
+  phoneRoutePlan(route, id) {
+    const {automation:a, phone_preferences:preferences} = this.data, {kind, detail} = route;
+    const custom = detail.group?.phone_profiles?.[id];
+    const profile = kind === "smoke"
+      ? a.settings.recipients.find(r => r.service === id)?.profile
+      : custom || preferences?.profiles?.[kind]?.[id] || preferences?.inherited?.[kind]?.[id];
+    const meta = a?.phone_metadata?.[id], t = this.t;
+    const fallback = meta && meta.platform !== "unknown" ? {platform:meta.platform,critical:false} : null;
+    const effective = this.privateSound(profile || fallback);
+    const summary = this.phoneSummary(effective, kind === "smoke" ? "shared" : custom ? "group" : "default");
+    const origin = detail.group ? t[custom ? "phoneFromGroup" : "phoneInherited"] : "";
+    const platform = effective?.platform;
+    const sound = platform === "ios" ? [
+      effective.sound && effective.sound !== "default" ? this.soundLabel(effective.sound) : t.soundGroup_default,
+      effective.critical && this.phoneVolume(effective)
+    ] : platform === "android" ? [this.androidChannel(effective.critical)] : [];
+    const compact = [t[effective?.critical ? "phoneCritical" : "phoneOrdinary"], ...sound, origin].filter(Boolean).join(" · ");
+    const issue = this.phoneProblem(id, profile);
+    let status = issue || route.off;
+    if (!issue && kind === "smoke") {
+      const gate = a.notification_routes?.find(r => r.target === id);
+      const reason = a.phone_plans?.[id]?.error || (gate?.eligible === false && !route.off && gate.reason);
+      if (reason) status = t[reason] || t.phoneExampleBlocked;
+    }
+    return {summary, compact, status};
+  }
+  openPhoneProfile(route, service) {
+    this.openDialog({...route.detail, section:"phones", focusPhone:service});
+    const rows = this.shadowRoot.querySelectorAll('dialog [name="recipient"], dialog [name="group-phone"]');
+    const chosen = [...rows].find(field => field.value === service);
+    const profile = chosen?.closest(".recipient-row")?.querySelector(".phone-profile");
+    if (profile) { profile.open = true; profile.refreshExample?.(); }
+    const target = profile?.querySelector("summary") || chosen;
+    target?.focus({preventScroll:true});
+    target?.scrollIntoView?.({block:"start"});
+  }
   renderPhones(parent) {
-    // One list of who receives which alert, so every phone choice is one click away.
-    const t = this.t, data = this.data, settings = data.automation?.settings;
-    parent.append(el("p", t.phonesIntro, "section-note"));
-    const list = el("div", undefined, "phone-routes");
-    const names = ids => ids.map(id => this.routingPhoneName(id)).join(", ");
-    const route = (symbol, title, note, summary, action, sticky) => {
-      const row = button("", action, "phone-route");
-      row.dataset.sticky = sticky;
+    const t = this.t, d = this.data, routes = this.phoneRoutes();
+    const toolbar = parent.querySelector(".detector-toolbar");
+    const back = toolbar?.querySelector('[data-page="groups"]');
+    if (back) {
+      back.textContent = t.groupsTab; back.prepend(icon("arrow-left"));
+      toolbar.classList.add("phone-back");
+      parent.querySelector(".collection-title")?.append(toolbar);
+    }
+    const available = d.automation?.recipients || [];
+    const ids = new Set([...available.map(r => r.service), ...routes.flatMap(r => r.targets)]);
+    const tools = el("div", undefined, "phone-tools"), tabs = el("div", undefined, "phone-tabs");
+    tabs.setAttribute("role", "group"); tabs.setAttribute("aria-label", t.phoneView);
+    const search = el("input");
+    search.type = "search"; search.placeholder = t.findPhoneRoute;
+    search.setAttribute("aria-label", t.findPhoneRoute);
+    search.dataset.sticky = "phones-search"; search.value = this.phoneFilter || "";
+    const hint = el("p", "", "phone-guide"), list = el("div", undefined, "phone-routes");
+    const empty = el("p", "", "phone-empty"); empty.setAttribute("role", "status");
+    const setView = mode => { this.phoneView = mode; draw(); };
+    for (const [mode, title] of [["alarm", t.phonesByKind], ["device", t.phonesByDevice]]) {
+      const tab = button(title, () => setView(mode), "phone-tab");
+      tab.dataset.mode = mode; tab.dataset.sticky = "phones-" + mode;
+      tab.prepend(icon(mode === "device" ? "cellphone" : "bell-outline"));
+      tabs.append(tab);
+    }
+    search.addEventListener("input", () => { this.phoneFilter = search.value; draw(); });
+    const field = el("label", undefined, "phone-filter");
+    field.append(icon("magnify"), search);
+    if (routes.length || ids.size) tools.append(tabs, field);
+    if (d.phone_preferences) {
+      const prefs = button("", () => this.openDialog({kind:"hazardRouting", mode:"preferences"}), "phone-preferences");
       const copy = el("span");
-      copy.append(el("strong", title));
-      if (note) copy.append(el("small", note));
-      const phones = el("small", summary, "phone-route-phones");
-      phones.prepend(icon("cellphone"));
-      copy.append(phones);
-      row.setAttribute("aria-label", [title, note, summary, t.edit].filter(Boolean).join(" · "));
-      row.append(icon(symbol), copy, icon("chevron-right"));
-      return row;
-    };
-    const section = (kind, symbol, title) => {
+      copy.append(el("strong", t.phonePrivacy), el("small", t[d.phone_preferences.private_alerts ? "phonePrivacyOn" : "phonePrivacyOff"]));
+      prefs.append(icon(d.phone_preferences.private_alerts ? "lock-outline" : "lock-open-outline"), copy, icon("chevron-right"));
+      prefs.dataset.sticky = "phones-preferences"; tools.append(prefs);
+    }
+    parent.append(tools, hint, list, empty);
+    if (!available.length) parent.append(el("p", t.phoneSetupHelp, "notice phone-setup"));
+    const section = (key, title, symbol) => {
       const box = el("section", undefined, "phone-kind");
-      box.dataset.kind = kind;
+      box.dataset.kind = key;
       const heading = el("h2", title); heading.prepend(icon(symbol));
       box.append(heading); list.append(box);
       return box;
     };
-    if (settings && (data.sources.length || data.groups.length || settings.recipients.some(r => r.enabled))) {
-      const box = section("smoke", "smoke-detector", t.smokeKind);
-      const groups = data.groups.map(g => g.name).join(", ");
-      box.append(route("smoke-detector", t.smokePhoneSettings, groups, this.smokeRecipientSummary(),
-        () => this.openDialog({kind:"settings"}), "phones-smoke"));
-    }
-    for (const kind of Object.keys(hazardKeys)) {
-      const hazard = hazardData(data, kind);
-      const groups = (data.hazard_groups || []).filter(g => g.kind === kind);
-      if (!hazard?.sources.length && !groups.length && !hazard?.configured_phones?.length) continue;
-      const box = section(kind, hazardIcons[kind], t[kind + "Title"]);
-      for (const group of groups) {
-        box.append(route(hazardIcons[kind], group.name, this.detectorCount(group.members.length),
-          names(group.phones) || t.noGroupPhones,
-          () => this.openDialog({kind:"hazardRouting", mode:"group", hazard:kind, group}), "phones-group-" + group.id));
+    const shortcut = (route, id, byPhone) => {
+      const name = this.routingPhoneName(id), label = route.label + " · " + route.title;
+      const {status, compact, summary} = this.phoneRoutePlan(route, id);
+      const row = button("", () => this.openPhoneProfile(route, id), "phone-shortcut");
+      row.dataset.sticky = route.sticky + "-" + id;
+      const copy = el("span");
+      copy.append(el("strong", byPhone ? label : name));
+      if (status && (byPhone || status !== route.off)) copy.append(el("small", status, status === t.phoneNoSources ? "phone-not-used" : "phone-route-off"));
+      copy.append(el("small", compact));
+      const action = el("span", undefined, "phone-edit-sound");
+      const canEdit = route.kind === "smoke" ? d.automation?.profile_support : d.automation?.phone_metadata?.[id]?.identity;
+      action.append(icon(canEdit ? "tune-variant" : "chevron-right"), el("span", canEdit ? t.phoneSoundShort : t.phoneReviewRecipient));
+      row.append(icon(byPhone ? kindIcons[route.kind] : "cellphone"), copy, action);
+      row.setAttribute("aria-label", [canEdit ? t.groupSoundSettings : t.phoneEditRoute, name, label, status, summary].filter(Boolean).join(" · "));
+      return row;
+    };
+    const heading = (route, targets) => {
+      const row = button("", () => this.openDialog({...route.detail, section:"phones"}), "phone-route");
+      row.dataset.sticky = route.sticky;
+      const copy = el("span");
+      copy.append(el("strong", route.title), el("small", route.note));
+      const names = targets.map(id => this.routingPhoneName(id)).join(", ");
+      if (!names) copy.append(el("small", route.empty, "phone-route-phones"));
+      // Announce the selected recipients on the editing action as well.
+      else copy.append(el("small", names, "phone-a11y"));
+      if (route.off && (targets.length || route.kind === "smoke")) copy.append(el("small", route.off, route.off === t.phoneNoSources ? "phone-not-used" : "phone-route-off"));
+      row.append(copy, icon("chevron-right"));
+      row.setAttribute("aria-label", [t.phoneEditRoute, route.label, route.title, route.note, names || route.empty, route.off].filter(Boolean).join(" · "));
+      return row;
+    };
+    const draw = () => {
+      list.replaceChildren();
+      const byPhone = this.phoneView === "device", query = search.value.trim().toLocaleLowerCase();
+      for (const tab of tabs.children) tab.setAttribute("aria-pressed", String((tab.dataset.mode === "device") === byPhone));
+      hint.textContent = routes.length ? t[byPhone ? "phoneDeviceGuide" : "phoneGuide"] : "";
+      const matches = text => text.toLocaleLowerCase().includes(query);
+      const matchesPhone = id => matches(this.routingPhoneName(id) + " " + id);
+      const matchesRoute = r => matches([r.label, r.title, r.note].join(" "));
+      if (byPhone) {
+        for (const id of ids) {
+          const selected = routes.filter(r => r.targets.includes(id));
+          const shown = matchesPhone(id) ? selected : selected.filter(matchesRoute);
+          if (!shown.length && (selected.length || !matchesPhone(id))) continue;
+          const box = section("device", this.routingPhoneName(id), "cellphone");
+          if (!shown.length) box.append(el("p", t.phoneRoutesEmpty, "phone-unused"));
+          for (const route of shown) box.append(shortcut(route, id, true));
+        }
+      } else {
+        const sections = new Map();
+        for (const route of routes) {
+          const matched = matchesRoute(route);
+          const targets = matched ? route.targets : route.targets.filter(matchesPhone);
+          if (!matched && !targets.length) continue;
+          if (!sections.has(route.kind)) sections.set(route.kind, section(route.kind, route.label, kindIcons[route.kind]));
+          const box = sections.get(route.kind);
+          box.append(heading(route, route.targets));
+          for (const id of targets) box.append(shortcut(route, id, false));
+        }
       }
-      const grouped = new Set(groups.flatMap(g => g.members));
-      const loose = (hazard?.sources || []).filter(s => !grouped.has(s.key)).length;
-      box.append(route(hazardIcons[kind], t.defaultPhones,
-        groups.length ? t.ungroupedDetectors + ": " + this.detectorCount(loose) : this.detectorCount(loose),
-        names(hazard?.configured_phones || []) || t.noDefaultPhones,
-        () => this.openDialog({kind:"hazardRouting", mode:"defaults", hazard:kind}), "phones-defaults-" + kind));
-    }
-    if (!list.children.length) parent.append(el("p", t.noPhoneRoutes, "notice"));
-    else parent.append(list);
-    if (data.phone_preferences) {
-      const preferences = button(t.phoneOptions, () => this.openDialog({kind:"hazardRouting", mode:"preferences"}), "button phone-preferences");
-      preferences.prepend(icon("tune-variant"));
-      preferences.dataset.sticky = "phones-preferences";
-      parent.append(preferences);
-    }
+      empty.textContent = list.children.length ? "" : query ? t.phoneNoRouteMatch : t.noPhoneRoutes;
+    };
+    draw();
   }
   notificationForm(dialog) {
     const t = this.t, a = this.data.automation;
@@ -163,9 +351,13 @@ export const withPhones = Base => class extends Base {
     const entryId = this.data.entry_id;
     const cfg = this.detail.restoredDraft?.value || a.settings, revision = this.detail.restoredDraft?.revision ?? a.settings.revision, form = el("form");
     dialog.append(el("h2", a.profile_support ? t.phoneWizard : t.notifications), el("p", a.profile_support ? t.phoneWizardIntro : t.notificationNote));
-    if(a.profile_support){const steps=el('ol',undefined,'phone-steps');for(const text of [t.phoneStepChoose,t.phoneStepSound,t.phoneStepSave])steps.append(el('li',text));dialog.append(steps);}
-    const toggle = this.checkField(form, t.enableNotifications, cfg.enabled, "notifications-enabled");
-    const recovery = this.checkField(form, t.recoveryNotification, cfg.recovery, "notifications-recovery");
+    form.className = "phone-form";
+    const delivery = el("fieldset", undefined, "phone-delivery");
+    delivery.append(el("legend", t.phoneAutomatic));
+    form.append(delivery);
+    const toggle = this.checkField(delivery, t.enableNotifications, cfg.enabled, "notifications-enabled");
+    const recovery = this.checkField(delivery, t.recoveryNotification, cfg.recovery, "notifications-recovery");
+    delivery.append(el("small", t.notificationTiming));
     const stored = new Map(cfg.recipients.map(r => [r.service, r]));
     const choices = [...a.recipients, ...cfg.recipients.filter(r => !a.recipients.some(n => n.service === r.service)).map(r => ({ ...r, name: r.service, missing: true }))];
     const recipients = [], removed = new Set(), profiles = new Map();
@@ -174,13 +366,13 @@ export const withPhones = Base => class extends Base {
     if (!choices.length) form.append(el("p", t.noRecipients, "notice"), el("p", t.phoneSetupHelp));
     for (const recipient of choices) {
       const row = el("section", undefined, "recipient-row");
-      const input = this.checkField(row, `${recipient.name}${recipient.missing ? ' · ' + t.recipient_unavailable : ''}`, stored.get(recipient.service)?.enabled || false, "recipient");
+      const input = this.checkField(row, `${recipient.missing ? recipient.name : this.routingPhoneName(recipient.service)}${recipient.missing ? ' · ' + t.recipient_unavailable : ''}`, stored.get(recipient.service)?.enabled || false, "recipient");
       input.value = recipient.service; recipients.push(input);
-      row.append(el("small", t[recipient.missing ? "phoneMissingHelp" : "phoneAvailable"]));
+      if (recipient.missing || !a.profile_support) row.append(el("small", t[recipient.missing ? "phoneMissingHelp" : "phoneAvailable"]));
       const last=(a.manual_results || []).find(r=>r.kind==='notification' && r.target===recipient.service);
       if(last)row.append(el('p',`${t.lastPhoneTest}: ${this.formatTime(last.started)} · ${t['delivery_'+last.status] || t.guide_unknown}`));
       if (a.profile_support) {
-        profiles.set(recipient.service,this.phoneFields(row,recipient,stored.get(recipient.service)?.profile,input,"smoke",undefined,()=>"default"));
+        profiles.set(recipient.service,this.phoneFields(row,recipient,stored.get(recipient.service)?.profile,input,"smoke",undefined,()=>"shared"));
         const problem=a.phone_plans?.[recipient.service]?.error;
         if(problem) row.append(el("p",t[problem] || t.invalid_phone_profile,"warning-text"));
       }
@@ -189,13 +381,17 @@ export const withPhones = Base => class extends Base {
         const saved=this.data?.automation?.settings.recipients.find(r=>r.service===recipient.service)?.profile;
         if(a.profile_support && JSON.stringify(profiles.get(recipient.service)?.())!==JSON.stringify(saved)) {testHelp.textContent=t.saveBeforeTest;return;}
         this.confirmRequest(form, { actionKind: "notification", target: recipient.service, name: recipient.name });
-      }, "button"),testHelp);
+      }, "button phone-test"),testHelp);
       if (stored.has(recipient.service)) {const more=el('details',undefined,'phone-more');more.append(el('summary',t.morePhoneOptions),button(t.forgetRecipient, () => { removed.add(recipient.service); row.remove(); refreshPicker(); }, "button destructive"));row.append(more);}
       phoneBox.append(row);
     }
     const refreshPicker = this.choicePicker(phoneBox, t.searchPhones);
-    if(a.profile_support)form.append(toggle.parentElement,recovery.parentElement);
-    const preview = el("details"); preview.open = !a.profile_support; preview.append(el("summary", t.messagePreview), el("strong", a.preview.title), el("p", a.preview.message, "message-preview")); form.append(el("p", t.notificationTiming, "section-note"), preview);
+    if (!a.profile_support) {
+      const preview = el("details");
+      preview.open = true;
+      preview.append(el("summary", t.messagePreview), el("strong", a.preview.title), el("p", a.preview.message, "message-preview"));
+      form.append(preview);
+    }
     const error = el("p", "", "form-error"); error.setAttribute("role", "alert");
     const save = el("button", t.saveSettings, "button primary"); save.type = "submit";
     const read = () => ({enabled:toggle.checked,recovery:recovery.checked,recipients:recipients.filter(r=>!removed.has(r.value) && (r.checked || stored.has(r.value))).map(r=>{const profile=profiles.get(r.value)?.();return {service:r.value,enabled:r.checked,...(profile ? {profile}: {})};})});
@@ -212,7 +408,9 @@ export const withPhones = Base => class extends Base {
         this.data=data; detail.restoredDraft={value:read(),revision}; this.renderDialog();
       } catch { if (current()) error.textContent=t.offline; }
     }), el("small",t.refreshRecipientsNote));
-    form.append(error, save, button(t.cancel, () => this.finishDialog()));
+    const actions = el("div", undefined, "actions phone-actions");
+    actions.append(button(t.cancel, () => this.finishDialog()), save);
+    form.append(error, actions);
     form.addEventListener("submit", async event => {
       event.preventDefault();
       if (form.querySelector(".request-confirmation")) { error.textContent = t.finishConfirmation; return; }
@@ -260,13 +458,14 @@ export const withPhones = Base => class extends Base {
         }
       };
       if (!value.enabled && !value.recipients.some(r=>r.profile?.critical)) { await send(false); return; }
-      this.confirmRequest(form, { changes:{kind:"phones",before:a.settings,after:value}, name: a.profile_support ? t.reviewPhones : t.confirmAutomation, confirmationOnly: true, note: `${a.profile_support ? t.saveIsQuiet : t.notificationNote}\n${value.recipients.filter(r => r.enabled).map(r => `${r.service.replace(/^mobile_app_/,"")}: ${this.phoneSummary(r.profile)}`).join('\n')}`, execute: () => send(true) });
+      this.confirmRequest(form, { changes:{kind:"phones",before:a.settings,after:value}, name: a.profile_support ? t.reviewPhones : t.confirmAutomation, confirmationOnly: true, note: `${a.profile_support ? t.saveIsQuiet : t.notificationNote}\n${value.recipients.filter(r => r.enabled).map(r => `${this.routingPhoneName(r.service)}: ${this.phoneSummary(this.privateSound(r.profile))}`).join('\n')}`, execute: () => send(true) });
     });
     this.trackDraft(form,revision,read);
     dialog.append(form);
   }
   soundLabel(id) {
     const entry=soundEntry(this.data?.automation?.ios_sounds,id);
+    if (!entry && id && id !== "default" && this.data?.phone_preferences?.private_alerts) return this.t.phoneCustomFile;
     return (entry && this.t[entry.label]) || id || this.t.sound_default;
   }
   androidChannel(critical) {
@@ -277,11 +476,22 @@ export const withPhones = Base => class extends Base {
     const generic=soundEntry(this.data?.automation?.ios_sounds,profile?.sound)?.generic;
     return this.data?.phone_preferences?.private_alerts && generic ? {...profile, sound:generic, sound_source:"bundled"} : profile;
   }
+  phoneVolume(profile) {
+    return Number.isFinite(profile.volume) ? Number((profile.volume * 100).toPrecision(12)) + "%" : "—";
+  }
   phoneSummary(profile, origin) {
-    const t=this.t,from=origin ? ` · ${t['soundFrom_'+origin]}` : '';if(!profile)return t.phoneOrdinary+from;
-    const detail=profile.platform==='ios' ? ` · ${this.soundLabel(profile.sound)}${profile.critical ? ` · ${Number((profile.volume*100).toPrecision(12))}%` : ''}`
-      : profile.platform==='android' ? ` · ${t.androidChannelShort}: ${this.androidChannel(profile.critical)}` : '';
-    return `${t['phone_'+profile.platform] || t.guide_unknown} · ${t[profile.critical ? 'phoneCritical':'phoneOrdinary']}${detail}${from}`;
+    const t = this.t, from = origin ? t["soundFrom_" + origin] : "";
+    if (!profile) return [t.phoneOrdinary, from].filter(Boolean).join(" · ");
+    const parts = [t["phone_" + profile.platform] || t.guide_unknown,
+      t[profile.critical ? "phoneCritical" : "phoneOrdinary"]];
+    if (profile.platform === "ios") {
+      parts.push(this.soundLabel(profile.sound));
+      if (profile.critical) parts.push(this.phoneVolume(profile));
+    } else if (profile.platform === "android") {
+      parts.push(t.androidChannelShort + ": " + this.androidChannel(profile.critical));
+    }
+    if (from) parts.push(from);
+    return parts.join(" · ");
   }
   changeRows(kind, before, after) {
     if(!this.data)return [];
@@ -290,7 +500,7 @@ export const withPhones = Base => class extends Base {
     if(kind==='phones'){
       add(t.enableNotifications,Boolean(before.enabled),Boolean(after.enabled));add(t.recoveryNotification,Boolean(before.recovery),Boolean(after.recovery));
       const a=new Map((before.recipients||[]).map(r=>[r.service,r])),b=new Map((after.recipients||[]).map(r=>[r.service,r]));
-      for(const key of new Set([...a.keys(),...b.keys()])){const old=a.get(key),next=b.get(key),name=this.data.automation?.recipients.find(r=>r.service===key)?.name || key.replace(/^mobile_app_/,'');if(!same(old,next))rows.push(`${t[!next || !next.enabled?'changeRemoved':!old?'changeAdded':'changeChanged']}: ${name}${next?' · '+this.phoneSummary(next.profile):''}`);}
+      for(const key of new Set([...a.keys(),...b.keys()])){const old=a.get(key),next=b.get(key),name=this.routingPhoneName(key);if(!same(old,next))rows.push(`${t[!next || !next.enabled?'changeRemoved':!old?'changeAdded':'changeChanged']}: ${name}${next?' · '+this.phoneSummary(this.privateSound(next.profile)):''}`);}
     }else{
       add(t.name,before.name??null,after.name);for(const [key,label] of [['members',t.members],['origins',t.incidentSources]]){const a=before[key] || (key==='origins'?before.members:[]) || [],b=after[key] || (key==='origins'?after.members:[]) || [];for(const id of new Set([...a,...b]))if(a.includes(id)!==b.includes(id))rows.push(`${t[b.includes(id)?'changeAdded':'changeRemoved']}: ${label} · ${this.sourceName(id)}`);}
       add(t.linkTogether,Boolean(before.linking?.enabled),Boolean(after.linking?.enabled));
@@ -329,60 +539,245 @@ export const withPhones = Base => class extends Base {
     form.addEventListener('submit',async event=>{event.preventDefault();if(busy || save.dataset.reopenRequired)return;if(!this.data){status.textContent=t.offline;return;}busy=true;save.disabled=true;const value=read();try{await this._hass.callWS({type:'alarmmesh/phone_observation',request_id:row.request_id,revision:evidence.revision,...value});if(!form.isConnected)return;status.textContent=t[Object.entries(read()).every(([k,v])=>value[k]===v)?'observationSaved':'observationDifferent'];save.dataset.reopenRequired='true';}catch(e){status.textContent=t[e.code] || t.saveResultUnknown;save.dataset.reopenRequired='true';}finally{busy=false;}});
     form.append(status,save,button(t.cancel,()=>this.closeDialog()),check);parent.append(form);
   }
-  phoneFields(parent,recipient,saved,chosen,kind="smoke",onEdit,soundOrigin) {
-    const t=this.t,meta=this.data.automation.phone_metadata?.[recipient.service];
-    let changed=false,identity=saved?.identity || meta?.identity || '',origin=saved?.origin || meta?.origin || 'user';
-    const box=el("details",undefined,"phone-profile");
-    const summary=el("summary",t.phoneOptions);box.append(summary);
-    const field=(label,name,choices,value)=>{const l=el("label",label),s=el("select");s.name=name;
-      for(const [id,text] of choices){const o=el("option",text);o.value=id;o.selected=id===value;s.append(o);}l.append(s);box.append(l);return s;};
-    const platform=field(t.phonePlatform,"phone-platform",[["unknown",t.phone_unknown],["ios",t.phone_ios],["android",t.phone_android]],saved?.platform || meta?.platform || "unknown");
-    const recognized = ["ios","android"].includes(meta?.platform) && (!saved || saved.platform === meta.platform);
-    platform.parentElement.hidden=recognized;
-    if(!recognized)box.append(el('small',t[origin==='metadata' ? 'platformFromHA':'platformFromUser']));
-    const critical=this.checkField(box,t.phoneCritical,"critical" in (saved || {}) ? saved.critical : false,"phone-critical");
-    const ios=el("section",undefined,"phone-ios"),help=el("details",undefined,"phone-help");
-    const soundLabel=el("label",t.phoneSound),sound=el("select");sound.name="phone-sound";
-    // Group the documented sounds; only sounds that fit this alarm type are offered.
-    const catalog=this.data.automation.ios_sounds || {default:'sound_default'},groups=new Map();
-    const savedSound=saved?.sound || 'default',savedTone=saved?.sound_source==='imported' && soundEntry(catalog,savedSound)?.group==='tone';
-    for(const id of Object.keys(catalog)){
-      const entry=soundEntry(catalog,id);
-      if(entry.kinds && !entry.kinds.includes(kind))continue;
-      if(!groups.has(entry.group)){const group=el("optgroup");group.label=t['soundGroup_'+entry.group] || entry.group;groups.set(entry.group,group);}
-      const o=el("option",t[entry.label] || id);o.value=id;
-      o.selected=id===savedSound && (entry.group==='tone' ? savedTone : saved?.sound_source!=='imported');groups.get(entry.group).append(o);
+  refreshPhoneExamples() {
+    // The form stays open during live updates. Never leave old message text
+    // or an old room-specific voice in a preview when privacy changes.
+    for (const profile of this.shadowRoot?.querySelectorAll("dialog .phone-profile") || []) profile.refreshExample?.();
+    this.shadowRoot?.querySelector("dialog .alert-text")?.refreshPreview?.();
+  }
+  phoneExampleSources(box, kind, detail) {
+    if (kind === "smoke") return this.data.sources.map(s => ({ref:s.entity_id, source:s}));
+    const sources = hazardData(this.data, kind)?.sources || [];
+    const selected = new Set([...box.closest("form").querySelectorAll(".group-members input[type=checkbox]")]
+      .filter(field => field.checked).map(field => field.value));
+    const grouped = new Set((this.data.hazard_groups || []).filter(g => g.kind === kind).flatMap(g => g.members));
+    return sources.filter(s => detail.mode === "group" ? selected.has(s.key) : !grouped.has(s.key))
+      .map(s => ({ref:s.key, source:s}));
+  }
+  phoneExampleProfile(kind, ref, id, own, origin) {
+    // A group can override the default. In overlaps the backend chooses a
+    // critical profile first, then an explicit one, then the oldest group.
+    const detail = this.detail;
+    if (kind === "smoke" || detail.mode !== "group") return {profile:own};
+    const prefs = this.data.phone_preferences;
+    const fallback = prefs?.profiles?.[kind]?.[id] || prefs?.inherited?.[kind]?.[id];
+    const candidates = [];
+    const add = (profile, custom) => candidates.push({profile, rank:Number(Boolean(profile?.critical)) * 2 + Number(custom)});
+    for (const group of this.data.hazard_groups || []) {
+      if (group.kind === kind && group.id === detail.group?.id) add(own, origin === "group");
+      else if (group.kind === kind && group.members.includes(ref) && group.phones.includes(id)) {
+        const profile = group.phone_profiles?.[id];
+        add(profile || fallback, Boolean(profile));
+      }
     }
-    for(const key of soundGroups)if(groups.has(key))sound.append(groups.get(key));
-    const own=el("optgroup");own.label=t.soundGroup_imported;
-    const custom=el("option",t.sound_imported);custom.value="imported";custom.selected=saved?.sound_source==='imported' && !savedTone;own.append(custom);sound.append(own);soundLabel.append(sound);
-    const soundNote=el("p","","phone-sound-note");soundNote.setAttribute("aria-live","polite");
-    const nameLabel=el("label",t.importedFilename),name=el("input");name.name="phone-sound-file";name.maxLength=100;name.value=saved?.sound_source==='imported' && !savedTone ? saved.sound : '';nameLabel.append(name);
-    const volumeLabel=el("label",t.phoneVolume),volume=el("input");volume.type="number";volume.name="phone-volume";volume.min="0";volume.max="100";volume.step="any";volume.value=String(Number(((saved?.volume ?? 1)*100).toPrecision(12)));volumeLabel.append(volume);
-    const permission=el("p",t.iosCriticalPermission,"phone-permission");
-    ios.append(soundLabel,soundNote,nameLabel,volumeLabel,permission);
-    // Android plays the sound of a Companion notification channel; the phone owns that choice.
-    const android=el("section",undefined,"phone-android"),channel=el("p","","phone-channel");
-    android.append(channel,el("p",t.androidChannelHelp,"phone-channel-help"));
-    box.append(ios,android,help);
-    const read=()=>{if(!changed && !saved)return undefined;const p={version:1,platform:platform.value,origin,identity,critical:critical.checked};if(p.platform==='ios'){const tone=soundEntry(catalog,sound.value)?.group==='tone';Object.assign(p,{sound:sound.value==='imported' ? name.value : sound.value,sound_source:sound.value==='imported' || tone ? 'imported':'bundled',volume:Number.parseFloat(volume.value)/100});}return p;};
-    const draw=()=>{ios.hidden=platform.value!=='ios';android.hidden=platform.value!=='android';nameLabel.hidden=sound.value!=='imported';volumeLabel.hidden=!critical.checked;critical.disabled=platform.value==='unknown';
-      permission.hidden=!critical.checked;
-      const entry=soundEntry(catalog,sound.value);
-      soundNote.textContent=sound.value==='imported' ? t.importSoundHelp : entry?.group==='tone' ? t.soundToneHelp
-        : entry?.group==='voice' ? t.soundVoiceHelp+(entry.generic && this.data?.phone_preferences?.private_alerts ? ' '+t.soundPrivateRoom : '') : t.soundDefaultHelp;
-      channel.textContent=t.androidChannelUsed.replace("{channel}",this.androidChannel(critical.checked));
-      help.replaceChildren(el("summary",t.whyNoSound),el("p",t['phoneHelp_'+platform.value]),el("p",t.phoneUnchecked));
-      if(meta?.identity_scope==='session')help.append(el("p",t.phoneSessionIdentity));
-      if(sound.value==='imported' && platform.value==='ios')help.append(el("p",t.importSoundHelp));
-      help.append(el("p",t.phoneNoProof));
-      summary.replaceChildren(el("strong",t.groupSoundSettings),el("span",this.phoneSummary(read() || {platform:platform.value,critical:false},soundOrigin?.())));
+    if (!detail.group?.id) add(own, origin === "group");
+    return {profile:candidates.sort((a, b) => b.rank - a.rank)[0]?.profile || own, overlap:candidates.length > 1};
+  }
+  phoneExample(box, kind, id, chosen, profile, origin) {
+    const t = this.t, detail = this.detail, entry = this.data.entry_id;
+    const preview = el("figure", undefined, "phone-example");
+    const header = el("figcaption", t.phoneExampleQuiet);
+    const picker = el("label", t.phonePreviewSource), select = el("select");
+    picker.append(select);
+    const card = el("div", undefined, "phone-alert"), title = el("strong"), body = el("span");
+    const app = el("div", undefined, "phone-app"), platform = el("small");
+    app.append(el("small", "Home Assistant"), platform);
+    card.setAttribute("aria-live", "polite");
+    card.append(icon("home-assistant"), app, title, body);
+    const audio = el("small", "", "phone-example-sound"), note = el("small"), state = el("small", "", "phone-example-state");
+    preview.append(header, picker, card, audio, note, state);
+    let listKey, requestKey, request = 0;
+    const clear = message => {
+      request++; requestKey = undefined;
+      title.textContent = ""; body.textContent = message;
+      audio.textContent = ""; note.textContent = ""; state.textContent = "";
+      card.classList.remove("private");
     };
-    const update=()=>{changed=true;onEdit?.(read());draw();};
-    box.addEventListener('input',update);box.addEventListener('change',update);
-    platform.addEventListener('change',()=>{origin='user';identity=meta?.identity || identity;critical.checked=false;});
-    if(kind==="smoke")chosen.addEventListener('change',()=>{if (!chosen.checked) box.open=false;});
-    if(saved && meta && saved.identity!==meta.identity)box.append(button(t.reviewPhoneIdentity,()=>{identity=meta.identity;origin='user';critical.checked=false;box.dispatchEvent(new Event('change',{bubbles:true}));}));
-    draw();parent.append(box);return read;
+    const refresh = async () => {
+      const data = this.data;
+      if (!box.open || !box.isConnected || this.detail !== detail) {
+        if (requestKey) { clear(""); select.replaceChildren(); listKey = undefined; }
+        return;
+      }
+      if (!data?.available || entry !== data.entry_id) {
+        clear(t.offline); picker.hidden = true; select.replaceChildren(); listKey = undefined; return;
+      }
+      const form = box.closest("form");
+      if (!form) return;
+      if (!form.phoneExampleBound) {
+        form.phoneExampleBound = true;
+        form.addEventListener("change", event => {
+          if (event.target.closest('.group-members, [name="notifications-enabled"], [name="recipient"], [name="group-phone"]')) {
+            this.refreshPhoneExamples();
+          }
+        });
+      }
+      const sources = this.phoneExampleSources(box, kind, detail);
+      const hidden = Boolean(data.phone_preferences?.private_alerts);
+      const choices = sources.map(({ref}) => [ref, this.sourceName(ref, true)]);
+      const key = JSON.stringify([choices, hidden]);
+      if (key !== listKey) {
+        listKey = key;
+        const previous = select.value;
+        select.replaceChildren();
+        choices.forEach(([ref, name], index) => {
+          const option = el("option", hidden ? t.phonePreviewSource + " " + (index + 1) : name);
+          option.value = ref; option.selected = ref === previous; select.append(option);
+        });
+      }
+      picker.hidden = choices.length < 2;
+      const selected = sources.find(s => s.ref === select.value) || sources[0];
+      if (!selected) { clear(t.phonePreviewNone); return; }
+      const {ref, source} = selected, own = profile();
+      const resolved = chosen.checked ? this.phoneExampleProfile(kind, ref, id, own, origin?.()) : {profile:own};
+      const sound = this.privateSound(resolved.profile);
+      preview.dataset.platform = sound?.platform || "unknown";
+      platform.textContent = sound?.platform === "unknown" ? "" : t["phone_" + sound.platform];
+      audio.textContent = (resolved.overlap ? t.phonePreviewRoute + " · " : "") + this.phoneSummary(sound);
+      const smokeOff = form.querySelector('[name="notifications-enabled"]')?.checked === false;
+      const stored = data.automation?.settings?.recipients.some(r => r.service === id);
+      const warning = this.phoneProblem(id, sound) || (!chosen.checked
+        ? (stored ? t.phoneNotSelected : t.phoneSaveUnused) : smokeOff ? t.phoneAutomaticOff : "");
+      state.textContent = warning || t.phonePreviewSilent;
+      state.classList.toggle("phone-route-off", Boolean(warning));
+      const text = source.alert_text?.current && !hidden ? source.alert_text.text : "";
+      const next = JSON.stringify([ref, source.name, source.area, source.area_name, text, hidden, data.alert_texts?.revision]);
+      if (requestKey === next) return;
+      requestKey = next;
+      const serial = ++request;
+      title.textContent = ""; body.textContent = t.phonePreviewBusy; note.textContent = "";
+      card.classList.toggle("private", hidden);
+      const current = () => serial === request && box.isConnected && box.open && this.detail === detail
+        && this.data?.available && entry === this.data.entry_id && Boolean(this.data.phone_preferences?.private_alerts) === hidden;
+      try {
+        if (!data.alert_texts) throw new Error();
+        const result = await this._hass.callWS({type:"alarmmesh/alert_text_preview", kind, source:ref, text});
+        if (!current()) return;
+        if (!result?.title || typeof result.message !== "string" || Boolean(result.private) !== hidden) throw new Error();
+        title.textContent = result.title; body.textContent = result.message;
+        note.textContent = [hidden ? t.phoneNoDetails : t.phonePreviewHelp, result.opens_incident && t.phonePreviewOpen].filter(Boolean).join(" ");
+      } catch {
+        if (current()) body.textContent = t.alertTextPreviewError;
+      } finally {
+        // A suspended editor can be reattached after the reply arrived.
+        if (serial === request && !current()) requestKey = undefined;
+      }
+    };
+    // This picker only changes the example. It must never create a profile,
+    // modify a draft or trigger the group's change and confirmation handlers.
+    select.addEventListener("input", event => event.stopPropagation());
+    select.addEventListener("change", event => { event.stopPropagation(); refresh(); });
+    box.addEventListener("toggle", refresh);
+    return {preview, refresh};
+  }
+  phoneFields(parent, recipient, saved, chosen, kind="smoke", onEdit, soundOrigin) {
+    const t = this.t, service = recipient.service, meta = this.data.automation.phone_metadata?.[service];
+    let changed = false, identity = saved?.identity || meta?.identity || "", origin = saved?.origin || meta?.origin || "user";
+    const box = el("details", undefined, "phone-profile");
+    const summary = el("summary"), body = el("div", undefined, "phone-profile-body");
+    const controls = el("div", undefined, "phone-controls");
+    box.append(summary, body);
+    const platformLabel = el("label", t.phonePlatform), platform = el("select");
+    platform.name = "phone-platform";
+    for (const id of ["unknown", "ios", "android"]) {
+      const option = el("option", t["phone_" + id]); option.value = id;
+      option.selected = id === (saved?.platform || meta?.platform || "unknown");
+      platform.append(option);
+    }
+    const recognized = ["ios","android"].includes(meta?.platform) && (!saved || saved.platform === meta.platform);
+    platformLabel.append(platform); platformLabel.hidden = recognized;
+    controls.append(platformLabel);
+    if (!recognized) controls.append(el("small", t[origin === "metadata" ? "platformFromHA" : "platformFromUser"]));
+    const critical = this.checkField(controls, t.phoneCritical, saved?.critical || false, "phone-critical");
+    const ios = el("section", undefined, "phone-ios"), help = el("details", undefined, "phone-help");
+    const soundLabel = el("label", t.phoneSound), sound = el("select"); sound.name = "phone-sound";
+    // Only list documented sounds that fit this alarm. Imported tones and
+    // custom files retain their original source when a profile is read back.
+    const catalog = this.data.automation.ios_sounds || {default:"sound_default"}, groups = new Map();
+    const savedSound = saved?.sound || "default";
+    const savedTone = saved?.sound_source === "imported" && soundEntry(catalog, savedSound)?.group === "tone";
+    for (const id of Object.keys(catalog)) {
+      const entry = soundEntry(catalog, id);
+      if (entry.kinds && !entry.kinds.includes(kind)) continue;
+      if (!groups.has(entry.group)) {
+        const group = el("optgroup"); group.label = t["soundGroup_" + entry.group] || entry.group;
+        groups.set(entry.group, group);
+      }
+      const option = el("option", t[entry.label] || id); option.value = id;
+      option.selected = id === savedSound && (entry.group === "tone" ? savedTone : saved?.sound_source !== "imported");
+      groups.get(entry.group).append(option);
+    }
+    for (const key of soundGroups) if (groups.has(key)) sound.append(groups.get(key));
+    const own = el("optgroup"); own.label = t.soundGroup_imported;
+    const custom = el("option", t.sound_imported); custom.value = "imported";
+    custom.selected = saved?.sound_source === "imported" && !savedTone;
+    own.append(custom); sound.append(own); soundLabel.append(sound);
+    const soundNote = el("p", "", "phone-sound-note"); soundNote.setAttribute("aria-live", "polite");
+    const nameLabel = el("label", t.importedFilename), name = el("input");
+    name.name = "phone-sound-file"; name.maxLength = 100;
+    name.value = saved?.sound_source === "imported" && !savedTone ? saved.sound : ""; nameLabel.append(name);
+    const volumeLabel = el("label", t.phoneVolume), volume = el("input");
+    volume.type = "number"; volume.name = "phone-volume"; volume.min = "0"; volume.max = "100"; volume.step = "any";
+    volume.value = String(Number(((saved?.volume ?? 1) * 100).toPrecision(12))); volumeLabel.append(volume);
+    const permission = el("p", t.iosCriticalPermission, "phone-permission");
+    ios.append(soundLabel, nameLabel, volumeLabel, soundNote, permission);
+    // Android uses the Companion channel. Its sound belongs to the device.
+    const android = el("section", undefined, "phone-android"), channel = el("p", "", "phone-channel");
+    android.append(channel, el("p", t.androidChannelHelp, "phone-channel-help"));
+    controls.append(ios, android);
+    const read = () => {
+      if (!changed) return saved;
+      const profile = {version:1, platform:platform.value, origin, identity, critical:critical.checked};
+      if (profile.platform === "ios") {
+        const tone = soundEntry(catalog, sound.value)?.group === "tone";
+        Object.assign(profile, {
+          sound:sound.value === "imported" ? name.value : sound.value,
+          sound_source:sound.value === "imported" || tone ? "imported" : "bundled",
+          volume:Number.parseFloat(volume.value) / 100
+        });
+      }
+      return profile;
+    };
+    const displayed = () => read() || {platform:platform.value, critical:false};
+    const example = this.phoneExample(box, kind, service, chosen, displayed, soundOrigin);
+    const helpText = el("div");
+    help.append(el("summary", t.whyNoSound), helpText);
+    body.append(controls, example.preview); box.append(help);
+    let drawnPrivacy;
+    const draw = () => {
+      drawnPrivacy = Boolean(this.data?.phone_preferences?.private_alerts);
+      ios.hidden = platform.value !== "ios"; android.hidden = platform.value !== "android";
+      nameLabel.hidden = sound.value !== "imported"; volumeLabel.hidden = !critical.checked;
+      critical.disabled = platform.value === "unknown"; permission.hidden = !critical.checked;
+      const entry = soundEntry(catalog, sound.value);
+      soundNote.textContent = sound.value === "imported" ? t.importSoundHelp : entry?.group === "tone" ? t.soundToneHelp
+        : entry?.group === "voice" ? t.soundVoiceHelp + (entry.generic && this.data?.phone_preferences?.private_alerts ? " " + t.soundPrivateRoom : "")
+        : t.soundDefaultHelp;
+      channel.textContent = t.androidChannelUsed.replace("{channel}", this.androidChannel(critical.checked));
+      helpText.replaceChildren(el("p", t["phoneHelp_" + platform.value]), el("p", t.phoneUnchecked));
+      if (meta?.identity_scope === "session") helpText.append(el("p", t.phoneSessionIdentity));
+      if (sound.value === "imported" && platform.value === "ios") helpText.append(el("p", t.importSoundHelp));
+      helpText.append(el("p", t.phoneNoProof));
+      const info = this.phoneSummary(this.privateSound(displayed()), soundOrigin?.());
+      summary.replaceChildren(el("strong", t.groupSoundSettings), el("span", info));
+      summary.setAttribute("aria-label", [this.routingPhoneName(service), t.groupSoundSettings, info].join(" · "));
+      example.refresh();
+    };
+    box.refreshExample = () => {
+      if (this.data?.available && drawnPrivacy !== Boolean(this.data.phone_preferences?.private_alerts)) draw();
+      else example.refresh();
+    };
+    const update = () => { changed = true; onEdit?.(read()); draw(); };
+    controls.addEventListener("input", update);
+    box.addEventListener("change", update);
+    platform.addEventListener("change", () => { origin = "user"; identity = meta?.identity || identity; critical.checked = false; });
+    chosen.addEventListener("change", () => { if (!chosen.checked) box.open = false; });
+    if (saved && meta && saved.identity !== meta.identity) {
+      box.append(button(t.reviewPhoneIdentity, () => {
+        identity = meta.identity; origin = "user"; critical.checked = false;
+        box.dispatchEvent(new Event("change", {bubbles:true}));
+      }));
+    }
+    draw(); parent.append(box); return read;
   }
 };
