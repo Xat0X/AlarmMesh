@@ -1,25 +1,41 @@
 # Telefoonmeldingen
 
-Open **Woning → Telefoons** voor een overzicht van alle ontvangers. Je komt er ook via
-**Alarmgroepen → Telefoons**. Zoek op een telefoon, groep of alarmsoort.
+Open **Woning → Telefoons** of **Alarmgroepen → Telefoons**. Je kunt zoeken op
+telefoon, groep of alarmsoort.
 
-- **Per alarm** toont de groepen met hun ontvangers. Kies een groepsnaam of
-  **Standaardtelefoons** om de lijst te wijzigen.
-- **Per telefoon** laat alle gekozen alarmen van een toestel bij elkaar zien.
-  Hier zie je ook telefoons waarvoor nog geen alarmen zijn gekozen.
-- **Geluid** opent direct het profiel van die telefoon bij dat alarm. Je kunt de
-  hele regel aantikken. De regel toont de prioriteit, het iPhone-geluid met
-  eventueel het volume, of het Android-kanaal.
-- **Privacy en voorkeuren** bevat de instellingen voor het vergrendelscherm,
-  de standaardprioriteit per alarmsoort en het optionele gedeelde dashboard.
+- **Per alarm** toont de telefoons naast elkaar. Tik op een telefoon om de
+  ontvanger en het geluid te wijzigen. Met **Ontvangers** open je de hele lijst
+  van een groep of alarmsoort.
+- **Per telefoon** toont de alarmen bij elk toestel. Tik op een alarm om
+  die telefoon voor dat alarm aan of uit te zetten en het geluid te kiezen.
 
-Een ingestelde telefoon kan uitgeschakeld of niet beschikbaar zijn. AlarmMesh
-toont dit bij de betreffende keuze. Ontbreekt je telefoon helemaal? Stel de
-Home Assistant Companion App in voor deze woning en geef de app meldingsrechten.
+Beide routes openen het selectievakje en **Geluid en prioriteit** voor die
+telefoon. Dit werkt ook voor **Niet gekozen**. Alleen kijken verandert niets.
+Vink de telefoon aan als je hem wilt toevoegen. Controleer het geluid, het
+volume of het Android-kanaal en bewaar de instellingen.
+
+| Wat je ziet | Betekenis |
+| --- | --- |
+| **Aan · Gewoon** of **Aan · Kritiek** | Deze telefoon is gekozen voor een gewone of kritieke melding. |
+| **Aan · Overgenomen** | De groep gebruikt voor deze telefoon het standaardprofiel van de alarmsoort. |
+| **Aan · Groepskeuze** | De groep gebruikt een eigen profiel voor deze telefoon. |
+| **Uit** | Automatische rookmeldingen staan uit. De telefoonkeuzes blijven bewaard. |
+| **Niet gekozen** | Deze telefoon staat nog niet op de betreffende lijst. |
+| **Ongebruikt** | Er zijn nu geen melders die deze lijst gebruiken. De instellingen blijven bewaard. |
+| **Onbeschikbaar** of **Controle nodig** | Controleer de registratie in de Companion App en bekijk de opgeslagen telefoonkeuze. |
+
+**Aan** geeft de ingestelde keuze aan. Of de telefoon het bericht ontvangt en
+geluid maakt, hangt ook af van het toestel. Ontbreekt je telefoon helemaal?
+Stel de Home Assistant Companion App in voor deze woning en geef de app
+meldingsrechten.
+
+Via **Privacy en voorkeuren** kun je bepalen wat op het vergrendelscherm
+verschijnt. Daar vind je ook de standaardprioriteit per alarmsoort en het
+optionele gedeelde dashboard. Op smalle schermen heet de knop **Privacy**.
 
 ## Eén rooklijst voor de hele woning
 
-1. Open **Woning → Telefoons → Telefoons voor alle rookgroepen**.
+1. Open **Woning → Telefoons → Ontvangers** bij **Rook**.
 2. Kies bij **Automatische meldingen** of je incidentmeldingen wilt inschakelen
    en of je na bevestigd herstel ook een bericht wilt. De ontvangers kun je al
    kiezen terwijl automatische meldingen uitstaan.
@@ -40,14 +56,15 @@ backup van vóór de upgrade, omdat die versie de profielvelden nog niet kent.
 ## Groepen en standaardtelefoons
 
 Voor onder meer hitte, CO en waterlekkage kies je de ontvangers per groep.
-De **Standaardtelefoons** gelden voor melders buiten groepen. Zodra een melder
+De **Standaardtelefoons** gelden voor melders buiten groepen. Bij een alarmsoort
+met groepen heet die lijst in het overzicht **Zonder groep**. Zodra een melder
 bij een groep hoort, gelden de lijsten van de betrokken groepen. Een groep
 zonder gekozen ontvangers voegt geen telefoons toe. Ook wanneer alle melders
 in groepen zitten, kan een groep het standaardgeluid van de alarmsoort gebruiken.
 
 **Overgenomen** betekent dat de telefoon het standaardprofiel voor deze
 alarmsoort gebruikt. Wijzig je het geluid in de groep, dan verschijnt
-**Eigen groepskeuze**. Met **Standaard voor deze alarmsoort gebruiken** verwijder
+**Aan · Groepskeuze**. Met **Standaard voor deze alarmsoort gebruiken** verwijder
 je de afwijkende keuze. De andere groepen behouden hun eigen instellingen.
 
 Een nieuw lek gebruikt voor een herkende iPhone standaard een kritieke melding
@@ -62,7 +79,7 @@ zijn aangemaakt. Het voorbeeld voor de gekozen melder houdt hiermee rekening.
 
 ## Zo ziet een melding eruit
 
-Kies **Woning → Telefoons → Geluid** op de regel van een gekozen telefoon.
+Open **Woning → Telefoons** en tik bij het gewenste alarm op de telefoon.
 Bij meerdere melders wissel je met **Voorbeeld van melder**. Het voorbeeld
 gebruikt de opgeslagen tekst van die melder en het profiel dat je bewerkt.
 Een andere voorbeeldmelder kiezen verandert geen instellingen. Op een breed

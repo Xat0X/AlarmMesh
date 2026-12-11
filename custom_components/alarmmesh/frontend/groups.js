@@ -2,12 +2,15 @@ import { hazardKeys, hazardIcons, kindIcons, worstState, hazardData, el, icon, b
 import { TEXT } from "./translations.js?v=beta26";
 
 Object.assign(TEXT.nl, {
-  groupSearch: "Zoek in alarmgroepen", groupAllKinds: "Alle alarmsoorten",
+  groupSearch: "Zoek groep", groupAllKinds: "Alle soorten",
+  groupCanStart: "Mag acties starten", groupStartersShort: "Starten",
   groupNoResults: "Geen groepen gevonden", groupReset: "Filters wissen", groupCount: "{shown} van {total} groepen",
   groupFirst: "Kies een alarmsoort en koppel melders aan telefoons. Sirenes, kranen en andere acties blijven uit tot je ze zelf instelt.",
   groupStarters: "Alarm van", groupEffects: "Acties", groupSirens: "Sirenes", groupValve:"Kraan",
   groupMain: "Naam", groupFlow: "Onderdelen van deze groep", groupActionsBy: "Wie start?",
-  groupActionCount: "Mogen starten · {count} van {total}", groupActionsNone: "Geen starters voor acties",
+  groupActionCount: "Starters · {count} van {total}", groupActionsNone: "Geen starters voor acties",
+  groupExpand: "Toon volledige route", groupCollapse: "Verberg details", groupRoute: "Route",
+  groupShared: "Gedeeld", groupClose: "Kraan sluiten", groupReviewNeeded: "Controle nodig",
   groupRemovedMember: "Na bewaren buiten deze groep", groupDuplicateTarget: "Kies per melder en per doel één bediening. Verwijder eerst een oude toewijzing.",
   groupMemberOnly: "Geen groepsacties", groupSmokeScope: "Alle rookmelders melden rook. Kies apart wie de sirenes en extra acties van deze groep mag starten.",
   groupSelectVisible: "Kies getoonde ({count})", groupClearVisible: "Wis getoonde ({count})", groupEmptyChoice: "Kies eerst een melder.",
@@ -20,12 +23,15 @@ Object.assign(TEXT.nl, {
   groupAlertType: "Alarmsoort", groupChanged: "Het doel is gewijzigd of niet beschikbaar. Ga terug en controleer de keuze.",
 });
 Object.assign(TEXT.en, {
-  groupSearch: "Search alarm groups", groupAllKinds: "All alarm types",
+  groupSearch: "Find group", groupAllKinds: "All types",
+  groupCanStart: "Can trigger actions", groupStartersShort: "Can start",
   groupNoResults: "No groups found", groupReset: "Clear filters", groupCount: "{shown} of {total} groups",
   groupFirst: "Choose an alarm type and connect detectors to phones. Sirens, valves and other actions stay off until you set them up.",
   groupStarters: "Alarm from", groupEffects: "Actions", groupSirens: "Sirens", groupValve:"Valve",
   groupMain: "Name", groupFlow: "Sections in this group", groupActionsBy: "Who starts?",
   groupActionCount: "May trigger · {count} of {total}", groupActionsNone: "No action starters",
+  groupExpand: "Show full route", groupCollapse: "Hide details", groupRoute: "Route",
+  groupShared: "Shared", groupClose: "Close valve", groupReviewNeeded: "Check needed",
   groupRemovedMember: "Outside this group after saving", groupDuplicateTarget: "Choose one control per detector and target. Remove any old assignment first.",
   groupMemberOnly: "No group actions", groupSmokeScope: "All smoke detectors report smoke. Choose separately which can trigger this group’s sirens and extra actions.",
   groupSelectVisible: "Select shown ({count})", groupClearVisible: "Clear shown ({count})", groupEmptyChoice: "Choose a detector first.",
@@ -80,6 +86,10 @@ export const withGroups = Base => class extends Base {
     const actions = new Map(), rows = [];
     const mobileNames = new Map((data.automation?.recipients || []).map(p => [p.service, p.name]));
     const allSounders = new Map(this.sounderSources().map(s => [s.entity_id,s]));
+    // Live updates replace the overview. Preserve only rows open in this exact view.
+    const expanded = new Set([...this.shadowRoot.querySelectorAll('.group-expand[aria-expanded="true"]')]
+      .map(toggle => toggle.dataset.sticky));
+    const allowPractice = !this.hasLiveAlarm(data);
     for (const group of groups) {
       const kind = group.kind || "smoke", smoke = kind === "smoke";
       const sources = smoke ? data.sources : hazardData(data,kind)?.sources || [];
@@ -98,29 +108,27 @@ export const withGroups = Base => class extends Base {
       const header = el("div", undefined, "group-head");
       const title = el("div", undefined, "group-title");
       const type = el("span", smoke ? t.smokeKind : t[kind + "Title"], "group-kind");
-      title.append(type, el("h3", group.name));
-      const open = button(t.edit, () => edit(), "button group-open");
+      const meta = el("div", undefined, "group-meta");
+      meta.append(type, this.stateChip(state));
+      title.append(el("h3", group.name), meta);
+      const open = button("", () => edit(), "button group-open");
       open.setAttribute("aria-label", t.edit + " · " + group.name);
-      open.prepend(icon("pencil-outline"));
+      open.title = t.edit;
+      open.append(icon("pencil-outline"),el("span", t.edit));
       open.dataset.sticky = "group-edit-" + group.id;
       const tools = el("div", undefined, "group-card-actions");
       tools.append(open);
-      header.append(icon(kindIcons[kind]), title, this.stateChip(state), tools);
+      const toggle = button("", () => setExpanded(!card.hasAttribute("data-expanded")), "group-expand");
+      toggle.dataset.sticky = "group-expand-" + kind + "-" + group.id;
+      toggle.append(el("span", t.groupRoute),icon("chevron-down"));
+      header.append(icon(kindIcons[kind]), title, tools, toggle);
       card.append(header);
       if (missing > 0) card.append(el("p", missing + " · " + (smoke ? t.stale : t.routingUnselected), "warning-text"));
       const lists = el("div", undefined, "group-lists");
       const labels = members.map(s => ({name:s.name || idOf(s), note:s.area_name || s.area,
         state:this.sourceState(s), label:s.identity_changed ? t.source_identity_changed : smoke ? t[s.status] : t[kind + "_" + s.state],
         excluded:smoke && !origins.has(idOf(s))}));
-      const detectors = this.groupMembers(group.name, labels, () => edit("members"), "group-members-" + group.id, smoke);
-      if (smoke) {
-        const starter = button(t.groupActionCount.replace("{count}",origins.size).replace("{total}",chosen.size),
-          () => edit("origins"), "group-starters");
-        starter.dataset.sticky = "group-origins-" + group.id;
-        starter.setAttribute("aria-label", t.incidentSources + " · " + group.name);
-        starter.append(icon("chevron-right"));
-        detectors.append(starter);
-      }
+      const detectors = this.groupMembers(group.name, labels, () => edit("members"), "group-members-" + group.id);
       const phones = (smoke ? smokePhones : group.phones).map(id => ({
         name:this.routingPhoneName(id), missing:!mobileNames.has(id),
       }));
@@ -138,32 +146,50 @@ export const withGroups = Base => class extends Base {
         } else {
           const targets = (group[action.field] || []).map(binding => {
             const choice = action.choices.find(c => sameTarget(c.binding,binding));
-            return choice?.short || binding.target + " · " + t.unavailable;
+            return {short:choice?.short, name:choice?.name || binding.target + " · " + t.unavailable, stale:!choice};
           });
           effects.classList.add("group-card-actions");
-          effects.append(this.groupEffect(action.title, targets.join(", ") || t.actionOff, kind === "heat" ? "bullhorn-outline" : "water-pump",
-            () => edit("outputs"), "group-outputs-" + group.id, group.name, targets.length > 0));
+          effects.append(this.groupEffect(action.title, targets, kind === "heat" ? "bullhorn-outline" : "water-pump",
+            () => edit("outputs"), "group-outputs-" + group.id, group.name, kind === "heat" ? t.groupSirens : t.groupClose));
         }
         lists.append(effects);
       }
       card.append(lists);
       const footer = el("div", undefined, "group-card-actions group-footer");
       if (smoke) {
-        const details = button(t.groupDetails, () => this.openDialog({kind:"group", id:group.id}), "button");
+        const starter = button(t.groupActionCount.replace("{count}",origins.size).replace("{total}",chosen.size),
+          () => edit("origins"), "group-starters");
+        starter.dataset.sticky = "group-origins-" + group.id;
+        starter.setAttribute("aria-label", t.incidentSources + " · " + starter.textContent + " · " + group.name);
+        starter.append(icon("chevron-right"));
+        footer.append(starter);
+        const details = button(t.groupDetails, () => this.openDialog({kind:"group", id:group.id}), "button group-extra");
         details.dataset.sticky = "group-details-" + group.id;
         details.setAttribute("aria-label", t.groupDetails + " · " + group.name);
         details.prepend(icon("information-outline")); footer.append(details);
       }
-      if (!this.hasLiveAlarm(data) && members.length) {
+      if (allowPractice && members.length) {
         const practice = button(t.silentDrill, () => this.openDialog(members.length > 1
           ? {kind:"drill", groupId:group.id, ...(smoke && {smoke:true})}
           : smoke ? {kind:"route", id:members[0].entity_id} : {kind:"coDrill", hazard:kind, id:members[0].key}));
         practice.setAttribute("aria-label", t.silentDrill + " · " + group.name);
         practice.dataset.sticky = "practice-" + group.id;
-        practice.prepend(icon("map-marker-path"));
+        practice.replaceChildren(icon("map-marker-path"),el("span",t.silentDrill));
+        practice.title = t.silentDrill;
         footer.append(practice);
       }
       if (footer.children.length) card.append(footer);
+      const extras = [...card.querySelectorAll(".group-extra")];
+      extras.forEach((part,index) => {part.id = "route-" + rows.length + "-" + index;});
+      toggle.setAttribute("aria-controls",extras.map(part => part.id).join(" "));
+      const setExpanded = value => {
+        card.toggleAttribute("data-expanded",value);
+        toggle.setAttribute("aria-expanded",String(value));
+        toggle.title = value ? t.groupCollapse : t.groupExpand;
+        toggle.setAttribute("aria-label",toggle.title + " · " + group.name);
+        for (const part of extras) part.hidden = !value;
+      };
+      setExpanded(expanded.has(toggle.dataset.sticky));
       const body = el("div", undefined, "group-body");
       body.append(...card.children); card.append(body);
       cards.append(card);
@@ -223,29 +249,41 @@ export const withGroups = Base => class extends Base {
     const t = this.t, enabled = group.linking?.enabled;
     const sirens = enabled ? group.linking.bindings.map(binding => {
       const source = sounders.get(binding.source);
-      if (!source || source.capability?.status !== "linkable" || !source.capability.controls.some(c => sameTarget(c,binding)))
-        return (source?.name || binding.source) + " · " + t.unavailable;
-      return source.name || binding.source;
+      const valid = source?.capability?.status === "linkable" && source.capability.controls.some(c => sameTarget(c,binding));
+      const short = source?.name || binding.source;
+      return {short,name:short + " · " + (valid ? binding.target : t.unavailable),stale:!valid};
     }) : [];
-    if (group.linking_status === "review_needed") sirens.unshift(t.review_needed);
-    parent.append(this.groupEffect(t.linkedSirens, sirens.join(", ") || t.actionOff, "bullhorn-outline",
-      () => edit("linking"), "group-linking-" + group.id, group.name, enabled));
-    const phases = [];
+    if (enabled && group.linking_status === "review_needed") sirens.unshift({name:t.review_needed,stale:true});
+    parent.append(this.groupEffect(t.linkedSirens, sirens, "bullhorn-outline",
+      () => edit("linking"), "group-linking-" + group.id, group.name, t.groupSirens));
+    const scripts = [];
     if (group.actions?.enabled) for (const phase of ["start","recovery"]) {
-      const names = group.actions[phase].map(action => this.data.automation?.scripts?.find(
-        s => s.entity_id === action.entity_id && s.identity === action.identity)?.name || action.entity_id + " · " + t.unavailable);
-      if (names.length) phases.push((phase === "start" ? t.groupStart : t.groupEnd) + " · " + names.join(", "));
+      for (const action of group.actions[phase]) {
+        const script = this.data.automation?.scripts?.find(s => s.entity_id === action.entity_id && s.identity === action.identity);
+        const name = (phase === "start" ? t.groupStart : t.groupEnd) + " · " + (script?.name || action.entity_id + " · " + t.unavailable);
+        scripts.push({name,short:name,stale:!script});
+      }
     }
-    parent.append(this.groupEffect(t.incidentActions, phases.join(" / ") || t.actionOff, "lightning-bolt-outline",
-      () => edit("scripts"), "group-scripts-" + group.id, group.name, group.actions?.enabled));
+    parent.append(this.groupEffect(t.incidentActions, scripts, "lightning-bolt-outline",
+      () => edit("scripts"), "group-scripts-" + group.id, group.name, t.groupEffects));
   }
-  groupEffect(title, status, symbol, edit, sticky, groupName, active) {
+  groupEffect(title, targets, symbol, edit, sticky, groupName, shortTitle) {
+    const t = this.t, active = targets.length > 0;
+    const status = active ? targets.map(target => target.name).join(", ") : t.actionOff;
+    const stale = targets.some(target => target.stale);
     const link = button("", edit, "group-effect");
     const copy = el("span");
-    copy.append(el("strong", title), el("span", status));
+    const short = el("span",undefined,"group-glance");
+    const preview = !active ? t.actionOff : stale ? t.groupReviewNeeded :
+      targets.length > 1 ? t.enabled + " · " + targets.length : targets[0].short;
+    short.append(el("strong", shortTitle),el("span",preview));
+    const full = el("span",undefined,"group-extra");
+    full.append(el("strong",title),el("span",status));
+    copy.append(short,full);
     link.append(icon(symbol), copy, icon("chevron-right"));
     link.dataset.sticky = sticky;
-    link.dataset.enabled = String(Boolean(active));
+    link.dataset.enabled = String(active);
+    if (stale) link.dataset.stale = "true";
     link.setAttribute("aria-label", [title, status, this.t.changeShort, groupName].join(" · "));
     return link;
   }
@@ -255,7 +293,7 @@ export const withGroups = Base => class extends Base {
     const head = el("div", undefined, "group-list-head");
     const heading = el("h4", title);
     heading.prepend(icon(kind === "detectors" ? "alarm-light-outline" : "cellphone"));
-    if (count > 1) heading.append(el("span", String(count), "group-list-count"));
+    heading.append(el("span", String(count), "group-list-count"));
     const change = button("", edit, "group-edit-link");
     change.append(icon("pencil-outline"), el("span",this.t.changeShort));
     change.setAttribute("aria-label", editLabel + " · " + groupName);
@@ -264,33 +302,44 @@ export const withGroups = Base => class extends Base {
     box.append(head);
     return box;
   }
-  groupRows(box, rows, renderRow) {
-    const short = el("ul"), rest = el("ul"), limit = rows.length > 4 ? 3 : rows.length;
-    rows.forEach((row,index) => (index < limit ? short : rest).append(renderRow(row)));
-    box.append(short);
-    if (rest.children.length) {
-      const details = el("details", undefined, "group-rest");
-      details.append(el("summary", this.t.groupMore + " · +" + rest.children.length), rest);
-      box.append(details);
+  groupRows(box, rows, renderRow, note, preview = rows) {
+    // The full names, rooms and restrictions are always available on expansion.
+    const list = el("ul",undefined,"group-extra");
+    const overview = el("p",undefined,"group-glance");
+    const names = [];
+    for (const row of rows) list.append(renderRow(row));
+    for (const row of preview.slice(0,2)) {
+      const label = row.name.length > 22 ? row.note || row.name : row.name;
+      if (names.length && [...names,label].join(", ").length > 32) break;
+      names.push(label);
     }
+    if (note) overview.append(el("span",note));
+    if (names.length) overview.append(el("span",names.join(", ") + (names.length < preview.length ? " +" + (preview.length - names.length) : "")));
+    if (overview.children.length) box.append(overview);
+    box.append(list);
   }
-  groupMembers(groupName, rows, edit, sticky, smoke) {
-    const t = this.t, title = smoke ? t.groupDetectors : t.groupStarters;
-    const box = this.groupList("detectors", title, rows.length, t.editDetectors, groupName, edit, sticky);
+  groupMembers(groupName, rows, edit, sticky) {
+    const t = this.t;
+    const box = this.groupList("detectors", t.groupDetectors, rows.length, t.editDetectors, groupName, edit, sticky);
     if (!rows.length) { box.append(el("p", t.noGroupDetectors, "group-list-empty")); return box; }
     // Place an active alarm or a fault ahead of any collapsed rows.
     rows.sort((a,b) => Number(a.state === "ok") - Number(b.state === "ok") || Number(b.state === "alarm") - Number(a.state === "alarm"));
+    const starters = rows.filter(row => !row.excluded);
+    const someExcluded = starters.length !== rows.length;
+    const problem = rows[0].state !== "ok";
+    const caption = problem ? rows[0].label : someExcluded ? (starters.length ? t.groupStartersShort : t.groupActionsNone) : null;
     this.groupRows(box, rows, row => {
       const item = el("li");
       item.dataset.state = row.state;
       const copy = el("span");
       copy.append(el("strong", row.name));
       const note = row.note && !row.name.toLocaleLowerCase().includes(row.note.toLocaleLowerCase()) ? row.note : null;
-      if (note || row.excluded) copy.append(el("small", [note, row.excluded && t.groupMemberOnly].filter(Boolean).join(" · ")));
+      const role = someExcluded && (row.excluded ? t.groupMemberOnly : t.groupCanStart);
+      if (note || role) copy.append(el("small", [note, role].filter(Boolean).join(" · ")));
       item.append(copy);
       if (row.state !== "ok") item.append(this.stateChip(row.state, row.label));
       return item;
-    });
+    }, caption, problem ? rows : starters);
     return box;
   }
   groupPhones(groupName, phones, note, edit, sticky, editable) {
@@ -301,9 +350,12 @@ export const withGroups = Base => class extends Base {
       item.append(el("strong", phone.name));
       if (phone.missing) item.append(el("small", t.unavailable, "warning-text"));
       return item;
-    });
-    else if (!note || note === t.sharedSmokePhonesNote) box.append(el("p", t.noGroupPhones, "group-list-empty"));
-    if (note) box.append(el("p", note, "group-list-note"));
+    }, phones.some(p => p.missing) ? t.unavailable : null);
+    else if (!note || note === t.sharedSmokePhonesNote) box.append(el("p", t.noGroupPhones, "group-list-empty group-extra"));
+    if (note) {
+      const glance = note === t.sharedSmokePhonesNote ? t.groupShared : note === t.smokePhonesOff ? t.actionOff : note;
+      box.append(el("p",glance,"group-glance group-scope"),el("p",note,"group-list-note group-extra"));
+    }
     return box;
   }
   // Jump directly to an editable part. No wizard state or extra submits are needed.
@@ -641,7 +693,8 @@ export const withGroups = Base => class extends Base {
             settings.append(reset);
           };
           draw();
-          const selectPhone = () => { settings.hidden = settings.disabled = !chosen.checked; };
+          // A shortcut from Phones may inspect the profile without opting this phone in.
+          const selectPhone = () => { settings.hidden = settings.disabled = !chosen.checked && detail.focusPhone !== id; };
           selectPhone();
           chosen.addEventListener("change", selectPhone);
           row.append(settings);
