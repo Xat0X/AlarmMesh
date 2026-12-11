@@ -1,160 +1,347 @@
-import { hazardKeys, hazardIcons, kindIcons, stateIcons, worstState, hazardData, el, icon, button } from "./ui.js?v=beta26";
+import { hazardKeys, hazardIcons, kindIcons, worstState, hazardData, el, icon, button } from "./ui.js?v=beta26";
+import { TEXT } from "./translations.js?v=beta26";
+
+Object.assign(TEXT.nl, {
+  groupSearch: "Zoek in alarmgroepen", groupAllKinds: "Alle alarmsoorten",
+  groupNoResults: "Geen groepen gevonden", groupReset: "Filters wissen", groupCount: "{shown} van {total} groepen",
+  groupFirst: "Kies een alarmsoort en koppel melders aan telefoons. Sirenes, kranen en andere acties blijven uit tot je ze zelf instelt.",
+  groupStarters: "Alarm van", groupEffects: "Acties", groupSirens: "Sirenes", groupValve:"Kraan",
+  groupMain: "Naam", groupFlow: "Onderdelen van deze groep", groupActionsBy: "Wie start?",
+  groupActionCount: "Mogen starten · {count} van {total}", groupActionsNone: "Geen starters voor acties",
+  groupRemovedMember: "Na bewaren buiten deze groep", groupDuplicateTarget: "Kies per melder en per doel één bediening. Verwijder eerst een oude toewijzing.",
+  groupMemberOnly: "Geen groepsacties", groupSmokeScope: "Alle rookmelders melden rook. Kies apart wie de sirenes en extra acties van deze groep mag starten.",
+  groupSelectVisible: "Kies getoonde ({count})", groupClearVisible: "Wis getoonde ({count})", groupEmptyChoice: "Kies eerst een melder.",
+  groupStopManual: "Geen automatische stop", groupStopAuto: "Automatische stop na herstel mogelijk",
+  groupActionOrigins: "Starters voor groepsacties", groupFindSiren: "Zoek sirene",
+  groupSearchMember: "Zoek melder", groupNotify: "Telefoons in deze groep",
+  groupNoTargets: "Geen geschikte sirenes bij de gekozen melders. Kies een ondersteunde melder of voeg een geschikte hittemelder toe.",
+  groupNoScripts: "Er zijn geen scripts beschikbaar in Home Assistant.", groupDelete: "Groep verwijderen",
+  groupStart: "Bij alarm", groupEnd: "Bij herstel", groupMore: "Meer tonen",
+  groupAlertType: "Alarmsoort", groupChanged: "Het doel is gewijzigd of niet beschikbaar. Ga terug en controleer de keuze.",
+});
+Object.assign(TEXT.en, {
+  groupSearch: "Search alarm groups", groupAllKinds: "All alarm types",
+  groupNoResults: "No groups found", groupReset: "Clear filters", groupCount: "{shown} of {total} groups",
+  groupFirst: "Choose an alarm type and connect detectors to phones. Sirens, valves and other actions stay off until you set them up.",
+  groupStarters: "Alarm from", groupEffects: "Actions", groupSirens: "Sirens", groupValve:"Valve",
+  groupMain: "Name", groupFlow: "Sections in this group", groupActionsBy: "Who starts?",
+  groupActionCount: "May trigger · {count} of {total}", groupActionsNone: "No action starters",
+  groupRemovedMember: "Outside this group after saving", groupDuplicateTarget: "Choose one control per detector and target. Remove any old assignment first.",
+  groupMemberOnly: "No group actions", groupSmokeScope: "All smoke detectors report smoke. Choose separately which can trigger this group’s sirens and extra actions.",
+  groupSelectVisible: "Select shown ({count})", groupClearVisible: "Clear shown ({count})", groupEmptyChoice: "Choose a detector first.",
+  groupStopManual: "No automatic stop", groupStopAuto: "Automatic stop possible after recovery",
+  groupActionOrigins: "Group action starters", groupFindSiren: "Find a siren",
+  groupSearchMember: "Find a detector", groupNotify: "Phones in this group",
+  groupNoTargets: "No suitable sirens among the selected detectors. Choose a supported detector or add a compatible heat detector.",
+  groupNoScripts: "No scripts available in Home Assistant.", groupDelete: "Delete group",
+  groupStart: "On alarm", groupEnd: "On recovery", groupMore: "Show more",
+  groupAlertType: "Alarm type", groupChanged: "The target has changed or is unavailable. Go back and review the selection.",
+});
+
+const searchable = text => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase().trim();
+const sameTarget = (a, b) => a.target === b.target && a.identity === b.identity &&
+  a.profile === b.profile && a.source === b.source;
 
 export const withGroups = Base => class extends Base {
   renderGroups(main, collectionTitle) {
     const t = this.t, data = this.data;
-    const groupKinds = Object.keys(hazardKeys).filter(kind => hazardData(data, kind)?.sources.length);
-    const create = el("div", undefined, "group-choices");
-    if (data.sources.length || !groupKinds.length) create.append(
-      button(groupKinds.length ? t.newSmokeGroup : t.newGroup, () => this.openDialog({kind:"edit", group:null}), "button primary"));
-    const hazardGroups = data.hazard_groups || [];
-    for (const kind of groupKinds) {
-      create.append(button(t[kind + "NewGroup"],
-        () => this.openDialog({kind:"hazardRouting", mode:"group", hazard:kind})));
+    const kinds = Object.keys(hazardKeys).filter(kind => hazardData(data, kind)?.sources.length);
+    if (data.sources.length) kinds.unshift("smoke");
+    const groups = [...data.groups, ...(data.hazard_groups || [])];
+    if (!kinds.length && !groups.length) return;
+    if (kinds.length) {
+      const create = el("div", undefined, "group-choices");
+      for (const kind of kinds) {
+        const label = kind === "smoke" ? t.newSmokeGroup : t[kind + "NewGroup"];
+        const choose = button(kinds.length === 1 && kind === "smoke" ? t.newGroup : label, () => {
+          this.openDialog(kind === "smoke" ? {kind:"edit", group:null} : {kind:"hazardRouting", mode:"group", hazard:kind});
+        }, kinds.length === 1 ? "button primary" : "button");
+        choose.prepend(icon(kinds.length === 1 ? "plus" : kindIcons[kind]));
+        choose.dataset.sticky = "group-new-" + kind;
+        create.append(choose);
+      }
+      if (kinds.length > 1) {
+        const chooser = el("details", undefined, "group-create");
+        chooser.open = !groups.length;
+        const summary = el("summary", t.newGroup);
+        summary.prepend(icon("plus"));
+        summary.dataset.sticky = "group-create";
+        chooser.append(summary, create); collectionTitle.append(chooser);
+      } else collectionTitle.append(create);
     }
-    if (create.children.length > 1) {
-      const chooser = el("details", undefined, "group-create");
-      chooser.open = !data.groups.length && !hazardGroups.length;
-      const summary = el("summary", t.newGroup);
-      summary.dataset.sticky = "group-create";
-      chooser.append(summary, create); collectionTitle.append(chooser);
-    } else collectionTitle.append(create);
-    if (!data.groups.length && !hazardGroups.length) main.append(el("p", t.noGroups, "notice"));
-    const cards = el("div", undefined, "cards group-cards");
+    if (!groups.length) {
+      const intro = el("section", undefined, "group-first");
+      intro.append(el("h2", t.noGroups), el("p", t.groupFirst));
+      main.append(intro);
+    }
     const settings = data.automation?.settings;
-    // Each card shows its detectors and phones side by side, each with its own edit button.
-    for (const group of data.groups) {
-      const card = el("section", undefined, "card smoke-group group-card");
-      const members = data.sources.filter(s => group.members.includes(s.entity_id));
-      // An unreachable member marks the card even while the group itself reports no smoke.
-      card.dataset.state = worstState([this.sourceState(group.result), ...members.map(s => this.sourceState(s))]);
-      const kind = el("span",t.smokeKind,"group-kind"); kind.prepend(icon(kindIcons.smoke));
-      const head = el("div", undefined, "group-head");
-      head.append(kind, el("h3", group.name), this.badge(group.result));
-      card.append(head);
-      if (group.unselected.length) card.append(el("p", `${group.unselected.length} · ${t.stale}`, "warning-text"));
-      const lists = el("div", undefined, "group-lists");
-      lists.append(this.groupMembers(group.name, members.map(s => ({name:s.name || s.entity_id, note:s.area_name,
-        state:this.sourceState(s), label:t[s.status]})), () => this.openDialog({kind:"edit", group, section:"members"}), "group-members-" + group.id));
-      lists.append(this.groupPhones(group.name, settings ? settings.recipients.filter(r => r.enabled).map(r => this.routingPhoneName(r.service)) : [],
-        settings && !settings.enabled ? t.smokePhonesOff : t.sharedSmokePhonesNote, () => this.openDialog({kind:"settings"}), "group-phones-" + group.id, Boolean(settings)));
-      card.append(lists);
-      // Each setting opens the editor at its own section instead of behind "Optional actions".
-      const options = el("div", undefined, "group-options");
-      for (const [section, label, state] of [["linking", t.linkTogether, t[group.linking_status || "disabled"]],
-        ["scripts", t.incidentActions, t[group.actions?.enabled ? "enabled" : "disabled"]]]) {
-        const option = button(`${label}: ${state}`, () => this.openDialog({kind:"edit", group, section}), "group-option-link");
-        option.setAttribute("aria-label", `${label}: ${state} · ${t.edit} · ${group.name}`);
-        option.dataset.sticky = `group-${section}-${group.id}`;
-        options.append(option);
-      }
-      card.append(options);
-      const actions = el("div",undefined,"group-card-actions");
-      actions.append(button(t.edit,() => this.openDialog({kind:"edit",group})),
-        button(t.groupDetails,() => this.openDialog({kind:"group",id:group.id})));
-      if (members.length && !this.hasLiveAlarm(data)) {
-        const practice = button(t.silentDrill, () => this.openDialog(members.length === 1
-          ? {kind:"route", id:members[0].entity_id}
-          : {kind:"drill", groupId:group.id, smoke:true}));
-        practice.setAttribute("aria-label", t.silentDrill + " · " + group.name);
-        practice.dataset.sticky = "practice-" + group.id;
-        practice.prepend(icon("map-marker-path"));
-        actions.append(practice);
-      }
-      card.append(actions);
-      cards.append(card);
-    }
-    for (const group of hazardGroups) {
-      const card = el("section", undefined, "card");
-      card.classList.add("hazard-group", "group-card");
-      const kind = el("span", t[group.kind + "Title"], "group-kind"); kind.prepend(icon(kindIcons[group.kind] || hazardIcons[group.kind]));
-      const sources = hazardData(data, group.kind)?.sources || [];
-      const members = sources.filter(s => group.members.includes(s.key)).map(s => ({...s, kind:group.kind}));
+    const smokePhones = settings?.enabled ? settings.recipients.filter(r => r.enabled).map(r => r.service) : [];
+    const cards = el("div", undefined, "cards group-cards");
+    const actions = new Map(), rows = [];
+    const mobileNames = new Map((data.automation?.recipients || []).map(p => [p.service, p.name]));
+    const allSounders = new Map(this.sounderSources().map(s => [s.entity_id,s]));
+    for (const group of groups) {
+      const kind = group.kind || "smoke", smoke = kind === "smoke";
+      const sources = smoke ? data.sources : hazardData(data,kind)?.sources || [];
+      const idOf = source => smoke ? source.entity_id : source.key;
+      const chosen = new Set(group.members), origins = new Set(group.origins || group.members);
+      const members = sources.filter(s => chosen.has(idOf(s))).map(s => ({...s, kind}));
+      const missing = group.members.length - members.length;
+      const card = el("section", undefined, "card group-card " + (smoke ? "smoke-group" : "hazard-group"));
+      card.dataset.kind = kind;
       const states = members.map(s => this.sourceState(s));
-      card.dataset.state = worstState(states);
-      const head = el("div", undefined, "group-head");
-      const reading = members.find(s => this.sourceState(s) === card.dataset.state);
-      head.append(kind, el("h3", group.name), this.stateChip(card.dataset.state,
-        reading ? t[group.kind + "_" + reading.state] : t.floorAllOk));
-      card.append(head);
-      const missing = group.members.filter(id => !sources.some(s => s.key === id));
-      if (missing.length) card.append(el("p", missing.length + " · " + t.routingUnselected, "warning-text"));
-      const edit = section => this.openDialog({kind:"hazardRouting", mode:"group", hazard:group.kind, group, section});
+      if (smoke && group.result) states.push(this.sourceState(group.result));
+      if (missing > 0) states.push("fault");
+      const state = card.dataset.state = states.length ? worstState(states) : "unknown";
+      const edit = section => this.openDialog(smoke ? {kind:"edit", group, section} :
+        {kind:"hazardRouting", mode:"group", hazard:kind, group, section});
+      const header = el("div", undefined, "group-head");
+      const title = el("div", undefined, "group-title");
+      const type = el("span", smoke ? t.smokeKind : t[kind + "Title"], "group-kind");
+      title.append(type, el("h3", group.name));
+      const open = button(t.edit, () => edit(), "button group-open");
+      open.setAttribute("aria-label", t.edit + " · " + group.name);
+      open.prepend(icon("pencil-outline"));
+      open.dataset.sticky = "group-edit-" + group.id;
+      const tools = el("div", undefined, "group-card-actions");
+      tools.append(open);
+      header.append(icon(kindIcons[kind]), title, this.stateChip(state), tools);
+      card.append(header);
+      if (missing > 0) card.append(el("p", missing + " · " + (smoke ? t.stale : t.routingUnselected), "warning-text"));
       const lists = el("div", undefined, "group-lists");
-      lists.append(this.groupMembers(group.name, members.map(s => ({name:s.name || s.key, note:s.area,
-        state:this.sourceState(s), label:t[group.kind + "_" + s.state]})), () => edit("members"), "group-members-" + group.id));
-      lists.append(this.groupPhones(group.name, group.phones.map(id => this.routingPhoneName(id)), null, () => edit("phones"), "group-phones-" + group.id, true));
+      const labels = members.map(s => ({name:s.name || idOf(s), note:s.area_name || s.area,
+        state:this.sourceState(s), label:s.identity_changed ? t.source_identity_changed : smoke ? t[s.status] : t[kind + "_" + s.state],
+        excluded:smoke && !origins.has(idOf(s))}));
+      const detectors = this.groupMembers(group.name, labels, () => edit("members"), "group-members-" + group.id, smoke);
+      if (smoke) {
+        const starter = button(t.groupActionCount.replace("{count}",origins.size).replace("{total}",chosen.size),
+          () => edit("origins"), "group-starters");
+        starter.dataset.sticky = "group-origins-" + group.id;
+        starter.setAttribute("aria-label", t.incidentSources + " · " + group.name);
+        starter.append(icon("chevron-right"));
+        detectors.append(starter);
+      }
+      const phones = (smoke ? smokePhones : group.phones).map(id => ({
+        name:this.routingPhoneName(id), missing:!mobileNames.has(id),
+      }));
+      const phoneNote = smoke ? !settings ? t.guide_unknown : settings.enabled ? t.sharedSmokePhonesNote : t.smokePhonesOff : null;
+      lists.append(detectors, this.groupPhones(group.name, phones, phoneNote, smoke ? () => this.openDialog({kind:"settings"}) :
+        () => edit("phones"), "group-phones-" + group.id, !smoke || Boolean(settings)));
+      if (!actions.has(kind)) actions.set(kind, this.groupAction(kind));
+      const action = actions.get(kind);
+      if (action || smoke) {
+        const effects = el("section", undefined, "group-list group-effects");
+        effects.dataset.list = "outputs";
+        lists.classList.add("with-outputs");
+        if (smoke) {
+          this.smokeGroupEffects(effects, group, allSounders, edit);
+        } else {
+          const targets = (group[action.field] || []).map(binding => {
+            const choice = action.choices.find(c => sameTarget(c.binding,binding));
+            return choice?.short || binding.target + " · " + t.unavailable;
+          });
+          effects.classList.add("group-card-actions");
+          effects.append(this.groupEffect(action.title, targets.join(", ") || t.actionOff, kind === "heat" ? "bullhorn-outline" : "water-pump",
+            () => edit("outputs"), "group-outputs-" + group.id, group.name, targets.length > 0));
+        }
+        lists.append(effects);
+      }
       card.append(lists);
-      const actions = el("div", undefined, "group-card-actions");
-      actions.append(button(t.edit, () => this.openDialog({kind:"hazardRouting", mode:"group", hazard:group.kind, group})));
-      const action = this.groupAction(group.kind);
-      if (action) actions.append(button(action.title + " · " + (group[action.field]?.length || t.actionOff), () => edit("outputs")));
+      const footer = el("div", undefined, "group-card-actions group-footer");
+      if (smoke) {
+        const details = button(t.groupDetails, () => this.openDialog({kind:"group", id:group.id}), "button");
+        details.dataset.sticky = "group-details-" + group.id;
+        details.setAttribute("aria-label", t.groupDetails + " · " + group.name);
+        details.prepend(icon("information-outline")); footer.append(details);
+      }
       if (!this.hasLiveAlarm(data) && members.length) {
-        const practice = button(t.silentDrill, () => this.openDialog(members.length === 1
-          ? {kind:"coDrill", hazard:group.kind, id:members[0].key}
-          : {kind:"drill", groupId:group.id}));
+        const practice = button(t.silentDrill, () => this.openDialog(members.length > 1
+          ? {kind:"drill", groupId:group.id, ...(smoke && {smoke:true})}
+          : smoke ? {kind:"route", id:members[0].entity_id} : {kind:"coDrill", hazard:kind, id:members[0].key}));
         practice.setAttribute("aria-label", t.silentDrill + " · " + group.name);
         practice.dataset.sticky = "practice-" + group.id;
         practice.prepend(icon("map-marker-path"));
-        actions.append(practice);
+        footer.append(practice);
       }
-      card.append(actions);
+      if (footer.children.length) card.append(footer);
+      const body = el("div", undefined, "group-body");
+      body.append(...card.children); card.append(body);
       cards.append(card);
+      rows.push({card, kind, text:searchable([group.name, type.textContent, ...labels.flatMap(r => [r.name,r.note]),
+        ...phones.map(p => p.name), lists.querySelector(".group-effects")?.textContent].join(" "))});
     }
+    if (groups.length > 1) this.groupFilters(main, rows);
     main.append(cards);
-    if (data.automation?.settings && data.sources.length) {
-      const shared = button("", () => this.openDialog({kind:"settings"}), "shared-phones-link");
-      const label = el("span");
-      label.append(el("strong", t.smokePhoneSettings), el("small", this.smokeRecipientSummary()));
-      shared.append(icon("cellphone"), label, icon("chevron-right"));
+    if (settings && data.sources.length && !data.groups.length) {
+      const shared = button(t.smokePhoneSettings, () => this.openDialog({kind:"settings"}), "shared-phones-link");
+      shared.prepend(icon("cellphone")); shared.append(icon("chevron-right"));
       shared.dataset.sticky = "shared-smoke-phones";
-      cards.before(shared);
+      cards.after(shared);
     }
+  }
+  groupFilters(main, rows) {
+    const t = this.t;
+    const tools = el("div", undefined, "group-filter");
+    const input = el("input");
+    input.type = "search"; input.placeholder = t.groupSearch;
+    input.setAttribute("aria-label", t.groupSearch); input.dataset.sticky = "group-search";
+    const kinds = new Set(rows.map(r => r.kind));
+    const select = el("select");
+    select.setAttribute("aria-label", t.groupAlertType); select.dataset.sticky = "group-filter";
+    for (const kind of ["", ...kinds]) {
+      const option = el("option", kind ? (kind === "smoke" ? t.smokeKind : t[kind + "Title"]) : t.groupAllKinds);
+      option.value = kind; select.append(option);
+    }
+    const current = this.groupQuery;
+    if (current && current.user === this._hass?.user?.id && current.entry === this.data.entry_id) {
+      input.value = current.search;
+      select.querySelectorAll("option").forEach(option => { option.selected = option.value === (kinds.has(current.kind) ? current.kind : ""); });
+    }
+    const count = el("span"); count.setAttribute("role", "status");
+    const reset = button(t.groupReset, () => {
+      input.value = ""; select.options[0].selected = true; update(); input.focus();
+    }, "button group-reset");
+    const update = () => {
+      const words = searchable(input.value).split(/\s+/);
+      let shown = 0;
+      for (const {kind, text, card} of rows) {
+        card.hidden = Boolean(select.value && kind !== select.value) || !words.every(word => text.includes(word));
+        if (!card.hidden) shown++;
+      }
+      count.textContent = shown ? t.groupCount.replace("{shown}", shown).replace("{total}", rows.length) : t.groupNoResults;
+      count.hidden = reset.hidden = !input.value && !select.value;
+      this.groupQuery = {user:this._hass?.user?.id, entry:this.data.entry_id, search:input.value, kind:select.value};
+    };
+    input.addEventListener("input", update);
+    select.addEventListener("change", update);
+    tools.append(input);
+    if (kinds.size > 1) tools.append(select);
+    tools.append(count,reset); update();
+    (main.querySelector(".detector-toolbar") || main).append(tools);
+  }
+  smokeGroupEffects(parent, group, sounders, edit) {
+    const t = this.t, enabled = group.linking?.enabled;
+    const sirens = enabled ? group.linking.bindings.map(binding => {
+      const source = sounders.get(binding.source);
+      if (!source || source.capability?.status !== "linkable" || !source.capability.controls.some(c => sameTarget(c,binding)))
+        return (source?.name || binding.source) + " · " + t.unavailable;
+      return source.name || binding.source;
+    }) : [];
+    if (group.linking_status === "review_needed") sirens.unshift(t.review_needed);
+    parent.append(this.groupEffect(t.linkedSirens, sirens.join(", ") || t.actionOff, "bullhorn-outline",
+      () => edit("linking"), "group-linking-" + group.id, group.name, enabled));
+    const phases = [];
+    if (group.actions?.enabled) for (const phase of ["start","recovery"]) {
+      const names = group.actions[phase].map(action => this.data.automation?.scripts?.find(
+        s => s.entity_id === action.entity_id && s.identity === action.identity)?.name || action.entity_id + " · " + t.unavailable);
+      if (names.length) phases.push((phase === "start" ? t.groupStart : t.groupEnd) + " · " + names.join(", "));
+    }
+    parent.append(this.groupEffect(t.incidentActions, phases.join(" / ") || t.actionOff, "lightning-bolt-outline",
+      () => edit("scripts"), "group-scripts-" + group.id, group.name, group.actions?.enabled));
+  }
+  groupEffect(title, status, symbol, edit, sticky, groupName, active) {
+    const link = button("", edit, "group-effect");
+    const copy = el("span");
+    copy.append(el("strong", title), el("span", status));
+    link.append(icon(symbol), copy, icon("chevron-right"));
+    link.dataset.sticky = sticky;
+    link.dataset.enabled = String(Boolean(active));
+    link.setAttribute("aria-label", [title, status, this.t.changeShort, groupName].join(" · "));
+    return link;
   }
   groupList(kind, title, count, editLabel, groupName, edit, sticky) {
     const box = el("section", undefined, "group-list");
     box.dataset.list = kind;
     const head = el("div", undefined, "group-list-head");
-    const heading = el("h4", title); heading.append(el("span", String(count), "group-list-count"));
-    // The visible word stays short; the accessible name says which list of which group changes.
-    const change = button(this.t.changeShort, edit, "group-edit-link");
-    change.prepend(icon("pencil-outline"));
-    change.setAttribute("aria-label", `${editLabel} · ${groupName}`);
+    const heading = el("h4", title);
+    heading.prepend(icon(kind === "detectors" ? "alarm-light-outline" : "cellphone"));
+    if (count > 1) heading.append(el("span", String(count), "group-list-count"));
+    const change = button("", edit, "group-edit-link");
+    change.append(icon("pencil-outline"), el("span",this.t.changeShort));
+    change.setAttribute("aria-label", editLabel + " · " + groupName);
     change.dataset.sticky = sticky;
     head.append(heading, change);
     box.append(head);
     return box;
   }
-  groupMembers(groupName, rows, edit, sticky) {
-    const t = this.t, box = this.groupList("detectors", t.groupDetectors, rows.length, t.editDetectors, groupName, edit, sticky);
+  groupRows(box, rows, renderRow) {
+    const short = el("ul"), rest = el("ul"), limit = rows.length > 4 ? 3 : rows.length;
+    rows.forEach((row,index) => (index < limit ? short : rest).append(renderRow(row)));
+    box.append(short);
+    if (rest.children.length) {
+      const details = el("details", undefined, "group-rest");
+      details.append(el("summary", this.t.groupMore + " · +" + rest.children.length), rest);
+      box.append(details);
+    }
+  }
+  groupMembers(groupName, rows, edit, sticky, smoke) {
+    const t = this.t, title = smoke ? t.groupDetectors : t.groupStarters;
+    const box = this.groupList("detectors", title, rows.length, t.editDetectors, groupName, edit, sticky);
     if (!rows.length) { box.append(el("p", t.noGroupDetectors, "group-list-empty")); return box; }
-    const list = el("ul");
-    const shown = rows.length > 6 ? 5 : rows.length;
-    for (const row of rows.slice(0, shown)) {
+    // Place an active alarm or a fault ahead of any collapsed rows.
+    rows.sort((a,b) => Number(a.state === "ok") - Number(b.state === "ok") || Number(b.state === "alarm") - Number(a.state === "alarm"));
+    this.groupRows(box, rows, row => {
       const item = el("li");
       item.dataset.state = row.state;
       const copy = el("span");
       copy.append(el("strong", row.name));
-      if (row.note && row.note !== row.name) copy.append(el("small", row.note));
-      item.append(icon(row.state === "ok" ? "circle-small" : stateIcons[row.state]), copy);
+      const note = row.note && !row.name.toLocaleLowerCase().includes(row.note.toLocaleLowerCase()) ? row.note : null;
+      if (note || row.excluded) copy.append(el("small", [note, row.excluded && t.groupMemberOnly].filter(Boolean).join(" · ")));
+      item.append(copy);
       if (row.state !== "ok") item.append(this.stateChip(row.state, row.label));
-      list.append(item);
-    }
-    if (rows.length > shown) list.append(el("li", "+" + (rows.length - shown) + " " + t.detectors, "group-list-more"));
-    box.append(list);
+      return item;
+    });
     return box;
   }
-  groupPhones(groupName, names, note, edit, sticky, editable) {
-    const t = this.t, box = this.groupList("phones", t.groupPhones, names.length, t.editPhones, groupName, edit, sticky);
+  groupPhones(groupName, phones, note, edit, sticky, editable) {
+    const t = this.t, box = this.groupList("phones", t.groupPhones, phones.length, t.editPhones, groupName, edit, sticky);
     if (!editable) box.querySelector(".group-edit-link").remove();
-    if (!names.length) box.append(el("p", t.noGroupPhones, "group-list-empty"));
-    else {
-      const list = el("ul");
-      for (const name of names) { const item = el("li"); item.append(icon("cellphone"), el("strong", name)); list.append(item); }
-      box.append(list);
-    }
+    if (phones.length) this.groupRows(box, phones, phone => {
+      const item = el("li");
+      item.append(el("strong", phone.name));
+      if (phone.missing) item.append(el("small", t.unavailable, "warning-text"));
+      return item;
+    });
+    else if (!note || note === t.sharedSmokePhonesNote) box.append(el("p", t.noGroupPhones, "group-list-empty"));
     if (note) box.append(el("p", note, "group-list-note"));
     return box;
+  }
+  // Jump directly to an editable part. No wizard state or extra submits are needed.
+  groupEditor(form, root, name, kind, sections) {
+    const t = this.t;
+    form.classList.add("group-editor");
+    const identity = el("div", undefined, "group-identity");
+    const type = el("span", kind === "smoke" ? t.smokeKind : t[kind + "Title"]);
+    type.prepend(icon(kindIcons[kind]));
+    const label = el("label",t.name); label.htmlFor = name.id = "group-name";
+    identity.append(type,label,name);
+    const path = el("div", undefined, "group-jump");
+    path.setAttribute("role","group");
+    path.setAttribute("aria-label",t.groupFlow);
+    const editorSections = [["name",t.groupMain,name], ...sections];
+    for (const [section, title, box] of editorSections) {
+      box.dataset.section = section;
+      if (section !== "name") box.tabIndex = -1;
+      const link = button("", () => {
+        const outer = box.closest(".advanced-options");
+        if (outer) outer.open = true;
+        if (box.matches("details")) box.open = true;
+        const focus = box.matches("details") ? box.querySelector("summary") : box;
+        focus.focus({preventScroll:true}); box.scrollIntoView?.({block:"start"});
+      }, "group-step");
+      link.dataset.jump = section;
+      link.append(el("span", String(path.children.length + 1)), el("strong",title));
+      path.append(link);
+    }
+    form.addEventListener("focusin", event => {
+      const active = event.target.closest("[data-section]")?.dataset.section;
+      if (!active) return;
+      for (const link of path.children) {
+        if (link.dataset.jump === active) link.setAttribute("aria-current","location");
+        else link.removeAttribute("aria-current");
+      }
+    });
+    root.prepend(path,identity);
   }
   reviewGroup(form, title, rows, preview, confirm, trigger) {
     if (form.querySelector(".group-review")) return;
@@ -168,20 +355,28 @@ export const withGroups = Base => class extends Base {
     review.append(list);
     if (preview) review.append(preview.cloneNode(true));
     form.classList.add("reviewing-group");
-    const close = () => {review.remove(); form.classList.remove("reviewing-group"); restore(); trigger.focus();};
+    const offset = form.closest("dialog").scrollTop;
+    const close = () => {
+      review.remove(); form.classList.remove("reviewing-group"); restore();
+      this.detail?.refreshSounders?.();
+      trigger.focus({preventScroll:true}); form.closest("dialog").scrollTop = offset;
+    };
     const save = button(this.t.save, async () => {
-      if (!this.data || save.disabled) return;
+      if (!this.data || save.disabled || review.dataset.stale) return;
       close(); await confirm();
     }, "button primary save-reviewed-group");
-    review.append(button(this.t.back, close), save);
-    form.append(review); heading.focus();
+    const actions = el("div", undefined, "actions");
+    actions.append(button(this.t.back, close), save);
+    review.append(actions);
+    form.append(review); heading.focus(); heading.scrollIntoView?.({block:"start"});
   }
   choicePicker(box, searchLabel) {
     const t = this.t;
     box.classList.add("choice-picker");
     const controls = el("div", undefined, "picker-controls");
     const search = el("input");
-    search.type = "search"; search.placeholder = searchLabel; search.setAttribute("aria-label", searchLabel);
+    search.type = "search"; search.placeholder = searchLabel;
+    search.setAttribute("aria-label", box.matches(".group-members") ? t.searchMembers : searchLabel);
     search.addEventListener("keydown", event => { if (event.key === "Enter") event.preventDefault(); });
     const only = button(t.selectedOnly, () => {
       only.setAttribute("aria-pressed", String(only.getAttribute("aria-pressed") !== "true"));
@@ -195,24 +390,51 @@ export const withGroups = Base => class extends Base {
       const input = row.querySelector('input[type="checkbox"]');
       const label = row.matches(".check") ? row : row.querySelector(".check");
       const words = [...label.querySelectorAll("strong, small")].map(node => node.textContent);
-      return {row, input, text:[label.textContent, ...words, input.value].join(" ").toLocaleLowerCase()};
+      return {row, input, text:searchable([label.textContent, ...words, input.value].join(" "))};
     });
+    // Bulk changes are limited to this filtered list, never to sirens, scripts or valves.
+    const many = choices.length >= 5 && box.matches(".group-members, .group-phone-picker");
+    const bulk = button("", () => {
+      const visible = choices.filter(c => !c.row.hidden && c.row.parentNode === box && !c.input.disabled);
+      const checked = bulk.dataset.check === "true";
+      const changed = visible.filter(c => c.input.checked !== checked && (!checked || !c.row.dataset.stale));
+      for (const {input} of changed) input.checked = checked;
+      changed.forEach(({input},index) => input.dispatchEvent(new Event("change", {bubbles:index === changed.length - 1})));
+    }, "button group-bulk");
+    let expanded = Boolean(this.detail?.focusPhone);
+    const more = button("", () => {
+      expanded = true; refresh();
+      choices.filter(c => !c.row.hidden)[8]?.input.focus();
+    }, "button group-picker-more");
     const refresh = () => {
-      const query = search.value.trim().toLocaleLowerCase();
+      const query = searchable(search.value);
       const live = choices.filter(choice => choice.row.parentNode === box);
-      let visible = 0;
+      let found = 0;
       for (const {row, input, text} of live) {
-        row.hidden = !text.includes(query) || (only.getAttribute("aria-pressed") === "true" && !input.checked);
-        if (!row.hidden) visible++;
-        else if (row.contains(this.shadowRoot.activeElement)) only.focus();
+        const match = text.includes(query) && (only.getAttribute("aria-pressed") !== "true" || input.checked);
+        if (match) found++;
+        row.hidden = !match || (many && !expanded && found > 8);
+        if (row.hidden && row.contains(this.shadowRoot.activeElement)) only.focus();
       }
       count.textContent = t.chosenCount.replace("{count}", String(live.filter(choice => choice.input.checked).length));
-      empty.hidden = visible > 0 || !live.length;
-      controls.hidden = !live.length;
+      empty.hidden = found > 0 || !live.length;
+      controls.hidden = live.length < 2 && !search.value && only.getAttribute("aria-pressed") !== "true";
+      if (many) {
+        more.hidden = expanded || found <= 8;
+        more.textContent = t.groupMore + " · +" + Math.max(0, found - 8);
+        const visible = live.filter(c => !c.row.hidden && !c.input.disabled);
+        const add = visible.some(c => !c.input.checked && !c.row.dataset.stale);
+        bulk.hidden = !add && !visible.some(c => c.input.checked);
+        bulk.dataset.check = String(add);
+        const count = visible.filter(c => add ? !c.row.dataset.stale : c.input.checked).length;
+        bulk.textContent = (add ? t.groupSelectVisible : t.groupClearVisible).replace("{count}",count);
+      }
     };
     for (const {input} of choices) input.addEventListener("change", refresh);
     search.addEventListener("input", refresh);
     controls.append(search, only, count);
+    if (box.matches(".group-members,.group-phone-picker")) box.querySelector("legend")?.append(" ",count);
+    if (many) { controls.append(bulk); box.append(more); }
     box.insertBefore(controls, choices[0]?.row || null); box.append(empty);
     refresh();
     return refresh;
@@ -221,6 +443,29 @@ export const withGroups = Base => class extends Base {
     const columns = el("div", undefined, "group-editor-columns");
     container.insertBefore(columns, memberBox);
     columns.append(memberBox, phoneBox);
+    return columns;
+  }
+  groupLookup(section, rows, searchLabel) {
+    if (rows.length < 6) return () => {};
+    const tools = el("div", undefined, "picker-controls");
+    const search = el("input");
+    search.type = "search"; search.placeholder = searchLabel; search.setAttribute("aria-label",searchLabel);
+    const empty = el("p", this.t.searchChoicesEmpty, "picker-empty");
+    empty.setAttribute("role","status");
+    const update = () => {
+      const current = rows.filter(row => !row.hidden);
+      tools.hidden = current.length < 6 && !search.value;
+      const word = searchable(search.value);
+      for (const row of current) {
+        row.toggleAttribute("data-filtered", Boolean(word) && !searchable(row.querySelector("label")?.textContent || row.textContent).includes(word));
+      }
+      empty.hidden = !word || current.some(row => !row.hasAttribute("data-filtered"));
+    };
+    search.addEventListener("keydown", event => { if (event.key === "Enter") event.preventDefault(); });
+    search.addEventListener("input", update);
+    tools.append(search,empty);
+    rows[0].before(tools); update();
+    return update;
   }
   sounderSources() {
     return [...this.data.sources, ...(this.data.heat?.sources || []).filter(s => s.entity_id && s.capability?.status === "linkable")];
@@ -229,18 +474,19 @@ export const withGroups = Base => class extends Base {
     if (kind === "heat") return {field:"sirens", title:this.t.linkedSirens, help:this.t.heatLinkHelp,
       empty:this.t.noSirens, choices:this.data.sources.flatMap(s => s.capability?.status === "linkable"
         ? s.capability.controls.map(({source,target,profile,identity,safe_stop}) => ({
-            binding:{source,target,profile,identity},
+            binding:{source,target,profile,identity}, short:s.name || source,
             name:this.sourceName(source,true) + " · " + (safe_stop ? this.t.heatStop : this.t.soundManualStop)
           })) : [])};
     if (kind === "water") return {field:"valves", title:this.t.closeWater, help:this.t.valveHelp,
       empty:this.t.noValves, choices:(this.data.valve_choices || []).map(c => ({...c,
+        short:[...new Set([c.name,c.area].filter(Boolean))].join(" · ") || c.binding.target,
         name:[...new Set([c.name,c.area,c.binding.target].filter(Boolean))].join(" · ")}))};
   }
   showGroupAction(parent, action, routes) {
     if (!action) return;
     const names = new Map();
     for (const route of routes) for (const binding of route[action.field] || []) {
-      const match = action.choices.find(c => c.binding.identity === binding.identity && c.binding.target === binding.target);
+      const match = action.choices.find(c => sameTarget(c.binding,binding));
       names.set(binding.target, match?.name || binding.target + " · " + this.t.unavailable);
     }
     parent.append(el("p", action.title + " · " + ([...names.values()].join(", ") || this.t.actionOff)));
@@ -249,10 +495,10 @@ export const withGroups = Base => class extends Base {
     const t = this.t, data = this.data, kind = detail.hazard, group = detail.group;
     const revision = data.routing_revision, preferences = data.phone_preferences;
     const isGroup = detail.mode === "group", isPreferences = detail.mode === "preferences";
-    const title = isPreferences ? t.phoneOptions : isGroup ? (group?.name || t[kind + "NewGroup"]) :
+    const title = isPreferences ? t.phonePrivacy : isGroup ? (group?.name || t[kind + "NewGroup"]) :
       t[kind + "Title"] + " · " + t.defaultPhones;
     const heading = el("h2", title);
-    if (kind) heading.prepend(icon(hazardIcons[kind]));
+    if (kind && !isGroup) heading.prepend(icon(hazardIcons[kind]));
     heading.className = "routing-heading";
     dialog.append(heading);
     const form = el("form", undefined, "hazard-routing"), fields = el("fieldset");
@@ -263,11 +509,16 @@ export const withGroups = Base => class extends Base {
       for (const [id, label] of choices) {
         const line = el("label", undefined, "check"), input = el("input");
         input.type = "checkbox"; input.value = id; input.checked = selected.includes(id);
-        line.append(input, el("span", label)); box.append(line); inputs.push(input);
+        const copy = el("span");
+        const [name, ...notes] = label.split(" · ");
+        copy.append(el("strong",name));
+        if (notes.length) copy.append(el("small", notes.join(" · ")));
+        if (members && notes.includes(t.routingUnselected)) line.dataset.stale = "true";
+        line.append(input, copy); box.append(line); inputs.push(input);
       }
       if (members) {
         box.classList.add("group-members");
-        this.choicePicker(box, t.searchMembers);
+        this.choicePicker(box, t.groupSearchMember);
       }
       fields.append(box);
       return () => inputs.filter(input => input.checked).map(input => input.value);
@@ -277,38 +528,78 @@ export const withGroups = Base => class extends Base {
       input.type = "text"; input.value = value; input.maxLength = maxLength;
       line.append(input); fields.append(line); return input;
     };
-    let read, sourceLabels;
+    let read, sourceLabels, name, outputBox, reviewedOutput;
     const action = isGroup && this.groupAction(kind);
     let outputs = () => ({});
     if (isPreferences) {
-      const urgent = checklist(t.urgentKinds, Object.keys(hazardKeys).map(k => [k, t[k + "Title"]]), preferences.urgent_kinds);
       const privacy = checklist(t.lockScreen, [["private", t.hideDetails]], preferences.private_alerts ? ["private"] : []);
+      const urgent = checklist(t.urgentKinds, Object.keys(hazardKeys).map(k => [k, t[k + "Title"]]), preferences.urgent_kinds);
       const path = textField(t.dashboardPath, preferences.phone_dashboard, 160);
       path.placeholder = "/dashboard-home/alarms";
       read = () => ({operation:"preferences", urgent_kinds:urgent(), private_alerts:Boolean(privacy().length), phone_dashboard:path.value.trim()});
     } else {
       const hazard = hazardData(data, kind) || {sources:[], configured_phones:[]};
-      let name, members;
+      let members;
       if (isGroup) {
-        fields.append(el("p", t.groupPhoneHelp));
-        name = textField(t.name, group?.name || "", 64); name.required = true;
+        form.noValidate = true;
+        name = el("input");
+        name.type = "text"; name.value = group?.name || ""; name.maxLength = 64; name.required = true;
         sourceLabels = new Map(hazard.sources.map(s => [s.key, [...new Set([s.name || s.key, s.area].filter(Boolean))].join(" · ")]));
         for (const id of group?.members || []) if (!sourceLabels.has(id)) sourceLabels.set(id, id + " · " + t.routingUnselected);
-        members = checklist(kind === "heat" ? t.heatOrigins : t.members, sourceLabels, group?.members || [], true);
+        members = checklist(kind === "heat" ? t.heatOrigins : t.groupStarters, sourceLabels, group?.members || [], true);
         if (action) {
           const saved = group?.[action.field] || [];
           const choices = [...action.choices];
           for (const binding of saved) {
-            if (!choices.some(c => c.binding.target === binding.target && c.binding.identity === binding.identity))
+            if (!choices.some(c => sameTarget(c.binding,binding)))
               choices.push({binding, name:binding.target + " · " + t.unavailable});
           }
-          const key = b => b.target + "|" + b.identity;
+          const key = b => JSON.stringify([b.target, b.identity, b.profile, b.source]);
           const chosen = checklist(action.title, choices.map(c => [key(c.binding), c.name]), saved.map(key));
-          const box = fields.lastElementChild;
-          box.dataset.section = "outputs";
-          box.append(el("p", choices.length ? action.help : action.empty));
+          outputBox = fields.lastElementChild;
+          outputBox.classList.add("group-outputs");
+          outputBox.append(el("p", choices.length ? action.help : action.empty));
+          if (choices.length > 4) this.choicePicker(outputBox, action.title);
+          const controls = [...outputBox.querySelectorAll(".check input")];
+          const currentSignature = () => JSON.stringify(controls.map((input,index) => {
+            if (!input.checked) return null;
+            const choice = choices[index];
+            return action.choices.find(c => sameTarget(c.binding,choice.binding))?.name || null;
+          }));
+          const reportAvailability = () => {
+            if (!this.data) return;
+            action.choices = this.groupAction(kind).choices;
+            choices.forEach((choice,index) => {
+              const label = controls[index].parentElement;
+              const now = action.choices.find(c => sameTarget(c.binding,choice.binding));
+              if (!now) {
+                label.dataset.stale = "true";
+                if (!label.querySelector(".warning-text") && !choice.name.endsWith(t.unavailable))
+                  label.append(el("small", t.unavailable, "warning-text"));
+              } else {
+                delete label.dataset.stale; label.querySelector(".warning-text")?.remove();
+                if (now.name !== choice.name) {
+                  const [name, ...notes] = now.name.split(" · ");
+                  const copy = label.querySelector("span");
+                  copy.replaceChildren(el("strong",name));
+                  if (notes.length) copy.append(el("small",notes.join(" · ")));
+                  choice.name = now.name;
+                }
+              }
+            });
+            const review = form.querySelector(".group-review");
+            if (review && !review.dataset.stale && reviewedOutput !== currentSignature()) {
+              review.dataset.stale = "true";
+              const warning = el("p", t.groupChanged, "form-error");
+              warning.setAttribute("role","alert"); review.querySelector(".actions").prepend(warning);
+              review.querySelector(".save-reviewed-group").disabled = true;
+            }
+          };
+          detail.refresh = reportAvailability;
+          reportAvailability();
           outputs = () => {
             const ids = chosen();
+            if (!form.querySelector(".group-review")) reviewedOutput = currentSignature();
             return ids.length || saved.length ? {[action.field]:choices.filter(c => ids.includes(key(c.binding))).map(c => c.binding)} : {};
           };
         }
@@ -316,12 +607,12 @@ export const withGroups = Base => class extends Base {
         fields.append(el("p", t.defaultPhoneHelp));
       }
       const selected = isGroup ? group?.phones || [] : hazard.configured_phones || [];
-      const available = (data.automation?.recipients || []).map(p => [p.service, p.name]);
+      const available = (data.automation?.recipients || []).map(p => [p.service, this.routingPhoneName(p.service)]);
       for (const id of selected) if (!available.some(([service]) => service === id)) {
         available.push([id, this.routingPhoneName(id) + " · " + t.unavailable]);
       }
       const phoneBox = el("fieldset", undefined, "group-phone-picker");
-      phoneBox.append(el("legend", t.hazardPhones));
+      phoneBox.append(el("legend", isGroup ? t.groupNotify : t.hazardPhones));
       const inherited = preferences?.inherited?.[kind] || {};
       const defaults = preferences?.profiles?.[kind] || {};
       const saved = isGroup ? group?.phone_profiles || {} : defaults;
@@ -330,6 +621,7 @@ export const withGroups = Base => class extends Base {
       for (const [id, label] of available) {
         const row = el("div", undefined, "recipient-row");
         const chosen = this.checkField(row, label, selected.includes(id), "group-phone");
+        if (label.endsWith(t.unavailable)) row.dataset.stale = "true";
         chosen.value = id; inputs.push(chosen);
         if (data.automation?.phone_metadata?.[id]?.identity) {
           const settings = el("fieldset", undefined, "group-phone-settings");
@@ -380,12 +672,14 @@ export const withGroups = Base => class extends Base {
             for (const id of other.phones) otherPhones.get(key).add(id);
           }
         }
-        const refresh = () => {
+        const refresh = event => {
+          if (event?.target?.closest?.(".picker-controls") || event?.target === name) return;
+          if (event?.type === "input" && event.target.matches("input[type=checkbox],select")) return;
           const selectedMembers = new Set(members()), chosenPhones = phones();
           const draft = {...outputs(), members:[...selectedMembers], phones:chosenPhones, phone_profiles:profiles()};
           const routes = (data.hazard_groups || []).filter(g => g.kind === kind).map(g => g.id === group?.id ? draft : g);
           if (!group) routes.push(draft);
-          const list = el("ul");
+          const list = el("ul"), routeRows = new Map();
           for (const source of hazard.sources) {
             const included = selectedMembers.has(source.key);
             if (!included && !group?.members.includes(source.key)) continue;
@@ -401,11 +695,29 @@ export const withGroups = Base => class extends Base {
               const inheritedCritical = fallback?.critical && options.includes(undefined);
               const own = options.find(p => p?.critical) || (inheritedCritical ? undefined : options.find(Boolean));
               const profile = this.privateSound(own || fallback);
-              return profile ? label + " · " + this.phoneSummary(profile, own ? "group" : "default") : label;
+              if (!profile) return label;
+              const summary = this.phoneSummary(profile, own ? "group" : "default");
+              const [platform, ...rest] = summary.split(" · ");
+              return label + " · " + (label.endsWith(platform) ? rest.join(" · ") : summary);
             });
-            const row = el("li");
-            row.append(el("strong", sourceLabels.get(source.key)), el("span",
-              (useDefault ? t.defaultPhones + " · " : "") + (names.join(", ") || t.noSourcePhones)));
+            // Same destinations and scope can be read once, even in a house with many detectors.
+            const targets = action ? sourceRoutes.flatMap(route => route[action.field] || []) : [];
+            const signature = JSON.stringify([included,useDefault,sourceRoutes.length > 1,names,targets]);
+            const title = routeRows.get(signature);
+            if (title) {
+              title.textContent += ", " + sourceLabels.get(source.key);
+              continue;
+            }
+            const row = el("li"), heading = el("strong", sourceLabels.get(source.key));
+            routeRows.set(signature, heading);
+            const receivers = el("span",(useDefault ? t.defaultPhones + " · " : "") + (names.join(", ") || t.noSourcePhones));
+            if (names.length > 1 && names.some(name => name.includes(" · "))) {
+              receivers.replaceChildren();
+              if (useDefault) receivers.append(el("small", t.defaultPhones));
+              for (const phone of names) receivers.append(el("span",phone));
+            }
+            row.append(heading,receivers);
+            if (!included) row.append(el("small", t.groupRemovedMember));
             this.showGroupAction(row, action, sourceRoutes);
             if (sourceRoutes.length > 1) row.append(el("small", t.overlappingAlertGroups));
             list.append(row);
@@ -433,19 +745,38 @@ export const withGroups = Base => class extends Base {
       fields.disabled = true;
       try {
         await this._hass.callWS({type:"alarmmesh/hazard_routing", revision, ...payload});
-        if (detail === this.detail) this.closeDialog();
+        if (detail === this.detail) {
+          if (isGroup) this.groupQuery = null;
+          this.closeDialog();
+        }
       } catch (err) {
-        error.textContent = t[err.code] || t.saveResultUnknown;
-        fields.disabled = err.code === "routing_changed";
+        error.textContent = t[err?.code] || t.saveResultUnknown;
+        fields.disabled = err?.code === "routing_changed";
+        error.scrollIntoView?.({block:"nearest"});
       }
     };
     form.addEventListener("submit", event => {
       event.preventDefault();
       if (!this.data || fields.disabled || submit.disabled) return;
+      detail.refresh?.();
       const payload = read();
       if (!isGroup) {send(payload); return;}
       if (!payload.name || !payload.members.length) {
-        error.textContent = t[!payload.name ? "invalid_name" : "invalid_members"]; return;
+        error.textContent = !payload.name ? t.invalid_name : t.groupEmptyChoice;
+        const field = !payload.name ? name : fields.querySelector(".group-members");
+        field.focus(); field.scrollIntoView?.({block:"start"}); return;
+      }
+      if (action) {
+        const bindings = payload[action.field] || [];
+        const duplicate = new Set(bindings.map(b => b.target)).size !== bindings.length ||
+          (kind === "heat" && new Set(bindings.map(b => b.source)).size !== bindings.length);
+        const unavailable = bindings.some(b => !action.choices.some(c => sameTarget(b,c.binding)) &&
+          (!(group?.[action.field] || []).some(old => sameTarget(b,old)) ||
+            JSON.stringify(payload.members) !== JSON.stringify(group?.members)));
+        if (duplicate || unavailable) {
+          error.textContent = duplicate ? t.groupDuplicateTarget : t[kind === "water" ? "valve_changed" : "control_changed"];
+          outputBox.focus(); outputBox.scrollIntoView?.({block:"start"}); return;
+        }
       }
       error.textContent = "";
       fields.dispatchEvent(new Event("change"));
@@ -456,14 +787,26 @@ export const withGroups = Base => class extends Base {
     });
     if (group) {
       const confirm = button(t.confirmDelete, () => send({operation:"delete", kind, group_id:group.id}));
-      const verify = el("div"); verify.hidden = true;
-      verify.append(el("p", t.removeGroupHelp), confirm);
-      fields.append(button(t.remove, () => {verify.hidden = false; confirm.focus();}), verify);
+      const verify = el("details", undefined, "group-delete");
+      const summary = el("summary", t.groupDelete);
+      confirm.classList.add("destructive");
+      verify.append(summary, el("p", t.removeGroupHelp), button(t.cancel, () => {verify.open = false; summary.focus();}), confirm);
+      fields.insertBefore(verify,actions);
     }
-    if (isGroup) this.groupEditorColumns(fields,fields.querySelector(".group-members"),fields.querySelector(".group-phone-picker"));
-    fields.querySelector(".group-members")?.setAttribute("data-section", "members");
-    fields.querySelector(".group-phone-picker")?.setAttribute("data-section", "phones");
-    form.append(error); dialog.append(form);
+    const phoneBox = fields.querySelector(".group-phone-picker");
+    phoneBox?.setAttribute("data-section","phones");
+    if (isGroup) {
+      const memberBox = fields.querySelector(".group-members");
+      const columns = this.groupEditorColumns(fields,memberBox,phoneBox);
+      const sections = [["members",t.groupDetectors,memberBox], ["phones",t.groupPhones,phoneBox]];
+      if (outputBox) {
+        sections.push(["outputs",kind === "heat" ? t.groupSirens : t.groupValve,outputBox]);
+        columns.append(outputBox);
+      }
+      this.groupEditor(form,fields,name,kind,sections);
+      actions.prepend(error);
+    } else form.append(error);
+    dialog.append(form);
   }
   groupForm(dialog, group) {
     const entry = this.data.entry_id, detail = this.detail;
@@ -471,52 +814,65 @@ export const withGroups = Base => class extends Base {
     const original=group;group=this.detail.restoredDraft?.value || group;
     const signature = this.draftSignature();
     const t = this.t, revision = this.detail.restoredDraft?.revision ?? this.data.revision;
-    dialog.append(el("h2", group?.name || t.newSmokeGroup), el("p", t.smokeKind, "group-kind"));
+    dialog.append(el("h2", group?.name || t.newSmokeGroup));
     const form = el("form"); form.noValidate = true;
-    const label = el("label", t.name); label.htmlFor = "group-name";
     const name = el("input"); name.id = "group-name"; name.name = "name"; name.value = group?.name || ""; name.maxLength = 64; name.required = true;
     const error = el("p", "", "form-error"); error.id = "group-error"; error.setAttribute("role", "alert"); name.setAttribute("aria-describedby", error.id);
     const memberBox = el("fieldset", undefined, "group-members");
-    memberBox.append(el("legend", t.members)); form.append(label, name, memberBox);
+    memberBox.append(el("legend", t.members)); form.append(memberBox);
     memberBox.dataset.section = "members";
     const selected = new Set(group?.members || []);
-    const choices = [...this.data.sources.map(s => ({ id: s.entity_id, name: s.name, note: s.area_name || t.noRoom })), ...(group?.unselected || []).map(id => ({ id, name: id, note: t.stale }))];
+    const choices = [...this.data.sources.map(s => ({id:s.entity_id, name:s.name || s.entity_id, note:s.area_name})),
+      ...(group?.unselected || []).map(id => ({id, name:id, note:t.stale, missing:true}))];
+    const memberChecks = new Map();
     for (const source of choices) {
       const row = el("label", undefined, "check");
       const check = el("input"); check.type = "checkbox"; check.name = "member"; check.value = source.id; check.checked = selected.has(source.id);
-      const title = el("span"); title.append(el("strong", source.name), el("small", source.note)); row.append(check, title); memberBox.append(row);
+      memberChecks.set(source.id, check);
+      const title = el("span"); title.append(el("strong", source.name));
+      if (source.missing) row.dataset.stale = "true";
+      if (source.note && !source.name.includes(source.note)) title.append(el("small", source.note));
+      row.append(check, title); memberBox.append(row);
     }
-    this.choicePicker(memberBox, t.searchMembers);
+    this.choicePicker(memberBox, t.groupSearchMember);
     if (group?.unselected.length) memberBox.append(el("p", t.hiddenReferences, "muted"));
     const linkingSection = el("section", undefined, "linking-section");
-    linkingSection.append(el("h3", t.linkTogether), el("p", t.linkIntro));
+    const emptySounders = el("p", t.groupNoTargets, "muted");
     const toggleLabel = el("label", undefined, "check");
     const toggle = el("input"); toggle.type = "checkbox"; toggle.name = "link-enabled"; toggle.checked = Boolean(group?.linking?.enabled);
     toggleLabel.append(toggle, el("span", t.enableLink)); linkingSection.append(toggleLabel);
     const bindings = [];
     const sounders = this.sounderSources();
-    const bindingSources = [...sounders, ...(group?.linking?.bindings || []).filter(b => !sounders.some(s => s.entity_id === b.source)).map(b => ({ entity_id: b.source, name: b.source }))];
-    linkingSection.append(el("h4", t.linkedSirens));
+    const sounderIds = new Set(sounders.map(s => s.entity_id));
+    const oldBindings = new Map((group?.linking?.bindings || []).map(b => [b.source,b]));
+    const bindingSources = [...sounders, ...[...oldBindings.keys()].filter(id => !sounderIds.has(id)).map(entity_id => ({entity_id,name:entity_id}))];
+    linkingSection.append(emptySounders);
     if (sounders.length > this.data.sources.length) linkingSection.append(el("p", t.reverseHelp));
     const availability = source => JSON.stringify([source.capability?.status, source.capability?.reason, source.capability?.controls]);
     for (const source of bindingSources) {
       const row = el("div", undefined, "binding-row");
-      const oldBinding = group?.linking?.bindings.find(b => b.source === source.entity_id);
+      const oldBinding = oldBindings.get(source.entity_id);
       const field = { source, row, availability: availability(source), readBinding: this.renderSounderChoice(row, source, oldBinding) };
-      row.hidden = !selected.has(source.entity_id) && !source.key && !oldBinding;
-      for (const check of form.querySelectorAll('input[name="member"]')) if (check.value === source.entity_id) check.addEventListener("change", () => { row.hidden = !check.checked; });
+      const member = memberChecks.get(source.entity_id);
+      field.show = current => {
+        row.hidden = (!member?.checked && !source.key && sounderIds.has(source.entity_id)) ||
+          (current.capability?.status !== "linkable" && !oldBinding && !field.readBinding());
+      };
+      field.show(source);
+      member?.addEventListener("change", () => { field.show(field.source); });
       linkingSection.append(row); bindings.push(field);
     }
     this.detail.refreshSounders = () => {
       const confirmation = form.querySelector(".link-confirmation");
+      const currentSounders = new Map(this.sounderSources().map(s => [s.entity_id,s]));
       for (const field of bindings) {
         const id = field.source.entity_id;
-        const latest = this.sounderSources().find(source => source.entity_id === id) || { entity_id: id };
+        const latest = currentSounders.get(id) || { entity_id: id };
         const signature = availability(latest);
         if (signature === field.availability) continue;
         const choice = field.readBinding();
-        if (confirmation) {
-          if (toggle.checked && choice && (field.source.key || selectedMembers().includes(id))) {
+        if (confirmation || form.querySelector(".group-review")) {
+          if (confirmation && toggle.checked && choice && (field.source.key || selectedMembers().includes(id))) {
             confirmation.dataset.stale = "true";
             confirmation.querySelector(".confirm-ack").checked = false;
             error.textContent = t.control_changed;
@@ -528,52 +884,101 @@ export const withGroups = Base => class extends Base {
         field.row.replaceChildren();
         field.readBinding = this.renderSounderChoice(field.row, latest, choice);
         field.availability = signature;
+        field.source = {...latest,key:field.source.key};
+        field.show(latest);
         const details = field.row.querySelector("details");
         if (details && detailsOpen) details.open = true;
         if (fieldFocused) field.row.querySelector('[name="link-target"]')?.focus();
       }
+      updateActionSummary();
     };
     const originSection = el("section", undefined, "linking-section");
-    originSection.append(el("h3", t.incidentSources), el("p", t.incidentSourceNote));
+    const emptyOrigins = el("p", t.groupEmptyChoice, "muted");
+    originSection.append(el("p", t.groupSmokeScope),emptyOrigins);
     const originRows = [];
     for (const source of choices) {
       const row = el("label", undefined, "check");
       const check = el("input"); check.type = "checkbox"; check.name = "origin"; check.value = source.id; check.checked = !group?.origins || group.origins.includes(source.id);
       row.append(check, el("span", source.name)); row.hidden = !selected.has(source.id); originSection.append(row); originRows.push(check);
-      for (const member of form.querySelectorAll('[name="member"]')) if (member.value === source.id) member.addEventListener("change", () => { row.hidden = !member.checked; });
+      const member = memberChecks.get(source.id);
+      member.addEventListener("change", () => { row.hidden = !member.checked; });
     }
-    const advanced = el("details", undefined, "advanced-options");
     const phones = el("section", undefined, "group-phones-info");
-    phones.append(el("h3",t.smokePhoneSettings),el("strong",this.smokeRecipientSummary()),el("p",t.sharedSmokeHelp));
+    phones.append(el("h3",t.smokePhoneSettings));
+    const settings = this.data.automation?.settings;
+    const shared = settings?.enabled ? settings.recipients.filter(r => r.enabled).map(r => this.routingPhoneName(r.service)) : [];
+    phones.append(el("strong", shared.join(", ") || (!settings ? t.guide_unknown : settings.enabled ? t.noSharedPhones : t.smokePhonesOff)),
+      el("p",t.sharedSmokeHelp));
     form.append(phones);
-    this.groupEditorColumns(form,memberBox,phones);
-    advanced.open = Boolean(group?.linking?.enabled || group?.actions?.enabled || this.detail.section);
-    const advancedSummary=el("summary",t.optionalActions);advanced.append(advancedSummary);
-    const originsDetails=el('details',undefined,'group-option origins-option');originsDetails.append(el('summary',t.incidentSources),originSection);
-    const linkingDetails=el('details',undefined,'group-option linking-option');linkingDetails.open=Boolean(group?.linking?.enabled);linkingDetails.append(el('summary',t.linkTogether),linkingSection);
-    advanced.append(originsDetails,linkingDetails);
-    form.append(advanced);
-    const scriptsDetails=el('details',undefined,'group-option scripts-option');scriptsDetails.open=Boolean(group?.actions?.enabled);scriptsDetails.append(el('summary',t.incidentActions));advanced.append(scriptsDetails);
-    // A shortcut from a group card opens its own section; renderDialog moves focus to it.
-    const sections = {actions:advanced, origins:originsDetails, linking:linkingDetails, scripts:scriptsDetails};
-    for (const [key, node] of Object.entries(sections)) node.dataset.section = key;
-    if (sections[this.detail.section]) sections[this.detail.section].open = true;
-    const actionFields = this.actionFields(scriptsDetails, group?.actions);
-    const updateActionSummary=()=>{advancedSummary.textContent=`${t.optionalActions} · ${t.linkTogether}: ${t[toggle.checked?'enabled':'disabled']} · ${t.incidentActions}: ${t[actionFields().enabled?'enabled':'disabled']}`;};
-    form.addEventListener('change',updateActionSummary);updateActionSummary();
-    const selectedMembers = () => [...form.querySelectorAll('[name="member"]')].filter(c => c.checked).map(c => c.value);
-    const selectedBindings = members => bindings.filter(b => members.includes(b.source.entity_id) || b.source.key || !sounders.some(s => s.entity_id === b.source.entity_id)).map(b => b.readBinding()).filter(Boolean);
+    const columns = this.groupEditorColumns(form,memberBox,phones);
+    const filterOrigins = this.groupLookup(originSection,originRows.map(input => input.parentElement),t.groupSearchMember);
+    const filterSirens = this.groupLookup(linkingSection,bindings.map(field => field.row),t.groupFindSiren);
+    const options = el("section", undefined, "group-configuration");
+    options.dataset.section = "actions"; options.tabIndex = -1;
+    const addOption = (section, title, enabled) => {
+      const details = el("details", undefined, "group-option " + section + "-option");
+      details.open = detail.section === section || (detail.section === "actions" && enabled);
+      const summary = el("summary", title);
+      const state = el("span");
+      summary.append(state); details.append(summary); options.append(details);
+      return {details,state};
+    };
+    const origins = addOption("origins", t.incidentSources, true);
+    const linking = addOption("linking", t.linkedSirens, group?.linking?.enabled);
+    const scripts = addOption("scripts", t.incidentActions, group?.actions?.enabled);
+    linking.details.classList.add("advanced-options");
+    origins.details.append(originSection); linking.details.append(linkingSection);
+    columns.append(options);
+    this.groupEditor(form,form,name,"smoke",[
+      ["members",t.groupDetectors,memberBox], ["phones",t.groupPhones,phones], ["origins",t.groupActionsBy,origins.details],
+      ["linking",t.groupSirens,linking.details], ["scripts",t.groupEffects,scripts.details],
+    ]);
+    const actionFields = this.actionFields(scripts.details, group?.actions);
+    const updateActionSummary = () => {
+      const members = selectedMembers();
+      const count = originRows.filter(check => check.checked && memberChecks.get(check.value).checked).length;
+      filterOrigins(); filterSirens();
+      origins.state.textContent = count + " / " + members.length;
+      emptyOrigins.hidden = Boolean(members.length);
+      emptySounders.hidden = bindings.some(b => !b.row.hidden);
+      toggleLabel.hidden = !emptySounders.hidden && !toggle.checked;
+      const scriptEnabled = actionFields().enabled;
+      for (const [option, active] of [[linking,toggle.checked], [scripts,scriptEnabled]]) {
+        option.state.textContent = active ? t.enabled : t.disabled;
+        option.state.dataset.enabled = String(active);
+      }
+    };
+    const selectedMembers = () => [...memberChecks.values()].filter(c => c.checked).map(c => c.value);
+    const selectedBindings = members => {
+      const ids = new Set(members);
+      return bindings.filter(b => ids.has(b.source.entity_id) || b.source.key || !sounderIds.has(b.source.entity_id))
+        .map(b => b.readBinding()).filter(Boolean);
+    };
+    form.addEventListener("change", updateActionSummary);
+    updateActionSummary();
     const readGroup = () => {
       const members = selectedMembers();
-      return { name: name.value, members, origins: originRows.filter(c => c.checked && members.includes(c.value)).map(c => c.value),
-        linking: { enabled: toggle.checked, bindings: selectedBindings(members) }, actions: actionFields(), unselected: group?.unselected || [] };
+      return {name:name.value, members, origins:originRows.filter(c => c.checked && memberChecks.get(c.value).checked).map(c => c.value),
+        linking:{enabled:toggle.checked, bindings:selectedBindings(members)}, actions:actionFields(), unselected:group?.unselected || []};
     };
     if (this.data.automation?.settings) phones.append(button(t.editSharedPhones, () => {
       if (form.querySelector(".group-readback") || !this.data) return;
       this.openDialog({kind:"settings", returnGroup:{entry, user:this._hass.user.id,
         id:original?.id, creationId:groupId, draft:{revision, signature, value:readGroup()}}});
     }, "button edit-shared-phones"));
-    const changes=el("div");form.append(changes);const drawChanges=()=>{changes.replaceChildren();this.changeSummary(changes,"group",original || {},readGroup());};form.addEventListener("change",drawChanges);form.addEventListener("input",drawChanges);form.addEventListener("click",()=>queueMicrotask(drawChanges));drawChanges();
+    const changes = el("div", undefined, "group-changes");
+    const drawChanges = event => {
+      if (!this.data || event?.target?.closest?.(".picker-controls, .link-confirmation, .group-review")) return;
+      changes.replaceChildren();
+      this.changeSummary(changes,"group",original || {},readGroup());
+    };
+    form.append(changes);
+    form.addEventListener("change",drawChanges);
+    name.addEventListener("input",drawChanges);
+    form.addEventListener("click", event => {
+      if (event.target.closest(".action-config button, .stale-binding button")) queueMicrotask(() => drawChanges());
+    });
+    drawChanges();
     const actions = el("div", undefined, "actions"); const save = el("button", t.reviewGroup, "button primary"); save.type = "submit";
     const comparable = value => {
       const ordered = xs => [...xs].sort();
@@ -613,6 +1018,7 @@ export const withGroups = Base => class extends Base {
         await this._hass.callWS({type:"alarmmesh/group", ...payload});
         if (!form.isConnected || this.detail !== detail) return;
         if (submitted !== comparable(readGroup())) {showCheck(); return;}
+        this.groupQuery = null;
         this.clearDraft(); this.closeDialog();
       } catch (err) {
         if (!form.isConnected) return;
@@ -620,7 +1026,7 @@ export const withGroups = Base => class extends Base {
         if (!t[err?.code] || err.code === "conflict") showCheck();
       } finally {delete save.dataset.started;}
     };
-    actions.append(button(t.cancel, () => this.closeDialog()), save); form.append(error, actions);
+    actions.append(error,button(t.cancel, () => this.closeDialog()), save); form.append(actions);
     form.addEventListener("submit", async event => {
       event.preventDefault();
       if (save.disabled || save.dataset.reopenRequired || save.dataset.started) return;
@@ -643,10 +1049,13 @@ export const withGroups = Base => class extends Base {
         if (toggle.checked && mapped.some(binding => { const cap = this.sounderSources().find(s => s.entity_id === binding.source)?.capability; return cap?.status !== "linkable" || !cap.controls.some(c => c.target === binding.target && c.identity === binding.identity); })) { error.textContent = t.control_changed; return; }
         const restore = this.lockControls(form);
         const confirmation = el("section", undefined, "link-confirmation");
+        const heading = el("h3", (toggle.checked ? t.confirmLink : t.confirmAutomation) + " · " + payload.name);
+        heading.tabIndex = -1;
+        confirmation.append(heading);
         this.changeSummary(confirmation,"group",original || {},readGroup());
-        confirmation.append(el("h3", toggle.checked ? t.confirmLink : t.confirmAutomation), el("p", t.commandNote));
+        if (toggle.checked) confirmation.append(el("p", t.commandNote));
         confirmation.append(el("p", t.smokePhoneSettings + " · " + this.smokeRecipientSummary()));
-        confirmation.append(el("p", `${t.incidentSources}: ${origins.map(id => { const s = this.data.sources.find(s => s.entity_id === id); return s ? `${s.name} (${s.area_name || t.noRoom})` : id; }).join(", ")}`));
+        confirmation.append(el("p", t.groupActionOrigins + " · " + origins.map(id => this.sourceName(id,true)).join(", ")));
         for (const destination of toggle.checked ? mapped : []) {
           const targetName = this.sounderSources().find(s => s.entity_id === destination.source)?.name || destination.source;
           for (const source of this.data.sources.filter(s => origins.includes(s.entity_id) && s.entity_id !== destination.source)) confirmation.append(el("p", `${source.name} → ${targetName} (${destination.target})`));
@@ -669,11 +1078,21 @@ export const withGroups = Base => class extends Base {
           await write({ ...payload, confirmed: true });
           confirm.disabled = Boolean(save.dataset.reopenRequired);
         }, "button primary confirm-linking");
-        confirmation.append(ackLabel, error, button(t.back, () => { confirmation.remove(); form.insertBefore(error, actions); error.textContent = ""; restore(); this.detail.refreshSounders(); }), confirm);
-        form.append(confirmation); ack.focus(); return;
+        const offset = dialog.scrollTop;
+        const footer = el("div", undefined, "actions");
+        const back = button(t.back, () => {
+          confirmation.remove(); actions.prepend(error); error.textContent = "";
+          restore(); this.detail.refreshSounders();
+          save.focus({preventScroll:true}); dialog.scrollTop = offset;
+        });
+        footer.append(error,back,confirm);
+        confirmation.append(ackLabel,footer);
+        form.append(confirmation); heading.focus(); heading.scrollIntoView?.({block:"start"}); return;
       }
       this.reviewGroup(form,payload.name,[
+        [t.groupAlertType,t.smokeKind],
         [t.members,members.map(id => this.sourceName(id)).join(", ") || t.emptyGroup],
+        [t.groupActionOrigins,origins.map(id => this.sourceName(id)).join(", ") || t.groupActionsNone],
         [t.smokePhoneSettings,this.smokeRecipientSummary()],[t.linkTogether,t.disabled],
         [t.incidentActions,t.disabled]
       ],null,async () => {
@@ -734,18 +1153,30 @@ export const withGroups = Base => class extends Base {
         return choice ? savedFields(choice) : null;
       };
     }
+    const automatic = controls.every(c => c.safe_stop);
     const note = el("p", !canChoose ? (t[cap?.reason] || t.no_verified_profile)
-      : controls.every(c => c.safe_stop) ? t.soundAutoStop : t.soundManualStop, "binding-help");
+      : automatic ? t.groupStopAuto : t.groupStopManual, "binding-help");
     note.id = `${fieldId}-help`;
     row.querySelector('[name="link-target"]').setAttribute("aria-describedby", note.id);
     row.append(note);
-    if (cap) { const requirements = el("details"); requirements.append(el("summary", t.technicalDetails), el("p", t[cap.reason] || t.no_verified_profile), el("p", `${source.model || t.unknown} · ${source.entity_id}`)); for (const control of controls) requirements.append(el("p", control.target)); row.append(requirements); }
+    if (cap) {
+      const requirements = el("details");
+      requirements.append(el("summary",t.technicalDetails));
+      if (canChoose) requirements.append(el("p",automatic ? t.soundAutoStop : t.soundManualStop));
+      requirements.append(el("p", t[cap.reason] || t.no_verified_profile), el("p", (source.model || t.unknown) + " · " + source.entity_id));
+      for (const control of controls) requirements.append(el("p", control.target));
+      row.append(requirements);
+    }
     else row.append(el("small", t.storedSourceMissing, "warning-text"));
     return readBinding;
   }
   actionFields(parent, saved) {
     const t = this.t, section = el("section", undefined, "linking-section action-config");
-    section.append(el("h3", t.incidentActions), el("p", t.scriptConsequences));
+    if (!this.data.automation?.scripts?.length && !saved?.enabled && !saved?.start?.length && !saved?.recovery?.length) {
+      parent.append(el("p", t.groupNoScripts, "muted"));
+      return () => ({enabled:false,start:[],recovery:[]});
+    }
+    section.append(el("p", t.scriptConsequences));
     const enabled = this.checkField(section, t.enableActions, saved?.enabled, "actions-enabled");
     const lists = {};
     for (const phase of ["start", "recovery"]) {

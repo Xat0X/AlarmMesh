@@ -3570,3 +3570,123 @@ test("phone preview resolves overlap once, prioritising critical alerts before e
   assert.deepEqual(calls.map(c => c.type), ["alarmmesh/alert_text_preview"]);
   panel.remove();
 });
+
+test("group routes show real recipients and enabled actions, searchable after a live update", () => {
+  const {panel, root, calls, transport} = setup("nl");
+  const data = featureData();
+  const ids = data.sources.map(s => s.entity_id);
+  const control = data.sources[1].capability.controls[0], script = data.automation.scripts[0];
+  data.groups = [{id:"stairs", name:"Trap", members:ids, origins:[ids[0]], unselected:[], result:data.result,
+    linking:{enabled:false, bindings:[control]}, actions:{enabled:true, start:[script], recovery:[]}}];
+  data.automation.settings.recipients = [{service:"mobile_app_simulated_phone",enabled:true}];
+  const binding = {target:"valve.main",identity:"main"};
+  data.valve_choices = [{name:"Hoofdkraan",area:"Bijkeuken",binding}];
+  data.water_leak = {configured_phones:[], sources:[{key:"wash", name:"Café",state:"off"}],incidents:[]};
+  data.hazard_groups = [{id:"leak",kind:"water",name:"Beneden",members:["wash"],phones:[],valves:[binding]},
+    {id:"old",kind:"water",name:"Verdwenen",members:["absent"],phones:[]}];
+  transport.callbacks.at(-1)(data); panel.go("groups");
+  assert.match(root.querySelector(".smoke-group .group-starters").textContent,/1 van 2/);
+  assert.match(root.querySelector('[data-sticky="group-linking-stairs"]').textContent,/Uit/);
+  assert.doesNotMatch(root.querySelector('[data-sticky="group-linking-stairs"]').textContent,/Detector B/);
+  assert.match(root.querySelector('[data-sticky="group-scripts-stairs"]').textContent,/SIMULATED action/);
+  assert.doesNotMatch(root.querySelector('.smoke-group [data-list="phones"]').textContent,/SIMULATED phone/);
+  assert.equal(root.querySelector(".hazard-group:last-child").dataset.state,"fault");
+  const search = root.querySelector(".group-filter input");
+  search.value = "cafe hoofdkraan"; search.dispatchEvent(new Event("input"));
+  const names = () => [...root.querySelectorAll(".group-card")].filter(card => !card.hidden).map(card => card.querySelector("h3").textContent);
+  assert.deepEqual(names(),["Beneden"]);
+  transport.callbacks.at(-1)(structuredClone(data));
+  assert.deepEqual(names(),["Beneden"]);
+  root.querySelector(".group-reset").click(); assert.equal(names().length,3);
+  root.querySelector(".smoke-group .group-starters").click();
+  assert.ok(root.querySelector(".origins-option").open);
+  assert.equal(root.querySelector(".linking-option").open,false);
+  root.querySelector('[data-jump="linking"]').click();
+  assert.ok(root.querySelector(".linking-option").open);
+  assert.equal(root.querySelector('[name="link-enabled"]').checked,false);
+  assert.deepEqual(calls,[]); panel.remove();
+});
+
+test("filtered group selection is scoped to visible rows and never bulk-selects outputs", async () => {
+  const {panel, root, calls, transport} = setup("en");
+  const data = featureData();
+  data.water_leak = {configured_phones:[], sources:Array.from({length:12},(_,i) =>
+    ({key:"sensor-"+i, name:"Leak "+i,area:i<5?"Kitchen":"Bath",state:"off"})), incidents:[]};
+  data.valve_choices = Array.from({length:6},(_,i) => ({name:"Valve "+i, binding:{identity:"id"+i,target:"valve.v"+i}}));
+  const group = {kind:"water", name:"Downstairs",id:"demo",members:["sensor-10","missing"],phones:[]};
+  data.hazard_groups = [group]; data.routing_revision = 3;
+  transport.callbacks.at(-1)(data);
+  panel.openDialog({kind:"hazardRouting", mode:"group",hazard:"water",group});
+  const form = root.querySelector("dialog .group-editor"), picker = form.querySelector(".group-members");
+  const search = picker.querySelector('input[type="search"]');
+  const filter = text => { search.value = text; search.dispatchEvent(new Event("input")); };
+  const selected = () => [...picker.querySelectorAll('.check input')].filter(input => input.checked).map(input => input.value);
+  const bulk = picker.querySelector(".group-bulk");
+  assert.equal(form.querySelector(".group-outputs .group-bulk"),null);
+  assert.equal(picker.querySelector(".group-picker-more").hidden,false);
+  filter("Kitchen"); bulk.click();
+  assert.deepEqual(selected(), ["sensor-0","sensor-1","sensor-2","sensor-3","sensor-4","sensor-10","missing"]);
+  assert.match(form.querySelector(".routing-preview").textContent,/Leak 4/);
+  bulk.click(); assert.deepEqual(selected(),["sensor-10","missing"]);
+  filter(""); picker.querySelector(".picker-selected").click();
+  assert.equal(picker.querySelectorAll(".check:not([hidden])").length,2);
+  form.dispatchEvent(new Event("submit",{cancelable:true}));
+  assert.deepEqual(calls,[]);
+  form.querySelector(".save-reviewed-group").click(); await tick();
+  assert.deepEqual(calls[0].members,group.members); assert.equal(calls[0].valves,undefined);
+  panel.remove();
+});
+
+test("a target replacement during group review invalidates approval even if the old device returns", async () => {
+  for (const kind of ["water","heat"]) {
+    const {panel, root, calls, transport} = setup("en");
+    const data = featureData(), key = kind === "water" ? "water_leak" : "heat";
+    data[key] = {configured_phones:[],sources:[{key:"watch",name:"Laundry",state:"off"}],incidents:[]};
+    data.valve_choices = [{name:"Valve A",binding:{target:"valve.a",identity:"a".repeat(64)}}];
+    data.hazard_groups = []; data.routing_revision = 8;
+    transport.callbacks.at(-1)(data);
+    panel.openDialog({kind:"hazardRouting",mode:"group",hazard:kind});
+    const form = root.querySelector("dialog .group-editor");
+    form.querySelector("#group-name").value = "Laundry";
+    for (const box of form.querySelectorAll(".group-members .check input, .group-outputs .check input")) box.checked = true;
+    form.dispatchEvent(new Event("submit",{cancelable:true}));
+    const checked = form.querySelector(".save-reviewed-group");
+    assert.ok(checked && !checked.disabled);
+    const changed = structuredClone(data);
+    if (kind === "water") changed.valve_choices[0].binding.identity = "b".repeat(64);
+    else changed.sources[1].capability.controls[0].identity = "b".repeat(64);
+    transport.callbacks.at(-1)(changed); transport.callbacks.at(-1)(data);
+    assert.ok(checked.disabled);
+    assert.match(form.querySelector(".group-review [role=alert]").textContent,/changed/);
+    checked.click(); await tick(); assert.deepEqual(calls,[]);
+    form.querySelector(".group-review button").click();
+    assert.equal(form.querySelector("#group-name").value,"Laundry");
+    form.dispatchEvent(new Event("submit",{cancelable:true}));
+    form.querySelector(".save-reviewed-group").click(); await tick();
+    assert.equal(calls.length,1); assert.equal(calls[0].kind,kind);
+    panel.remove();
+  }
+});
+
+test("same-named replacement valve requires explicit removal of the earlier assignment", async () => {
+  const {panel, root, calls, transport} = setup();
+  const data = featureData(), binding = {target:"valve.main",identity:"new"};
+  const group = {kind:"water", id:"leaks", name:"Laundry",members:["sink"],phones:[],valves:[{...binding,identity:"old"}]};
+  data.water_leak = {configured_phones:[],sources:[{key:"sink",name:"Sink",state:"off"}],incidents:[]};
+  data.valve_choices = [{name:"Main valve",area:"Utility",binding}];
+  data.hazard_groups = [group]; data.routing_revision = 0;
+  transport.callbacks.at(-1)(data);
+  panel.openDialog({kind:"hazardRouting",mode:"group",hazard:"water",group});
+  const form = root.querySelector("dialog .group-editor");
+  const [next, old] = form.querySelectorAll(".group-outputs .check input");
+  assert.equal(old.checked,true); assert.equal(next.checked,false);
+  next.checked = true;
+  form.dispatchEvent(new Event("submit",{cancelable:true}));
+  assert.equal(form.querySelector(".group-review"),null);
+  assert.match(form.querySelector(".form-error").textContent,/one control/);
+  old.checked = false;
+  form.dispatchEvent(new Event("submit",{cancelable:true}));
+  assert.match(form.querySelector(".group-review").textContent,/Main valve.*Utility/);
+  form.querySelector(".save-reviewed-group").click(); await tick();
+  assert.deepEqual(calls[0].valves,[binding]); panel.remove();
+});
