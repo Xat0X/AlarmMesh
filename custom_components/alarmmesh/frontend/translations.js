@@ -1848,3 +1848,24 @@ Object.assign(TEXT.en, {
   reverseHelp: "The heat detectors shown can also sound. Only the selected smoke sources start this group.",
   routesAndActions: "Which phones and actions apply to each detector?"
 });
+
+Object.assign(TEXT.nl, {
+  resumeEditor:"Verder met bewerken", addDetector:"Melder toevoegen", setupHelp:"Toevoegen en kiezen in Home Assistant",
+  floor:"Verdieping", groupBy:"Groepeer op", byKind:"Per alarmsoort", searchHistory:"Zoek in het logboek",
+  heatQuiet:"Geen hittealarm", gasQuiet:"Geen gasalarm", manualQuiet:"Niet geactiveerd", levelQuiet:"Geen niveaualarm",
+  coQuiet:"Geen CO gemeld", waterQuiet:"Droog gemeld", linkedKinds:"Mogelijkheden", localPractice:"Oefening in dit venster",
+  localPracticeNote:"Alleen zichtbaar tijdens dit bezoek. AlarmMesh stuurde geen opdracht of melding.",
+  category_practice:"Stille oefening", activity_practice:"Stille oefening", checkCare:"Controleer onderhoud", recentActivity:"Recente activiteit",
+  oneDetectorReporting:"1 melder met status", allDetectorsReporting:"{total} melders met status",
+  discover:"Melders en ondersteuning", detectorHelp:"Kies in Home Assistant de integratie en open Configureren. Kies een ondersteund toestel of wijs zelf een alarmingang toe.",
+});
+Object.assign(TEXT.en, {
+  resumeEditor:"Continue editing", addDetector:"Add detector", setupHelp:"Add and select in Home Assistant",
+  floor:"Floor", groupBy:"Group by", byKind:"By alarm type", searchHistory:"Search the logbook",
+  heatQuiet:"No heat alarm", gasQuiet:"No gas alarm", manualQuiet:"Not triggered", levelQuiet:"No level alarm",
+  coQuiet:"No CO reported", waterQuiet:"Dry", linkedKinds:"Capabilities", localPractice:"Practice in this window",
+  localPracticeNote:"Only visible during this visit. AlarmMesh sent no commands or notifications.",
+  category_practice:"Silent practice", activity_practice:"Silent practice", checkCare:"Check maintenance", recentActivity:"Recent activity",
+  oneDetectorReporting:"1 detector reporting", allDetectorsReporting:"{total} detectors reporting",
+  discover:"Detectors and support", detectorHelp:"In Home Assistant, open the integration and choose Configure. Select a supported device or assign an alarm input yourself.",
+});

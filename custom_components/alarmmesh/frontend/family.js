@@ -448,7 +448,11 @@ export function incidentDetail(panel, parent, id, other = null) {
         node("p", say("Laatst betrokken melders", "Previously involved detectors") + " · " +
           episode.origins.map(source => panel.sourceName(source)).join(", ")));
     }
-    if (episode.started) live.append(node("small", panel.t.incidentStarted + " · " + panel.formatTime(episode.started)));
+    if (episode.started) {
+      const started = node("small", panel.t.incidentStarted + " · " + panel.formatTime(episode.started));
+      started.append(panel.elapsed(episode.started));
+      live.append(started);
+    }
     parent.append(live);
     for (const group of panel.data.groups) {
       if ((group.origins || group.members).some(source => episode.origins.includes(source))) {

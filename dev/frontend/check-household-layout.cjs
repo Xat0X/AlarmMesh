@@ -104,13 +104,16 @@ const server=http.createServer((req,res)=>{
    // Capture the resting page after checking keyboard navigation to an incident.
    await panel.locator("main h1").evaluate(el=>el.blur());
    assert.ok(await panel.locator(".floor-overview .floor-card").first().isVisible());
-   // Phones keep the current situation and the shortcuts on top; the house drawing returns on wider panels.
-   assert.equal(await panel.locator(".house-diagram svg").isVisible(), width > 520);
-   const tabs = await panel.locator(".house-tabs button").allTextContents();
+   // The house is visible at every width, with navigation below the content on narrow panels.
+   assert.ok(await panel.locator(".house-diagram svg").isVisible());
+   const tabs = await panel.locator(".house-tabs button").evaluateAll(items => items.map(b => b.getAttribute("aria-label") || b.textContent));
+   if (width < 700) assert.ok(await panel.locator(".house-tabs .tab-short").isVisible());
    assert.deepEqual(tabs,lang==="nl"?["Woning","Melders","Alarmgroepen","Logboek"]:["Home","Detectors","Alarm groups","Logbook"]);
    const hero = await panel.locator(".status-board").boundingBox(), nav = await panel.locator(".house-tabs").boundingBox();
    const floors = await panel.locator(".floor-overview").boundingBox(), shortcuts = await panel.locator(".house-shortcuts").boundingBox();
-   assert.ok(nav.y + nav.height <= hero.y + 1);
+   if (width < 700) {
+     assert.ok(nav.y >= hero.y + hero.height && Math.abs(nav.y + nav.height - page.viewportSize().height) < 2);
+   } else assert.ok(nav.y + nav.height <= hero.y + 1);
    assert.ok(hero.y + hero.height <= floors.y + 1);
    if (width >= 900) {
      // Wide panels: situation and shortcuts side by side, every floor in its own column below them.

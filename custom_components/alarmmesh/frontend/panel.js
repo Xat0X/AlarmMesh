@@ -1,12 +1,16 @@
-import { exercise, incidentDetail, careView, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=beta26";
+import { exercise, careView, detectorFloorRoute } from "./family.js?v=beta26";
 import { TEXT } from "./translations.js?v=beta26";
 import { deviceReportView } from "./device-reports.js?v=family-beta9";
 import { Drafts } from "./drafts.js?v=alecto-source";
 
-import { hazardKeys, hazardIcons, kindIcons, stateIcons, stateLabels, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=beta26";
+import { elapsed, refreshElapsed, hazardKeys, hazardIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=beta26";
 import { withGroups } from "./groups.js?v=beta26";
 import { withPhones } from "./phones.js?v=beta26";
 
+import { withHome } from "./home.js?v=beta26";
+import { withDevices } from "./devices.js?v=beta26";
+import { withActivity } from "./activity.js?v=beta26";
+import { withIncidents } from "./incidents.js?v=beta26";
 const mainPages = [
   ["overview", "home-outline"], ["devices", "scan-helper"],
   ["groups", "vector-polyline"], ["activity", "history"],
@@ -18,7 +22,7 @@ const parentPage = { rooms: "devices", phones: "groups", maintenance: "overview"
   matterHelp: "settings", catalog: "settings", diagnostics: "settings" };
 const panelViews = new Set(["settings", ...mainPages.map(([page]) => page), ...Object.keys(parentPage)]);
 
-export class AlarmMeshPanel extends withGroups(withPhones(HTMLElement)) {
+export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActivity(withDevices(withHome(HTMLElement)))))) {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
@@ -29,11 +33,11 @@ export class AlarmMeshPanel extends withGroups(withPhones(HTMLElement)) {
     this.groupStopResults = new Map();
     this.detail = null;
     let storage;try{storage=globalThis.localStorage;}catch{storage=null;}this.drafts=new Drafts(storage);
-    this.deviceFilters = {kind:"", name:"", room:"", group:"", provider:"", status:"", maintenance:""};
-    this.activityFilters = {source:"", group:"", kind:"", result:"", category:""};
+    this.deviceFilters = {floor:"", by:"", kind:"", name:"", room:"", group:"", provider:"", status:"", maintenance:""};
+    this.activityFilters = {q:"", source:"", group:"", kind:"", result:"", category:""};
     this.onDisconnected = () => {
       if (this.data) this.lastReading = {at:this.lastUpdate, smoke:this.data.sources.filter(s => s.status === "SMOKE_REPORTED").map(s => this.sourceName(s.entity_id)), count:this.data.sources.length + otherSources(this.data).length, hazards:otherSources(this.data).filter(source => source.state === "on").map(source => this.t[source.kind + "_on"] + " · " + source.name)};
-      this.generation++; this.unsubscribe?.()?.catch?.(() => {}); this.unsubscribe = null; this.data = null; this.diagnostics = null; this.transport = "offline"; this.offlineDraft(); this.updateTestResult(); this.render(); };
+      this.generation++; this.unsubscribe?.()?.catch?.(() => {}); this.unsubscribe = null; this.data = null; this.diagnostics = null; this.transport = "offline"; this.refreshPhoneExamples?.(); this.offlineDraft(); this.updateTestResult(); this.render(); };
     this.onReady = () => this.subscribe();
     this.onIncidentLocation = event => {
       if (event === this.ownNavigationEvent) return;
@@ -48,10 +52,10 @@ export class AlarmMeshPanel extends withGroups(withPhones(HTMLElement)) {
     const old = this._hass;
     this._hass = value;
     if(value.user?.id) this.drafts.switchUser(value.user.id);
-    if(old?.user?.id && old.user.id!==value.user?.id) {this.clearDraftsForOldUser(old.user.id);this.closeDialog();}
+    if(old?.user?.id && old.user.id!==value.user?.id) {this.clearDraftsForOldUser(old.user.id);this.clearSession();this.closeDialog();}
     if (this.isConnected && (old?.connection !== value.connection || old?.user?.is_admin !== value.user?.is_admin || old?.user?.id !== value.user?.id)) this.bindConnection();
     if (old?.language !== value.language || old?.themes?.darkMode !== value.themes?.darkMode) this.render();
-    if (!value.user?.is_admin) { this.generation++; this.data = null; this.closeDialog(); this.render(); }
+    if (!value.user?.is_admin) { this.generation++; this.data = null; this.clearSession(); this.closeDialog(); this.render(); }
   }
   set narrow(value) { this._narrow = value; }
   set panel(value) { this._panel = value; }
@@ -80,6 +84,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(HTMLElement)) {
     window.removeEventListener("location-changed", this.onIncidentLocation);
     window.removeEventListener("popstate", this.onIncidentLocation);
     this.unbindConnection();
+    this.clearSession();
     this.closeDialog();
   }
   unbindConnection() {
@@ -109,6 +114,14 @@ export class AlarmMeshPanel extends withGroups(withPhones(HTMLElement)) {
         const firstReading = !this.data && data.available;
         this.lastUpdate = Date.now();
         this.lastReading = null;
+        if (data.available && this.entryId !== data.entry_id) {
+          if (this.entryId !== undefined) { this.clearSession(); this.closeDialog(); }
+          this.entryId = data.entry_id;
+        }
+        // Heartbeats must not recreate a focused field, a long list or a live region.
+        const snapshot = data.available ? JSON.stringify(data) : null;
+        if (this.data && snapshot && snapshot === this.lastSnapshot && !this.detail) return;
+        this.lastSnapshot = snapshot;
         this.data = data.available ? data : null;
         this.transport = data.available ? "ready" : "notLoaded";
         if (firstReading) this.loadPageData(this.page);
@@ -124,12 +137,19 @@ export class AlarmMeshPanel extends withGroups(withPhones(HTMLElement)) {
         }
         this.openLinkedSource();
         if (!data.available) this.offlineDraft();
-        else if (this.shadowRoot.querySelector(".offline-draft")) { this.shadowRoot.querySelector(".offline-draft").remove(); for (const b of this.shadowRoot.querySelectorAll('dialog button[type="submit"],dialog .confirm-execute,dialog .confirm-linking')) if (!b.dataset.started && !b.dataset.confirmLocked && !b.dataset.reopenRequired) b.disabled = false; }
+        else if (this.shadowRoot.querySelector(".offline-draft")) {
+          this.shadowRoot.querySelector(".offline-draft").remove();
+          for (const control of this.shadowRoot.querySelectorAll("dialog [data-offline-lock]")) {
+            delete control.dataset.offlineLock;
+            if (!control.dataset.started && !control.dataset.confirmLocked && !control.dataset.reopenRequired) control.disabled = false;
+          }
+        }
         if (data.available && this.detail?.pendingRecovery?.interrupted) this.detail.showMemberships();
         this.updateTestResult();
         if(data.available && this.detail?.kind==="route" && this.detail.resumed)this.detail.resumed();
-        if (data.available && this.detail?.kind === "edit") this.detail.refreshSounders?.();
-        if (data.available && this.detail?.kind === "alarmsettings") this.detail.refresh?.();
+        if (data.available && ["edit","hazardRouting"].includes(this.detail?.kind)) this.detail.refreshSounders?.();
+        if (data.available && ["edit","hazardRouting","alarmsettings"].includes(this.detail?.kind)) this.detail.refresh?.();
+        this.refreshPhoneExamples?.();
         if (!data.available || this.page !== "catalog" || !this.shadowRoot.querySelector(".catalog-filters")) this.render();
         else {
           const main = this.shadowRoot.querySelector("main");
@@ -268,6 +288,10 @@ export class AlarmMeshPanel extends withGroups(withPhones(HTMLElement)) {
     const nav = el("nav", undefined, "house-tabs"); nav.setAttribute("aria-label", "AlarmMesh");
     for (const [page, symbol] of mainPages) {
       const item = button(t[pageLabel[page] || page], () => this.go(page), "nav-item"); item.prepend(icon(symbol));
+      if (page === "groups") {
+        item.setAttribute("aria-label",t.groupsTab);
+        item.replaceChildren(icon(symbol),el("span",t.groupsTab,"tab-long"),el("span",t.groups,"tab-short"));
+      }
       item.dataset.page = page; item.dataset.sticky = "nav-" + page;
       if (this.page === page) item.setAttribute("aria-current", "page");
       else if (parentPage[this.page] === page) item.setAttribute("aria-current", "location");
@@ -335,7 +359,11 @@ export class AlarmMeshPanel extends withGroups(withPhones(HTMLElement)) {
         }
         const toolbar = el("div", undefined, "detector-toolbar");
         toolbar.append(views);
-        if (detectors) collectionTitle.append(button(t.choose, () => this.choose()));
+        if (detectors) {
+          const add = button(t.addDetector, () => this.choose(), "button primary add-detector");
+          add.prepend(icon("plus")); add.title = t.setupHelp;
+          collectionTitle.append(add);
+        }
         main.append(toolbar);
       }
       if (this.page === "overview") {
@@ -379,18 +407,27 @@ export class AlarmMeshPanel extends withGroups(withPhones(HTMLElement)) {
     // Keep an open form separate: push updates never erase unsaved input or focus.
     const previous = this.shadowRoot.querySelector(".shell");
     shell.dataset.view = this.page;
+    shell.dataset.transport = this.transport;
+    if (this.suspended && this.data) {
+      const resume = button(t.resumeEditor, () => this.resumeEditor(), "button resume-editor");
+      resume.prepend(icon("pencil-outline"));
+      resume.dataset.sticky = "resume-editor";
+      (main.querySelector(".home-title") || heading).after(resume);
+    }
     if (previous?.dataset.view === this.page && this.data) {
-      for (const selector of [".more-filters", ".settings-help", ".phone-settings-summary", ".sounder-history", ".phone-incident-history", ".quiet-sources", ".group-create", ".incident-tools", ".incident-timeline", ".incident-older", ".incident-tools .phone-user-evidence"]) {
+      const openCare = new Set([...previous.querySelectorAll("details.maintenance-device[open]")].map(d => d.dataset.source));
+      if (openCare.size) for (const card of shell.querySelectorAll("details.maintenance-device")) card.open = openCare.has(card.dataset.source);
+      for (const selector of [".more-filters", ".maintenance-delivery", ".maintenance-limits", ".activity-limits", ".settings-help", ".phone-settings-summary", ".sounder-history", ".phone-incident-history", ".quiet-sources", ".group-create", ".incident-tools", ".incident-timeline", ".incident-older", ".incident-tools .phone-user-evidence"]) {
         const before = previous.querySelector(selector), after = shell.querySelector(selector);
         if (before && after) after.open = before.open;
       }
     }
     if (previous) previous.replaceWith(shell);
     else this.shadowRoot.append(link, shell);
+    refreshElapsed(this);
     if (stickyKey) { const field = [...shell.querySelectorAll('[data-sticky]')].find(n=>n.dataset.sticky === stickyKey); field?.focus({preventScroll:true}); if (field?.setSelectionRange && selection[0] != null) field.setSelectionRange(...selection); }
   }
   section(title, action) { const node = el("div", undefined, "section-head"); if (title) node.append(el("h2", title)); if (action) node.append(action); return node; }
-  // One labelled list on a group card with a direct edit button; long lists show the first few.
 
   updatePageSmoke(main) {
     const existing = main?.querySelector(".page-smoke");
@@ -414,9 +451,55 @@ export class AlarmMeshPanel extends withGroups(withPhones(HTMLElement)) {
       banner.querySelector("span").textContent = names;
     }
   }
+  elapsed(stamp) { return elapsed(stamp); }
+  clearSession() {
+    clearTimeout(this.elapsedTimer);
+    this.lastSnapshot = null;
+    this.suspended?.detail.dispose?.();
+    this.suspended = this.nameSource = this.nameCounts = null;
+    this.phoneFilter = this.phoneView = this.groupQuery = null;
+    this.practices = [];
+    for (const filters of [this.deviceFilters, this.activityFilters]) {
+      for (const name of Object.keys(filters)) filters[name] = "";
+    }
+  }
+  // Park the actual form. No device requests, local storage or replay of the Save action.
+  suspendEditor() {
+    const dialog = this.shadowRoot.querySelector("dialog");
+    if (!dialog || !["edit","hazardRouting","settings","alarmsettings","maintenance","alertText"].includes(this.detail?.kind)) return;
+    this.suspended?.detail.dispose?.();
+    this.suspended = {
+      dialog, detail:this.detail, page:this.page, focus:this.shadowRoot.activeElement, top:dialog.scrollTop,
+      user:this._hass?.user?.id, entry:this.data?.entry_id, previousFocus:this.previousFocus
+    };
+    this.releaseViewport?.();
+    dialog.close?.();
+    dialog.remove();
+    this.detail = null;
+  }
+  resumeEditor() {
+    const saved = this.suspended;
+    if (!saved || !this.data || !this._hass?.user?.is_admin || this._hass.user.id !== saved.user || this.data.entry_id !== saved.entry) return;
+    this.suspended = null;
+    this.go(saved.page);
+    const {dialog, detail, top, focus} = saved;
+    this.detail = detail;
+    this.previousFocus = saved.previousFocus;
+    this.shadowRoot.append(dialog);
+    dialog.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
+    this.watchViewport(dialog);
+    detail.refreshSounders?.();
+    detail.refresh?.();
+    this.refreshPhoneExamples?.();
+    this.updateDialogAlarms();
+    dialog.showModal();
+    dialog.scrollTop = top;
+    (focus?.isConnected ? focus : dialog.querySelector(".dialog-close"))?.focus({preventScroll:true});
+  }
   incidentButton() {
     return button(this.t.viewIncidents, () => {
       const id = this.detail?.id;
+      this.suspendEditor();
       if (id && this.data?.sources.some(s => s.entity_id === id)) this.returnSource = id;
       this.linkedIncident = null;
       this.go("incidents");
@@ -425,360 +508,6 @@ export class AlarmMeshPanel extends withGroups(withPhones(HTMLElement)) {
   hasLiveAlarm(data) {
     return data?.result.smoke === "SMOKE_REPORTED" || Object.keys(hazardKeys).some(kind =>
       hazardData(data, kind)?.incidents?.some(row => row.status === "active") || hazardData(data, kind)?.sources?.some(s => s.state === "on"));
-  }
-  renderSmokeOverview(main) {
-    const t = this.t, data = this.data, smoke = data.result.smoke;
-    const hero = el("section", undefined, `hero ${smoke === "SMOKE_REPORTED" ? "alarm" : smoke === "INDETERMINATE" ? "uncertain" : ""}`);
-    hero.setAttribute("role", "status");
-    hero.append(icon(smoke === "SMOKE_REPORTED" ? "fire" : "smoke-detector"), el("h2", t[smoke] || t.unknown));
-    hero.append(el("p", t[data.result.availability]));
-    if (smoke === "NO_SMOKE_REPORTED" && data.sources.length <= 3) hero.append(el("p", t.followed + " · " + data.sources.map(s => this.sourceName(s.entity_id)).join(", ")));
-    const active = data.sources.filter(s => s.status === "SMOKE_REPORTED");
-    for (const source of active) hero.append(button(`${t.alarmFrom}: ${this.sourceName(source.entity_id)}${source.capability?.matter?.source_kind === "interconnect_smoke" ? ` · ${t.forwardedSmoke}` : ""}`, () => this.openDialog({ kind: "source", id: source.entity_id }), "alarm-source"));
-    const attention = data.sources.filter(s => s.identity_changed || !["SMOKE_REPORTED", "NO_SMOKE_REPORTED"].includes(s.status));
-    if (attention.length) {
-      const missing = el("div", undefined, "hero-missing");
-      missing.append(el("p", t.incompleteHelp));
-      for (const source of attention) {
-        const issue = el("section", undefined, "source-problem");
-        const title = this.sourceName(source.entity_id) + " · " + (t[source.identity_changed ? "recovery_changed" : source.status] || t.UNKNOWN);
-        const temporary = source.status === "UNREACHABLE" && !source.identity_changed;
-        if (!temporary) issue.append(button(title, () => this.openDialog({kind:"source", id:source.entity_id})));
-        if (source.identity_changed || ["MISSING", "UNREACHABLE"].includes(source.status)) {
-          if (source.status === "UNREACHABLE" && !source.identity_changed) issue.append(el("p", t.recovery_temporary));
-          const recover = button(temporary ? title + " · " + t.checkConnection : t.recoverSource, () => this.openDialog({kind:temporary?'source':'recovery', id:source.entity_id}), "button source-recovery");
-          recover.setAttribute("aria-label", `${temporary?t.checkConnection:t.recoverSource}: ${this.sourceName(source.entity_id)}`);
-          issue.append(recover);
-        }
-        missing.append(issue);
-      }
-      hero.append(missing);
-    }
-    if (smoke === "SMOKE_REPORTED") main.querySelector("h1").after(hero);
-    else main.append(hero);
-    this.renderDrafts(main);
-    if (smoke === "SMOKE_REPORTED") hero.append(this.incidentButton());
-  }
-  detectorReadings(data) {
-    const readings = new Map();
-    for (const s of data.sources) {
-      const id = s.device_id || s.entity_id;
-      readings.set(id, readings.get(id) !== false && !s.identity_changed && ["SMOKE_REPORTED", "NO_SMOKE_REPORTED"].includes(s.status));
-    }
-    for (const s of otherSources(data)) {
-      const id = s.device_id || s.key;
-      readings.set(id, readings.get(id) !== false && ["on", "off"].includes(s.state));
-    }
-    return {total: readings.size, usable: [...readings.values()].filter(Boolean).length};
-  }
-  arrangeOverview(main, heading, floorGroups) {
-    const t = this.t;
-    const cards = [...main.querySelectorAll(".hero, .hazard-status")];
-    if (!cards.length) return;
-    const active = this.hasLiveAlarm(this.data);
-    const readings = this.detectorReadings(this.data);
-    const incomplete = readings.usable < readings.total || this.data.sources.some(s => s.identity_changed) ||
-      (this.data.sources.length > 0 && this.data.result.smoke !== "NO_SMOKE_REPORTED") ||
-      Object.keys(hazardKeys).some(kind => hazardData(this.data,kind)?.storage_error);
-    const board = el("section", undefined, "status-board");
-    board.dataset.state = active ? "alarm" : incomplete ? "attention" : "quiet";
-    // The board names its state in words as well: alarm, fault, unknown or OK.
-    const sourceStates = [...this.data.sources.map(s => this.sourceState(s)), ...otherSources(this.data).map(s => this.sourceState(s))];
-    const tone = active ? "alarm" : incomplete ? (sourceStates.includes("fault") ? "fault" : "unknown") : "ok";
-    board.dataset.tone = tone;
-    const title = el("h2", active ? t.activeAlarms : incomplete ? t.checkReadings : t.noActiveAlarm);
-    title.id = "home-alarm-status";
-    board.setAttribute("aria-labelledby", title.id);
-    const lead = el("div", undefined, "status-lead");
-    const copy = el("div", undefined, "situation-copy");
-    const label = el("div", undefined, "situation-label");
-    label.append(this.stateChip(tone), el("span", t.currentSituation));
-    copy.append(label, title);
-    if (!active && readings.total) {
-      const message = readings.usable === readings.total
-        ? (readings.total === 1 ? t.oneDetectorReporting : t.allDetectorsReporting)
-        : t.readingCount;
-      copy.append(el("p", message.replace("{usable}", readings.usable).replace("{total}", readings.total)));
-      const browse = button(t.browseDetectors, () => this.go("devices"), "button browse-detectors");
-      browse.dataset.sticky = "browse-detectors";
-      copy.append(browse);
-    }
-    lead.append(copy);
-    if (!active) {
-      const drawing = this.houseDiagram(floorGroups.filter(group => group.floor));
-      if (drawing) lead.append(drawing);
-    }
-    board.append(lead);
-    if (active) {
-      this.priorityList(board);
-      const count = board.querySelectorAll(".priority-incident").length;
-      if (count) title.textContent = count === 1 ? t.oneActiveAlarm : t.activeAlarmCount.replace("{count}", count);
-    }
-    const quiet = el("details", undefined, "quiet-sources");
-    const summary = el("summary", t.detectorReadings);
-    summary.dataset.sticky = "overview-readings"; quiet.append(summary);
-    for (const card of cards) {
-      const smoke = !card.classList.contains("hazard-status");
-      const show = smoke ? this.data.result.smoke !== "NO_SMOKE_REPORTED" || card.querySelector(".hero-missing")
-        : card.getAttribute("role") === "alert" || card.dataset.complete !== "true";
-      (show && !active ? board : quiet).append(card);
-    }
-    if (quiet.children.length > 1) board.append(quiet);
-    const layout = el("div", undefined, "overview-layout");
-    layout.append(board);
-    const floors = main.querySelector(".floor-overview");
-    if (floors) layout.append(floors);
-    const actions = main.querySelector(".overview-tasks");
-    if (actions) {
-      const shortcuts = el("section", undefined, "house-shortcuts");
-      shortcuts.append(el("h2", t.quickAccess), actions); layout.append(shortcuts);
-    }
-    const stats = main.querySelector(".stats");
-    if (board.dataset.state === "quiet") {
-      layout.classList.add("overview-quiet");
-      if (stats) quiet.append(stats);
-    } else if (stats) (layout.querySelector(".house-shortcuts") || layout).append(stats);
-    heading.after(layout);
-  }
-  renderOverview(main, floors) {
-    const t = this.t, data = this.data;
-    const {total, usable} = this.detectorReadings(data);
-    if (!total && !this.hasLiveAlarm(data)) {
-      const welcome = el("section", undefined, "notice welcome");
-      welcome.append(el("h2", t.firstDetector), el("p", t.firstDetectorNote), button(t.choose, () => this.choose(), "button primary"));
-      main.append(welcome);
-      return;
-    }
-    if (data.sources.length) this.renderSmokeOverview(main);
-    const stats = el("div", undefined, "stats");
-    for (const [destination, value, note] of [
-      ["devices", String(usable) + " / " + total, usable === 1 ? t.usableSource : t.usable],
-      ["rooms", this.detectorRooms().filter(room => room.id).length, "Home Assistant"],
-      ["groups", data.groups.length + (data.hazard_groups?.length || 0), t.organized],
-    ]) {
-      const stat = button("", () => this.go(destination), "stat");
-      const count = el("strong", value), caption = el("small", note);
-      count.id = "stat-count-" + destination; caption.id = "stat-note-" + destination;
-      stat.setAttribute("aria-label", t[destination]);
-      stat.setAttribute("aria-describedby", count.id + " " + caption.id);
-      const name = el("span", t[destination]);
-      name.prepend(icon({devices:"smoke-detector-outline",rooms:"floor-plan",groups:"select-group"}[destination]));
-      stat.append(name, count, caption); stats.append(stat);
-    }
-    main.append(stats);
-    const incident = data.incident;
-    if (incident?.executor_state === "paused") main.append(el("p", t.execution_paused, "notice warning-text"));
-    if (incident && (incident.active_sources.length || incident.targets.length)) {
-      const section = el("section", undefined, "notice incident");
-      section.setAttribute("aria-label", t.incident);
-      section.append(el("h2", t.incident), el("p", t.commandNote));
-      for (const id of incident.active_sources) section.append(el("p", `${t.rememberedSmoke}: ${data.sources.find(s => s.entity_id === id)?.name || id}`));
-      for (const target of incident.targets) {
-        const row = el("div", undefined, "execution-row");
-        row.append(icon(["failed", "blocked", "stop_failed", "outcome_unknown"].includes(target.status) ? "alert-circle-outline" : "bullhorn-outline"), el("span", `${this.sourceName(target.source, true)} · ${this.sounderStatus(target)}`));
-        if (target.origins?.length) row.lastChild.append(el("br"), el("small", this.sirenOrigins(target)));
-        section.append(row);
-      }
-      main.append(section);
-    }
-    const tasks = el("section", undefined, "overview-tasks");
-    tasks.setAttribute("aria-label", t.overviewActions);
-    for (const [key, symbol, title, hint, action] of [
-      ["drill", "map-marker-path", t.silentDrill, t.practiceHint, () => this.startPractice()],
-      ["phones", "cellphone", t.phonesTab, t.phonesHint, () => this.go("phones")],
-      ["maintenance", "wrench-outline", t.maintenance, t.careShortcutHint, () => this.go("maintenance")],
-    ]) {
-      if (this.hasLiveAlarm(data) && key === "drill") continue;
-      const tile = button("", action, "overview-task");
-      tile.dataset.task = key; tile.dataset.sticky = "task-" + key;
-      const copy = el("span"); copy.append(el("strong", title), el("small", hint));
-      const hintId = "task-hint-" + key;
-      copy.lastElementChild.id = hintId;
-      tile.setAttribute("aria-label", title);
-      tile.setAttribute("aria-describedby", hintId);
-      tile.append(icon(symbol), copy, icon("chevron-right")); tasks.append(tile);
-    }
-    main.append(tasks);
-    if (data.sources.length) this.renderSetupGuide(main);
-
-    if (floors.length) this.floorOverview(main, floors);
-  }
-  practiceChoices() {
-    return [...this.data.sources.map(s => ({kind:"route", id:s.entity_id})),
-      ...otherSources(this.data).map(s => ({kind:"coDrill", hazard:s.kind, id:s.key}))];
-  }
-  startPractice() {
-    // With one detector there is nothing to choose: show its route straight away.
-    const choices = this.practiceChoices();
-    this.openDialog(choices.length === 1 ? choices[0] : {kind:"drill"});
-  }
-  homeFloors() {
-    const t = this.t, data = this.data, floors = new Map();
-    const sources = [...data.sources.map(s => ({...s, kind:"smoke"})), ...otherSources(data)];
-    for (const source of sources) {
-      const floor = source.floor;
-      if (!floors.has(floor?.id)) floors.set(floor?.id, {floor, rooms:new Map()});
-      const rooms = floors.get(floor?.id).rooms;
-      const roomId = source.area_id || null;
-      if (!rooms.has(roomId)) rooms.set(roomId, {id:roomId, name:source.area_name || source.area || t.noRoom, sources:[]});
-      rooms.get(roomId).sources.push(source);
-    }
-    return [...floors.values()].sort((a,b) => Number(!a.floor) - Number(!b.floor) ||
-      (b.floor?.level ?? -Infinity) - (a.floor?.level ?? -Infinity) || (a.floor?.name || "").localeCompare(b.floor?.name || ""));
-  }
-  houseDiagram(groups) {
-    if (!groups.length) return null;
-    const figure = el("div", undefined, "house-diagram");
-    // The accessible floor list below contains every name, detector and reading.
-    figure.setAttribute("aria-hidden", "true");
-    const shown = groups.slice(0, 4), roof = 32, storey = 23;
-    const bottom = roof + shown.length * storey;
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", `0 0 170 ${bottom + 4}`);
-    const shape = (tag, attrs) => {
-      const node = document.createElementNS(svg.namespaceURI, tag);
-      for (const [k,v] of Object.entries(attrs)) node.setAttribute(k, v);
-      svg.append(node);
-    };
-    shape("path", {d:`M4 35 L73 5 L142 35 M39 20 V13 H48 V16 M14 31 V${bottom} H132 V31 M4 ${bottom} H143`, class:"house-outline"});
-    const labels = el("div", undefined, "diagram-labels");
-    for (const [index, group] of shown.entries()) {
-      const y = roof + index * storey + storey / 2, x = index % 2 ? 110 : 64;
-      if (index) shape("path", {d:`M14 ${y-storey/2} H132`, class:"house-outline"});
-      shape("path", {d:`M27 ${y+7} h12 v-7 h8 v7`, class:"house-detail"});
-      shape("path", {d:`M${x} ${y} H170`, class:"house-guide"});
-      const attention = [...group.rooms.values()].some(room => room.sources.some(s => s.identity_changed ||
-        (s.kind === "smoke" ? s.status !== "NO_SMOKE_REPORTED" : s.state !== "off")));
-      shape("circle", {cx:x,cy:y,r:7,class:attention?"marker-halo attention":"marker-halo"});
-      shape("circle", {cx:x,cy:y,r:3,class:attention?"marker attention":"marker"});
-      labels.append(el("span", group.floor.name));
-    }
-    const drawing = el("div", undefined, "diagram-drawing");
-    drawing.style.setProperty("--diagram-height", bottom + 4);
-    drawing.style.setProperty("--diagram-floors", shown.length);
-    drawing.append(svg, labels); figure.append(drawing);
-    if (groups.length > shown.length) figure.append(el("small", "+" + (groups.length - shown.length) + " · " + this.t.byFloor));
-    return figure;
-  }
-  floorOverview(parent, ordered) {
-    const t = this.t;
-    const section = el("section", undefined, "floor-overview");
-    section.append(this.section(t.byFloor, button(t.allRooms, () => this.go("rooms"), "all-rooms-link")));
-    const grid = el("div", undefined, "floor-grid");
-    for (const {floor, rooms} of ordered) {
-      const card = el("section", undefined, "floor-card"), title = el("h3", floor?.name || t.unassignedFloor);
-      const head = el("div", undefined, "floor-head");
-      const devices = new Set([...rooms.values()].flatMap(room => room.sources.map(s => s.device_id || s.entity_id || s.key)));
-      const states = [...rooms.values()].flatMap(room => room.sources.map(s => this.sourceState(s)));
-      const issues = states.filter(state => state !== "ok").length, floorState = worstState(states);
-      card.dataset.state = floorState;
-      title.prepend(icon("layers-outline"));
-      head.append(title, el("small", this.detectorCount(devices.size)),
-        this.stateChip(floorState, floorState === "ok" ? t.floorAllOk : issues === 1 ? t.floorIssue : t.floorIssues.replace("{count}", issues)));
-      card.append(head);
-      const list = el("div", undefined, "floor-rooms");
-      for (const room of [...rooms.values()].sort((a,b) => a.name.localeCompare(b.name))) {
-        const row = button("", () => this.openDialog({kind:"room", id:room.id || null}), "floor-room");
-        row.dataset.sticky = "floor-room-" + (room.id || "unassigned");
-        row.dataset.state = worstState(room.sources.map(s => this.sourceState(s)));
-        row.append(icon(kindIcons[room.sources[0].kind] || kindIcons.smoke));
-        const contents = el("span", undefined, "room-copy");
-        contents.append(el("strong",room.name));
-        for (const s of room.sources) {
-          const line = el("span", undefined, "floor-reading");
-          const usable = s.kind === "smoke" ? ["SMOKE_REPORTED","NO_SMOKE_REPORTED"].includes(s.status) : ["on","off"].includes(s.state);
-          const state = this.sourceState(s);
-          line.dataset.attention = String(!usable || Boolean(s.identity_changed));
-          line.dataset.state = state;
-          const label = s.identity_changed ? t.source_identity_changed : t[s.kind === "smoke" ? s.status : s.kind + "_" + s.state];
-          if (room.sources.length > 1 || !room.id || !usable || s.identity_changed) line.append(el("span", s.name || s.entity_id || s.key, "reading-name"));
-          if (state === "ok") line.append(el("small", label || t.unavailable));
-          else line.append(this.stateChip(state, label || t.unavailable));
-          contents.append(line);
-        }
-        row.append(contents, icon("chevron-right"));
-        list.append(row);
-      }
-      card.append(list);
-      grid.append(card);
-    }
-    section.append(grid); parent.append(section);
-  }
-  // Short clock time for today, date and time otherwise.
-  shortTime(value) {
-    const date = new Date(value);
-    if (!value || !Number.isFinite(date.getTime())) return this.t.guide_unknown;
-    const zone = this._hass?.config?.time_zone, language = this._hass?.language || "en";
-    const day = d => new Intl.DateTimeFormat(language, {dateStyle:"short", timeZone:zone}).format(d);
-    const options = day(date) === day(new Date()) ? {timeStyle:"short"} : {dateStyle:"medium", timeStyle:"short"};
-    return new Intl.DateTimeFormat(language, {...options, timeZone:zone}).format(date);
-  }
-  priorityList(parent) {
-    const t = this.t, data = this.data, items = new Map();
-    const add = (key, id, kind, name, area, floor, time, open, phones = []) => {
-      if (!items.has(key)) items.set(key, {id,kind,labels:new Set(),names:new Set(),places:new Set(),phones:new Set(),time,open});
-      const item = items.get(key);
-      item.labels.add([...new Set([name, area, floor?.name].filter(Boolean))].join(" · "));
-      if (name) item.names.add(name);
-      const place = [...new Set([area, floor?.name].filter(Boolean))].join(" · ");
-      if (place) item.places.add(place);
-      for (const phone of phones) item.phones.add(this.routingPhoneName(phone));
-    };
-    for (const source of data.sources.filter(s => s.status === "SMOKE_REPORTED")) {
-      const episode = data.automation?.episodes?.find(e => e.group_id === "notifications" && e.phase === "start" && e.origins.includes(source.entity_id));
-      const id = episode?.id || data.activity?.source_incidents?.[source.entity_id];
-      const phones = Object.values(episode?.receipts || {}).filter(r => r.kind !== "script" && r.status === "accepted").map(r => r.target);
-      add(id || source.entity_id,id,"smoke",source.name || source.entity_id,source.area_name,source.floor,episode?.started,
-        () => this.openDialog({kind:"source", id:source.entity_id}), phones);
-    }
-    for (const kind of Object.keys(hazardKeys)) {
-      const hazard = hazardData(data,kind);
-      const active = (hazard?.incidents || []).filter(r => r.status === "active");
-      for (const row of active) {
-        const source = hazard.sources?.find(s => s.key === row.source);
-        const phones = Object.entries(row.phones || {}).filter(([, status]) => status === "accepted").map(([id]) => id);
-        add(row.id,row.id,kind,row.name || source?.name || t[kind + "Title"],row.area || source?.area,source?.floor,row.started,undefined,phones);
-      }
-      for (const s of hazard?.sources || []) if (s.state === "on" && !active.some(r => r.source === s.key)) {
-        add(kind + ":" + s.key,null,kind,s.name || s.key,s.area,s.floor,null,() => {this.linkedIncident = null; this.go("incidents");});
-      }
-    }
-    const list = el("ol", undefined, "priority-list");
-    const rank = {smoke:0, co:0, heat:0, gas:0, manual:1, water:1, level:1};
-    for (const item of [...items.values()].sort((a,b) => rank[a.kind]-rank[b.kind] ||
-      (Date.parse(a.time) || Infinity)-(Date.parse(b.time) || Infinity))) {
-      const li = el("li"), row = button("", () => {
-        if (item.id) {this.linkedIncident = item.id; this.go("incidents");} else item.open();
-      }, "priority-incident");
-      row.dataset.kind = item.kind;
-      row.dataset.state = "alarm";
-      row.dataset.sticky = "priority-" + (item.id || [...item.labels].join("-"));
-      // What, where, which detector and since when, readable without opening the incident.
-      const what = t[item.kind === "smoke" ? "SMOKE_REPORTED" : item.kind + "_on"] || t[item.kind + "_active"];
-      const copy = el("span", undefined, "incident-copy");
-      copy.append(this.stateChip("alarm", what));
-      copy.append(el("strong", [...item.places].join(", ") || [...item.names].join(", "), "incident-place"));
-      const facts = el("span", undefined, "incident-facts");
-      if (item.places.size) facts.append(el("small", [...item.names].join(", "), "incident-device"));
-      if (item.time) facts.append(el("small", t.incidentSince + " " + this.shortTime(item.time), "incident-time"));
-      if (item.phones.size) {
-        const phones = el("small", [...item.phones].join(", "), "incident-phones");
-        phones.prepend(icon("cellphone-message"));
-        facts.append(phones);
-      }
-      copy.append(facts);
-      const open = el("span", t.openIncident, "incident-open");
-      open.append(icon("chevron-right"));
-      row.setAttribute("aria-label", [what, ...item.labels, item.time && t.incidentSince + " " + this.shortTime(item.time), t.openIncident].filter(Boolean).join(" · "));
-      row.append(icon(hazardIcons[item.kind] || "fire"), copy, open);
-      li.append(row); list.append(li);
-    }
-    if (list.children.length) parent.append(list);
-    const missing = [
-      ...data.sources.filter(s => s.identity_changed || !["NO_SMOKE_REPORTED","SMOKE_REPORTED"].includes(s.status)).map(s => s.name || s.entity_id),
-      ...otherSources(data).filter(s => !["on","off"].includes(s.state)).map(s => s.name || s.key)
-    ];
-    if (missing.length) parent.append(el("p",t.checkReadings + " · " + [...new Set(missing)].join(", "), "priority-warning"));
   }
   renderSetupGuide(parent) {
     const t = this.t, data = this.data;
@@ -825,71 +554,6 @@ export class AlarmMeshPanel extends withGroups(withPhones(HTMLElement)) {
     if (issue.source && this.data.sources.some(s => s.entity_id === issue.source)) return this.openDialog({ kind: "source", id: issue.source });
     if (issue.code === "recipient_unavailable") return this.openDialog({ kind: "settings" });
     this.choose();
-  }
-  renderMaintenance(parent) {
-    const t = this.t, data = this.data;
-    const unavailable = data.sources.filter(source => source.identity_changed || ["MISSING", "UNREACHABLE", "UNKNOWN"].includes(source.status));
-    for (const source of unavailable) {
-      const issue = el("section", undefined, "notice maintenance-priority");
-      const replacement = source.identity_changed || source.status === "MISSING";
-      issue.append(el("h2", source.name), el("p", source.area_name || t.noRoom), el("p", t[source.identity_changed ? "recovery_changed" : source.status === "MISSING" ? "recovery_missing" : source.status === "UNREACHABLE" ? "recovery_temporary" : "UNKNOWN"]));
-      issue.append(button(replacement ? t.recoverSource : t.inspectDetector, () => this.openDialog({kind:replacement ? "recovery" : "source", id:source.entity_id}), "button primary"));
-      parent.append(issue);
-    }
-    parent.append(el("p",t.maintenanceSummary,"section-note"));
-    const limits=el('details',undefined,'maintenance-limits');limits.append(el('summary',t.aboutInformation),el('p',t.maintenanceNote));parent.append(limits);
-    if (data.maintenance) {
-      const section = el("details", undefined, "notice maintenance-delivery");
-      section.append(el("summary", t.maintenanceNotifications));
-      section.append(el("h2", t.maintenanceNotifications), el("p", t[data.maintenance.settings.enabled ? "enabled" : "disabled"]), button(t.configureMaintenance, () => this.openDialog({kind: "maintenance"})));
-      if (data.maintenance.error) section.append(el("p", t[data.maintenance.error] || t.error, "warning-text"));
-      for (const issue of data.maintenance.issues) {
-        const row = el("section", undefined, "maintenance-receipt");
-        row.append(el("h3", `${issue.sources.map(id => data.sources.find(s => s.entity_id === id)?.name || id).join(", ")} · ${t['maintenance_' + issue.kind]}`), el("p", t[issue.reason] || t.guide_unknown));
-        for (const [recipient, receipt] of Object.entries(issue.receipts)) for (const [phase, status] of Object.entries(receipt)) row.append(el("p", `${recipient.replace(/^mobile_app_/, "")} · ${t[phase === "problem" ? "maintenanceProblem" : "maintenanceRecoveryReceipt"]}: ${t['delivery_' + status] || t.guide_unknown}`));
-        section.append(row);
-      }
-      section.append(el("small", t.maintenanceDeliveryNote)); parent.append(section);
-    }
-    const config = el("section", undefined, "notice configuration-issues");
-    config.append(el("h2", t.configurationIssues));
-    const issues = data.review?.issues;
-    if (!issues) config.append(el("p", t.guide_unknown));
-    else if (!issues.length) config.append(el("p", t.noConfigurationIssues));
-    for (const issue of issues || []) {
-      const name = data.sources.find(s => s.entity_id === issue.source)?.name || data.groups.find(g => g.id === issue.group)?.name || issue.target || issue.source || "AlarmMesh";
-      const row = el("div", undefined, "check-item"); row.dataset.issue = issue.code;
-      row.append(icon("information-outline"), el("span", `${name}: ${t[issue.code] || t.error}`), button(t.reviewAssignment, () => this.issueAction(issue)));
-      config.append(row);
-    }
-    parent.append(config, this.section(t.deviceReports));
-    // Device cards sit side by side on wide panels so each label stays next to its value.
-    const devices = el("div", undefined, "maintenance-devices");
-    if (data.sources.length) parent.append(devices);
-    for (const source of data.sources) {
-      const card = el("section", undefined, "notice maintenance-device"); card.dataset.source = source.entity_id;
-      card.append(el("h3", source.name), el("p", source.area_name || t.noRoom), this.badge(source));
-      const health = source.capability?.details?.maintenance;
-      const table = el("dl");
-      const field = (label, value, warn = false) => { table.append(el("dt", label), el("dd", value, warn ? "warning-text" : "")); };
-      field(t.battery, health?.battery_percent == null ? t.guide_unknown : `${health.battery_percent}%`, health?.battery_percent != null && health.battery_percent <= 20);
-      const low = health?.battery_low === true || health?.battery_percent != null && health.battery_percent <= 20;
-      field(t.battery_low, low ? t.lowBatteryPresentation : health?.battery_low === false || health?.battery_percent != null ? t.noLowBatteryReport : t.guide_unknown, low);
-      if (health && "end_of_service" in health) field(t.end_of_service, health.end_of_service == null ? t.guide_unknown : t[health.end_of_service ? "matter_expired" : "matter_not_expired"], health.end_of_service === true);
-      field(t.fault, health?.fault == null ? t.guide_unknown : health.fault ? t.faultReported : t.noFaultReport, health?.fault === true);
-      field(t.sourceAvailability, t[source.status] || t.guide_unknown);
-      field(t.controlAvailability, source.capability ? t[source.capability.reason] || t.guide_unknown : t.guide_unknown);
-      card.append(table,el("p",data.groups.filter(g=>g.members.includes(source.entity_id)).map(g=>g.name).join(", ")));
-      if(source.identity_changed || source.status==="MISSING") card.append(el("p",t[source.identity_changed ? "recovery_changed":"recovery_missing"]),button(t.recoverSource,()=>this.openDialog({kind:"recovery",id:source.entity_id})));
-      else if(source.status==="UNREACHABLE") card.append(el("p",t.recovery_temporary));
-      const record = source.selftest?.record;
-      card.append(el("p", record ? `${t.lastTest}: ${this.formatTime(record.started)} · ${t['test_' + record.status] || t.guide_unknown}` : `${t.lastTest}: ${t.noTestRequest}`));
-      if (record) card.append(el("small", t.deviceResultNote));
-      card.append(button(t.inspectDetector, () => this.openDialog({kind: "source", id: source.entity_id})));
-      devices.append(card);
-    }
-    if (data.reminders) this.renderReminders(parent);
-    if (!data.sources.length) parent.append(button(t.choose, () => this.choose()));
   }
   renderGroupChecks(parent, group) {
     const t = this.t, data = this.data;
@@ -949,111 +613,13 @@ export class AlarmMeshPanel extends withGroups(withPhones(HTMLElement)) {
     }
     section.append(list); parent.append(section);
   }
-  sourceList(parent, sources, other = []) {
-    const list = el("div", undefined, "source-list");
-    const compact = parent.classList.contains("filtered-devices");
-    const entries = new Map();
-    for (const source of sources) {
-      const row = button("", () => this.openDialog({ kind: "source", id: source.entity_id }), "source");
-      const name = el("span", undefined, "source-name");
-      const room = source.area_name || this.t.noRoom;
-      const metadata = compact ? [room, source.capability && this.providerLabel(source.capability)] : [room, source.manufacturer, source.model];
-      name.append(el("strong", source.name), el("small", metadata.filter(Boolean).join(" · ")));
-      if (!compact && source.capability) name.append(el("small", `${this.providerLabel(source.capability)} · ${this.capabilityLabel(source.capability)}`));
-      if (this.data.sources.filter(s => s.name === source.name && s.area_id === source.area_id).length > 1) name.append(el("small", source.entity_id, "source-identity"));
-      const health = source.capability?.details?.maintenance;
-      const percent = health?.battery_percent;
-      const valid = !source.identity_changed && typeof percent === "number" && Number.isFinite(percent) && percent >= 0 && percent <= 100;
-      const low = !source.identity_changed && (health?.battery_low === true || valid && percent <= 20);
-      const battery = el("span", valid ? `${this.t.battery}: ${percent}%${low ? ` · ${this.t.lowBatteryShort}` : ''}` : low ? this.t.batteryLowShort : this.t.batteryUnknown, `source-battery${low ? ' warning-text' : ''}`);
-      battery.prepend(icon(low ? "battery-alert-variant-outline" : valid ? "battery-outline" : "battery-unknown"));
-      if (!compact) name.append(battery);
-      row.append(icon(kindIcons.smoke), name);
-      if (compact) {
-        const readings = el("span", undefined, "source-readings");
-        readings.append(battery, this.badge(source));
-        row.append(readings);
-      } else row.append(this.badge(source));
-      row.append(icon("chevron-right"));
-      const item = el("section", undefined, "source-entry");
-      const route = button(this.t.alarmRoute, () => this.openDialog({kind:"route", id:source.entity_id}), "button source-route");
-      route.setAttribute("aria-label", `${this.t.alarmRoute} · ${source.name}`);
-      if (compact) {
-        route.replaceChildren(icon("routes"), el("span", "Route"));
-        route.title = this.t.alarmRoute;
-      }
-      item.append(row, route);
-      if (source.device_id && !entries.has(source.device_id)) entries.set(source.device_id, item);
-      list.append(item);
-    }
-    for (const source of other) {
-      const kind = source.kind || "co";
-      let item = entries.get(source.device_id);
-      if (!item) {
-        item = el("section", undefined, "source-entry");
-        list.append(item);
-        if (source.device_id) entries.set(source.device_id, item);
-      }
-      const reading = el("div", undefined, "co-reading");
-      const label = [...new Set([source.name || this.t[kind + "Unnamed"], source.area || this.t.noRoom])].join(" · ");
-      reading.dataset.state = source.state;
-      const title = el("strong", compact ? undefined : label);
-      if (compact) {
-        const copy = el("span", source.name || this.t[kind + "Unnamed"]);
-        copy.append(el("small", [source.area || this.t.noRoom, this.t[kind + "Title"]].join(" · ")));
-        title.append(copy);
-      }
-      title.prepend(icon(source.state === "on" ? hazardIcons[kind] : kindIcons[kind] || hazardIcons[kind]));
-      const state = compact ? this.stateChip(this.sourceState({...source, kind}), this.t[kind + "_" + source.state]) : el("p", this.t[kind + "_" + source.state]);
-      if (compact) state.classList.add("badge", source.state === "on" ? "danger" : source.state === "off" ? "clear" : "warning");
-      reading.append(title, state);
-      const incident = hazardData(this.data, kind).incidents.find(r => r.source === source.key && r.status === "active");
-      if (incident) reading.append(button(this.t[kind + "Open"], () => {
-        this.linkedIncident = incident.id;
-        this.go("incidents");
-      }));
-      if (!this.hasLiveAlarm(this.data)) reading.append(button(this.t.silentDrill, () =>
-        this.openDialog({kind:"coDrill", hazard:kind, id:source.key})));
-      reading.append(button(this.t.deviceReportTitle, () => this.openDialog({kind:"deviceReport", hazard:kind, id:source.key, name:source.name || this.t[kind + "Unnamed"]})));
-      const words = button(this.t.alertTextTitle, () => this.openDialog({kind:"alertText", hazard:kind, id:source.key}), "button alert-text-open");
-      words.prepend(icon("message-text-outline"));
-      words.setAttribute("aria-label", `${this.t.alertTextTitle} · ${source.name || this.t[kind + "Unnamed"]}`);
-      if (source.alert_text) reading.append(words);
-      if (source.alert_text?.text) reading.append(el("small", `${this.t.alertTextShort}: ${source.alert_text.text}`, `alert-text-current${source.alert_text.current ? "" : " warning-text"}`));
-      item.append(reading);
-    }
-    parent.append(list);
-  }
-  detectorRooms() {
-    const rooms = new Map(this.data.rooms.map(room => [room.id, {...room, other: []}]));
-    for (const source of otherSources(this.data)) {
-      const id = source.area_id || null;
-      if (!rooms.has(id)) rooms.set(id, {id, name: source.area, members: [], other: []});
-      rooms.get(id).other.push(source);
-    }
-    return [...rooms.values()];
-  }
-  roomCards(parent, rooms) {
-    const cards = el("div", undefined, "cards detector-rooms");
-    for (const room of rooms) {
-      const card = button("", () => this.openDialog({ kind: "room", id: room.id }), "card room-card");
-      const copy = el("span", undefined, "room-summary");
-      copy.append(el("strong",room.name || this.t.noRoom));
-      if (room.result) copy.append(this.badge(room.result), el("small", this.t[room.result.availability]));
-      for (const source of room.other) copy.append(el("small", [source.name, this.t[source.kind + "_" + source.state]].join(" · ")));
-      const smoke = this.data.sources.filter(s => room.members.includes(s.entity_id));
-      const total = new Set([...smoke.map(s => s.device_id || s.entity_id), ...room.other.map(s => s.device_id || s.key)]).size;
-      card.append(icon("floor-plan"), copy, el("small",this.detectorCount(total)), icon("chevron-right"));
-      cards.append(card);
-    }
-    parent.append(cards);
-  }
   openDialog(detail) {
     if (["drill","route","coDrill"].includes(detail.kind) && !this.data) return;
     if (["drill","route","coDrill"].includes(detail.kind) && this.hasLiveAlarm(this.data)) {this.linkedIncident=null;this.go("incidents");return;}
     this.detail?.dispose?.();
     if (!this.detail) this.previousFocus = this.shadowRoot.activeElement;
     this.detail = detail;
+    if (["route","coDrill"].includes(detail.kind)) this.recordPractice(detail);
     const draft=this.drafts.read(this._hass?.user?.id,this.data?.entry_id)[this.draftKey(detail)];
     if(draft && !detail.restoredDraft && !detail.pendingDraft) this.detail.pendingDraft=draft;
     this.renderDialog();
@@ -1061,8 +627,10 @@ export class AlarmMeshPanel extends withGroups(withPhones(HTMLElement)) {
     if (dialog) {
       // Sections are details (focus the summary) or choice lists (focus the first choice, never the search field).
       const section = detail.section && (dialog.querySelector(`[data-section="${detail.section}"] > summary`) ||
-        dialog.querySelector(`[data-section="${detail.section}"] .check input[type=checkbox]`));
+        dialog.querySelector(`[data-section="${detail.section}"] .check input[type=checkbox]`) ||
+        dialog.querySelector(`[data-section="${detail.section}"]`));
       if (section) {
+        if (!section.matches("input,summary,button")) section.tabIndex = -1;
         section.focus();
         section.scrollIntoView?.({block:"start"});
       } else {
@@ -1073,6 +641,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(HTMLElement)) {
   }
   // The on-screen keyboard shrinks the visible area; the open dialog follows it so Save stays visible.
   watchViewport(dialog) {
+    this.releaseViewport?.();
     const viewport = globalThis.visualViewport;
     if (!viewport) return;
     const update = () => {
@@ -1080,6 +649,11 @@ export class AlarmMeshPanel extends withGroups(withPhones(HTMLElement)) {
       const covered = Math.max(0, Math.round(globalThis.innerHeight - viewport.height - viewport.offsetTop));
       dialog.style.setProperty("--keyboard-inset", covered + "px");
       dialog.style.setProperty("--viewport-height", Math.round(viewport.height) + "px");
+    };
+    this.releaseViewport = () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+      this.releaseViewport = null;
     };
     viewport.addEventListener("resize", update); viewport.addEventListener("scroll", update); update();
   }
@@ -1096,6 +670,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(HTMLElement)) {
     this.shadowRoot.querySelector(".edit-shared-phones")?.focus();
   }
   closeDialog() {
+    this.releaseViewport?.();
     this.detail?.dispose?.();
     this.shadowRoot?.querySelector("dialog")?.remove(); this.detail = null;
     if (this.previousFocus?.isConnected) this.previousFocus.focus();
@@ -1111,9 +686,13 @@ export class AlarmMeshPanel extends withGroups(withPhones(HTMLElement)) {
     let dialog = this.shadowRoot.querySelector("dialog");
     const focusIndex = dialog ? [...dialog.querySelectorAll("button,input")].indexOf(this.shadowRoot.activeElement) : -1;
     const first = !dialog;
+    const oldTop = dialog?.dataset.view === detail.kind ? dialog.scrollTop : 0;
+    const active = this.shadowRoot.activeElement;
+    const selection = active && typeof active.selectionStart === "number" ? [active.selectionStart,active.selectionEnd] : null;
     if (first) { dialog = el("dialog"); this.shadowRoot.append(dialog); this.watchViewport(dialog); }
     else dialog.replaceChildren();
     dialog.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
+    dialog.dataset.view = detail.kind;
     dialog.removeAttribute("aria-labelledby");
     dialog.setAttribute("aria-label", t.details);
     const close = button(detail.returnGroup ? t.backToGroup : t.close, () => this.finishDialog(), "button dialog-close");
@@ -1130,7 +709,13 @@ export class AlarmMeshPanel extends withGroups(withPhones(HTMLElement)) {
       if(first){dialog.showModal();close.focus();}return;
     }
     if(detail.restoredDraft && !detail.fromPhones) dialog.append(el("p",t.draftRestored,"notice"));
-    if (detail.kind === "source") {
+    if (detail.kind === "hazardSource") {
+      const src = hazardData(this.data, detail.hazard)?.sources.find(s => s.key === detail.id);
+      if (!src) { this.closeDialog(); return; }
+      dialog.append(el("h2", src.name || t[detail.hazard + "Unnamed"]));
+      this.sourceList(dialog, [], [{...src, kind:detail.hazard}]);
+      this.hazardDetails(dialog, src, detail.hazard);
+    } else if (detail.kind === "source") {
       const source = this.data.sources.find(s => s.entity_id === detail.id);
       if (!source) { this.closeDialog(); return; }
       dialog.append(el("h2", source.name), this.badge(source));
@@ -1266,7 +851,14 @@ export class AlarmMeshPanel extends withGroups(withPhones(HTMLElement)) {
     if (title) { title.id = "detail-heading"; dialog.setAttribute("aria-labelledby", title.id); }
     this.updateDialogAlarms();
     if (first) { dialog.showModal(); close.focus(); }
-    else if (focusIndex >= 0) ([...dialog.querySelectorAll("button,input")][focusIndex] || close).focus();
+    else {
+      dialog.scrollTop = oldTop;
+      if (focusIndex >= 0) {
+        const input = [...dialog.querySelectorAll("button,input")][focusIndex] || close;
+        input.focus({preventScroll:true});
+        if (selection && input.type === active.type) input.setSelectionRange?.(...selection);
+      }
+    }
   }
 
   detectorDetails(parent, source) {
@@ -1373,11 +965,14 @@ export class AlarmMeshPanel extends withGroups(withPhones(HTMLElement)) {
   offlineDraft() {
     if(this.detail?.kind==="route"){this.detail.suspend?.();this.shadowRoot.querySelector(".route-sections")?.replaceChildren();return;}
     if (this.detail?.pendingRecovery) this.detail.pendingRecovery.interrupted = true;
-    if (!["edit", "settings", "maintenance", "reminder", "copy", "recovery", "phoneObservation","care"].includes(this.detail?.kind)) { this.closeDialog(); return; }
+    if (!["edit", "hazardRouting", "settings", "maintenance", "reminder", "copy", "recovery", "phoneObservation","care"].includes(this.detail?.kind)) { this.closeDialog(); return; }
     const dialog = this.shadowRoot.querySelector("dialog");
     if (!dialog) return;
     if (!dialog.querySelector(".offline-draft")) dialog.prepend(el("p", [this.t.offlineDraft, this.lastReadingText()].filter(Boolean).join(" "), "notice offline-draft"));
-    for (const b of dialog.querySelectorAll('button[type="submit"],.confirm-execute,.confirm-linking')) b.disabled = true;
+    for (const b of dialog.querySelectorAll('button[type="submit"],.confirm-execute,.confirm-linking,.save-reviewed-group')) {
+      if (!b.disabled) b.dataset.offlineLock = "1";
+      b.disabled = true;
+    }
   }
 
   renderSettings(parent) {
@@ -1387,12 +982,13 @@ export class AlarmMeshPanel extends withGroups(withPhones(HTMLElement)) {
     const card=(key,title,summary,label,action,primary=false)=>{
       const box=el('section',undefined,'notice settings-task');box.dataset.setting=key;
       const heading = el('h2',title);
-      heading.prepend(icon({detectors:"smoke-detector-outline",groups:"select-group",phones:"cellphone", "hazard-phones":"bell-outline",maintenance:"wrench-outline"}[key]));
+      heading.prepend(icon({support:"help-circle-outline",detectors:"smoke-detector-outline",groups:"select-group",phones:"cellphone", "hazard-phones":"bell-outline",maintenance:"wrench-outline"}[key]));
       box.append(heading,el('p',summary,'setting-value'),button(label,action,primary?'button primary':'button'));grid.append(box);return box;
     };
     const {total, usable} = this.detectorReadings(d);
     card('detectors',t.settingsDetectors,`${usable} / ${total} · ${usable === 1 ? t.usableSource : t.usable}`,t.choose,()=>this.choose(),!total);
-    const linked=d.groups.filter(g=>g.linking?.enabled).length;
+    const linked = d.groups.filter(g => g.linking?.enabled).length +
+      (d.hazard_groups || []).filter(g => g.sirens?.length).length;
     const groupCount = d.groups.length + (d.hazard_groups?.length || 0);
     const groupCard=card('groups',t.settingsGroups,`${groupCount} ${groupCount === 1 ? t.groupSingular : t.groups.toLowerCase()} · ${linked} ${t.groupsSoundOn}`,t.manageGroups,()=>this.go('groups'));
     groupCard.append(el('p',t.groupSetupNote));
@@ -1432,9 +1028,11 @@ export class AlarmMeshPanel extends withGroups(withPhones(HTMLElement)) {
     groupCard.append(el('p',`${actions} ${actions === 1 ? t.groupActionsOn : t.groupsActionsOn}`));
     const maintenance=card('maintenance',t.settingsMaintenance,t.maintenanceSetupShort,t.maintenance,()=>this.go('maintenance'));
     if(d.maintenance)maintenance.append(el('p',`${t.maintenanceNotifications}: ${t[d.maintenance.settings.enabled?'enabled':'disabled']}`));
-    parent.append(grid, button(t.myAlarmSettings, () => this.openDialog({kind:'alarmsettings'})));
+    const support = card("support", t.discover, t.detectorHelp, t.catalog, () => this.go("catalog"));
+    support.append(button(t.matterHelp, () => this.go("matterHelp")));
+    parent.append(grid, button(t.myAlarmSettings, () => this.openDialog({kind:"alarmsettings"})));
     const help=el('details',undefined,'advanced-options settings-help');help.append(el('summary',t.installationAndHelp));this.renderSetupGuide(help);
-    help.append(button(t.matterHelp,()=>this.go('matterHelp')),button(t.catalog,()=>this.go('catalog')),button(t.diagnostics,()=>this.go('diagnostics')));parent.append(help);
+    help.append(button(t.diagnostics,()=>this.go('diagnostics')));parent.append(help);
   }
 
   maintenanceForm(dialog) {
@@ -1872,306 +1470,6 @@ export class AlarmMeshPanel extends withGroups(withPhones(HTMLElement)) {
     this.render();
     if (this.detail?.kind === "group") this.renderDialog();
   }
-  renderHazard(parent, kind) {
-    if (!parent) return;
-    parent.querySelector("." + kind + "-status")?.remove();
-    parent.querySelector("." + kind + "-storage")?.remove();
-    const hazard = hazardData(this.data, kind);
-    if (!hazard) return;
-    const t = this.t;
-    const heading = parent.querySelector("h1");
-    if (hazard.storage_error && (this.page !== "incidents" || this.linkedIncident)) heading.after(el("p", t[kind + "StoredError"], "notice warning-text " + kind + "-storage"));
-    const showSources = this.page === "overview";
-    const active = hazard.incidents.filter(row => row.status === "active");
-    if (this.page === "incidents" || (!showSources && !active.length)) return;
-    if (!hazard.sources.length && !active.length) return;
-    const card = el("section", undefined, (active.length ? "hero alarm " : "notice ") + kind + "-status hazard-status");
-    card.dataset.complete = String(hazard.sources.every(s => s.state === "off"));
-    if (active.length) card.setAttribute("role", "alert");
-    card.append(icon(hazardIcons[kind]));
-    card.append(el("h2", t[kind + "Title"]));
-    for (const row of active) {
-      card.append(button(t[kind + "Open"] + " · " + row.name, () => {
-        this.linkedIncident = row.id;
-        this.go("incidents");
-      }));
-    }
-    if (showSources) {
-      const other = active.length && hazard.sources.length > 2 ? el("details") : null;
-      if (other) other.append(el("summary", t.devices));
-      for (const source of hazard.sources) {
-        const owner = source.state === "off" && other ? other : card;
-        owner.append(el("p", [source.name || t[kind + "Unnamed"], source.area === source.name ? null : source.area, t[kind + "_" + source.state]].filter(Boolean).join(" · ")));
-      }
-      if (other && other.children.length > 1) card.append(other);
-    }
-    if (showSources && !active.length && hazard.incidents.length) {
-      card.append(button(t[kind + "History"], () => { this.linkedIncident = null; this.go("incidents"); }));
-    }
-    const smoke = parent.querySelector(".page-smoke");
-    let after = smoke || heading;
-    if (!active.length) {
-      const higherPriority = card.dataset.complete === "true"
-        ? ".hazard-status[role=alert], .hazard-status[data-complete=false]"
-        : ".hazard-status[role=alert]";
-      after = [...parent.querySelectorAll(higherPriority)].at(-1) || after;
-    }
-    after.after(card);
-  }
-
-  otherIncidents() {
-    const data = this.data, notice = el("section", undefined, "notice other-incidents");
-    const routes = new Map();
-    const add = (id, label) => {
-      if (id === this.linkedIncident) return;
-      if (!routes.has(id)) routes.set(id, new Set());
-      routes.get(id).add(label);
-    };
-    for (const source of data.sources.filter(s => s.status === "SMOKE_REPORTED")) {
-      const episode = data.automation?.episodes?.find(e => e.phase === "start" &&
-        e.group_id === "notifications" && e.origins.includes(source.entity_id));
-      const correlation = data.activity?.source_incidents?.[source.entity_id];
-      const id = episode?.id || correlation || null;
-      if (this.linkedIncident !== correlation)
-        add(id, this.t.SMOKE_REPORTED + " · " + this.sourceName(source.entity_id));
-    }
-    for (const kind of Object.keys(hazardKeys)) {
-      for (const row of hazardData(data, kind)?.incidents || []) {
-        if (row.status === "active") add(row.id, [...new Set([this.t[kind + "_active"], row.name, row.area].filter(Boolean))].join(" · "));
-      }
-    }
-    if (!routes.size) return null;
-    notice.append(el("h3", this.t.otherActiveIncidents));
-    for (const [id, labels] of routes) {
-      const link = el("a");
-      link.append(this.stateChip("alarm"), el("span", [...labels].join(", ")), icon("chevron-right"));
-      link.href = id ? "/alarmmesh?incident=" + encodeURIComponent(id) : "/alarmmesh?view=incidents";
-      link.dataset.sticky = "other-incident-" + (id || "current");
-      link.addEventListener("click", event => {
-        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button > 0) return;
-        event.preventDefault();
-        this.linkedIncident = id;
-        this.go("incidents");
-      });
-      notice.append(link);
-    }
-    return notice;
-  }
-  renderDetectorIncident(parent, row, kind, other = null) {
-    const t = this.t;
-    const card = el("section", undefined, "notice " + kind + "-incident");
-    if (this.linkedIncident === row.id) {
-      card.dataset.state = row.status === "active" ? "alarm" : row.status === "cleared" ? "recovered" : "unknown";
-      card.append(this.stateChip(card.dataset.state), el("h2", t[kind + "_" + row.status]));
-      if (row.area && row.area !== row.name) card.append(el("p", row.area));
-    } else {
-      card.append(el("h2", t[kind + "Title"]),el("h3", [...new Set([row.name,row.area].filter(Boolean))].join(" · ")),el("p",t[kind + "_" + row.status]));
-    }
-    for (const valve of row.valves || []) {
-      if (valve.incident && valve.incident !== row.id) card.append(el("p", t.valveShared));
-      for (const event of valve.events) card.append(el("p", valve.binding.target + " · " + t[event.result] + " · " + this.formatTime(event.observed_at)));
-    }
-    card.append(el("p", t.hazardOpened + " · " + this.formatTime(row.started)));
-    if (row.ended) card.append(el("p", t[kind + "_" + row.status] + " · " + this.formatTime(row.ended)));
-    const source = hazardData(this.data, kind).sources.find(s => s.key === row.source);
-    if (source && source.state !== "on" && row.status === "active") card.append(el("p", t[kind + "_" + source.state]));
-    if (other) card.append(other);
-    // A linked incident shows its route as a block of its own, so a second incident can follow the alarm directly.
-    parent.append(card);
-    detectorFloorRoute(this, this.linkedIncident === row.id ? parent : card, source, row, kind);
-  }
-  incidentStatus() {
-    const data = this.data, t = this.t;
-    const {total, usable} = this.detectorReadings(data);
-    const alarms = this.liveAlarmLabels();
-    const warnings = data.sources.filter(s => s.identity_changed || !["NO_SMOKE_REPORTED","SMOKE_REPORTED"].includes(s.status))
-      .map(s => this.sourceName(s.entity_id) + " · " + (t[s.identity_changed ? "recovery_changed" : s.status] || t.UNKNOWN));
-    for (const s of otherSources(data).filter(s => !["off","on"].includes(s.state))) {
-      warnings.push([s.name || t[s.kind + "Unnamed"], s.area, t[s.kind + "_" + s.state] || t.UNKNOWN].filter(Boolean).join(" · "));
-    }
-    for (const kind of Object.keys(hazardKeys)) {
-      if (hazardData(data, kind)?.storage_error) warnings.push(t[kind + "StoredError"]);
-    }
-    const pending = data.incident?.active_sources?.length > 0 || data.automation?.episodes?.some(e => e.phase === "start");
-    const incomplete = !total || warnings.length || usable < total || (data.sources.length &&
-      (data.result.smoke !== "NO_SMOKE_REPORTED" || data.result.availability !== "COMPLETE"));
-    const state = alarms.length ? "alarm" : pending || incomplete ? "attention" : "quiet";
-    let title = {alarm:t.activeAlarms, attention:t.checkReadings, quiet:t.noActiveAlarm}[state];
-    if (!alarms.length && pending) title = t.waitingClear;
-    else if (!alarms.length && !total) title = t.NOT_CONFIGURED;
-    const section = el("section", undefined, "incident-summary");
-    section.dataset.state = state;
-    section.setAttribute("aria-labelledby","incident-state-title");
-    const states = [...data.sources, ...otherSources(data)].map(s => this.sourceState(s));
-    const tone = state === "alarm" ? "alarm" : state === "quiet" ? "ok" : states.includes("fault") ? "fault" : "unknown";
-    const heading = el("div", undefined, "incident-summary-head");
-    const headingText = el("h2", title);
-    headingText.id = "incident-state-title";
-    heading.append(this.stateChip(tone), headingText);
-    if (total) heading.append(el("small", t.readingsCount.replace("{usable}", usable).replace("{total}", total)));
-    section.append(heading);
-    for (const message of alarms) section.append(el("p", message, "incident-signal"));
-    for (const warning of warnings) section.append(el("p", warning, "incident-warning"));
-    return section;
-  }
-  incidentArchive(parent) {
-    const t = this.t, entries = [];
-    for (const kind of Object.keys(hazardKeys)) {
-      for (const row of hazardData(this.data, kind)?.incidents || []) {
-        if (row.status === "active") continue;
-        entries.push({id:row.id, symbol:hazardIcons[kind], kind:t[kind + "Title"],
-          location:[...new Set([row.name, row.area].filter(Boolean))].join(" · "),
-          status:t[kind + "_" + row.status], time:row.ended || row.started, state:row.status === "cleared" ? "recovered" : "unknown"});
-      }
-    }
-    const events = this.data.activity?.events || [];
-    const origins = new Map(), cleared = new Map();
-    for (const episode of this.data.automation?.episodes || []) {
-      if (episode.group_id !== "notifications" || episode.phase !== "recovery") continue;
-      cleared.set(episode.id, episode.updated);
-      origins.set(episode.id, new Set(episode.origins.map(id => this.sourceName(id))));
-    }
-    for (const e of events) {
-      if (e.kind === "incident_clear" && e.correlation) cleared.set(e.correlation, e.observed_at);
-      if (e.kind !== "incident_origin" || !e.correlation || !e.source) continue;
-      if (!origins.has(e.correlation)) origins.set(e.correlation, new Set());
-      origins.get(e.correlation).add(this.sourceName(e.source));
-    }
-    for (const [id, time] of cleared) {
-      entries.push({id, time, symbol:"smoke-detector", kind:t.smokeKind,
-        location:[...(origins.get(id) || [])].join(", "), status:t.NO_SMOKE_REPORTED, state:"recovered"});
-    }
-    const archive = el("section", undefined, "incident-archive");
-    archive.append(el("h2", t.pastIncidents));
-    if (!entries.length) {
-      archive.append(el("p", t.noArchived, "muted"));
-    } else {
-      entries.sort((a,b) => (Date.parse(b.time) || 0) - (Date.parse(a.time) || 0));
-      const older = el("details", undefined, "incident-older");
-      for (const [index, item] of entries.entries()) {
-        const row = button("", () => { this.linkedIncident = item.id; this.go("incidents"); }, "archive-row");
-        row.dataset.sticky = "archive-" + item.id;
-        const label = el("span");
-        label.append(el("strong", [item.kind, item.location].filter(Boolean).join(" · ")), this.stateChip(item.state, item.status));
-        row.append(icon(item.symbol), label, el("time", this.formatTime(item.time)), icon("chevron-right"));
-        (index < 3 ? archive : older).append(row);
-      }
-      if (entries.length > 3) {
-        const toggle = el("summary", t.olderIncidents + " (" + (entries.length - 3) + ")");
-        toggle.dataset.sticky = "incident-older";
-        older.prepend(toggle);
-        archive.append(older);
-      }
-    }
-    parent.append(archive);
-  }
-  renderIncidents(parent) {
-    const t = this.t, data = this.data;
-    const other = this.linkedIncident ? this.otherIncidents() : null;
-    // One incident keeps its own story in the main column; the other active incidents and the
-    // history stay beside it on wide panels and follow it on narrow ones.
-    let aside = null;
-    if (this.linkedIncident) {
-      const layout = el("div", undefined, "incident-layout linked-incident"), primary = el("div", undefined, "incident-primary");
-      aside = el("div", undefined, "incident-side");
-      if (other) aside.append(other);
-      layout.append(primary, aside);
-      parent.append(layout);
-      parent = primary;
-    }
-    const kind = this.linkedIncident && Object.keys(hazardKeys).find(k => this.linkedIncident.startsWith(k + "-"));
-    if (kind) {
-      const row = hazardData(data, kind)?.incidents.find(r => r.id === this.linkedIncident);
-      if (row) this.renderDetectorIncident(parent, row, kind);
-      else parent.append(el("p", t[kind + "Missing"], "notice"));
-      return;
-    }
-    if (this.returnSource && this.data.sources.some(s => s.entity_id === this.returnSource)) {
-      const id = this.returnSource;
-      parent.append(button(this.t.backToDetector + " · " + this.sourceName(id), () => {
-        this.go("devices");
-        this.openDialog({kind:"source", id});
-      }, "button return-detector"));
-    }
-    if (this.linkedIncident) {
-      incidentDetail(this, parent, this.linkedIncident);
-      const history = parent.querySelector(":scope > .phone-incident-history");
-      if (history) aside.append(history);
-      aside.append(button(this.t.traceTitle, () => this.go("activity")));
-      return;
-    }
-    // Wide panels keep the current incidents beside the archive and tools; narrow panels stack them.
-    const layout = el("div", undefined, "incident-layout"), side = el("div", undefined, "incident-side");
-    const page = parent;
-    parent = el("div", undefined, "incident-primary");
-    layout.append(parent, side); page.append(layout);
-    parent.append(this.incidentStatus());
-    for (const group of data.groups) this.renderGroupStop(parent, group, true);
-    for (const kind of Object.keys(hazardKeys)) {
-      for (const row of hazardData(data, kind)?.incidents || []) {
-        if (row.status === "active") this.renderDetectorIncident(parent, row, kind);
-      }
-    }
-    const tools = el("details", undefined, "incident-tools");
-    const toolsLabel = el("summary", t.incidentTools);
-    toolsLabel.dataset.sticky = "incident-tools";
-    tools.append(toolsLabel);
-    const liveEpisode = data.automation?.episodes?.find(e => e.group_id === "notifications" && e.phase === "start");
-    smokeFloorRoute(this, parent, liveEpisode);
-    tools.append(el("p",t.incidentNote,"muted"));
-    this.renderSounderHistory(tools);
-    const timeline=el('details',undefined,'incident-timeline');timeline.append(el('summary',t.incidentTimeline),el('p',t.incidentTimelineNote));
-    const events=[...(data.activity?.events || [])].filter(r=>r.category==='alarm').map(r=>this.activityEvent(r));const list=el('ol');
-    for(const event of events){const item=el('li');item.append(el('time',this.formatTime(event.observed_at)),el('p',`${this.activityKind(event.kind) || t.guide_unknown}: ${this.activityResult(event)}`));if(event.source)item.append(el('p',this.sourceName(event.source)));if(event.target)item.append(el('p',data.automation?.recipients.find(r=>r.service===event.target)?.name || data.automation?.scripts.find(r=>r.entity_id===event.target)?.name || event.target.replace(/^mobile_app_/,'')));const technical=el('details');technical.append(el('summary',t.technicalDetails),el('p',event.correlation || t.guide_unknown));item.append(technical);list.append(item);}
-    if(data.activity?.incomplete)timeline.append(el('p',t.activityIncomplete));timeline.append(list);
-    if (events.length || data.activity?.incomplete) tools.append(timeline);
-    const reporting = data.sources.filter(s => s.status === "SMOKE_REPORTED");
-    if (reporting.length) this.sourceList(parent, reporting);
-    const active = data.incident?.active_sources || [];
-    const pending = active.filter(id => data.sources.find(s => s.entity_id === id)?.status !== "SMOKE_REPORTED");
-    if (pending.length) parent.append(el("p", `${t.incidentPending}: ${pending.map(id => data.sources.find(s => s.entity_id === id)?.name || id).join(", ")}`, "notice"));
-    const groups = data.groups.filter(g => (g.origins || g.members).some(id => active.includes(id)));
-    if (groups.length) { const section=el("section",undefined,"notice"); section.append(el("h2",t.groups)); for (const group of groups) section.append(button(group.name,()=>this.openDialog({kind:"group",id:group.id}))); parent.append(section); }
-    for (const target of data.incident?.targets || []) {
-      const row = el("section", undefined, "notice sounder-receipt");
-      row.append(el("h3", this.sourceName(target.source, true)), el("p", this.sounderStatus(target)));
-      if (target.origins?.length) row.append(el("p", `${t.recordedOrigins}: ${this.sirenOrigins(target)}`));
-      row.append(el("small", t.commandNote)); parent.append(row);
-    }
-    const episodes = data.automation?.episodes || [];
-    for (const episode of episodes) {
-      const card = el("section", undefined, "notice incident-episode"); card.dataset.incident = episode.id;
-      const group = data.groups.find(g => g.id === episode.group_id);
-      card.append(el("h2", group?.name || t.notifications),el("p",t[episode.phase==='recovery'?'incidentClosed':'incidentStillOpen'],"episode-phase"));
-      const flow = el("ol", undefined, "incident-flow");
-      flow.append(el("li", `${t.incidentStarted}: ${this.formatTime(episode.started)}`));
-      flow.append(el("li", `${t.recordedOrigins}: ${episode.origins.map(id => this.sourceName(id)).join(", ")}`));
-      if (episode.phase !== "recovery") {
-        const waiting = (episode.relevant || episode.origins).filter(id => data.sources.find(s => s.entity_id === id)?.status !== "NO_SMOKE_REPORTED");
-        flow.append(el("li", waiting.length ? `${t.incidentPending}: ${waiting.map(id => this.sourceName(id)).join(", ")}` : t.recoveryNotRecorded));
-      }
-      card.append(flow);
-      for (const receipt of Object.values(episode.receipts)) {
-        const row = el("div", undefined, "execution-row");
-        const name = data.automation?.scripts.find(s => s.entity_id === receipt.target)?.name || receipt.target.replace(/^mobile_app_/, "");
-        row.append(icon(["failed", "blocked", "outcome_unknown"].includes(receipt.status) ? "alert-circle-outline" : receipt.status === "accepted" ? "email-check-outline" : "progress-clock"), el("span", `${t[receipt.kind === "script" ? "scriptRequest" : "phoneRequest"]} · ${name}: ${t['delivery_' + receipt.status] || t.guide_unknown} · ${t['phase_' + receipt.phase]}`));
-        if (["failed", "blocked", "outcome_unknown"].includes(receipt.status)) row.append(el("small", receipt.kind === "script" ? t.script_changed : t.deliveryAdvice));
-        card.append(row);
-      }
-      if (episode.phase === "recovery") flow.append(el("li", `${t.recoveryRecorded}: ${this.formatTime(episode.updated)}`));
-      card.append(el("small", t.incidentEvidenceLimit, "muted"));
-      (episode.phase === "recovery" ? tools : parent).append(card);
-    }
-    for (const row of data.automation?.manual_results || []) this.notificationReceipt(tools,row);
-    if (data.phone_evidence?.requests?.length || data.phone_evidence?.error) this.phoneEvidenceList(tools);
-    if (data.selftest) {
-      const self = el("section", undefined, "notice selftest-result");
-      self.append(el("h2", t.selfTests), el("p", `${data.sources.find(s => s.entity_id === data.selftest.source)?.name || data.selftest.source}: ${t['test_' + data.selftest.status]}`), el("p", t.deviceResultNote));
-      tools.append(self);
-    }
-    this.incidentArchive(side);
-    side.append(tools);
-  }
   sourceName(id, omitMissingRoom = false) {
     const source = this.data.sources.find(s => s.entity_id === id);
     if (!source) {
@@ -2249,92 +1547,6 @@ export class AlarmMeshPanel extends withGroups(withPhones(HTMLElement)) {
     else { field.type="search"; field.value=value; }
     field.addEventListener(choices ? "change" : "input",()=>change(field.value)); wrapper.append(field); parent.append(wrapper); return field;
   }
-  renderDevices(parent) {
-    const t=this.t, data=this.data, f=this.deviceFilters;
-    if (data.result.smoke !== "SMOKE_REPORTED" && data.sources.length && (data.result.smoke !== "NO_SMOKE_REPORTED" || data.result.availability !== "COMPLETE")) {
-      const status=el("section",undefined,"notice filter-alarm");
-      status.append(this.badge(data.result),el("p",t[data.result.availability])); parent.append(status);
-    }
-    const other = otherSources(data);
-    if (!data.sources.length && !other.length) { parent.append(el("p", t.empty, "notice")); return; }
-    const bar=el("div",undefined,"filter-bar device-filters"), results=el("section",undefined,"filtered-devices");
-    const count = el("p", "", "collection-count"); count.setAttribute("role", "status");
-    const {total, usable} = this.detectorReadings(data);
-    const readingSummary = el("p", t.readingCount.replace("{total}",total).replace("{usable}",usable), "detector-reading-summary");
-    readingSummary.prepend(icon(usable === total ? "check-circle-outline" : "alert-circle-outline"));
-    if (usable < total) readingSummary.classList.add("warning-text");
-    parent.append(readingSummary);
-    // Detectors without a usable reading come first, so nobody has to search the full list for them.
-    const problems = [
-      ...data.sources.filter(s => !["ok", "alarm"].includes(this.sourceState(s))).map(s => ({name:s.name || s.entity_id, room:s.area_name,
-        state:this.sourceState(s), label:s.identity_changed ? t.source_identity_changed : t[s.status] || t.UNKNOWN,
-        open:() => this.openDialog({kind:"source", id:s.entity_id}), key:s.entity_id})),
-      ...other.filter(s => !["ok", "alarm"].includes(this.sourceState(s))).map(s => ({name:s.name || t[s.kind + "Unnamed"], room:s.area,
-        state:this.sourceState(s), label:t[s.kind + "_" + s.state] || t.UNKNOWN,
-        open:() => this.openDialog({kind:"room", id:s.area_id || null}), key:s.kind + "-" + s.key}))];
-    if (problems.length) {
-      const box = el("section", undefined, "attention-list");
-      box.append(el("h2", t.needsAttention));
-      for (const problem of problems) {
-        const row = button("", problem.open, "attention-row");
-        row.dataset.state = problem.state; row.dataset.sticky = "attention-" + problem.key;
-        const copy = el("span");
-        copy.append(el("strong", problem.name), el("small", problem.room || t.noRoom));
-        row.append(icon(stateIcons[problem.state]), copy, this.stateChip(problem.state, problem.label), icon("chevron-right"));
-        box.append(row);
-      }
-      parent.append(box);
-    }
-    const clearFilters = () => {
-      for (const key of Object.keys(f)) f[key] = "";
-      this.render();
-      this.shadowRoot.querySelector('[name="device-name"]')?.focus();
-    };
-    const draw=()=> { results.replaceChildren(); const term = f.name.trim().toLocaleLowerCase(); const rows=f.kind && f.kind !== "smoke" ? [] : data.sources.filter(s=>{
-      const h=s.capability?.details?.maintenance, attention=h?.end_of_service===true || h?.fault===true || h?.battery_low===true || h?.battery_percent!=null && h.battery_percent<=20;
-      return (!term || [s.name, s.area_name].some(label => label?.toLocaleLowerCase().includes(term))) && (!f.room || (s.area_id || "none")===f.room) && (!f.group || s.groups.includes(f.group)) && (!f.provider || (s.capability?.origin === "zigbee2mqtt" ? "mqtt" : s.capability?.origin || "unknown_origin")===f.provider) && (!f.status || (f.status==="unusable" ? ["UNREACHABLE","MISSING"].includes(s.status) : s.status===f.status)) && (!f.maintenance || (f.maintenance==="attention" ? attention : h?.fault==null && h?.battery_low==null && h?.battery_percent==null));
-    });
-      const filtered = other.filter(s => {
-        if ((f.kind && f.kind !== s.kind) || (f.group && !s.groups?.includes(f.group)) || f.maintenance) return false;
-        const status = {on:s.kind + "_on", off:s.kind + "_off", unavailable:"unusable", unknown:"UNKNOWN"}[s.state];
-        return (!term || [s.name, s.area].some(label => label?.toLocaleLowerCase().includes(term)))
-          && (!f.room || (s.area_id || "none") === f.room)
-          && (!f.provider || (s.provider || "unknown_origin") === f.provider)
-          && (!f.status || status === f.status);
-      });
-      const shown = new Set([...rows.map(s => s.device_id || s.entity_id), ...filtered.map(s => s.device_id || s.key)]).size;
-      count.textContent = t.detectorMatches.replace("{shown}", shown).replace("{total}", total);
-      if (rows.length || filtered.length) this.sourceList(results, rows, filtered);
-      else {
-        const empty = el("div", undefined, "notice");
-        empty.append(el("p", t.noFilterResults), button(t.clearFilters, clearFilters));
-        results.append(empty);
-      }
-    };
-    const field=(label,key,choices)=>this.filterField(bar,label,`device-${key}`,f[key],choices,value=>{ f[key]=value; draw(); });
-    const rooms = new Map(data.rooms.map(r => [r.id || "none", r.name || t.noRoom]));
-    for (const s of other) rooms.set(s.area_id || "none", s.area || t.noRoom);
-    // Offer only the detector types this home has, so a water sensor never sits under a smoke choice.
-    const smokeChoice = data.sources.length ? [["smoke",t.smokeKind]] : [];
-    field(t.detectorKind,"kind",[...smokeChoice,...Object.keys(hazardKeys).filter(k => hazardData(data,k)?.sources.length).map(k => [k,t[k+"Title"]])]);
-    field(t.findDetector,"name");
-    field(t.room,"room",[...rooms]);
-    field(t.groups,"group",[...data.groups, ...(data.hazard_groups || [])].map(g=>[g.id,g.name]));
-    const providers = new Map([["mqtt", t.zigbee2mqtt], ["zha", t.zha], ["matter", t.matter], ["zwave_js", t.zwave_js]]);
-    if (data.sources.some(s => s.capability?.origin === "alarmmesh")) providers.set("alarmmesh", t.alarmmesh);
-    for (const {provider} of other) {
-      if (provider && !providers.has(provider)) providers.set(provider, t[provider] || provider);
-    }
-    providers.set("unknown_origin", t.unknown_origin);
-    field(t.provider,"provider",[...providers]);
-    field(t.state,"status",[...(data.sources.length ? [["SMOKE_REPORTED",t.SMOKE_REPORTED]] : []),...Object.keys(hazardKeys).filter(k => hazardData(data, k)?.sources.length).flatMap(k => ["on","off"].map(v => [k + "_" + v,t[k + "_" + v]])),["unusable",t.unavailable],["UNKNOWN",t.UNKNOWN]]); field(t.maintenance,"maintenance",[["attention",t.attention],["unknown",t.missingInformation]]);
-    const filters = el("details", undefined, "more-filters");
-    filters.open = Object.entries(f).some(([key, value]) => key !== "name" && key !== "kind" && value);
-    filters.append(el("summary", t.moreFilters));
-    for (const field of [...bar.children].slice(2)) filters.append(field);
-    filters.append(button(t.clearFilters, clearFilters));
-    bar.append(filters); parent.append(bar,count,results); draw();
-  }
   sirenOrigins(record) {
     return record.origins.map(id => {
       const kind = this.data.heat?.sources.some(s => s.key === id) ? this.t.heatTitle
@@ -2346,175 +1558,6 @@ export class AlarmMeshPanel extends withGroups(withPhones(HTMLElement)) {
     const reason = target.status === "not_stopped" && target.stop_reason;
     const status = (reason && this.t["activity_result_" + reason]) || this.t[target.status] || this.t.guide_unknown;
     return target.stop_feedback ? status + " · " + this.t["activity_result_" + target.stop_feedback] : status;
-  }
-  renderSounderHistory(parent) {
-    const t = this.t, history = this.data.activity;
-    if (!history) return;
-    const events = history.events.map(row => this.activityEvent(row)).filter(event =>
-      (!event.hazard && ["source", "startup_smoke", "sounder_command", "sounder_feedback"].includes(event.kind)) ||
-      (event.kind === "sounder" && ["failed", "outcome_unknown", "already_active", "stop_failed"].includes(event.result))
-    ).sort((a, b) => Date.parse(b.observed_at) - Date.parse(a.observed_at));
-    if (!this.data.sources.length && !events.length) return;
-    const box = el("details", undefined, "notice sounder-history");
-    box.append(el("summary", t.traceTitle), el("p", t.traceHelp));
-    if (history.incomplete) box.append(el("p", t.activityIncomplete, "warning-text"));
-    const label = el("label", t.traceSince), since = el("input");
-    since.type = "datetime-local";
-    since.value = this.traceSince || "";
-    since.dataset.sticky = "trace-since";
-    label.append(since);
-    const summary = el("ul", undefined, "trace-counts"), list = el("ol", undefined, "trace-events");
-    const clock = new Intl.DateTimeFormat(this._hass.language, {
-      year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
-      second: "2-digit", fractionalSecondDigits: 3
-    });
-    const starts = new Map(events.filter(event =>
-      event.kind === "sounder_command" && event.result === "start_requested" && event.correlation
-    ).map(event => [event.correlation, event.observed_at]));
-    const draw = () => {
-      summary.replaceChildren(); list.replaceChildren();
-      const cutoff = Date.parse(since.value), counts = new Map();
-      for (const event of events) {
-        if (Date.parse(event.observed_at) < cutoff) continue;
-        const item = el("li"), time = el("time", clock.format(new Date(event.observed_at)));
-        time.title = event.observed_at;
-        time.setAttribute("datetime", event.observed_at);
-        const message = event.kind === "startup_smoke" ? t.activity_startup_smoke : this.activityResult(event);
-        item.append(time, el("p", this.sourceName(event.source) + " · " + message));
-        if (event.kind === "sounder_feedback" && starts.has(event.correlation)) {
-          item.append(el("small", t.traceStartTime + " · " + clock.format(new Date(starts.get(event.correlation)))));
-        }
-        if (event.origins?.length) item.append(el("small", t.recordedOrigins + " · " + this.sirenOrigins(event)));
-        if (event.kind === "sounder_command" && event.result === "start_requested") counts.set(event.source, (counts.get(event.source) || 0) + 1);
-        list.append(item);
-      }
-      for (const [id, count] of counts) summary.append(el("li", this.sourceName(id) + " · " + t.traceStarts + " " + count));
-      if (!counts.size) summary.append(el("li", t.traceNoStarts));
-    };
-    since.addEventListener("change", () => { this.traceSince = since.value; draw(); });
-    box.append(label, summary, list); parent.append(box); draw();
-  }
-  hazardActivity() {
-    // Water, CO and other hazard incidents are kept with their detector type, not in the smoke
-    // activity log. Show their start and end as their own events, never as a smoke report.
-    const rows = [];
-    for (const kind of Object.keys(hazardKeys)) {
-      const hazard = hazardData(this.data, kind);
-      for (const incident of hazard?.incidents || []) {
-        const source = hazard.sources?.find(s => s.key === incident.source);
-        const base = {category:"alarm", kind, hazard:kind, incident:incident.id, source:incident.source,
-          groups:source?.groups || [], name:incident.name, area:incident.area};
-        rows.push({...base, result:kind + "_on", observed_at:incident.started});
-        for (const valve of incident.valves || []) {
-          if (valve.incident && valve.incident !== incident.id) continue;
-          for (const event of valve.events) rows.push({...base, ...event, target:valve.binding.target});
-        }
-        if (incident.status !== "active" && incident.ended) rows.push({...base, result:kind + "_" + incident.status, observed_at:incident.ended});
-      }
-    }
-    return rows;
-  }
-  mergeActivity(events, extra) {
-    // Keep the recorded order and slot the hazard events in by time, newest first.
-    const time = row => Date.parse(row.observed_at) || 0;
-    const pending = [...extra].sort((a, b) => time(b) - time(a)), merged = [];
-    for (const row of events) {
-      while (pending.length && time(pending[0]) > time(row)) merged.push(pending.shift());
-      merged.push(row);
-    }
-    return merged.concat(pending);
-  }
-  activityKind(kind) { return hazardKeys[kind] ? this.t[kind + "Title"] : this.t["activity_" + kind]; }
-  activityEvent(row) {
-    // A recorded reading from a leak, CO or other hazard detector keeps its own type and wording.
-    if (row.hazard || row.kind !== "source" || !row.source || this.data.sources.some(s => s.entity_id === row.source)) return row;
-    const hazard = otherSources(this.data).find(s => s.key === row.source || s.entity_id === row.source)?.kind;
-    if (!hazard) return row;
-    const state = {on:"on", off:"off", SMOKE_REPORTED:"on", NO_SMOKE_REPORTED:"off"}[row.result];
-    return {...row, kind:hazard, hazard, result:state ? hazard + "_" + state : row.result};
-  }
-  renderActivity(parent) {
-    const t=this.t, recorded=this.data.activity, f=this.activityFilters;
-    const hazardRows = this.hazardActivity();
-    const history = recorded || (hazardRows.length ? {events:[]} : null);
-    const tools = el("div", undefined, "activity-tools");
-    const limits = el("details", undefined, "activity-limits");
-    limits.append(el("summary", t.aboutInformation), el("p", t.activityLimit));
-    parent.append(el("p",t.activitySummary,"section-note"), tools);
-    if(!history) {parent.append(el("p",t.guide_unknown),limits);return;}
-    if(history.incomplete) parent.append(el("p",t.activityIncomplete,"notice warning-text"));
-    const technical = el("div", undefined, "activity-technical");
-    this.renderSounderHistory(technical);
-    const events = this.mergeActivity(history.events.map(row => this.activityEvent(row)), hazardRows);
-    const incidents = this.incidentButton();
-    (parent.querySelector(".collection-title") || tools).append(incidents);
-    if(!events.length) {parent.append(el("p",t.activityEmpty,"notice"),technical,limits);return;}
-    const bar=el("div",undefined,"filter-bar activity-filters"), list=el("div",undefined,"activity-list");
-    const timeZone = this._hass.config?.time_zone;
-    const dateFormat = new Intl.DateTimeFormat(this._hass.language, {dateStyle:"long", timeZone});
-    const clockFormat = new Intl.DateTimeFormat(this._hass.language, {timeStyle:"medium", timeZone});
-    const count = el("p", "", "collection-count"); count.setAttribute("role", "status");
-    const groups = new Map([...this.data.groups, ...(this.data.hazard_groups || [])].map(g => [g.id,g.name]));
-    const draw = () => {
-      list.replaceChildren();
-      const rows = events.filter(row => (!f.source || row.source === f.source) &&
-        (!f.group || row.groups.includes(f.group)) && (!f.kind || row.kind === f.kind) &&
-        (!f.result || row.result === f.result) && (!f.category || row.category === f.category));
-      count.textContent = t.logMatches.replace("{shown}", rows.length).replace("{total}", events.length);
-      if (!rows.length) list.append(el("p", t.noFilterResults), button(t.clearFilters, clearFilters));
-      const symbols = {alarm:"bell-outline", maintenance:"wrench-outline", selftest:"check-circle-outline", configuration:"cog-outline"};
-      let lastDay;
-      for (const row of rows) {
-        const date = new Date(row.observed_at);
-        const valid = row.observed_at && Number.isFinite(date.getTime());
-        const day = valid ? dateFormat.format(date) : t.guide_unknown;
-        if (day !== lastDay) list.append(el("h2", day, "activity-day"));
-        lastDay = day;
-        const item = button("", row.incident ? () => { this.linkedIncident = row.incident; this.go("incidents"); }
-          : () => this.openDialog({kind:"activity", event:row}), "button activity-row");
-        if (row.hazard) item.dataset.hazard = row.hazard;
-        const stamp = el("time", valid ? clockFormat.format(date) : t.guide_unknown);
-        if (valid) stamp.dateTime = date.toISOString();
-        stamp.setAttribute("aria-label", [t.observedAt, day, stamp.textContent].join(" · "));
-        const copy = el("span", undefined, "event-copy");
-        copy.append(el("strong", (this.activityKind(row.kind) || row.kind) + " · " + this.activityResult(row)));
-        const location = row.hazard ? [...new Set([row.name, row.area, row.target].filter(Boolean))].join(" · ") || this.sourceName(row.source)
-          : row.source ? this.sourceName(row.source) : row.groups.map(id => groups.get(id) || id).join(", ");
-        if (location) copy.append(el("small", location));
-        if (row.kind.startsWith("sounder_") && row.origins?.length)
-          copy.append(el("small", this.sirenOrigins(row)));
-        item.append(icon(row.hazard ? hazardIcons[row.hazard] : symbols[row.category] || "history"), copy, stamp, icon("chevron-right"));
-        list.append(item);
-      }
-    };
-    const unique=key=>[...new Set(events.flatMap(r=>key==="group" ? r.groups : r[key]).filter(Boolean))];
-    const field=(label,key,choices)=>this.filterField(bar,label,`activity-${key}`,f[key],choices,value=>{f[key]=value;draw();});
-    field(t.detector,"source",unique("source").map(id=>[id,this.sourceName(id)])); field(t.groups,"group",unique("group").map(id=>[id,groups.get(id) || id])); field(t.activityKind,"kind",unique("kind").map(id=>[id,this.activityKind(id) || id])); field(t.activityResultLabel,"result",unique("result").map(id=>[id,this.activityResult({kind:"",result:id})]));
-    this.filterField(tools,t.activityCategory,"activity-category",f.category,unique("category").map(id=>[id,t['category_'+id] || id]),value=>{f.category=value;draw();});
-    const clearFilters = () => {
-      for (const key of Object.keys(f)) f[key]="";
-      this.render(); this.shadowRoot.querySelector('[name="activity-category"]')?.focus();
-    };
-    bar.append(button(t.clearFilters, clearFilters));
-    const filters = el("details", undefined, "more-filters");
-    filters.open = Object.entries(f).some(([key,value]) => key !== "category" && value);
-    filters.append(el("summary", t.moreFilters), bar);
-    tools.append(filters); parent.append(count, list, technical, limits); draw();
-  }
-  activityResult(row) { const t=this.t; return t['activity_result_'+row.result] || (row.kind==="selftest" ? t['test_'+row.result] : t['delivery_'+row.result]) || t['test_'+row.result] || t[row.result] || t.guide_unknown; }
-  activityDetail(parent,row) {
-    const t=this.t; parent.append(el("h2",this.activityKind(row.kind) || t.activity),el("p",this.activityResult(row)));
-    if (row.kind.startsWith("sounder_") && row.origins?.length)
-      parent.append(el("p", t.recordedOrigins + " · " + this.sirenOrigins(row)));
-    const groups = [...this.data.groups,...(this.data.hazard_groups || [])];
-    const date = new Date(row.observed_at);
-    const observed = row.observed_at && Number.isFinite(date.getTime()) ? date.toLocaleString(this._hass.language, {timeZone:this._hass.config?.time_zone}) : t.guide_unknown;
-    const props=el("dl"); for(const [label,value] of [[t.observedAt,observed],[t.detector,row.source ? this.sourceName(row.source) : t.guide_unknown],[t.groups,row.groups.map(id=>groups.find(g=>g.id===id)?.name || id).join(", ") || t.noGroups],[t.target,row.target || t.guide_unknown],[t.requestContext,row.correlation || t.guide_unknown]]) props.append(el("dt",label),el("dd",value)); parent.append(props,el("p",t.activityLimit));
-    if(this.data.sources.some(s=>s.entity_id===row.source)) parent.append(button(t.inspectDetector,()=>this.openDialog({kind:"source",id:row.source})));
-    for(const group of this.data.groups.filter(g=>row.groups.includes(g.id))) parent.append(button(group.name,()=>this.openDialog({kind:"group",id:group.id})));
-    if(row.category==="alarm") parent.append(button(t.viewIncidents,()=>this.go("incidents")));
-    if(row.kind==="phone_observation")this.phoneEvidenceList(parent,row.target);
-    if(row.kind==="notification") parent.append(el("p",row.category==="configuration" ? t.explicitTest : t.phoneRequest),el("p",t.phoneDeliveryUnconfirmed),button(t.configureNotifications,()=>this.openDialog({kind:"settings"})));
   }
   renderReminders(parent) {
     const t=this.t, data=this.data.reminders, section=el("section",undefined,"notice reminder-list"); section.append(el("h2",t.reminders),el("p",t.reminderNote));

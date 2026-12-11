@@ -1,0 +1,385 @@
+import { hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=beta26";
+
+export const withHome = Base => class extends Base {
+  renderSmokeOverview(main) {
+    const t = this.t, data = this.data, smoke = data.result.smoke;
+    const hero = el("section", undefined, `hero ${smoke === "SMOKE_REPORTED" ? "alarm" : smoke === "INDETERMINATE" ? "uncertain" : ""}`);
+    hero.setAttribute("role", "status");
+    hero.append(icon(smoke === "SMOKE_REPORTED" ? "fire" : "smoke-detector"), el("h2", t[smoke] || t.unknown));
+    hero.append(el("p", t[data.result.availability]));
+    if (smoke === "NO_SMOKE_REPORTED" && data.sources.length <= 3) hero.append(el("p", t.followed + " · " + data.sources.map(s => this.sourceName(s.entity_id)).join(", ")));
+    const active = data.sources.filter(s => s.status === "SMOKE_REPORTED");
+    for (const source of active) hero.append(button(`${t.alarmFrom}: ${this.sourceName(source.entity_id)}${source.capability?.matter?.source_kind === "interconnect_smoke" ? ` · ${t.forwardedSmoke}` : ""}`, () => this.openDialog({ kind: "source", id: source.entity_id }), "alarm-source"));
+    const attention = data.sources.filter(s => s.identity_changed || !["SMOKE_REPORTED", "NO_SMOKE_REPORTED"].includes(s.status));
+    if (attention.length) {
+      const missing = el("div", undefined, "hero-missing");
+      missing.append(el("p", t.incompleteHelp));
+      for (const source of attention) {
+        const issue = el("section", undefined, "source-problem");
+        const title = this.sourceName(source.entity_id) + " · " + (t[source.identity_changed ? "recovery_changed" : source.status] || t.UNKNOWN);
+        const temporary = source.status === "UNREACHABLE" && !source.identity_changed;
+        if (!temporary) issue.append(button(title, () => this.openDialog({kind:"source", id:source.entity_id})));
+        if (source.identity_changed || ["MISSING", "UNREACHABLE"].includes(source.status)) {
+          if (source.status === "UNREACHABLE" && !source.identity_changed) issue.append(el("p", t.recovery_temporary));
+          const recover = button(temporary ? title + " · " + t.checkConnection : t.recoverSource, () => this.openDialog({kind:temporary?'source':'recovery', id:source.entity_id}), "button source-recovery");
+          recover.setAttribute("aria-label", `${temporary?t.checkConnection:t.recoverSource}: ${this.sourceName(source.entity_id)}`);
+          issue.append(recover);
+        }
+        missing.append(issue);
+      }
+      hero.append(missing);
+    }
+    if (smoke === "SMOKE_REPORTED") main.querySelector("h1").after(hero);
+    else main.append(hero);
+    this.renderDrafts(main);
+    if (smoke === "SMOKE_REPORTED") hero.append(this.incidentButton());
+  }
+  detectorReadings(data) {
+    const readings = new Map();
+    for (const s of data.sources) {
+      const id = s.device_id || s.entity_id;
+      readings.set(id, readings.get(id) !== false && !s.identity_changed && ["SMOKE_REPORTED", "NO_SMOKE_REPORTED"].includes(s.status));
+    }
+    for (const s of otherSources(data)) {
+      const id = s.device_id || s.key;
+      readings.set(id, readings.get(id) !== false && ["on", "off"].includes(s.state));
+    }
+    return {total: readings.size, usable: [...readings.values()].filter(Boolean).length};
+  }
+  arrangeOverview(main, heading, floorGroups) {
+    const t = this.t;
+    const cards = [...main.querySelectorAll(".hero, .hazard-status")];
+    if (!cards.length) return;
+    const active = this.hasLiveAlarm(this.data);
+    const readings = this.detectorReadings(this.data);
+    const incomplete = readings.usable < readings.total || this.data.sources.some(s => s.identity_changed) ||
+      (this.data.sources.length > 0 && this.data.result.smoke !== "NO_SMOKE_REPORTED") ||
+      Object.keys(hazardKeys).some(kind => hazardData(this.data,kind)?.storage_error);
+    const board = el("section", undefined, "status-board");
+    board.dataset.state = active ? "alarm" : incomplete ? "attention" : "quiet";
+    // The board names its state in words as well: alarm, fault, unknown or OK.
+    const sourceStates = [...this.data.sources.map(s => this.sourceState(s)), ...otherSources(this.data).map(s => this.sourceState(s))];
+    const tone = active ? "alarm" : incomplete ? (sourceStates.includes("fault") ? "fault" : "unknown") : "ok";
+    board.dataset.tone = tone;
+    const title = el("h2", active ? t.activeAlarms : incomplete ? t.checkReadings : t.noActiveAlarm);
+    title.id = "home-alarm-status";
+    board.setAttribute("aria-labelledby", title.id);
+    const lead = el("div", undefined, "status-lead");
+    const copy = el("div", undefined, "situation-copy");
+    const label = el("div", undefined, "situation-label");
+    label.append(this.stateChip(tone), el("span", t.currentSituation));
+    copy.append(label, title);
+    if (!active && readings.total) {
+      const message = readings.usable === readings.total
+        ? (readings.total === 1 ? t.oneDetectorReporting : t.allDetectorsReporting)
+        : t.readingCount;
+      const browse = button(message.replace("{usable}", readings.usable).replace("{total}", readings.total),
+        () => this.go("devices"), "browse-detectors");
+      browse.append(icon("chevron-right"));
+      browse.title = t.browseDetectors;
+      browse.dataset.sticky = "browse-detectors";
+      copy.append(browse);
+    }
+    lead.append(copy);
+    if (!active) {
+      const drawing = this.houseDiagram(floorGroups.filter(group => group.floor));
+      if (drawing) lead.append(drawing);
+    }
+    board.append(lead);
+    if (active) {
+      this.priorityList(board);
+      const count = board.querySelectorAll(".priority-incident").length;
+      if (count) title.textContent = count === 1 ? t.oneActiveAlarm : t.activeAlarmCount.replace("{count}", count);
+    }
+    const quiet = el("details", undefined, "quiet-sources");
+    const summary = el("summary", t.detectorReadings);
+    summary.dataset.sticky = "overview-readings"; quiet.append(summary);
+    for (const card of cards) {
+      const smoke = !card.classList.contains("hazard-status");
+      const show = smoke ? this.data.result.smoke !== "NO_SMOKE_REPORTED" || card.querySelector(".hero-missing")
+        : card.getAttribute("role") === "alert" || card.dataset.complete !== "true";
+      (show && !active ? board : quiet).append(card);
+    }
+    const care = this.data.sources.filter(s => this.needsCare(s));
+    if (!active && care.length) {
+      const issues = el("div", undefined, "home-care");
+      for (const s of care) {
+        const h = s.capability.details.maintenance;
+        const problem = h.fault || h.end_of_service ? t.checkCare : t.batteryLowShort;
+        const link = button([s.name, problem].join(" · "), () => this.openDialog({kind:"source", id:s.entity_id}));
+        link.prepend(icon(h.fault || h.end_of_service ? "alert-outline" : "battery-alert-variant-outline"));
+        issues.append(link);
+      }
+      board.append(issues);
+    }
+    if (quiet.children.length > 1) board.append(quiet);
+    const layout = el("div", undefined, "overview-layout");
+    layout.append(board);
+    const floors = main.querySelector(".floor-overview");
+    if (floors) layout.append(floors);
+    const actions = main.querySelector(".overview-tasks");
+    if (actions) {
+      const shortcuts = el("section", undefined, "house-shortcuts");
+      shortcuts.append(el("h2", t.quickAccess), actions); layout.append(shortcuts);
+    }
+    const stats = main.querySelector(".stats");
+    if (board.contains(quiet)) {
+      if (!active) layout.classList.add("overview-quiet");
+      if (stats) quiet.append(stats);
+    } else if (stats) board.append(stats);
+    heading.after(layout);
+  }
+  renderOverview(main, floors) {
+    const t = this.t, data = this.data;
+    const {total, usable} = this.detectorReadings(data);
+    if (!total && !this.hasLiveAlarm(data)) {
+      const welcome = el("section", undefined, "notice welcome");
+      welcome.append(el("h2", t.firstDetector), el("p", t.firstDetectorNote), button(t.choose, () => this.choose(), "button primary"));
+      main.append(welcome);
+      return;
+    }
+    if (data.sources.length) this.renderSmokeOverview(main);
+    const stats = el("div", undefined, "stats");
+    for (const [destination, value, note] of [
+      ["devices", String(usable) + " / " + total, usable === 1 ? t.usableSource : t.usable],
+      ["rooms", this.detectorRooms().filter(room => room.id).length, "Home Assistant"],
+      ["groups", data.groups.length + (data.hazard_groups?.length || 0), t.organized],
+    ]) {
+      const stat = button("", () => this.go(destination), "stat");
+      const count = el("strong", value), caption = el("small", note);
+      count.id = "stat-count-" + destination; caption.id = "stat-note-" + destination;
+      stat.setAttribute("aria-label", t[destination]);
+      stat.setAttribute("aria-describedby", count.id + " " + caption.id);
+      const name = el("span", t[destination]);
+      name.prepend(icon({devices:"smoke-detector-outline",rooms:"floor-plan",groups:"select-group"}[destination]));
+      stat.append(name, count, caption); stats.append(stat);
+    }
+    main.append(stats);
+    const incident = data.incident;
+    if (incident?.executor_state === "paused") main.append(el("p", t.execution_paused, "notice warning-text"));
+    if (incident && (incident.active_sources.length || incident.targets.length)) {
+      const section = el("section", undefined, "notice incident");
+      section.setAttribute("aria-label", t.incident);
+      section.append(el("h2", t.incident), el("p", t.commandNote));
+      for (const id of incident.active_sources) section.append(el("p", `${t.rememberedSmoke}: ${data.sources.find(s => s.entity_id === id)?.name || id}`));
+      for (const target of incident.targets) {
+        const row = el("div", undefined, "execution-row");
+        row.append(icon(["failed", "blocked", "stop_failed", "outcome_unknown"].includes(target.status) ? "alert-circle-outline" : "bullhorn-outline"), el("span", `${this.sourceName(target.source, true)} · ${this.sounderStatus(target)}`));
+        if (target.origins?.length) row.lastChild.append(el("br"), el("small", this.sirenOrigins(target)));
+        section.append(row);
+      }
+      main.append(section);
+    }
+    const tasks = el("section", undefined, "overview-tasks");
+    tasks.setAttribute("aria-label", t.overviewActions);
+    for (const [key, symbol, title, hint, action] of [
+      ["drill", "map-marker-path", t.silentDrill, t.practiceHint, () => this.startPractice()],
+      ["phones", "cellphone", t.phonesTab, t.phonesHint, () => this.go("phones")],
+      ["maintenance", "wrench-outline", t.maintenance, t.careShortcutHint, () => this.go("maintenance")],
+    ]) {
+      if (this.hasLiveAlarm(data) && key === "drill") continue;
+      const tile = button("", action, "overview-task");
+      tile.dataset.task = key; tile.dataset.sticky = "task-" + key;
+      const copy = el("span"); copy.append(el("strong", title), el("small", hint));
+      const hintId = "task-hint-" + key;
+      copy.lastElementChild.id = hintId;
+      tile.setAttribute("aria-label", title);
+      tile.setAttribute("aria-describedby", hintId);
+      tile.append(icon(symbol), copy, icon("chevron-right")); tasks.append(tile);
+    }
+    main.append(tasks);
+    if (data.sources.length) this.renderSetupGuide(main);
+
+    if (floors.length) this.floorOverview(main, floors);
+  }
+  practiceChoices() {
+    return [...this.data.sources.map(s => ({kind:"route", id:s.entity_id})),
+      ...otherSources(this.data).map(s => ({kind:"coDrill", hazard:s.kind, id:s.key}))];
+  }
+  startPractice() {
+    // With one detector there is nothing to choose: show its route straight away.
+    const choices = this.practiceChoices();
+    this.openDialog(choices.length === 1 ? choices[0] : {kind:"drill"});
+  }
+  homeFloors() {
+    const t = this.t, data = this.data, floors = new Map();
+    const sources = [...data.sources.map(s => ({...s, kind:"smoke"})), ...otherSources(data)];
+    for (const source of sources) {
+      const floor = source.floor;
+      if (!floors.has(floor?.id)) floors.set(floor?.id, {floor, rooms:new Map()});
+      const rooms = floors.get(floor?.id).rooms;
+      const roomId = source.area_id || null;
+      if (!rooms.has(roomId)) rooms.set(roomId, {id:roomId, name:source.area_name || source.area || t.noRoom, sources:[]});
+      rooms.get(roomId).sources.push(source);
+    }
+    return [...floors.values()].sort((a,b) => Number(!a.floor) - Number(!b.floor) ||
+      (b.floor?.level ?? -Infinity) - (a.floor?.level ?? -Infinity) || (a.floor?.name || "").localeCompare(b.floor?.name || ""));
+  }
+  houseDiagram(groups) {
+    if (!groups.length) return null;
+    const figure = el("div", undefined, "house-diagram");
+    // The accessible floor list below contains every name, detector and reading.
+    figure.setAttribute("aria-hidden", "true");
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const levels = groups.slice(0, 4);
+    const base = 76 + 28 * levels.length;
+    svg.setAttribute("viewBox", `0 0 240 ${base + 28}`);
+    const path = (d, cls) => {
+      const node = document.createElementNS(svg.namespaceURI, "path");
+      node.setAttribute("d", d);
+      node.setAttribute("class", cls);
+      svg.append(node);
+    };
+    path(`M9 ${base - 23}l112-44 111 44-112 44Z`, "plot");
+    const labels = el("div", undefined, "diagram-labels");
+    for (const [i, group] of levels.entries()) {
+      const y = 76 + i * 28;
+      path(`M34 ${y - 34}l86 34v28L34 ${y - 6}Z`, "wall");
+      path(`M120 ${y}l86-34v28l-86 34Z`, "side");
+      path(`M50 ${y - 18}l16 6v11l-16-6ZM81 ${y - 6}l15 6v11l-15-6ZM142 ${y}l18-7v12l-18 7Z`, "window");
+      const attention = [...group.rooms.values()].some(room => room.sources.some(s => this.sourceState(s) !== "ok"));
+      path(`M178 ${y - 12}a6 6 0 1 0 12 0a6 6 0 1 0-12 0`, attention ? "marker issue" : "marker");
+      labels.append(el("span", group.floor.name));
+    }
+    path("M28 42L71 3l92 35-43 41Z", "roof");
+    path("M120 79l43-41 49 4Z", "gable");
+    path("M71 3h92l49 39-49-4Z", "ridge");
+    figure.append(svg, labels);
+    return figure;
+  }
+  floorOverview(parent, ordered) {
+    const t = this.t;
+    const section = el("section", undefined, "floor-overview");
+    section.append(this.section(t.byFloor, button(t.allRooms, () => this.go("rooms"), "all-rooms-link")));
+    const grid = el("div", undefined, "floor-grid");
+    for (const {floor, rooms} of ordered) {
+      const card = el("section", undefined, "floor-card"), title = el("h3", floor?.name || t.unassignedFloor);
+      const head = el("div", undefined, "floor-head");
+      const devices = new Set([...rooms.values()].flatMap(room => room.sources.map(s => s.device_id || s.entity_id || s.key)));
+      const states = [...rooms.values()].flatMap(room => room.sources.map(s => this.sourceState(s)));
+      const issues = states.filter(state => state !== "ok").length, floorState = worstState(states);
+      card.dataset.state = floorState;
+      const chooseFloor = button(title.textContent, () => {
+        for (const key of Object.keys(this.deviceFilters)) this.deviceFilters[key] = "";
+        this.deviceFilters.floor = floor?.id || "none";
+        this.go("devices");
+      }, "floor-link");
+      chooseFloor.dataset.sticky = "floor-" + (floor?.id || "none");
+      chooseFloor.prepend(icon("layers-outline"));
+      chooseFloor.append(icon("chevron-right"));
+      title.replaceChildren(chooseFloor);
+      head.append(title, el("small", this.detectorCount(devices.size)),
+        this.stateChip(floorState, floorState === "ok" ? t.floorAllOk : issues === 1 ? t.floorIssue : t.floorIssues.replace("{count}", issues)));
+      card.append(head);
+      const list = el("div", undefined, "floor-rooms");
+      for (const room of [...rooms.values()].sort((a,b) => a.name.localeCompare(b.name))) {
+        const row = button("", () => this.openDialog({kind:"room", id:room.id || null}), "floor-room");
+        row.dataset.sticky = "floor-room-" + (room.id || "unassigned");
+        row.dataset.state = worstState(room.sources.map(s => this.sourceState(s)));
+        row.append(icon(kindIcons[room.sources[0].kind] || kindIcons.smoke));
+        const contents = el("span", undefined, "room-copy");
+        contents.append(el("strong",room.name));
+        const readings = room.sources.toSorted((a,b) => Number(this.sourceState(a) === "ok") - Number(this.sourceState(b) === "ok"));
+        const visible = Math.max(3, readings.filter(s => this.sourceState(s) !== "ok").length);
+        for (const s of readings.slice(0, visible)) {
+          const line = el("span", undefined, "floor-reading");
+          const usable = s.kind === "smoke" ? ["SMOKE_REPORTED","NO_SMOKE_REPORTED"].includes(s.status) : ["on","off"].includes(s.state);
+          const state = this.sourceState(s);
+          line.dataset.attention = String(!usable || Boolean(s.identity_changed));
+          line.dataset.state = state;
+          const label = s.identity_changed ? t.source_identity_changed : s.kind === "smoke" ? t[s.status] : this.readingLabel(s);
+          if (room.sources.length > 1 || !room.id || !usable || s.identity_changed) line.append(el("span", s.name || s.entity_id || s.key, "reading-name"));
+          if (state === "ok") line.append(el("small", label || t.unavailable));
+          else line.append(this.stateChip(state, label || t.unavailable));
+          contents.append(line);
+        }
+        if (readings.length > visible) contents.append(el("small", "+" + this.detectorCount(readings.length - visible)));
+        row.append(contents, icon("chevron-right"));
+        list.append(row);
+      }
+      card.append(list);
+      grid.append(card);
+    }
+    section.append(grid); parent.append(section);
+  }
+  // Short clock time for today, date and time otherwise.
+  shortTime(value) {
+    const date = new Date(value);
+    if (!value || !Number.isFinite(date.getTime())) return this.t.guide_unknown;
+    const zone = this._hass?.config?.time_zone, language = this._hass?.language || "en";
+    const day = d => new Intl.DateTimeFormat(language, {dateStyle:"short", timeZone:zone}).format(d);
+    const options = day(date) === day(new Date()) ? {timeStyle:"short"} : {dateStyle:"medium", timeStyle:"short"};
+    return new Intl.DateTimeFormat(language, {...options, timeZone:zone}).format(date);
+  }
+  priorityList(parent) {
+    const t = this.t, data = this.data, items = new Map();
+    const add = (key, id, kind, name, area, floor, time, open, phones = []) => {
+      if (!items.has(key)) items.set(key, {id,kind,labels:new Set(),names:new Set(),places:new Set(),phones:new Set(),time,open});
+      const item = items.get(key);
+      item.labels.add([...new Set([name, area, floor?.name].filter(Boolean))].join(" · "));
+      if (name) item.names.add(name);
+      const place = [...new Set([area, floor?.name].filter(Boolean))].join(" · ");
+      if (place) item.places.add(place);
+      for (const phone of phones) item.phones.add(this.routingPhoneName(phone));
+    };
+    for (const source of data.sources.filter(s => s.status === "SMOKE_REPORTED")) {
+      const episode = data.automation?.episodes?.find(e => e.group_id === "notifications" && e.phase === "start" && e.origins.includes(source.entity_id));
+      const id = episode?.id || data.activity?.source_incidents?.[source.entity_id];
+      const phones = Object.values(episode?.receipts || {}).filter(r => r.kind !== "script" && r.status === "accepted").map(r => r.target);
+      add(id || source.entity_id,id,"smoke",source.name || source.entity_id,source.area_name,source.floor,episode?.started,
+        () => this.openDialog({kind:"source", id:source.entity_id}), phones);
+    }
+    for (const kind of Object.keys(hazardKeys)) {
+      const hazard = hazardData(data,kind);
+      const active = (hazard?.incidents || []).filter(r => r.status === "active");
+      for (const row of active) {
+        const source = hazard.sources?.find(s => s.key === row.source);
+        const phones = Object.entries(row.phones || {}).filter(([, status]) => status === "accepted").map(([id]) => id);
+        add(row.id,row.id,kind,row.name || source?.name || t[kind + "Title"],row.area || source?.area,source?.floor,row.started,undefined,phones);
+      }
+      for (const s of hazard?.sources || []) if (s.state === "on" && !active.some(r => r.source === s.key)) {
+        add(kind + ":" + s.key,null,kind,s.name || s.key,s.area,s.floor,null,() => {this.linkedIncident = null; this.go("incidents");});
+      }
+    }
+    const list = el("ol", undefined, "priority-list");
+    const rank = {smoke:0, co:0, heat:0, gas:0, manual:1, water:1, level:1};
+    for (const item of [...items.values()].sort((a,b) => rank[a.kind]-rank[b.kind] ||
+      (Date.parse(a.time) || Infinity)-(Date.parse(b.time) || Infinity))) {
+      const li = el("li"), row = button("", () => {
+        if (item.id) {this.linkedIncident = item.id; this.go("incidents");} else item.open();
+      }, "priority-incident");
+      row.dataset.kind = item.kind;
+      row.dataset.state = "alarm";
+      row.dataset.sticky = "priority-" + (item.id || [...item.labels].join("-"));
+      // What, where, which detector and since when, readable without opening the incident.
+      const what = t[item.kind === "smoke" ? "SMOKE_REPORTED" : item.kind + "_on"] || t[item.kind + "_active"];
+      const copy = el("span", undefined, "incident-copy");
+      copy.append(this.stateChip("alarm", what));
+      copy.append(el("strong", [...item.places].join(", ") || [...item.names].join(", "), "incident-place"));
+      const facts = el("span", undefined, "incident-facts");
+      if (item.places.size) facts.append(el("small", [...item.names].join(", "), "incident-device"));
+      if (item.time) {
+        const time = el("small");
+        time.append(el("span", t.incidentSince + " " + this.shortTime(item.time), "incident-time"), this.elapsed(item.time));
+        facts.append(time);
+      }
+      if (item.phones.size) {
+        const phones = el("small", [...item.phones].join(", "), "incident-phones");
+        phones.prepend(icon("cellphone-message"));
+        facts.append(phones);
+      }
+      copy.append(facts);
+      const open = el("span", t.openIncident, "incident-open");
+      open.append(icon("chevron-right"));
+      row.setAttribute("aria-label", [what, ...item.labels, item.time && t.incidentSince + " " + this.shortTime(item.time), t.openIncident].filter(Boolean).join(" · "));
+      row.append(icon(hazardIcons[item.kind] || "fire"), copy, open);
+      li.append(row); list.append(li);
+    }
+    if (list.children.length) parent.append(list);
+    const missing = [
+      ...data.sources.filter(s => s.identity_changed || !["NO_SMOKE_REPORTED","SMOKE_REPORTED"].includes(s.status)).map(s => s.name || s.entity_id),
+      ...otherSources(data).filter(s => !["on","off"].includes(s.state)).map(s => s.name || s.key)
+    ];
+    if (missing.length) parent.append(el("p",t.checkReadings + " · " + [...new Set(missing)].join(", "), "priority-warning"));
+  }
+};

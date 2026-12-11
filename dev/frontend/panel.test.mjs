@@ -1559,7 +1559,8 @@ test("closing a critical-save confirmation cannot re-enable a verified stale for
 test("task settings separate global phone choices from per-group outputs without commands",()=>{
   const v=setup('nl'),data=phoneData();data.groups=guidedGroupData().groups;data.groups[0].linking={enabled:true,bindings:[]};data.groups[0].actions={enabled:true,start:[],recovery:[]};
   v.transport.callbacks.at(-1)(data);v.panel.go('settings');
-  assert.equal(v.root.querySelectorAll('.settings-task').length,4);
+  assert.equal(v.root.querySelectorAll('.settings-task').length,5);
+  assert.ok(v.root.querySelector('[data-setting=support]').textContent.includes(v.panel.t.catalog));
   assert.ok(v.root.querySelector('[data-setting=groups]').textContent.includes('1 met samen afgaan ingeschakeld'));
   assert.ok(v.root.querySelector('[data-setting=groups]').textContent.includes('1 groep met extra acties aan'));
   assert.ok(v.root.querySelector('[data-setting=phones]').textContent.includes('Automatisch melden uit'));
@@ -2281,7 +2282,7 @@ for (const hazard of ["smoke", "co", "water", "heat", "gas", "manual", "level"])
     };
     const find = text => [...root.querySelectorAll("button")].find(b=>b.textContent===text);
     panel.go("devices");
-    if (hazard === "smoke") root.querySelector(".source").click();
+    root.querySelector(hazard === "smoke" ? ".source" : ".reading-open").click();
     find("Wat werkt op mijn toestel?").click();
     await tick();
     const form = root.querySelector(".report-form");
@@ -3343,4 +3344,90 @@ test("heat and smoke groups offer only profiled sirens and preserve separate ori
     assert.deepEqual(calls[1].linking.bindings,heat.capability.controls);
     panel.remove();
   }
+});
+
+test("home floor opens a scoped detector list and quiet measurements never imply recovery", () => {
+  const {panel, root, transport, calls} = setup("nl");
+  const data = normal(), floor = {id:"upper", name:"Boven", level:1};
+  data.heat = {sources:[{key:"heat", name:"Droogkast", area:"Wasruimte", floor, state:"off"}],incidents:[]};
+  transport.callbacks.at(-1)(data);
+  assert.match(root.querySelector(".floor-overview").textContent, /Geen hittealarm/);
+  root.querySelector(".floor-link").click();
+  assert.equal(panel.page, "devices");
+  assert.equal(panel.deviceFilters.floor, "upper");
+  assert.equal(root.querySelectorAll(".source-entry").length, 1);
+  assert.match(root.querySelector(".reading-open").textContent, /Droogkast/);
+  root.querySelector(".reading-open").click();
+  assert.equal(panel.detail.kind,"hazardSource");
+  assert.match(root.querySelector(".detector-technical").textContent,/Boven/);
+  assert.deepEqual(calls, []);
+  panel.remove();
+});
+
+test("identical snapshots reuse the main view and an open maintenance row survives a new reading", () => {
+  const {panel,root,transport} = setup(), data = featureData();
+  transport.callbacks.at(-1)(data);
+  panel.go("maintenance");
+  const main = root.querySelector("main");
+  transport.callbacks.at(-1)(structuredClone(data));
+  assert.equal(root.querySelector("main"), main);
+  const old = root.querySelector("details.maintenance-device");
+  old.open = true;
+  old.setAttribute("open","");
+  data.sources[1].status = "UNREACHABLE";
+  transport.callbacks.at(-1)(data);
+  assert.equal(root.querySelector('details[data-source="'+old.dataset.source+'"]').open, true);
+  panel.remove();
+});
+
+test("an interrupted leak group keeps its uncommitted choices through an alarm and loses them on account switch", async () => {
+  const {panel, root, transport, calls} = setup("nl");
+  panel.hass = {...panel._hass, user:{is_admin:true,id:"first"}};
+  const data = normal();
+  data.water_leak = {sources:[{key:"washer",name:"Wasmachine",state:"off"}],incidents:[],configured_phones:[]};
+  data.phone_preferences = {profiles:{},inherited:{}};
+  data.routing_revision = 0;
+  transport.callbacks.at(-1)(data);
+  panel.go("groups");
+  panel.openDialog({kind:"hazardRouting",mode:"group",hazard:"water"});
+  const form = root.querySelector(".hazard-routing");
+  form.querySelector('input[type="text"]').value = "Mijn concept";
+  form.querySelector('input[type="checkbox"]').checked = true;
+  transport.event("disconnected");
+  assert.ok(form.querySelector('button[type="submit"]').disabled);
+  transport.event("ready"); await tick();
+  data.sources[0].status = data.result.smoke = "SMOKE_REPORTED";
+  transport.callbacks.at(-1)(data);
+  root.querySelector(".recovery-smoke .incident-link").click();
+  assert.equal(panel.page,"incidents");
+  assert.equal(root.querySelector("dialog"),null);
+  root.querySelector(".resume-editor").click();
+  assert.equal(root.querySelector(".hazard-routing"), form);
+  assert.equal(form.querySelector('input[type="text"]').value, "Mijn concept");
+  assert.ok(form.querySelector('input[type="checkbox"]').checked);
+  root.querySelector(".recovery-smoke .incident-link").click();
+  panel.hass = {...panel._hass, user:{is_admin:true,id:"second"}};
+  transport.callbacks.at(-1)(data);
+  assert.equal(root.querySelector(".resume-editor"),null);
+  assert.equal(panel.suspended,null);
+  assert.deepEqual(calls,[]);
+  panel.remove();
+});
+
+test("practice is searchable within the visit without persisting an event or dispatching a service", () => {
+  const {panel,root,transport,calls} = setup("en");
+  const data = normal();
+  data.water_leak={sources:[{key:"washer",name:"Washing machine",state:"off"}], incidents:[]};
+  transport.callbacks.at(-1)(data);
+  panel.openDialog({kind:"coDrill",hazard:"water",id:"washer"});
+  panel.go("activity");
+  const q = root.querySelector('[name="activity-q"]');
+  q.value = "washing"; q.dispatchEvent(new Event("input"));
+  const practice = root.querySelector('.activity-row[data-category=practice]');
+  assert.match(practice.textContent, /Silent practice.*Water leak.*Washing machine/);
+  practice.click();
+  assert.match(root.querySelector("dialog").textContent,/Only visible during this visit/);
+  assert.deepEqual(calls,[]);
+  panel.remove();
+  assert.equal(panel.practices.length,0);
 });

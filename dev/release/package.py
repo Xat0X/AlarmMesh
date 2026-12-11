@@ -78,6 +78,12 @@ PRE_ALERT_TEXT_FILES = PRE_PHONE_INCIDENT_FILES | {
 PRE_REDESIGN_FILES = PRE_ALERT_TEXT_FILES | {"alert_texts.py"}
 REQUIRED_FILES = PRE_REDESIGN_FILES | {
     "frontend/ui.js",
+    "frontend/components.css",
+    "frontend/home.css",
+    "frontend/incidents.js",
+    "frontend/activity.js",
+    "frontend/devices.js",
+    "frontend/home.js",
     "frontend/groups.js",
     "frontend/phones.js",
     "frontend/groups.css",

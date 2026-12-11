@@ -1,0 +1,348 @@
+import { hazardKeys, hazardIcons, kindIcons, stateIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=beta26";
+
+export const withDevices = Base => class extends Base {
+  readingLabel(source) {
+    return this.t[source.kind + (source.state === "off" ? "Quiet" : "_" + source.state)] || this.t.UNKNOWN;
+  }
+  needsCare(source) {
+    const h = source.capability?.details?.maintenance;
+    return !source.identity_changed && Boolean(h?.end_of_service || h?.fault || h?.battery_low ||
+      typeof h?.battery_percent === "number" && h.battery_percent >= 0 && h.battery_percent <= 20);
+  }
+  hazardDetails(parent, source, kind) {
+    const t = this.t;
+    const groups = (this.data.hazard_groups || []).filter(g => g.kind === kind && g.members.includes(source.key));
+    parent.append(el("h3", t.membership));
+    if (!groups.length) parent.append(el("p", t.noGroups));
+    for (const group of groups) parent.append(button(group.name,
+      () => this.openDialog({kind:"hazardRouting", mode:"group", hazard:kind, group, section:"members"})));
+    const technical = el("details", undefined, "advanced-options detector-technical");
+    technical.append(el("summary", t.technicalDetails));
+    for (const [label, value] of [[t.floor,source.floor?.name], [t.room,source.area], [t.provider, t[source.provider] || source.provider],
+        [t.manufacturer,source.manufacturer], [t.model,source.model], [t.entity,source.entity_id || source.key]]) {
+      if (value) technical.append(el("p", label + " · " + value));
+    }
+    parent.append(technical);
+  }
+  groupedSources(parent, smoke, other, by) {
+    if (!by) { this.sourceList(parent, smoke, other); return; }
+    const buckets = new Map(), t = this.t;
+    for (const s of [...smoke, ...other]) {
+      const kind = s.kind || "smoke";
+      const [id, label] = by === "kind" ? [kind, kind === "smoke" ? t.smokeKind : t[kind + "Title"]] :
+        by === "floor" ? [s.floor?.id, s.floor?.name || t.unassignedFloor] : [s.area_id, s.area_name || s.area || t.noRoom];
+      if (!buckets.has(id)) buckets.set(id, {label, smoke:[], other:[], level:by === "floor" ? s.floor?.level : 0});
+      buckets.get(id)[kind === "smoke" ? "smoke" : "other"].push(s);
+    }
+    for (const group of [...buckets.values()].sort((a,b) => (b.level ?? -999) - (a.level ?? -999) || a.label.localeCompare(b.label))) {
+      parent.append(el("h2", group.label, "detector-group"));
+      this.sourceList(parent, group.smoke, group.other);
+    }
+  }
+  sourceList(parent, sources, other = []) {
+    const list = el("div", undefined, "source-list");
+    const compact = parent.classList.contains("filtered-devices");
+    const entries = new Map();
+    const key = s => JSON.stringify([s.name, s.area_id]);
+    if (this.nameSource !== this.data.sources) {
+      this.nameSource = this.data.sources;
+      this.nameCounts = new Map();
+      for (const s of this.nameSource) this.nameCounts.set(key(s), 1 + (this.nameCounts.get(key(s)) || 0));
+    }
+    for (const source of sources) {
+      const row = button("", () => this.openDialog({ kind: "source", id: source.entity_id }), "source");
+      const name = el("span", undefined, "source-name");
+      const room = source.area_name || this.t.noRoom;
+      const metadata = compact ? [room, source.capability && this.providerLabel(source.capability)] : [room, source.manufacturer, source.model];
+      name.append(el("strong", source.name), el("small", metadata.filter(Boolean).join(" · ")));
+      row.dataset.sticky = "source-" + source.entity_id;
+      if (compact && source.capability?.controls?.length) name.append(el("small", this.capabilityLabel(source.capability), "device-capability"));
+      if (!compact && source.capability) name.append(el("small", `${this.providerLabel(source.capability)} · ${this.capabilityLabel(source.capability)}`));
+      if (this.nameCounts.get(key(source)) > 1) name.append(el("small", source.entity_id, "source-identity"));
+      const health = source.capability?.details?.maintenance;
+      const percent = health?.battery_percent;
+      const valid = !source.identity_changed && typeof percent === "number" && Number.isFinite(percent) && percent >= 0 && percent <= 100;
+      const low = !source.identity_changed && (health?.battery_low === true || valid && percent <= 20);
+      const battery = el("span", valid ? `${this.t.battery}: ${percent}%${low ? ` · ${this.t.lowBatteryShort}` : ''}` : low ? this.t.batteryLowShort : this.t.batteryUnknown, `source-battery${low ? ' warning-text' : ''}`);
+      battery.prepend(icon(low ? "battery-alert-variant-outline" : valid ? "battery-outline" : "battery-unknown"));
+      if (!compact) name.append(battery);
+      row.append(icon(kindIcons.smoke), name);
+      if (compact) {
+        const readings = el("span", undefined, "source-readings");
+        readings.append(battery, this.badge(source));
+        row.append(readings);
+      } else row.append(this.badge(source));
+      row.append(icon("chevron-right"));
+      const item = el("section", undefined, "source-entry");
+      const route = button(this.t.alarmRoute, () => this.openDialog({kind:"route", id:source.entity_id}), "button source-route");
+      route.setAttribute("aria-label", `${this.t.alarmRoute} · ${source.name}`);
+      if (compact) {
+        route.replaceChildren(icon("routes"), el("span", "Route"));
+        route.title = this.t.alarmRoute;
+      }
+      item.append(row, route);
+      if (source.device_id && !entries.has(source.device_id)) entries.set(source.device_id, item);
+      list.append(item);
+    }
+    for (const source of other) {
+      const kind = source.kind || "co";
+      let item = entries.get(source.device_id);
+      if (!item) {
+        item = el("section", undefined, "source-entry");
+        list.append(item);
+        if (source.device_id) entries.set(source.device_id, item);
+      }
+      const reading = el("div", undefined, "co-reading");
+      const label = [...new Set([source.name || this.t[kind + "Unnamed"], source.area || this.t.noRoom])].join(" · ");
+      reading.dataset.state = source.state;
+      const title = el("strong", compact ? undefined : label);
+      if (compact) {
+        const copy = el("span", source.name || this.t[kind + "Unnamed"]);
+        copy.append(el("small", [source.area || this.t.noRoom, this.t[kind + "Title"]].join(" · ")));
+        title.append(copy);
+      }
+      title.prepend(icon(source.state === "on" ? hazardIcons[kind] : kindIcons[kind] || hazardIcons[kind]));
+      const state = this.stateChip(this.sourceState({...source, kind}), this.readingLabel({...source,kind}));
+      if (compact) state.classList.add("badge", source.state === "on" ? "danger" : source.state === "off" ? "clear" : "warning");
+      const incident = hazardData(this.data, kind).incidents.find(r => r.source === source.key && r.status === "active");
+      if (compact) {
+        const inspect = button("", () => {
+          if (incident) { this.linkedIncident = incident.id; this.go("incidents"); }
+          else this.openDialog({kind:"hazardSource", hazard:kind, id:source.key});
+        }, "reading-open");
+        inspect.dataset.sticky = "reading-" + kind + "-" + source.key;
+        inspect.append(title, state, icon("chevron-right"));
+        reading.append(inspect);
+      } else reading.append(title, state);
+      if (incident && !compact) reading.append(button(this.t[kind + "Open"], () => {
+        this.linkedIncident = incident.id;
+        this.go("incidents");
+      }));
+      if (!this.hasLiveAlarm(this.data)) {
+        const drill = button(this.t.silentDrill, () => this.openDialog({kind:"coDrill", hazard:kind, id:source.key}), "button source-route");
+        if (compact) drill.replaceChildren(icon("routes"), el("span", "Route"));
+        drill.setAttribute("aria-label", this.t.silentDrill + " · " + label);
+        drill.title = this.t.silentDrill;
+        reading.append(drill);
+      }
+      if (!compact) reading.append(button(this.t.deviceReportTitle, () => this.openDialog({kind:"deviceReport", hazard:kind, id:source.key, name:source.name || this.t[kind + "Unnamed"]})));
+      const words = button(this.t.alertTextTitle, () => this.openDialog({kind:"alertText", hazard:kind, id:source.key}), "button alert-text-open");
+      words.prepend(icon("message-text-outline"));
+      words.setAttribute("aria-label", `${this.t.alertTextTitle} · ${source.name || this.t[kind + "Unnamed"]}`);
+      if (compact) {
+        words.replaceChildren(icon("message-text-outline"));
+        words.title = this.t.alertTextTitle;
+      }
+      if (source.alert_text) reading.append(words);
+      if (source.alert_text?.text) reading.append(el("small", `${this.t.alertTextShort}: ${source.alert_text.text}`, `alert-text-current${source.alert_text.current ? "" : " warning-text"}`));
+      item.append(reading);
+    }
+    parent.append(list);
+  }
+  detectorRooms() {
+    const rooms = new Map(this.data.rooms.map(room => [room.id, {...room, other: []}]));
+    for (const source of otherSources(this.data)) {
+      const id = source.area_id || null;
+      if (!rooms.has(id)) rooms.set(id, {id, name: source.area, members: [], other: []});
+      rooms.get(id).other.push(source);
+    }
+    return [...rooms.values()];
+  }
+  roomCards(parent, rooms) {
+    const cards = el("div", undefined, "cards detector-rooms");
+    for (const room of rooms) {
+      const card = button("", () => this.openDialog({ kind: "room", id: room.id }), "card room-card");
+      const copy = el("span", undefined, "room-summary");
+      copy.append(el("strong",room.name || this.t.noRoom));
+      if (room.result) copy.append(this.badge(room.result), el("small", this.t[room.result.availability]));
+      for (const source of room.other) copy.append(el("small", [source.name, this.readingLabel(source)].join(" · ")));
+      const smoke = this.data.sources.filter(s => room.members.includes(s.entity_id));
+      const total = new Set([...smoke.map(s => s.device_id || s.entity_id), ...room.other.map(s => s.device_id || s.key)]).size;
+      card.append(icon("floor-plan"), copy, el("small",this.detectorCount(total)), icon("chevron-right"));
+      cards.append(card);
+    }
+    parent.append(cards);
+  }
+  renderDevices(parent) {
+    const t=this.t, data=this.data, f=this.deviceFilters;
+    if (data.result.smoke !== "SMOKE_REPORTED" && data.sources.length && (data.result.smoke !== "NO_SMOKE_REPORTED" || data.result.availability !== "COMPLETE")) {
+      const status=el("section",undefined,"notice filter-alarm");
+      status.append(this.badge(data.result),el("p",t[data.result.availability])); parent.append(status);
+    }
+    const other = otherSources(data);
+    if (!data.sources.length && !other.length) {
+      parent.append(el("p", t.empty, "notice"), el("p", t.detectorHelp), button(t.catalog, () => this.go("catalog")));
+      return;
+    }
+    const bar=el("div",undefined,"filter-bar device-filters"), results=el("section",undefined,"filtered-devices");
+    const count = el("p", "", "collection-count"); count.setAttribute("role", "status");
+    const {total, usable} = this.detectorReadings(data);
+    const readingSummary = el("p", t.readingCount.replace("{total}",total).replace("{usable}",usable), "detector-reading-summary");
+    readingSummary.prepend(icon(usable === total ? "check-circle-outline" : "alert-circle-outline"));
+    if (usable < total) readingSummary.classList.add("warning-text");
+    parent.append(readingSummary);
+    // Detectors without a usable reading come first, so nobody has to search the full list for them.
+    const problems = [
+      ...data.sources.filter(s => !["ok", "alarm"].includes(this.sourceState(s))).map(s => ({name:s.name || s.entity_id, room:s.area_name,
+        state:this.sourceState(s), label:s.identity_changed ? t.source_identity_changed : t[s.status] || t.UNKNOWN,
+        open:() => this.openDialog({kind:"source", id:s.entity_id}), key:s.entity_id})),
+      ...other.filter(s => !["ok", "alarm"].includes(this.sourceState(s))).map(s => ({name:s.name || t[s.kind + "Unnamed"], room:s.area,
+        state:this.sourceState(s), label:t[s.kind + "_" + s.state] || t.UNKNOWN,
+        open:() => this.openDialog({kind:"hazardSource", hazard:s.kind, id:s.key}), key:s.kind + "-" + s.key}))];
+    if (problems.length) {
+      const box = el("section", undefined, "attention-list");
+      box.append(el("h2", t.needsAttention));
+      for (const problem of problems) {
+        const row = button("", problem.open, "attention-row");
+        row.dataset.state = problem.state; row.dataset.sticky = "attention-" + problem.key;
+        const copy = el("span");
+        copy.append(el("strong", problem.name), el("small", problem.room || t.noRoom));
+        row.append(icon(stateIcons[problem.state]), copy, this.stateChip(problem.state, problem.label), icon("chevron-right"));
+        box.append(row);
+      }
+      parent.append(box);
+    }
+    const clearFilters = () => {
+      for (const key of Object.keys(f)) f[key] = "";
+      this.render();
+      this.shadowRoot.querySelector('[name="device-name"]')?.focus();
+    };
+    const draw=()=> { results.replaceChildren(); const term = f.name.trim().toLocaleLowerCase(); const rows=f.kind && f.kind !== "smoke" ? [] : data.sources.filter(s=>{
+      const h=s.capability?.details?.maintenance, attention=this.needsCare(s);
+      return (!f.floor || (s.floor?.id || "none") === f.floor) && (!term || [s.name, s.area_name, s.floor?.name, s.entity_id, s.model, s.manufacturer].some(label => label?.toLocaleLowerCase().includes(term))) && (!f.room || (s.area_id || "none")===f.room) && (!f.group || s.groups.includes(f.group)) && (!f.provider || (s.capability?.origin === "zigbee2mqtt" ? "mqtt" : s.capability?.origin || "unknown_origin")===f.provider) && (!f.status || (f.status==="unusable" ? ["UNREACHABLE","MISSING"].includes(s.status) : s.status===f.status)) && (!f.maintenance || (f.maintenance==="attention" ? attention : h?.fault==null && h?.battery_low==null && h?.battery_percent==null));
+    });
+      const filtered = other.filter(s => {
+        if ((f.kind && f.kind !== s.kind) || (f.group && !s.groups?.includes(f.group)) || f.maintenance) return false;
+        const status = {on:s.kind + "_on", off:s.kind + "_off", unavailable:"unusable", missing:"unusable", unknown:"UNKNOWN"}[s.state];
+        return (!f.floor || (s.floor?.id || "none") === f.floor) && (!term || [s.name, s.area, s.floor?.name, s.key, s.model, s.manufacturer].some(label => label?.toLocaleLowerCase().includes(term)))
+          && (!f.room || (s.area_id || "none") === f.room)
+          && (!f.provider || (s.provider || "unknown_origin") === f.provider)
+          && (!f.status || status === f.status);
+      });
+      const shown = new Set([...rows.map(s => s.device_id || s.entity_id), ...filtered.map(s => s.device_id || s.key)]).size;
+      count.textContent = t.detectorMatches.replace("{shown}", shown).replace("{total}", total);
+      if (rows.length || filtered.length) this.groupedSources(results, rows, filtered, f.by);
+      else {
+        const empty = el("div", undefined, "notice");
+        empty.append(el("p", t.noFilterResults), button(t.clearFilters, clearFilters));
+        results.append(empty);
+      }
+    };
+    const field=(label,key,choices)=>this.filterField(bar,label,`device-${key}`,f[key],choices,value=>{ f[key]=value; draw(); });
+    const rooms = new Map(data.rooms.map(r => [r.id || "none", r.name || t.noRoom]));
+    for (const s of other) rooms.set(s.area_id || "none", s.area || t.noRoom);
+    // Offer only the detector types this home has, so a water sensor never sits under a smoke choice.
+    const smokeChoice = data.sources.length ? [["smoke",t.smokeKind]] : [];
+    field(t.detectorKind,"kind",[...smokeChoice,...Object.keys(hazardKeys).filter(k => hazardData(data,k)?.sources.length).map(k => [k,t[k+"Title"]])]);
+    field(t.findDetector,"name");
+    field(t.groupBy,"by",[["floor",t.byFloor],["room",t.byRoom],["kind",t.byKind]]);
+    const floors = new Map([...data.sources, ...other].map(s => [s.floor?.id || "none", s.floor?.name || t.unassignedFloor]));
+    field(t.floor,"floor",[...floors]);
+    field(t.room,"room",[...rooms]);
+    field(t.groups,"group",[...data.groups, ...(data.hazard_groups || [])].map(g=>[g.id,g.name]));
+    const providers = new Map([["mqtt", t.zigbee2mqtt], ["zha", t.zha], ["matter", t.matter], ["zwave_js", t.zwave_js]]);
+    if (data.sources.some(s => s.capability?.origin === "alarmmesh")) providers.set("alarmmesh", t.alarmmesh);
+    for (const {provider} of other) {
+      if (provider && !providers.has(provider)) providers.set(provider, t[provider] || provider);
+    }
+    providers.set("unknown_origin", t.unknown_origin);
+    field(t.provider,"provider",[...providers]);
+    field(t.state,"status",[...(data.sources.length ? [["SMOKE_REPORTED",t.SMOKE_REPORTED]] : []),...Object.keys(hazardKeys).filter(k => hazardData(data, k)?.sources.length).flatMap(k => ["on","off"].map(v => [k + "_" + v,v === "off" ? t[k + "Quiet"] : t[k + "_" + v]])),["unusable",t.unavailable],["UNKNOWN",t.UNKNOWN]]); field(t.maintenance,"maintenance",[["attention",t.attention],["unknown",t.missingInformation]]);
+    const filters = el("details", undefined, "more-filters");
+    filters.open = Object.entries(f).some(([key, value]) => key !== "name" && key !== "kind" && key !== "by" && value);
+    filters.append(el("summary", t.moreFilters));
+    for (const field of [...bar.children].slice(3)) filters.append(field);
+    filters.append(button(t.clearFilters, clearFilters));
+    bar.append(filters); parent.append(bar,count,results); draw();
+  }
+  renderMaintenance(parent) {
+    const t = this.t, data = this.data;
+    const unavailable = data.sources.filter(source => source.identity_changed || ["MISSING", "UNREACHABLE", "UNKNOWN"].includes(source.status));
+    for (const source of unavailable) {
+      const issue = el("section", undefined, "notice maintenance-priority");
+      const replacement = source.identity_changed || source.status === "MISSING";
+      issue.append(el("h2", source.name), el("p", source.area_name || t.noRoom), el("p", t[source.identity_changed ? "recovery_changed" : source.status === "MISSING" ? "recovery_missing" : source.status === "UNREACHABLE" ? "recovery_temporary" : "UNKNOWN"]));
+      issue.append(button(replacement ? t.recoverSource : t.inspectDetector, () => this.openDialog({kind:replacement ? "recovery" : "source", id:source.entity_id}), "button primary"));
+      parent.append(issue);
+    }
+    parent.append(el("p",t.maintenanceSummary,"section-note"));
+    const limits=el('details',undefined,'maintenance-limits');limits.append(el('summary',t.aboutInformation),el('p',t.maintenanceNote));parent.append(limits);
+    if (data.maintenance) {
+      const section = el("details", undefined, "notice maintenance-delivery");
+      section.append(el("summary", t.maintenanceNotifications));
+      section.append(el("h2", t.maintenanceNotifications), el("p", t[data.maintenance.settings.enabled ? "enabled" : "disabled"]), button(t.configureMaintenance, () => this.openDialog({kind: "maintenance"})));
+      if (data.maintenance.error) section.append(el("p", t[data.maintenance.error] || t.error, "warning-text"));
+      for (const issue of data.maintenance.issues) {
+        const row = el("section", undefined, "maintenance-receipt");
+        row.append(el("h3", `${issue.sources.map(id => data.sources.find(s => s.entity_id === id)?.name || id).join(", ")} · ${t['maintenance_' + issue.kind]}`), el("p", t[issue.reason] || t.guide_unknown));
+        for (const [recipient, receipt] of Object.entries(issue.receipts)) for (const [phase, status] of Object.entries(receipt)) row.append(el("p", `${recipient.replace(/^mobile_app_/, "")} · ${t[phase === "problem" ? "maintenanceProblem" : "maintenanceRecoveryReceipt"]}: ${t['delivery_' + status] || t.guide_unknown}`));
+        section.append(row);
+      }
+      section.append(el("small", t.maintenanceDeliveryNote)); parent.append(section);
+    }
+    const config = el("section", undefined, "notice configuration-issues");
+    config.append(el("h2", t.configurationIssues));
+    const issues = data.review?.issues;
+    if (!issues) config.append(el("p", t.guide_unknown));
+    else if (!issues.length) config.append(el("p", t.noConfigurationIssues));
+    for (const issue of issues || []) {
+      const name = data.sources.find(s => s.entity_id === issue.source)?.name || data.groups.find(g => g.id === issue.group)?.name || issue.target || issue.source || "AlarmMesh";
+      const row = el("div", undefined, "check-item"); row.dataset.issue = issue.code;
+      row.append(icon("information-outline"), el("span", `${name}: ${t[issue.code] || t.error}`), button(t.reviewAssignment, () => this.issueAction(issue)));
+      config.append(row);
+    }
+    parent.append(config, this.section(t.deviceReports));
+    // Device cards sit side by side on wide panels so each label stays next to its value.
+    const devices = el("div", undefined, "maintenance-devices");
+    const others = otherSources(data);
+    if (data.sources.length || others.length) parent.append(devices);
+    const sorted = data.sources.toSorted((a,b) => Number(this.needsCare(b)) - Number(this.needsCare(a)));
+    for (const source of sorted) {
+      const card = el("details", undefined, "notice maintenance-device");
+      card.dataset.source = source.entity_id;
+      const health = source.identity_changed ? null : source.capability?.details?.maintenance;
+      const summary = el("summary");
+      summary.dataset.sticky = "care-" + source.entity_id;
+      const info = el("span");
+      info.append(el("strong",source.name), el("small", [source.area_name || t.noRoom, t[source.status] || t.UNKNOWN].join(" · ")));
+      const record = source.identity_changed ? null : source.selftest?.record;
+      if (record) info.append(el("small", t.lastTest + " · " + (t["test_" + record.status] || t.guide_unknown)));
+      const percent = health?.battery_percent;
+      const battery = el("span", percent == null ? health?.battery_low ? t.batteryLowShort : t.batteryUnknown : percent + "%", "battery-summary");
+      battery.prepend(icon(health?.battery_low || percent != null && percent <= 20 ? "battery-alert-variant-outline" : percent == null ? "battery-unknown" : "battery-outline"));
+      if (this.needsCare(source)) {
+        card.classList.add("care-needed");
+        info.append(el("small", health?.fault ? t.faultReported : health?.end_of_service ? t.matter_expired : t.batteryLowShort, "warning-text"));
+      }
+      summary.append(info, battery, icon("chevron-down"));
+      card.append(summary);
+      const table = el("dl");
+      const field = (label, value, warn = false) => { table.append(el("dt", label), el("dd", value, warn ? "warning-text" : "")); };
+      field(t.battery, health?.battery_percent == null ? t.guide_unknown : `${health.battery_percent}%`, health?.battery_percent != null && health.battery_percent <= 20);
+      const low = health?.battery_low === true || health?.battery_percent != null && health.battery_percent <= 20;
+      field(t.battery_low, low ? t.lowBatteryPresentation : health?.battery_low === false || health?.battery_percent != null ? t.noLowBatteryReport : t.guide_unknown, low);
+      if (health && "end_of_service" in health) field(t.end_of_service, health.end_of_service == null ? t.guide_unknown : t[health.end_of_service ? "matter_expired" : "matter_not_expired"], health.end_of_service === true);
+      field(t.fault, health?.fault == null ? t.guide_unknown : health.fault ? t.faultReported : t.noFaultReport, health?.fault === true);
+      field(t.sourceAvailability, t[source.status] || t.guide_unknown);
+      field(t.controlAvailability, source.capability ? t[source.capability.reason] || t.guide_unknown : t.guide_unknown);
+      card.append(table,el("p",data.groups.filter(g=>g.members.includes(source.entity_id)).map(g=>g.name).join(", ")));
+      if(source.identity_changed || source.status==="MISSING") card.append(el("p",t[source.identity_changed ? "recovery_changed":"recovery_missing"]),button(t.recoverSource,()=>this.openDialog({kind:"recovery",id:source.entity_id})));
+      else if(source.status==="UNREACHABLE") card.append(el("p",t.recovery_temporary));
+      card.append(el("p", record ? `${t.lastTest}: ${this.formatTime(record.started)} · ${t['test_' + record.status] || t.guide_unknown}` : `${t.lastTest}: ${t.noTestRequest}`));
+      if (record) card.append(el("small", t.deviceResultNote));
+      card.append(button(t.inspectDetector, () => this.openDialog({kind: "source", id: source.entity_id})));
+      devices.append(card);
+    }
+    for (const s of others) {
+      const item = button("", () => this.openDialog({kind:"hazardSource", hazard:s.kind, id:s.key}), "care-reading");
+      item.dataset.sticky = "care-" + s.kind + "-" + s.key;
+      const label = el("span");
+      label.append(el("strong", s.name || t[s.kind + "Unnamed"]), el("small", [s.area || t.noRoom,t[s.kind + "Title"]].join(" · ")));
+      item.append(label, this.stateChip(this.sourceState(s), this.readingLabel(s)), icon("chevron-right"));
+      if (!["on","off"].includes(s.state)) { item.classList.add("care-needed"); devices.prepend(item); }
+      else devices.append(item);
+    }
+    if (data.reminders) this.renderReminders(parent);
+    if (!data.sources.length) parent.append(button(t.choose, () => this.choose()));
+  }
+};

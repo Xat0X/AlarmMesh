@@ -37,3 +37,22 @@ const button = (label, action, cls = "button") => {
 };
 
 export { hazardKeys, hazardIcons, kindIcons, stateIcons, stateLabels, stateRank, worstState, hazardData, soundEntry, soundGroups, otherSources, el, icon, button };
+
+// Elapsed time is derived only from an observed start. Never guess a missing timestamp.
+export function elapsed(start) {
+  const node = el("span", "", "elapsed");
+  if (Number.isFinite(Date.parse(start))) node.dataset.since = start;
+  return node;
+}
+export function refreshElapsed(host) {
+  clearTimeout(host.elapsedTimer);
+  const timers = host.shadowRoot.querySelectorAll(".elapsed[data-since]");
+  if (!timers.length || !host.isConnected) return;
+  for (const node of timers) {
+    const minutes = Math.floor((Date.now() - Date.parse(node.dataset.since)) / 60000);
+    node.textContent = minutes < 0 ? "" : " · " + (minutes < 1 ? "< 1 min" :
+      (minutes >= 60 ? Math.floor(minutes / 60) + " h " : "") + minutes % 60 + " min");
+  }
+  host.elapsedTimer = setTimeout(() => refreshElapsed(host), 30000);
+  host.elapsedTimer?.unref?.();
+}

@@ -1,0 +1,202 @@
+import { hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=beta26";
+
+export const withActivity = Base => class extends Base {
+  renderSounderHistory(parent) {
+    const t = this.t, history = this.data.activity;
+    if (!history) return;
+    const events = history.events.map(row => this.activityEvent(row)).filter(event =>
+      (!event.hazard && ["source", "startup_smoke", "sounder_command", "sounder_feedback"].includes(event.kind)) ||
+      (event.kind === "sounder" && ["failed", "outcome_unknown", "already_active", "stop_failed"].includes(event.result))
+    ).sort((a, b) => Date.parse(b.observed_at) - Date.parse(a.observed_at));
+    if (!this.data.sources.length && !events.length) return;
+    const box = el("details", undefined, "notice sounder-history");
+    box.append(el("summary", t.traceTitle), el("p", t.traceHelp));
+    if (history.incomplete) box.append(el("p", t.activityIncomplete, "warning-text"));
+    const label = el("label", t.traceSince), since = el("input");
+    since.type = "datetime-local";
+    since.value = this.traceSince || "";
+    since.dataset.sticky = "trace-since";
+    label.append(since);
+    const summary = el("ul", undefined, "trace-counts"), list = el("ol", undefined, "trace-events");
+    const clock = new Intl.DateTimeFormat(this._hass.language, {
+      year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+      second: "2-digit", fractionalSecondDigits: 3
+    });
+    const starts = new Map(events.filter(event =>
+      event.kind === "sounder_command" && event.result === "start_requested" && event.correlation
+    ).map(event => [event.correlation, event.observed_at]));
+    const draw = () => {
+      summary.replaceChildren(); list.replaceChildren();
+      const cutoff = Date.parse(since.value), counts = new Map();
+      for (const event of events) {
+        if (Date.parse(event.observed_at) < cutoff) continue;
+        const item = el("li"), time = el("time", clock.format(new Date(event.observed_at)));
+        time.title = event.observed_at;
+        time.setAttribute("datetime", event.observed_at);
+        const message = event.kind === "startup_smoke" ? t.activity_startup_smoke : this.activityResult(event);
+        item.append(time, el("p", this.sourceName(event.source) + " · " + message));
+        if (event.kind === "sounder_feedback" && starts.has(event.correlation)) {
+          item.append(el("small", t.traceStartTime + " · " + clock.format(new Date(starts.get(event.correlation)))));
+        }
+        if (event.origins?.length) item.append(el("small", t.recordedOrigins + " · " + this.sirenOrigins(event)));
+        if (event.kind === "sounder_command" && event.result === "start_requested") counts.set(event.source, (counts.get(event.source) || 0) + 1);
+        list.append(item);
+      }
+      for (const [id, count] of counts) summary.append(el("li", this.sourceName(id) + " · " + t.traceStarts + " " + count));
+      if (!counts.size) summary.append(el("li", t.traceNoStarts));
+    };
+    since.addEventListener("change", () => { this.traceSince = since.value; draw(); });
+    box.append(label, summary, list); parent.append(box); draw();
+  }
+  recordPractice(detail) {
+    const kind = detail.kind === "route" ? "smoke" : detail.hazard || "co";
+    const source = kind === "smoke" ? this.data.sources.find(s => s.entity_id === detail.id)
+      : hazardData(this.data,kind)?.sources.find(s => s.key === detail.id);
+    if (!source) return;
+    this.practices ||= [];
+    this.practices.unshift({category:"practice", kind:"practice", source:detail.id, result:kind,
+      groups:source.groups || [], observed_at:new Date().toISOString(), name:source.name, area:source.area || source.area_name});
+    this.practices.length = Math.min(20, this.practices.length);
+  }
+  hazardActivity() {
+    // Water, CO and other hazard incidents are kept with their detector type, not in the smoke
+    // activity log. Show their start and end as their own events, never as a smoke report.
+    const rows = [];
+    for (const kind of Object.keys(hazardKeys)) {
+      const hazard = hazardData(this.data, kind);
+      for (const incident of hazard?.incidents || []) {
+        const source = hazard.sources?.find(s => s.key === incident.source);
+        const base = {category:"alarm", kind, hazard:kind, incident:incident.id, source:incident.source,
+          groups:source?.groups || [], name:incident.name, area:incident.area};
+        rows.push({...base, result:kind + "_on", observed_at:incident.started});
+        for (const valve of incident.valves || []) {
+          if (valve.incident && valve.incident !== incident.id) continue;
+          for (const event of valve.events) rows.push({...base, ...event, target:valve.binding.target});
+        }
+        if (incident.status !== "active" && incident.ended) rows.push({...base, result:kind + "_" + incident.status, observed_at:incident.ended});
+      }
+    }
+    return rows;
+  }
+  mergeActivity(events, extra) {
+    // Keep the recorded order and slot the hazard events in by time, newest first.
+    const time = row => Date.parse(row.observed_at) || 0;
+    const pending = [...extra].sort((a, b) => time(b) - time(a)), merged = [];
+    for (const row of events) {
+      while (pending.length && time(pending[0]) > time(row)) merged.push(pending.shift());
+      merged.push(row);
+    }
+    return merged.concat(pending);
+  }
+  activityKind(kind) { return hazardKeys[kind] ? this.t[kind + "Title"] : this.t["activity_" + kind]; }
+  activityEvent(row) {
+    // A recorded reading from a leak, CO or other hazard detector keeps its own type and wording.
+    if (row.hazard || row.kind !== "source" || !row.source || this.data.sources.some(s => s.entity_id === row.source)) return row;
+    const hazard = otherSources(this.data).find(s => s.key === row.source || s.entity_id === row.source)?.kind;
+    if (!hazard) return row;
+    const state = {on:"on", off:"off", SMOKE_REPORTED:"on", NO_SMOKE_REPORTED:"off"}[row.result];
+    return {...row, kind:hazard, hazard, result:state ? hazard + "_" + state : row.result};
+  }
+  renderActivity(parent) {
+    const t=this.t, recorded=this.data.activity, f=this.activityFilters;
+    const hazardRows = this.hazardActivity().concat(this.practices || []);
+    const history = recorded || (hazardRows.length ? {events:[]} : null);
+    const tools = el("div", undefined, "activity-tools");
+    const limits = el("details", undefined, "activity-limits");
+    limits.append(el("summary", t.aboutInformation), el("p", t.activityLimit));
+    parent.append(el("p",t.activitySummary,"section-note"), tools);
+    if(!history) {parent.append(el("p",t.guide_unknown),limits);return;}
+    if(history.incomplete) parent.append(el("p",t.activityIncomplete,"notice warning-text"));
+    const technical = el("div", undefined, "activity-technical");
+    this.renderSounderHistory(technical);
+    const events = this.mergeActivity(history.events.map(row => this.activityEvent(row)), hazardRows);
+    const incidents = this.incidentButton();
+    (parent.querySelector(".collection-title") || tools).append(incidents);
+    if(!events.length) {parent.append(el("p",t.activityEmpty,"notice"),technical,limits);return;}
+    const bar=el("div",undefined,"filter-bar activity-filters"), list=el("div",undefined,"activity-list");
+    const timeZone = this._hass.config?.time_zone;
+    const dateFormat = new Intl.DateTimeFormat(this._hass.language, {dateStyle:"long", timeZone});
+    const clockFormat = new Intl.DateTimeFormat(this._hass.language, {timeStyle:"medium", timeZone});
+    const count = el("p", "", "collection-count"); count.setAttribute("role", "status");
+    const groups = new Map([...this.data.groups, ...(this.data.hazard_groups || [])].map(g => [g.id,g.name]));
+    const draw = () => {
+      list.replaceChildren();
+      const query = f.q.trim().toLocaleLowerCase();
+      const matches = row => !query || [this.activityKind(row.kind), this.activityResult(row), row.name, row.area, row.target,
+        row.source && this.sourceName(row.source), ...(row.groups || []).map(id => groups.get(id) || id)]
+        .filter(Boolean).join(" ").toLocaleLowerCase().includes(query);
+      const rows = events.filter(row => matches(row) && (!f.source || row.source === f.source) &&
+        (!f.group || row.groups.includes(f.group)) && (!f.kind || row.kind === f.kind) &&
+        (!f.result || row.result === f.result) && (!f.category || row.category === f.category));
+      count.textContent = t.logMatches.replace("{shown}", rows.length).replace("{total}", events.length);
+      if (!rows.length) list.append(el("p", t.noFilterResults), button(t.clearFilters, clearFilters));
+      const symbols = {practice:"map-marker-path", alarm:"bell-outline", maintenance:"wrench-outline", selftest:"check-circle-outline", configuration:"cog-outline"};
+      let lastDay;
+      for (const row of rows) {
+        const date = new Date(row.observed_at);
+        const valid = row.observed_at && Number.isFinite(date.getTime());
+        const day = valid ? dateFormat.format(date) : t.guide_unknown;
+        if (day !== lastDay) list.append(el("h2", day, "activity-day"));
+        lastDay = day;
+        const item = button("", row.incident ? () => { this.linkedIncident = row.incident; this.go("incidents"); }
+          : () => this.openDialog({kind:"activity", event:row}), "button activity-row");
+        if (row.hazard) item.dataset.hazard = row.hazard;
+        const recovered = row.result === "NO_SMOKE_REPORTED" || row.result === "off" || /_(cleared|off)$/.test(row.result);
+        const command = row.kind.startsWith("sounder_") || row.kind.includes("delivery") || row.result?.startsWith("valve_");
+        const fault = ["MISSING","UNREACHABLE","UNKNOWN"].includes(row.result) || /failed|unavailable|unconfirmed|unknown/.test(row.result);
+        item.dataset.category = fault ? "fault" : recovered ? "recovery" : command ? "command" : row.category;
+        item.dataset.sticky = ["event", row.observed_at,row.source,row.target,row.result,row.kind].join("-");
+        const stamp = el("time", valid ? clockFormat.format(date) : t.guide_unknown);
+        if (valid) stamp.dateTime = date.toISOString();
+        stamp.setAttribute("aria-label", [t.observedAt, day, stamp.textContent].join(" · "));
+        const copy = el("span", undefined, "event-copy");
+        copy.append(el("strong", (this.activityKind(row.kind) || row.kind) + " · " + this.activityResult(row)));
+        const location = row.hazard || row.kind === "practice" ? [...new Set([row.name, row.area, row.target].filter(Boolean))].join(" · ") || this.sourceName(row.source)
+          : row.source ? this.sourceName(row.source) : row.groups.map(id => groups.get(id) || id).join(", ");
+        if (location) copy.append(el("small", location));
+        if (row.kind.startsWith("sounder_") && row.origins?.length)
+          copy.append(el("small", this.sirenOrigins(row)));
+        const symbol = row.hazard ? hazardIcons[row.hazard] : fault ? "alert-outline" : recovered ? "restore" :
+          command ? "send-outline" : symbols[row.category] || "history";
+        item.append(icon(symbol), copy, stamp, icon("chevron-right"));
+        list.append(item);
+      }
+    };
+    const unique=key=>[...new Set(events.flatMap(r=>key==="group" ? r.groups : r[key]).filter(Boolean))];
+    const field=(label,key,choices)=>this.filterField(bar,label,`activity-${key}`,f[key],choices,value=>{f[key]=value;draw();});
+    field(t.detector,"source",unique("source").map(id=>[id,this.sourceName(id)])); field(t.groups,"group",unique("group").map(id=>[id,groups.get(id) || id])); field(t.activityKind,"kind",unique("kind").map(id=>[id,this.activityKind(id) || id])); field(t.activityResultLabel,"result",unique("result").map(id=>[id,this.activityResult(events.find(event => event.result === id))]));
+    this.filterField(tools, t.searchHistory, "activity-q", f.q, null, value => { f.q = value; draw(); });
+    this.filterField(tools,t.activityCategory,"activity-category",f.category,unique("category").map(id=>[id,t['category_'+id] || id]),value=>{f.category=value;draw();});
+    const clearFilters = () => {
+      for (const key of Object.keys(f)) f[key]="";
+      this.render(); this.shadowRoot.querySelector('[name="activity-category"]')?.focus();
+    };
+    bar.append(button(t.clearFilters, clearFilters));
+    const filters = el("details", undefined, "more-filters");
+    filters.open = Object.entries(f).some(([key,value]) => key !== "category" && key !== "q" && value);
+    filters.append(el("summary", t.moreFilters), bar);
+    tools.append(filters); parent.append(count, list, technical, limits); draw();
+  }
+  activityResult(row) {
+    const t=this.t;
+    if (row.kind === "practice") return row.result === "smoke" ? t.smokeKind : t[row.result + "Title"];
+    return t['activity_result_'+row.result] || (row.kind==="selftest" ? t['test_'+row.result] : t['delivery_'+row.result]) || t['test_'+row.result] || t[row.result] || t.guide_unknown; }
+  activityDetail(parent,row) {
+    const t=this.t; parent.append(el("h2",this.activityKind(row.kind) || t.activity),el("p",this.activityResult(row)));
+    if (row.kind === "practice") {
+      parent.append(el("p", [row.name, row.area, this.formatTime(row.observed_at)].filter(Boolean).join(" · ")), el("p", t.localPracticeNote));
+      return;
+    }
+    if (row.kind.startsWith("sounder_") && row.origins?.length)
+      parent.append(el("p", t.recordedOrigins + " · " + this.sirenOrigins(row)));
+    const groups = [...this.data.groups,...(this.data.hazard_groups || [])];
+    const date = new Date(row.observed_at);
+    const observed = row.observed_at && Number.isFinite(date.getTime()) ? date.toLocaleString(this._hass.language, {timeZone:this._hass.config?.time_zone}) : t.guide_unknown;
+    const props=el("dl"); for(const [label,value] of [[t.observedAt,observed],[t.detector,row.source ? this.sourceName(row.source) : t.guide_unknown],[t.groups,row.groups.map(id=>groups.find(g=>g.id===id)?.name || id).join(", ") || t.noGroups],[t.target,row.target || t.guide_unknown],[t.requestContext,row.correlation || t.guide_unknown]]) props.append(el("dt",label),el("dd",value)); parent.append(props,el("p",t.activityLimit));
+    if(this.data.sources.some(s=>s.entity_id===row.source)) parent.append(button(t.inspectDetector,()=>this.openDialog({kind:"source",id:row.source})));
+    for(const group of this.data.groups.filter(g=>row.groups.includes(g.id))) parent.append(button(group.name,()=>this.openDialog({kind:"group",id:group.id})));
+    if(row.category==="alarm") parent.append(button(t.viewIncidents,()=>this.go("incidents")));
+    if(row.kind==="phone_observation")this.phoneEvidenceList(parent,row.target);
+    if(row.kind==="notification") parent.append(el("p",row.category==="configuration" ? t.explicitTest : t.phoneRequest),el("p",t.phoneDeliveryUnconfirmed),button(t.configureNotifications,()=>this.openDialog({kind:"settings"})));
+  }
+};
