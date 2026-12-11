@@ -1,4 +1,4 @@
-import { hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=beta26";
+import { activeReadings, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=beta26";
 import { incidentDetail, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=beta26";
 
 export const withIncidents = Base => class extends Base {
@@ -18,7 +18,7 @@ export const withIncidents = Base => class extends Base {
     const heading = parent.querySelector("h1");
     if (hazard.storage_error && (this.page !== "incidents" || this.linkedIncident)) heading.after(el("p", t[kind + "StoredError"], "notice warning-text " + kind + "-storage"));
     const showSources = this.page === "overview";
-    const active = hazard.incidents.filter(row => row.status === "active");
+    const active = activeReadings(hazard);
     if (this.page === "incidents" || (!showSources && !active.length)) return;
     if (!hazard.sources.length && !active.length) return;
     const card = el("section", undefined, (active.length ? "hero alarm " : "notice ") + kind + "-status hazard-status");
@@ -27,7 +27,7 @@ export const withIncidents = Base => class extends Base {
     card.append(icon(hazardIcons[kind]));
     card.append(el("h2", t[kind + "Title"]));
     for (const row of active) {
-      card.append(button(t[kind + "Open"] + " · " + row.name, () => {
+      card.append(button(t[kind + "Open"] + " · " + (row.name || t[kind+"Unnamed"]), () => {
         this.linkedIncident = row.id;
         this.go("incidents");
       }));
@@ -76,9 +76,8 @@ export const withIncidents = Base => class extends Base {
         add(id, this.t.SMOKE_REPORTED + " · " + this.sourceName(source.entity_id));
     }
     for (const kind of Object.keys(hazardKeys)) {
-      for (const row of hazardData(data, kind)?.incidents || []) {
-        if (row.status === "active") add(row.id, [...new Set([this.t[kind + "_active"], row.name, row.area].filter(Boolean))].join(" · "));
-      }
+      for (const row of activeReadings(hazardData(data,kind)))
+        add(row.id, [...new Set([this.t[kind + "_active"], row.name, row.area].filter(Boolean))].join(" · "));
     }
     if (!routes.size) return null;
     notice.append(el("h3", this.t.otherActiveIncidents));

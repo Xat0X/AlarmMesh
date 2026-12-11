@@ -74,6 +74,7 @@ class PhoneIncident extends HTMLElement {
     const logo = element("img"); logo.src = "/alarmmesh-brand/icon.png"; logo.alt = "";
     heading.prepend(logo);
     main.append(heading);
+    const focused = this.shadowRoot.activeElement?.dataset?.destination;
     const previous = this.shadowRoot.querySelector("main");
     if (previous) previous.replaceWith(main);
     else this.shadowRoot.append(css,main);
@@ -109,9 +110,10 @@ class PhoneIncident extends HTMLElement {
     main.append(card);
     refreshElapsed(this);
     if (this.ha?.user?.is_admin) {
-      const details = element("a",t.details); details.href = "/alarmmesh?incident=" + encodeURIComponent(this.id); main.append(details);
+      const details = element("a",t.details); details.dataset.destination = "incident"; details.href = "/alarmmesh?incident=" + encodeURIComponent(this.id); main.append(details);
     }
-    const back = element("a",t.dashboard); back.href = value.dashboard; main.append(back);
+    const back = element("a",t.dashboard); back.dataset.destination = "dashboard"; back.href = value.dashboard; main.append(back);
+    if (focused) main.querySelector(`a[data-destination="${focused}"]`)?.focus({preventScroll:true});
   }
 }
 if (!customElements.get("alarmmesh-phone-incident")) customElements.define("alarmmesh-phone-incident",PhoneIncident);

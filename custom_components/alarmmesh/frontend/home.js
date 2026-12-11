@@ -1,4 +1,4 @@
-import { hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=beta26";
+import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=beta26";
 
 export const withHome = Base => class extends Base {
   renderSmokeOverview(main) {
@@ -13,20 +13,23 @@ export const withHome = Base => class extends Base {
     const attention = data.sources.filter(s => s.identity_changed || !["SMOKE_REPORTED", "NO_SMOKE_REPORTED"].includes(s.status));
     if (attention.length) {
       const missing = el("div", undefined, "hero-missing");
-      missing.append(el("p", t.incompleteHelp));
+      const why = el("details", undefined, "reading-help");
+      why.append(el("summary", t.details), el("p", t.incompleteHelp));
       for (const source of attention) {
         const issue = el("section", undefined, "source-problem");
         const title = this.sourceName(source.entity_id) + " · " + (t[source.identity_changed ? "recovery_changed" : source.status] || t.UNKNOWN);
         const temporary = source.status === "UNREACHABLE" && !source.identity_changed;
         if (!temporary) issue.append(button(title, () => this.openDialog({kind:"source", id:source.entity_id})));
         if (source.identity_changed || ["MISSING", "UNREACHABLE"].includes(source.status)) {
-          if (source.status === "UNREACHABLE" && !source.identity_changed) issue.append(el("p", t.recovery_temporary));
+          if (temporary && why.children.length === 2) why.append(el("p", t.recovery_temporary));
           const recover = button(temporary ? title + " · " + t.checkConnection : t.recoverSource, () => this.openDialog({kind:temporary?'source':'recovery', id:source.entity_id}), "button source-recovery");
-          recover.setAttribute("aria-label", `${temporary?t.checkConnection:t.recoverSource}: ${this.sourceName(source.entity_id)}`);
+          recover.dataset.sticky = "connection-" + source.entity_id;
+          recover.setAttribute("aria-label", temporary ? recover.textContent : t.recoverSource + " · " + this.sourceName(source.entity_id));
           issue.append(recover);
         }
         missing.append(issue);
       }
+      missing.append(why);
       hero.append(missing);
     }
     if (smoke === "SMOKE_REPORTED") main.querySelector("h1").after(hero);
@@ -97,7 +100,9 @@ export const withHome = Base => class extends Base {
     summary.dataset.sticky = "overview-readings"; quiet.append(summary);
     for (const card of cards) {
       const smoke = !card.classList.contains("hazard-status");
-      const show = smoke ? this.data.result.smoke !== "NO_SMOKE_REPORTED" || card.querySelector(".hero-missing")
+      const missing = smoke && card.querySelector(".hero-missing");
+      if (missing && !active) board.append(missing);
+      const show = smoke ? !missing && this.data.result.smoke !== "NO_SMOKE_REPORTED"
         : card.getAttribute("role") === "alert" || card.dataset.complete !== "true";
       (show && !active ? board : quiet).append(card);
     }
@@ -116,7 +121,13 @@ export const withHome = Base => class extends Base {
     const layout = el("div", undefined, "overview-layout");
     layout.append(board);
     const floors = main.querySelector(".floor-overview");
-    if (floors) layout.append(floors);
+    if (floors) {
+      layout.append(floors);
+      if (floorGroups.length === 1) {
+        main.classList.add("single-floor");
+        if (floorGroups[0].rooms.size === 1) layout.classList.add("single-room");
+      }
+    }
     const actions = main.querySelector(".overview-tasks");
     if (actions) {
       const shortcuts = el("section", undefined, "house-shortcuts");
@@ -256,7 +267,10 @@ export const withHome = Base => class extends Base {
   floorOverview(parent, ordered) {
     const t = this.t;
     const section = el("section", undefined, "floor-overview");
-    section.append(this.section(t.byFloor, button(t.allRooms, () => this.go("rooms"), "all-rooms-link")));
+    const single = ordered.length === 1 ? ordered[0] : null;
+    const onlyRoom = single?.rooms.size === 1 ? single.rooms.values().next().value : null;
+    const heading = onlyRoom ? t.devices : single && !single.floor ? t.byRoom : t.byFloor;
+    section.append(this.section(heading, button(t.allRooms, () => this.go("rooms"), "all-rooms-link")));
     const grid = el("div", undefined, "floor-grid");
     for (const {floor, rooms} of ordered) {
       const card = el("section", undefined, "floor-card"), title = el("h3", floor?.name || t.unassignedFloor);
@@ -278,7 +292,40 @@ export const withHome = Base => class extends Base {
         this.stateChip(floorState, floorState === "ok" ? t.floorAllOk : issues === 1 ? t.floorIssue : t.floorIssues.replace("{count}", issues)));
       card.append(head);
       const list = el("div", undefined, "floor-rooms");
-      for (const room of [...rooms.values()].sort((a,b) => a.name.localeCompare(b.name))) {
+      if (onlyRoom) {
+        // A single room needs a useful list, even if HA has no floor or area metadata.
+        const open = () => this.openDialog({kind:"room", id:onlyRoom.id});
+        const roomLink = button(onlyRoom.name, open, "only-room-link");
+        roomLink.prepend(icon("floor-plan"));
+        roomLink.append(icon("chevron-right"));
+        roomLink.dataset.sticky = "floor-room-" + (onlyRoom.id || "unassigned");
+        if (floor) card.append(roomLink);
+        else {
+          title.replaceChildren(roomLink);
+        }
+        const readings = onlyRoom.sources.toSorted((a,b) => Number(this.sourceState(a) === "ok") - Number(this.sourceState(b) === "ok"));
+        for (const s of readings.slice(0,5)) {
+          const smoke = s.kind === "smoke";
+          const row = button("", () => this.openDialog(smoke ? {kind:"source", id:s.entity_id} :
+            {kind:"hazardSource", hazard:s.kind, id:s.key}), "floor-room");
+          row.dataset.sticky = "home-reading-" + s.kind + "-" + (s.key || s.entity_id);
+          row.dataset.state = this.sourceState(s);
+          const copy = el("span", undefined, "room-copy");
+          const label = s.identity_changed ? t.source_identity_changed : smoke ? t[s.status] : this.readingLabel(s);
+          const reading = el("span", undefined, "floor-reading");
+          reading.dataset.state = row.dataset.state;
+          if (row.dataset.state === "ok") reading.append(el("small", label || t.unavailable));
+          else reading.append(this.stateChip(row.dataset.state, label || t.unavailable));
+          copy.append(el("strong",s.name || s.entity_id || s.key), reading);
+          row.append(icon(kindIcons[s.kind] || kindIcons.smoke), copy, icon("chevron-right"));
+          list.append(row);
+        }
+        if (readings.length > 5) {
+          const more = button(t.moreReadings.replace("{count}",readings.length-5),open,"all-rooms-link");
+          more.dataset.sticky = "all-room-readings";
+          list.append(more);
+        }
+      } else for (const room of [...rooms.values()].sort((a,b) => a.name.localeCompare(b.name))) {
         const row = button("", () => this.openDialog({kind:"room", id:room.id || null}), "floor-room");
         row.dataset.sticky = "floor-room-" + (room.id || "unassigned");
         row.dataset.state = worstState(room.sources.map(s => this.sourceState(s)));
@@ -317,10 +364,10 @@ export const withHome = Base => class extends Base {
     const options = day(date) === day(new Date()) ? {timeStyle:"short"} : {dateStyle:"medium", timeStyle:"short"};
     return new Intl.DateTimeFormat(language, {...options, timeZone:zone}).format(date);
   }
-  priorityList(parent) {
+  currentAlarms() {
     const t = this.t, data = this.data, items = new Map();
     const add = (key, id, kind, name, area, floor, time, open, phones = []) => {
-      if (!items.has(key)) items.set(key, {id,kind,labels:new Set(),names:new Set(),places:new Set(),phones:new Set(),time,open});
+      if (!items.has(key)) items.set(key, {id,kind,area,labels:new Set(),names:new Set(),places:new Set(),phones:new Set(),time,open});
       const item = items.get(key);
       item.labels.add([...new Set([name, area, floor?.name].filter(Boolean))].join(" · "));
       if (name) item.names.add(name);
@@ -337,20 +384,21 @@ export const withHome = Base => class extends Base {
     }
     for (const kind of Object.keys(hazardKeys)) {
       const hazard = hazardData(data,kind);
-      const active = (hazard?.incidents || []).filter(r => r.status === "active");
-      for (const row of active) {
+      for (const row of activeReadings(hazard)) {
         const source = hazard.sources?.find(s => s.key === row.source);
         const phones = Object.entries(row.phones || {}).filter(([, status]) => status === "accepted").map(([id]) => id);
-        add(row.id,row.id,kind,row.name || source?.name || t[kind + "Title"],row.area || source?.area,source?.floor,row.started,undefined,phones);
-      }
-      for (const s of hazard?.sources || []) if (s.state === "on" && !active.some(r => r.source === s.key)) {
-        add(kind + ":" + s.key,null,kind,s.name || s.key,s.area,s.floor,null,() => {this.linkedIncident = null; this.go("incidents");});
+        add(row.id || kind + ":" + row.source,row.id,kind,row.name || source?.name || t[kind + "Title"],
+          row.area || source?.area,source?.floor,row.started,() => { this.linkedIncident = null; this.go("incidents"); },phones);
       }
     }
-    const list = el("ol", undefined, "priority-list");
     const rank = {smoke:0, co:0, heat:0, gas:0, manual:1, water:1, level:1};
-    for (const item of [...items.values()].sort((a,b) => rank[a.kind]-rank[b.kind] ||
-      (Date.parse(a.time) || Infinity)-(Date.parse(b.time) || Infinity))) {
+    return [...items.values()].sort((a,b) => rank[a.kind]-rank[b.kind] ||
+      (Date.parse(a.time) || Infinity)-(Date.parse(b.time) || Infinity));
+  }
+  priorityList(parent) {
+    const t = this.t, data = this.data;
+    const list = el("ol", undefined, "priority-list");
+    for (const item of this.currentAlarms()) {
       const li = el("li"), row = button("", () => {
         if (item.id) {this.linkedIncident = item.id; this.go("incidents");} else item.open();
       }, "priority-incident");

@@ -254,8 +254,25 @@ class HouseholdCard extends HTMLElement {
           on ||= raw === "alarm";
           off ||= raw === "normal";
         }
-        rows.push({id,kind,name:entity.attributes.friendly_name || id,label:say(en,nl),state:on?"on":off?"off":"missing",stamp:entity.last_changed});
+        // Use only area names available through this user's HA session and
+        // only after checking that the entity itself can be read.
+        const registry = this.ha.entities?.[id];
+        const areaId = registry?.area_id || this.ha.devices?.[registry?.device_id]?.area_id;
+        const area = this.ha.areas?.[areaId]?.name;
+        const name = entity.attributes.friendly_name || id;
+        rows.push({id,kind,name,area:area && area!==name ? area : null,label:say(en,nl),state:on?"on":off?"off":"missing",stamp:entity.last_changed});
       }
+    }
+    const names = new Map();
+    for (const row of rows) {
+      if (!row.id) continue;
+      if (row.area) row.name += " · " + row.area;
+      const key = row.kind + "|" + row.name;
+      if (!names.has(key)) names.set(key,[]);
+      names.get(key).push(row);
+    }
+    for (const group of names.values()) if (group.length > 1) {
+      for (const row of group) row.name += " · " + row.id;
     }
     this.seen ||= new Map();
     const active=rows.filter(row=>row.state==="on");

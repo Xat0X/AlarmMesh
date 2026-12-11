@@ -7,6 +7,19 @@ const stateLabels = {care:"needsAttention", alarm:"stateAlarm", fault:"stateFaul
 const stateRank = {alarm:0, fault:1, unknown:2, recovered:3, ok:4};
 const worstState = states => states.reduce((worst, state) => stateRank[state] < stateRank[worst] ? state : worst, "ok");
 const hazardData = (data, kind) => data?.[hazardKeys[kind]];
+// An active incident can outlive an unavailable sensor. A reading can also
+// arrive before its incident. Show each source once, without inventing an ID.
+export function activeReadings(hazard) {
+  const active = (hazard?.incidents || []).filter(r => r.status === "active");
+  const recorded = new Set(active.map(r => r.source));
+  for (const source of hazard?.sources || []) {
+    if (source.state === "on" && !recorded.has(source.key)) {
+      active.push({id:null,source:source.key,name:source.name,area:source.area});
+      recorded.add(source.key);
+    }
+  }
+  return active;
+}
 const soundEntry = (catalog, id) => {
   const entry = catalog?.[id];
   if (typeof entry !== "string") return entry;
@@ -50,8 +63,9 @@ export function refreshElapsed(host) {
   if (!timers.length || !host.isConnected) return;
   for (const node of timers) {
     const minutes = Math.floor((Date.now() - Date.parse(node.dataset.since)) / 60000);
-    node.textContent = minutes < 0 ? "" : " · " + (minutes < 1 ? "< 1 min" :
+    const label = minutes < 0 ? "" : " · " + (minutes < 1 ? "< 1 min" :
       (minutes >= 60 ? Math.floor(minutes / 60) + " h " : "") + minutes % 60 + " min");
+    if (node.textContent !== label) node.textContent = label;
   }
   host.elapsedTimer = setTimeout(() => refreshElapsed(host), 30000);
   host.elapsedTimer?.unref?.();

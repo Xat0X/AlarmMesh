@@ -120,7 +120,12 @@
 .elapsed { font-variant-numeric:tabular-nums; white-space:nowrap; }
 @container alarmmesh (min-width:540px) {
   .overview-task { flex-direction:row; gap:10px; font-size:14px; min-height:68px; }
-  .floor-card:only-child .floor-rooms { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr)); }
+  .overview-layout:not(.single-room) .floor-card:only-child .floor-rooms {
+    display:flex; flex-wrap:wrap;
+  }
+  .overview-layout:not(.single-room) .floor-card:only-child .floor-room {
+    flex:1 0 min(100%,290px); border-inline-end:1px solid var(--line);
+  }
 }
 @container alarmmesh (min-width:900px) {
   .overview-layout:not(:has(.priority-list)) {
@@ -133,8 +138,21 @@
   .overview-task > ha-icon:first-child {
     display:grid; place-items:center; width:46px; height:46px; border-radius:16px; background:var(--accent-soft);
   }
-  .floor-card:only-child .floor-rooms { grid-template-columns:repeat(3,minmax(0,1fr)); }
-  .floor-card:only-child .floor-room { border-inline-end:1px solid var(--line); }
+  .overview-layout.single-room {
+    grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);
+    grid-template-areas:"status floors" "tasks floors";
+    grid-template-rows:auto 1fr;
+  }
+  .single-room .house-shortcuts { align-self:start; }
+  .single-room .overview-task { padding:18px 8px; justify-content:center; font-size:14px; }
+  .single-room .overview-task small { display:none; }
+  .single-room .floor-overview .section-head { margin:0 2px 6px; }
+  .single-room .floor-head { padding-block:4px; }
+  .single-room .floor-room { padding-block:10px; }
+  .single-floor .setup-guide { padding-block:8px; }
+  .shell .workspace main.single-floor { max-width:1370px; }
+  .shell .workspace main.single-floor:has(.single-room) { max-width:1140px; }
+  .shell[data-view=overview] main:has(.priority-incident):not(:has(.priority-list li + li)) { max-width:1040px; }
 }
 @container alarmmesh (min-width:1250px) {
   .overview-task { font-size:16px; }
@@ -173,3 +191,30 @@
 .shell .welcome p { margin:8px 0; color:var(--muted); }
 .welcome-actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:20px; }
 @container alarmmesh (max-width:480px) { .welcome-actions .button { width:100%; } }
+
+.only-room-link {
+  display:flex; align-items:center; gap:10px; width:100%; padding:0 18px; border:0;
+  background:none; color:var(--ink); font-size:16px; font-weight:650; text-align:start;
+}
+.floor-head .only-room-link { padding:0; }
+.only-room-link ha-icon:first-child { color:var(--accent); }
+.only-room-link ha-icon:last-child { color:var(--muted); --mdc-icon-size:17px; }
+.only-room-link:hover { text-decoration:underline; }
+.single-room .floor-rooms > .all-rooms-link { padding:6px 18px; }
+.single-room .floor-room:not([data-state=ok]) .floor-reading { margin-top:4px; }
+
+.status-board > .hero-missing { margin:0; padding:12px 16px 0; }
+.hero-missing .source-problem { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:6px; }
+.hero-missing .source-problem button { flex:1 1 190px; text-align:start; color:var(--warn); }
+.hero-missing .reading-help { margin:0; border:0; padding:0; color:var(--muted); font-size:14px; }
+.shell .floor-overview .all-rooms-link { font-size:14px; color:var(--accent); font-weight:600; }
+
+@container alarmmesh (max-width:430px) {
+  .shell .priority-list { gap:8px; padding:10px; }
+  .shell .priority-incident { grid-template-columns:34px minmax(0,1fr); gap:3px 8px; padding:10px; }
+  .shell .priority-incident > ha-icon:first-child { width:34px; height:34px; --mdc-icon-size:20px; }
+  .shell .priority-incident .state-chip > :is(ha-icon,strong) { display:none; }
+  .shell .priority-incident .state-chip strong + span::before { content:none; }
+  .shell .incident-open { min-height:26px; }
+  .shell .incident-facts .incident-phones { flex-wrap:nowrap; }
+}

@@ -75,6 +75,7 @@ export const withDevices = Base => class extends Base {
       row.append(icon("chevron-right"));
       const item = el("section", undefined, "source-entry");
       const route = button(this.t.alarmRoute, () => this.openDialog({kind:"route", id:source.entity_id}), "button source-route");
+      route.dataset.sticky = "route-smoke-" + source.entity_id;
       route.setAttribute("aria-label", `${this.t.alarmRoute} · ${source.name}`);
       if (compact) {
         route.replaceChildren(icon("routes"), el("span", "Route"));
@@ -124,11 +125,13 @@ export const withDevices = Base => class extends Base {
         const drill = button(this.t.silentDrill, () => this.openDialog({kind:"coDrill", hazard:kind, id:source.key}), "button source-route");
         if (compact) drill.replaceChildren(icon("routes"), el("span", "Route"));
         drill.setAttribute("aria-label", (compact ? "Route · " : "") + this.t.silentDrill + " · " + label);
+        drill.dataset.sticky = "route-" + kind + "-" + source.key;
         drill.title = this.t.silentDrill;
         reading.append(drill);
       }
       if (!compact) reading.append(button(this.t.deviceReportTitle, () => this.openDialog({kind:"deviceReport", hazard:kind, id:source.key, name:source.name || this.t[kind + "Unnamed"]})));
       const words = button(this.t.alertTextTitle, () => this.openDialog({kind:"alertText", hazard:kind, id:source.key}), "button alert-text-open");
+      words.dataset.sticky = "text-" + kind + "-" + source.key;
       words.prepend(icon("message-text-outline"));
       words.setAttribute("aria-label", `${this.t.alertTextTitle} · ${source.name || this.t[kind + "Unnamed"]}`);
       if (compact) {
@@ -143,6 +146,11 @@ export const withDevices = Base => class extends Base {
   }
   detectorRooms() {
     const rooms = new Map(this.data.rooms.map(room => [room.id, {...room, other: []}]));
+    // Sources without an HA area can arrive before an aggregate room record.
+    if (!rooms.has(null)) {
+      const unassigned = this.data.sources.filter(s => !s.area_id);
+      if (unassigned.length) rooms.set(null, {id:null, members:unassigned.map(s => s.entity_id), other:[]});
+    }
     for (const source of otherSources(this.data)) {
       const id = source.area_id || null;
       if (!rooms.has(id)) rooms.set(id, {id, name: source.area, members: [], other: []});

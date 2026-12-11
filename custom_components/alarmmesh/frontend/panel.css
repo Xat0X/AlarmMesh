@@ -5,7 +5,7 @@
 
 /* The panel gets its own width from HA. Native modal dialogs live in the viewport. */
 :host {
-  display:block; min-width:0; min-height:100dvh;
+  display:block; min-width:0;
   font:15px/1.5 var(--ha-font-family-body,"Segoe UI",system-ui,-apple-system,BlinkMacSystemFont,Roboto,sans-serif);
   --unit:4px; --gap:calc(4 * var(--unit)); --pad:calc(5 * var(--unit));
   --radius:18px; --small-radius:12px; --tap:44px;
@@ -31,7 +31,7 @@
   --ok:#74dfc3; --ok-soft:#153e3c; --shadow:0 2px 6px #030c171f;
   color-scheme:dark;
 }
-.shell { container:alarmmesh / inline-size; background:var(--bg); }
+.shell { container:alarmmesh / inline-size; background:var(--bg); min-height:0; }
 .workspace {
   --edge:clamp(12px,3cqw,42px); min-height:100dvh;
   display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto 1fr;
@@ -87,8 +87,19 @@
   .house-tabs .nav-item { font-size:15px; }
 }
 @container alarmmesh (max-width:699px) {
-  .workspace { grid-template-rows:auto 1fr auto; }
-  .workspace > header { min-height:52px; border-bottom:1px solid var(--line); gap:5px; padding-block:4px; }
+  /* Give the bar its own track. It never floats over an input or a final action. */
+  .workspace {
+    grid-template-rows:auto minmax(0,1fr) auto; min-height:0;
+    height:calc(var(--visible-height,100dvh) + var(--visible-top,0px));
+    padding-top:var(--visible-top,0px);
+    --left:max(var(--edge),var(--safe-left,env(safe-area-inset-left)));
+    --right:max(var(--edge),var(--safe-right,env(safe-area-inset-right)));
+  }
+  .workspace main {
+    grid-row:2; position:relative; min-height:0; overflow:auto; overscroll-behavior-y:contain;
+    padding-inline:var(--left) var(--right); scroll-padding-block:10px;
+  }
+  .workspace > header { min-height:52px; border-bottom:1px solid var(--line); gap:5px; padding: max(4px,var(--safe-top,env(safe-area-inset-top))) var(--right) 4px var(--left); }
   .brand { font-size:18px; gap:6px; }
   .brand img { width:28px; height:28px; }
   .home-name { font-size:12px; max-width:25%; }
@@ -97,13 +108,13 @@
   .home-title time { font-size:12px; }
   .house-tabs {
     grid-row:3; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:2px;
-    position:sticky; bottom:0; z-index:5; border-top:1px solid var(--line); border-bottom:0;
-    padding:5px max(4px, env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left));
+    border-top:1px solid var(--line); border-bottom:0;
+    padding:5px max(4px,var(--safe-right,env(safe-area-inset-right))) max(5px,var(--safe-bottom,env(safe-area-inset-bottom))) max(4px,var(--safe-left,env(safe-area-inset-left)));
     box-shadow:0 -4px 18px #0e233008;
   }
   .house-tabs .nav-item { min-height:54px; padding:5px 1px; gap:4px; font-size:12px; line-height:1.2; flex-direction:column; }
   .house-tabs .nav-item ha-icon { width:21px; height:21px; --mdc-icon-size:21px; }
-  main :is(button,summary,a,select,input) { scroll-margin-block:14px calc(88px + env(safe-area-inset-bottom)); }
+  main :is(button,summary,a,select,input,textarea) { scroll-margin-block:4px; }
 }
 @container alarmmesh (max-width:370px) {
   .home-name { display:none; }
@@ -169,4 +180,51 @@ dialog:has(> .recovery-smoke) { scroll-padding-top:calc(16dvh + 96px); }
 @container alarmmesh (max-width:699px) {
   .house-tabs .tab-short { display:inline; }
   .house-tabs .tab-long { display:none; }
+}
+
+/* Short visual viewports include landscape phones with the keyboard open. */
+@media(max-width:620px) {
+  dialog[open] {
+    padding-inline:max(16px,var(--safe-left,env(safe-area-inset-left))) max(16px,var(--safe-right,env(safe-area-inset-right)));
+    --dialog-end:max(22px,var(--safe-bottom,env(safe-area-inset-bottom)));
+    scroll-padding-bottom:calc(86px + var(--safe-bottom,env(safe-area-inset-bottom)));
+  }
+  dialog[open] :is(.actions, .phone-actions) { padding-bottom:max(12px,var(--safe-bottom,env(safe-area-inset-bottom))); }
+}
+@media(min-width:621px) {
+  dialog[open] { top:var(--visible-top,0px); bottom:var(--keyboard-inset,0px); }
+}
+dialog.short-viewport .dialog-head { position:static; }
+dialog.short-viewport { scroll-padding-top:8px; }
+dialog.short-viewport .recovery-smoke { max-height:96px; padding:6px; flex-wrap:nowrap; }
+dialog.short-viewport .recovery-smoke .incident-link { font-size:13px; padding-inline:8px; }
+dialog.short-viewport .recovery-smoke > span { min-width:0; max-height:64px; }
+dialog.short-viewport:has(> .recovery-smoke) { scroll-padding-top:96px; }
+
+/* The header offers the first active incident once its normal entry is offscreen. */
+.alarm-announcement {
+  position:absolute; inset:0 auto auto 0; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+  color:var(--primary-text-color,#142d40); background:var(--primary-background-color,#f1f5f8);
+}
+.live-shortcut {
+  display:flex; align-items:center; gap:7px; color:var(--alarm-ink); background:var(--alarm);
+  padding:4px 10px; text-align:start; border:none; margin-inline-start:auto; border-radius:11px;
+  max-width:min(310px,50cqw); font-size:14px; line-height:1.28;
+}
+.live-shortcut span { display:grid; min-width:0; }
+.live-shortcut small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
+.live-shortcut ha-icon { flex:none; width:20px; --mdc-icon-size:20px; }
+.workspace > header:has(.live-shortcut:not([hidden])) .home-name { display:none; }
+@container alarmmesh (max-width:699px) {
+  .workspace > header:has(.live-shortcut:not([hidden])) .brand { display:none; }
+  .workspace .live-shortcut { flex:1; max-width:none; justify-content:space-between; }
+  .workspace .live-shortcut span { flex:1; }
+}
+@container alarmmesh (min-width:700px) {
+  .workspace > header:has(.live-shortcut:not([hidden])) { position:sticky; top:0; z-index:6; }
+  .workspace:has(.live-shortcut) main :is(button,input,select,textarea,summary,a) { scroll-margin-top:88px; }
+}
+@container alarmmesh (min-width:1050px) {
+  .workspace:has(.live-shortcut:not([hidden])) .house-tabs { position:sticky; top:0; z-index:7; }
+  .workspace .live-shortcut { max-width:min(265px,calc(50cqw - 334px)); }
 }
