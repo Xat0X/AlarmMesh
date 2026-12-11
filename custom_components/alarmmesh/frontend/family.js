@@ -187,7 +187,7 @@ export function detectorFloorRoute(panel, parent, source, incident, kind) {
     parent.append(node("p", panel.t.practiceOnly));
     const groups = (panel.data.hazard_groups || []).filter(g => source.groups?.includes(g.id));
     const route = groups.length ? groups.map(g => g.name).join(", ") : panel.t.defaultPhones;
-    parent.append(node("p", [panel.t[kind + "Title"], source.name, source.area, route].filter(Boolean).join(" · ")));
+    parent.append(node("p", [...new Set([panel.t[kind + "Title"], source.name, source.area, route].filter(Boolean))].join(" · ")));
   }
   const edges = phones.map(([target, result]) => ({
     from:[id], to:target, phone:true, state:incident ? panel.t["coPhone_" + result] :

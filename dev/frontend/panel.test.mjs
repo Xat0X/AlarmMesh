@@ -3300,6 +3300,11 @@ test("heat and smoke groups offer only profiled sirens and preserve separate ori
     const heat = {key:"heat1", entity_id:"binary_sensor.heat", name:"Laundry",state:"off",
       capability:{status:"linkable", controls:[{source:"binary_sensor.heat",target:"siren.heat",profile:"ias_mqtt",identity:"c".repeat(64)}]}};
     data.heat = {sources:[heat,{key:"heat2",name:"No siren",state:"off"}],incidents:[],configured_phones:[]};
+    data.incident = {active_sources:[], targets:[{source:"binary_sensor.simulation_b",status:"sent",origins:["heat1"]}]};
+    transport.callbacks.at(-1)(data);
+    const notice = root.querySelector(".incident").textContent;
+    assert.doesNotMatch(notice, /Rookincident|Smoke incident/);
+    assert.match(notice, /(?:Heat|Hitte) · Laundry/);
     data.phone_preferences = {profiles:{},inherited:{}};
     data.routing_revision = 0;
     transport.callbacks.at(-1)(data);

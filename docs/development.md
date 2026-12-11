@@ -252,6 +252,20 @@ for the separate event-only/mock-phone instance. No product dependencies changed
 
 ## Household incident layout
 
-From the repository root, run `node dev/frontend/check-household-layout.cjs` with Playwright and Chromium available. Optionally set `ALARMMESH_PLAYWRIGHT` to an installed Playwright module and `ALARMMESH_CHROMIUM` to the local browser executable. This fixture binds only to loopback, blocks external browser requests, and uses synthetic readings. It checks navigation, page errors and width in Dutch and English, light and dark, at 390 and 1280 pixels. It writes results under `config/screens`.
+From the repository root, run `node dev/frontend/check-household-layout.cjs` with Playwright and Chromium available. Optionally set `ALARMMESH_PLAYWRIGHT` to an installed Playwright module and `ALARMMESH_CHROMIUM` to the local browser executable. This fixture binds only to loopback, blocks external browser requests, and uses synthetic readings. It checks navigation, page errors and width in Dutch and English, light and dark, at 320, 390, 768 and 1280 pixels. It writes results under `config/screens`.
+
+For readback in the actual **Incidents** simulator, use a dedicated signed-in
+Playwright profile. Set `ALARMMESH_SIM_PROFILE` to that directory, never a
+personal browser profile. Close the other browser using the profile first.
+Set `ALARMMESH_PLAYWRIGHT` to the installed Playwright directory. The test
+resolves both paths before launch. In a disposable simulator, configure the
+two groups described in the [panel guide](panel.md#lokale-proefopstelling--local-simulator).
+Name the leak group **Bijkeuken**, the heat group **Wasruimte** and the
+simulated smoke siren **Hal**. Run `node dev/frontend/check-group-routes.cjs`
+from the repository root. It uses the local Incidents run file, checks the
+simulation name, opens each route through its review page and closes
+without saving. It checks Home, both editors and both reviews in Dutch
+and English, light and dark, at 390, 720 and 1366 pixels. Use the default
+HA theme for this test. The browser restores language and light/dark mode.
 
 To check two overlapping phone alerts, run the simulator's pytest environment with `tests/test_water_leaks.py -k two_phone_alarms --basetemp=<new-empty-directory>`. The four cases capture the actual notification links and simulated Home Assistant readings for both phone platforms, with and without the household dashboard. Pass the same directory to `node dev/frontend/check-household-layout.cjs <directory>` to replay the links at phone width. Screenshots and results are written to `config/screens`.

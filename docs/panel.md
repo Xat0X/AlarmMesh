@@ -381,17 +381,32 @@ Kies de lekmelders en vink alleen de juiste waterkraan aan. Controleer per melde
 welke kranen en telefoons reageren, ook in andere groepen. Sla daarna op.
 Laat de lijst leeg om de actie uit te laten. Gebruik **Stille oefening** voor
 een voorbeeld zonder opdrachten. De lijst bevat bereikbare, geregistreerde
-Home Assistant-kranen met ondersteuning voor sluiten. Controleer zelf of de
-kraan voor water is bedoeld.
+Home Assistant-waterkranen die sluiten ondersteunen. De oorspronkelijke
+apparaatklasse en actuele rapportage moeten beide water aangeven. Een
+andere naam of een handmatig aangepaste klasse volstaat niet. Vergelijk
+naam, ruimte indien bekend en entiteits-ID met je hoofdkraan.
+
+Gelijktijdige lekkages delen één sluitopdracht tot de laatste betrokken
+melder droog is. In **Logboek** betekent **Sluitopdracht verstuurd** dat
+Home Assistant de opdracht aanvaardde. **Sluiten bevestigd** vereist binnen
+één minuut een gemelde gesloten stand. **Sluiten mislukt** wijst op een
+ongeldig doel of een fout. **Sluiten onbevestigd** verschijnt bij uitblijvend
+antwoord, verbindingsverlies of een onderbroken controle. Controleer de
+kraan zelf. Ook na een herstart wordt de opdracht niet herhaald.
 
 **Alarm groups → New group → New water leak group → Close water valve**.
 Select leak detectors and tick the intended water valve. Review each route,
 including overlapping groups, before saving. An empty selection leaves this
 action off. Silent practice previews the route without dispatch. Only registered
-Home Assistant valves supporting close are eligible. Verify the valve is for water.
+Home Assistant water valves supporting close are eligible. A name or class
+override alone cannot qualify a valve. Check the name, area if available
+and entity ID. Simultaneous leaks share one request until all involved
+detectors report dry.
 
 **Logboek / Logbook** shows a sent request separately from a closed state
-reported within one minute. A missing or failed target does not block phone
+reported within one minute. A rejected or unavailable target shows **Close
+failed**. A timeout, lost connection or interrupted wait shows **Closure
+unconfirmed**. Check the actual position. A valve error does not block phone
 alerts. There is no automatic retry after restart or automatic opening on dry.
 Controleer de fysieke stand zelf. Bij droogmelding opent AlarmMesh de kraan nooit.
 

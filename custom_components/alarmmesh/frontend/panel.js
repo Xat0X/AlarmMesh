@@ -760,7 +760,8 @@ export class AlarmMeshPanel extends HTMLElement {
       for (const id of incident.active_sources) section.append(el("p", `${t.rememberedSmoke}: ${data.sources.find(s => s.entity_id === id)?.name || id}`));
       for (const target of incident.targets) {
         const row = el("div", undefined, "execution-row");
-        row.append(icon(["failed", "blocked", "stop_failed", "outcome_unknown"].includes(target.status) ? "alert-circle-outline" : "bullhorn-outline"), el("span", `${data.sources.find(s => s.entity_id === target.source)?.name || target.source} · ${this.sounderStatus(target)}`));
+        row.append(icon(["failed", "blocked", "stop_failed", "outcome_unknown"].includes(target.status) ? "alert-circle-outline" : "bullhorn-outline"), el("span", `${this.sourceName(target.source, true)} · ${this.sounderStatus(target)}`));
+        if (target.origins?.length) row.lastChild.append(el("br"), el("small", this.sirenOrigins(target)));
         section.append(row);
       }
       main.append(section);
@@ -1126,7 +1127,7 @@ export class AlarmMeshPanel extends HTMLElement {
     for (const outcome of outcomes.filter(o => bindings.some(b => b.target === o.target))) {
       if (["failed", "blocked", "stop_failed", "outcome_unknown", "not_stopped"].includes(outcome.status)) {
         const source = data.sources.find(s => s.entity_id === outcome.source);
-        add(`${source?.name || outcome.source}: ${this.sounderStatus(outcome)}. ${t.checkFailureAdvice}`,
+        add(`${this.sourceName(outcome.source, true)}: ${this.sounderStatus(outcome)}. ${t.checkFailureAdvice}`,
           source ? t.inspectDetector : null,
           source ? () => this.openDialog({ kind: "source", id: source.entity_id }) : null, true, "execution");
       }
@@ -3323,8 +3324,8 @@ export class AlarmMeshPanel extends HTMLElement {
     if (groups.length) { const section=el("section",undefined,"notice"); section.append(el("h2",t.groups)); for (const group of groups) section.append(button(group.name,()=>this.openDialog({kind:"group",id:group.id}))); parent.append(section); }
     for (const target of data.incident?.targets || []) {
       const row = el("section", undefined, "notice sounder-receipt");
-      row.append(el("h3", data.sources.find(s => s.entity_id === target.source)?.name || target.source), el("p", this.sounderStatus(target)));
-      if (target.origins?.length) row.append(el("p", `${t.recordedOrigins}: ${target.origins.map(id => this.sourceName(id)).join(", ")}`));
+      row.append(el("h3", this.sourceName(target.source, true)), el("p", this.sounderStatus(target)));
+      if (target.origins?.length) row.append(el("p", `${t.recordedOrigins}: ${this.sirenOrigins(target)}`));
       row.append(el("small", t.commandNote)); parent.append(row);
     }
     const episodes = data.automation?.episodes || [];
@@ -3524,6 +3525,13 @@ export class AlarmMeshPanel extends HTMLElement {
     filters.append(button(t.clearFilters, clearFilters));
     bar.append(filters); parent.append(bar,count,results); draw();
   }
+  sirenOrigins(record) {
+    return record.origins.map(id => {
+      const kind = this.data.heat?.sources.some(s => s.key === id) ? this.t.heatTitle
+        : this.data.sources.some(s => s.entity_id === id) ? this.t.smokeSource : "";
+      return [kind, this.sourceName(id, true)].filter(Boolean).join(" · ");
+    }).join(", ");
+  }
   sounderStatus(target) {
     const reason = target.status === "not_stopped" && target.stop_reason;
     const status = (reason && this.t["activity_result_" + reason]) || this.t[target.status] || this.t.guide_unknown;
@@ -3566,7 +3574,7 @@ export class AlarmMeshPanel extends HTMLElement {
         if (event.kind === "sounder_feedback" && starts.has(event.correlation)) {
           item.append(el("small", t.traceStartTime + " · " + clock.format(new Date(starts.get(event.correlation)))));
         }
-        if (event.origins?.length) item.append(el("small", t.recordedOrigins + " · " + event.origins.map(id => this.sourceName(id)).join(", ")));
+        if (event.origins?.length) item.append(el("small", t.recordedOrigins + " · " + this.sirenOrigins(event)));
         if (event.kind === "sounder_command" && event.result === "start_requested") counts.set(event.source, (counts.get(event.source) || 0) + 1);
         list.append(item);
       }
@@ -3663,10 +3671,8 @@ export class AlarmMeshPanel extends HTMLElement {
         const location = row.hazard ? [...new Set([row.name, row.area, row.target].filter(Boolean))].join(" · ") || this.sourceName(row.source)
           : row.source ? this.sourceName(row.source) : row.groups.map(id => groups.get(id) || id).join(", ");
         if (location) copy.append(el("small", location));
-        if (row.kind.startsWith("sounder_")) {
-          for (const id of row.origins || []) if (this.data.heat?.sources.some(s => s.key === id))
-            copy.append(el("small", t.heatTitle + " · " + this.sourceName(id)));
-        }
+        if (row.kind.startsWith("sounder_") && row.origins?.length)
+          copy.append(el("small", this.sirenOrigins(row)));
         item.append(icon(row.hazard ? hazardIcons[row.hazard] : symbols[row.category] || "history"), copy, stamp, icon("chevron-right"));
         list.append(item);
       }
@@ -3688,6 +3694,8 @@ export class AlarmMeshPanel extends HTMLElement {
   activityResult(row) { const t=this.t; return t['activity_result_'+row.result] || (row.kind==="selftest" ? t['test_'+row.result] : t['delivery_'+row.result]) || t['test_'+row.result] || t[row.result] || t.guide_unknown; }
   activityDetail(parent,row) {
     const t=this.t; parent.append(el("h2",this.activityKind(row.kind) || t.activity),el("p",this.activityResult(row)));
+    if (row.kind.startsWith("sounder_") && row.origins?.length)
+      parent.append(el("p", t.recordedOrigins + " · " + this.sirenOrigins(row)));
     const groups = [...this.data.groups,...(this.data.hazard_groups || [])];
     const date = new Date(row.observed_at);
     const observed = row.observed_at && Number.isFinite(date.getTime()) ? date.toLocaleString(this._hass.language, {timeZone:this._hass.config?.time_zone}) : t.guide_unknown;

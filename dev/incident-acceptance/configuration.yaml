@@ -9,7 +9,7 @@ homeassistant:
 frontend:
 # Support the HA frontend's recorder/info query without keeping a history on disk.
 recorder:
-  db_url: "sqlite:///:memory:"
+  db_url: "sqlite:////dev/shm/alarmmesh-sim.db"
   include:
     entities:
       - sensor.incident_simulated_requests

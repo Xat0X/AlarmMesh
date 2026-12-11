@@ -116,7 +116,7 @@ export const TEXT = {
     control_changed: "Control identity or capability changed. Review the assignment.", linking_confirmation_required: "Review the exact source-to-target list and explicitly confirm before enabling.",
     confirmLink: "Confirm linked sounding", acceptLink: "I reviewed these targets and the stopping limitations. Enable only this configuration.", confirmEnable: "Confirm and save", back: "Back",
     commandNote: "Command sent means HA accepted the request, not that sound was heard.",
-    incident: "Smoke incident and sounder requests", rememberedSmoke: "Tracked smoke source (retained until explicit off)",
+    incident: "Alarm sources and siren requests", rememberedSmoke: "Tracked smoke source (retained until explicit off)",
     blocked: "Request blocked: source/control unavailable or changed", already_active: "Already active; not claimed or stopped by AlarmMesh", sending: "Sending request", sent: "Activation request sent", sent_no_auto_stop: "Activation sent · no automatic stop", failed: "Activation request failed", stopping: "Sending automation-only stop", stop_sent: "Stop request sent", stop_failed: "Stop request failed · not retried", not_stopped: "No stop requested", outcome_unknown: "Request outcome unknown after interruption",
     groupIntro: "Organize detectors by floor or zone. Linked sounding is optional and off by default.",
     organized: "Your organization", detector: "detector",
@@ -269,7 +269,7 @@ export const TEXT = {
     control_changed: "Identiteit of mogelijkheden van de bediening zijn gewijzigd. Controleer de toewijzing.", linking_confirmation_required: "Controleer de exacte lijst van bronnen en doelen en bevestig expliciet vóór inschakelen.",
     confirmLink: "Samen afgaan bevestigen", acceptLink: "Ik heb deze doelen en de stopbeperkingen gecontroleerd. Schakel uitsluitend deze configuratie in.", confirmEnable: "Bevestigen en bewaren", back: "Terug",
     commandNote: "‘Opdracht verzonden’ betekent dat Home Assistant de aanvraag heeft geaccepteerd. Of de melder hoorbaar is, controleer je bij het toestel.",
-    incident: "Rookincident en zoemeropdrachten", rememberedSmoke: "Geregistreerde rookbron (bewaard tot expliciet off)",
+    incident: "Alarmbronnen en sireneopdrachten", rememberedSmoke: "Geregistreerde rookbron (bewaard tot expliciet off)",
     blocked: "Opdracht geblokkeerd: bron/bediening onbeschikbaar of gewijzigd", already_active: "Al actief; AlarmMesh neemt dit niet over en stopt dit niet", sending: "Opdracht verzenden", sent: "Activeringsopdracht verzonden", sent_no_auto_stop: "Activering verzonden · geen automatische stop", failed: "Activeringsopdracht mislukt", stopping: "Stop voor automatiseringszoemer verzenden", stop_sent: "Stopopdracht verzonden", stop_failed: "Stopopdracht mislukt · geen herhaling", not_stopped: "Geen stopopdracht verstuurd", outcome_unknown: "Uitkomst van opdracht onbekend na onderbreking",
     groupIntro: "Bundel melders per verdieping of zone. Samen afgaan is optioneel en staat standaard uit.",
     organized: "Zelf ingedeeld", detector: "melder",
@@ -354,7 +354,7 @@ Object.assign(TEXT.en, {
   noConfigurationIssues: "No configuration issue found in the available metadata. This is not a detector health check.",
   reviewAssignment: "Review setting", lowBatteryPresentation: "Low battery reported / 20% display threshold", noLowBatteryReport: "No low-battery indication in available values",
   faultReported: "Problem reported by device", noFaultReport: "No problem reported in available values", noTestRequest: "No retained request",
-  recordedOrigins: "Recorded smoke sources (order not recorded)", incidentStarted: "Incident recorded", recoveryRecorded: "Explicit smoke-free recovery recorded",
+  recordedOrigins: "Recorded alarm sources (order not recorded)", incidentStarted: "Incident recorded", recoveryRecorded: "Explicit smoke-free recovery recorded",
   recoveryNotRecorded: "Recovery not yet recorded", phoneRequest: "Phone request", scriptRequest: "Script request",
   incidentEvidenceLimit: "This is a bounded request summary, not a full event history. Arrival times for extra sources and individual command timestamps are not recorded. HA acceptance does not confirm physical operation. Self-tests are separate."
 });
@@ -370,7 +370,7 @@ Object.assign(TEXT.nl, {
   noConfigurationIssues: "Geen configuratieprobleem gevonden in de beschikbare metadata. Dit is geen gezondheidscontrole van melders.",
   reviewAssignment: "Instelling bekijken", lowBatteryPresentation: "Lage batterij gemeld / presentatiedrempel 20%", noLowBatteryReport: "Geen lage-batterijmelding in beschikbare waarden",
   faultReported: "Apparaat meldt een storing", noFaultReport: "Geen storing gemeld in beschikbare waarden", noTestRequest: "Geen bewaarde aanvraag",
-  recordedOrigins: "Vastgelegde rookbronnen (volgorde niet bewaard)", incidentStarted: "Incident vastgelegd", recoveryRecorded: "Expliciet rookvrij herstel vastgelegd",
+  recordedOrigins: "Vastgelegde alarmbronnen (volgorde niet bewaard)", incidentStarted: "Incident vastgelegd", recoveryRecorded: "Expliciet rookvrij herstel vastgelegd",
   recoveryNotRecorded: "Herstel nog niet vastgelegd", phoneRequest: "Gsm-aanvraag", scriptRequest: "Scriptaanvraag",
   incidentEvidenceLimit: "Dit is een begrensd opdrachtoverzicht, geen volledige gebeurtenishistorie. Aansluittijden van extra bronnen en individuele opdrachttijden worden niet bewaard. HA-acceptatie bevestigt geen fysieke werking. Zelftests staan apart."
 });

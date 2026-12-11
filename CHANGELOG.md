@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3-beta.25 — local release candidate
+
+- [Water leaks and the main valve](https://github.com/Xat0X/AlarmMesh/issues/3). Open **Alarm groups → Close water valve** on a leak group. Check the valve name, area and entity ID for each detector. Only registered water valves with close support qualify. Overlapping leaks share one request. The logbook distinguishes dispatch, reported closure, failure and missing confirmation. Phones run independently. Recovery never opens a valve.
+- [Heat and smoke](https://github.com/Xat0X/AlarmMesh/issues/4). Choose heat detectors that start an alarm and the supported smoke sirens that should sound. Smoke groups can also use a supported heat siren. The original alarm type, phone text and incident link stay with the source. Shared sirens wait for all involved incidents to clear before an eligible automatic stop.
+- Both actions start off. Review the route in the group editor or run **Silent practice** without sending any commands. Existing groups and the shared smoke phone list remain in place. See the [setup guide](docs/panel.md#waterkraan-sluiten--close-water-valve).
+
 ## 0.1.3-beta.24 — 2026-12-08
 
 - **Add custom alarm input** recognises detectors that a regular detector list already supports, using the same check as that list. Choosing the alarm entity of a Nous E12 now explains that it belongs under **Configure → Carbon monoxide (CO) detectors**, links to the AlarmMesh page and keeps your alarm type and entity selected. A detector AlarmMesh already follows is reported as followed. Battery, test and measurement entities are no longer offered as the detector. [Issue #1](https://github.com/Xat0X/AlarmMesh/issues/1)
