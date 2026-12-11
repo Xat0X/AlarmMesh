@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.3-beta.26 — Local candidate
+
+- **Home** leads with live incidents or a floor-by-floor overview. Select rooms and floors, follow an alarm or battery warning, or open Phones, Maintenance or Silent practice directly. Compact panels have bottom navigation.
+- **Alarm groups** shows who can start an alarm, which phones are included and which supported actions are enabled. Search or edit sections directly, then review the route. An incoming alarm can interrupt an editor and you can return to your choices. Smoke phone settings remain shared. Linked sounding and automatic water shutoff still start off.
+- **Phones** has views by alarm and by phone, direct profile editing, and iPhone and Android examples that reflect privacy and inheritance. Opening a preview sends nothing.
+- **Detectors** adds floor filtering and grouping. **Logbook** adds text search, clearer valve results and temporary practice entries. **Maintenance** brings issues to the top with compact detector details.
+- New light and dark themes, responsive dialogs, keyboard navigation and a refreshed [household display](docs/household-alarms.md). If you registered the optional dashboard resource, update its existing URL to `/alarmmesh-assets/dashboard.js?v=beta26`. [Panel guide](docs/panel.md)
+
 ## 0.1.3-beta.25 — 2026-12-11
 
 - [Water leaks and the main valve](https://github.com/Xat0X/AlarmMesh/issues/3). Open **Alarm groups → Close water valve** on a leak group. Check the valve name, area and entity ID for each detector. Only registered water valves with close support qualify. Overlapping leaks share one request. The logbook distinguishes dispatch, reported closure, failure and missing confirmation. Phones run independently. Recovery never opens a valve.

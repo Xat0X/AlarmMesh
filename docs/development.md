@@ -269,3 +269,26 @@ and English, light and dark, at 390, 720 and 1366 pixels. Use the default
 HA theme for this test. The browser restores language and light/dark mode.
 
 To check two overlapping phone alerts, run the simulator's pytest environment with `tests/test_water_leaks.py -k two_phone_alarms --basetemp=<new-empty-directory>`. The four cases capture the actual notification links and simulated Home Assistant readings for both phone platforms, with and without the household dashboard. Pass the same directory to `node dev/frontend/check-household-layout.cjs <directory>` to replay the links at phone width. Screenshots and results are written to `config/screens`.
+
+## Beta 26 visual regression tests
+
+Use a memory-limited local Chromium process with Playwright. Set `ALARMMESH_PLAYWRIGHT` to an installed Playwright module if needed. For screenshots, point `ALARMMESH_SIM_ICONS` at a local JSON map of MDI names to SVG paths from the simulator. The browser fixture intercepts requests, serves the packaged UI from disk and uses synthetic data. Reports and PNGs stay under the ignored `config/beta26/<stage>` directory.
+
+```powershell
+$views = "home,devices,detector,groups,water,heat,smoke,phones,sound,logbook,maintenance,settings,practice,active,incident,phoneincident,alarmedit,family,empty,faults,small,large,rooms,catalog,support,diagnostics,lowbattery,otheronly,nogroups,nophones,valve,valvelog,largegroups,editor,care,privacy"
+$allViews = "$views,devicephones,android,phonepreview,heatdetails"
+node dev/frontend/check-redesign.cjs --stage=after --strict=1 --palette=ha --report=results "--screens=$allViews"
+node dev/frontend/check-redesign.cjs --stage=interaction-final --checks=1 --perf=1 --noshots=1 --screens=home --widths=320,390,768,1366 --strict=1 --palette=ha --report=results
+node dev/frontend/check-redesign.cjs --stage=zoom --zoom=2 --widths=720,1024,1366,1920 --noshots=1 --strict=1 --palette=ha
+node dev/frontend/check-redesign.cjs --stage=text --text=200 --widths=320,390,768,1366 --noshots=1 --strict=1 --palette=ha
+node dev/frontend/check-redesign.cjs --stage=sidebar --sidebar=240 --widths=720,768,1024,1366,1920 --noshots=1 --strict=1 --palette=ha
+```
+
+For baseline images, extract `custom_components/alarmmesh` at commit `4b0bae3` below `config/beta26/review/snapshot/` with the repository directory structure intact. Use `--stage=before --palette=ha "--screens=$views"`. Baseline findings are recorded separately. Each zoom case uses half the CSS viewport and a device scale of two. The sidebar test reserves the requested width. Inspect representative images of both themes and compare the actual Home Assistant simulator too. See the [design review](beta26-ux-review.md) for what the checks cover.
+
+For the installation test, run the following from the clean candidate commit, using local simulator images and synthetic devices. Each ephemeral Home Assistant container is limited to 1 GiB on an internal network. The script creates a package from Git, checks the previous release, upgrade, restart, fresh installation and file restore, and records its evidence under `config/update-checks/`.
+
+```powershell
+./dev/release/check-update.ps1 -HaVersion 2026.10.4 -PreviousRevision 0.1.3-beta.25 -CommittedCandidate
+./dev/release/check-update.ps1 -HaVersion 2026.11.1 -PreviousRevision 0.1.3-beta.25 -CommittedCandidate
+```

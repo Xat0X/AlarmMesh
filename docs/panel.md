@@ -1,45 +1,50 @@
 # AlarmMesh panel
 
-The local interface organizes existing Home Assistant smoke reports. The local
-review build also offers explicitly confirmed, default-off [linked sounding](linked-sounding.md)
-through supported existing HA controls. No smoke reported is not a safety guarantee.
+## Snel aan de slag met bèta 26
 
-The current local changes add **My alarm settings** to Overview and Settings,
-with per-detector routes and links to the existing configuration screens.
-Phone test observations are explicitly user-reported; incident chronology stays
-separate from current smoke. See the [five-minute tour and local evidence](alarm-settings-review.md).
+Open **AlarmMesh** in de zijbalk van Home Assistant. Onderaan een klein scherm vind je **Woning**, **Melders**, **Groepen** en **Logboek**. Op grotere schermen heet Groepen **Alarmgroepen**. Het tandwiel brengt je naar Instellingen.
+
+- **Woning** toont de actuele meldingen. Tik bij rust op een verdieping voor alle melders daar of op een ruimte voor de metingen. Ontbreekt een verdieping, wijs die dan in Home Assistant aan de ruimte toe. *Zonder verdieping* blijft beschikbaar zolang die indeling ontbreekt.
+- **Bij alarm** staat elk incident bovenaan. Tik op de melding voor de bron, plaats, tijd, meldingen en acties. Een tweede alarm is apart te openen. Verschijnt er een alarm tijdens het aanpassen van een groep, tik dan op **Incidentdetails**. Met **Verder met bewerken** keer je terug naar je keuzes. Controleer ze opnieuw voordat je opslaat. Het onderbroken formulier blijft alleen in dit venster en bij hetzelfde account beschikbaar.
+- **Melders → Melder toevoegen** opent de integratie in Home Assistant. Kies **Configureren** en gebruik de keuze voor je toestel of een eigen alarmingang. Zoek in AlarmMesh op naam, ruimte of verdieping. Met **Groepeer op** wissel je tussen verdieping, ruimte en alarmsoort. Open een melder om te zien wat die ondersteunt. Via **Tekst op telefoon** pas je de eigen woorden aan.
+- **Alarmgroepen → Nieuwe groep** biedt de alarmsoorten van de gekozen melders. Geef de groep een naam en kies melders en telefoons. Kies alleen gewenste acties. Controleer de route vóór het bewaren. Bij rook is de telefoonlijst gedeeld. Wie acties mag starten en welke sirenes meeklinken zijn aparte keuzes. De sectieknoppen bovenaan springen naar de juiste keuze. De zoekopdracht beperkt ook *Kies getoonde*. Een actie of sirene wordt nooit door zo’n bulkkeuze geactiveerd.
+- **Woning → Telefoons → Per telefoon** bundelt de ingestelde routes per toestel. Tik op **Geluid** bij een telefoon om het juiste profiel te openen. De voorbeelden volgen de actuele privacykeuze. Zie de [telefoongids](phone-alerts.md).
+- **Woning → Stille oefening** toont de verwachte route. Bij meerdere melders kies je eerst de bron. Er wordt niets naar apparaten gestuurd. Het **Logboek** toont de laatste twintig bekeken oefeningen alleen tijdens dit bezoek. Ze verdwijnen bij het verlaten van het paneel en worden niet opgeslagen in Home Assistant.
+- **Woning → Onderhoud** bundelt verbinding, batterij en testinformatie. Tik op de regel voor de details. Je kunt ook rechtstreeks op een waarschuwing op Woning tikken. Bij het tandwiel vind je toestelondersteuning en de installatiehulp met diagnose.
 
 ## Find a task
 
-- Open **Maintenance** in the main menu for battery readings, connectivity problems and reminders.
-- Open **Detectors → By room** to browse the same detectors by their Home Assistant room.
-- Open **Overview** for current alarms and incomplete readings. Expand **Readings by alarm type** to inspect detectors reporting clear.
-- Choose **Overview → Silent practice** to follow a detector's route on screen. With one detector, the route opens straight away. Each group card also has its own **Silent practice**. **Activity** in the header shows earlier events by day. Leak, CO and other alarms appear under their own type. Open an event for its details.
-- Open **Overview → Phones** or **Groups → Phones** to see who receives which alert, per alarm type and group.
-- In **Groups**, open **New group** to choose an alarm type when several types are available. Water leak and CO groups list their selected phones alongside their detectors.
-- An active smoke report has a direct link to current incident details while you browse other pages.
-- In **Settings**, new installations start with detector selection. Once a detector is selected, phone notifications appear first.
+The administration panel follows the width available beside the Home Assistant sidebar. On small panels use the bottom bar. **Groups** opens **Alarm groups**. The gear opens **Settings**. See the [household card](household-alarms.md) for a shared status display.
+
+- **Home** shows live alarms first. Tap an alarm to open that incident. When quiet, select a floor for a filtered detector list or a room for its readings. The icon, label and colour distinguish readings and conditions that need attention.
+- **Detectors → Add detector** opens the Home Assistant integration. Choose **Configure** and select a supported detector or assign a custom alarm input. **Group by** offers floor, room and alarm type. Open the detector to inspect its capabilities and settings.
+- **Alarm groups → New group** starts with the available alarm types. Choose detectors, recipients and any supported actions. Review the route and save. Use the shortcut next to an existing section to edit it directly. Bulk selection applies only to matching inputs or recipients. It leaves sirens and valves untouched.
+- **Home → Phones** shows recipients by alarm or by phone. Choose **Sound** beside a recipient to open its profile. The iPhone and Android examples use the selected settings. An example sends nothing.
+- **Home → Silent practice** shows what a detector would trigger. Select a detector if there is more than one. The last 20 practice views are visible in **Logbook** during this visit. They are held in memory and disappear when you leave the panel.
+- **Home → Maintenance** puts battery, fault, connectivity and test information together. Expand a detector for details. **Settings** also links to device support.
+- **Logbook** groups observations by date. Search a name or result and combine it with a category or more filters. A request accepted by Home Assistant does not confirm delivery to a phone or the physical result of a command.
+- **Incident details** opens an alarm during group editing. **Continue editing** returns to the interrupted form in this panel for the same account. Review any changed choices. Closing the panel or signing out ends the in-memory interruption.
 
 ## Read the panel at a glance
 
 - Each state shows a symbol and a word, not only a colour: **Alarm**, **Fault** (for example an unreachable detector), **Unknown** and **Restored**. Leak and water-level readings use their own words and never mention smoke.
 - **Home** shows the current situation and its main action first. On a wide panel, the shortcuts sit beside it and each floor has its own column below. On a phone, they follow one another. Each floor card says how many readings need attention.
-- With several active alarms, the title counts them. Each alarm card names the alarm type, place, detector, start time and the phones that accepted the alert. Open a card for its incident. Other active incidents stay beside it on a wide panel and directly below the alarm on a phone.
+- With several active alarms, the title counts them. Each alarm card names the alarm type, place, detector, start time and the phones for which Home Assistant accepted an alert request. Open a card for its incident. Other active incidents stay beside it on a wide panel and directly below the alarm on a phone.
 - **Detectors** starts with **Needs attention**, listing every reading that is not clear or alarming.
 - Each **Alarm groups** card lists its detectors and phones. **Change** beside a list opens that part of the group editor. Smoke groups share one phone list, so **Change** next to their phones opens the phone notification settings.
 - On a phone, dialogs open at full width and follow the visible area when the on-screen keyboard opens. Every group editor keeps **Cancel** and **Review group** at the bottom, so the last choice and the save step stay reachable.
 
 ## Record what works on a detector
 
-Open **Detectors**, select a smoke detector and choose **What works on my device?**. CO detectors have the same button on their CO reading. Choose a function and record your own observation separately from what you saw in Home Assistant. You can mark a simulator run explicitly. **Save locally** keeps the report in this installation. Open **Preview of what you can share** to see the exact fields before copying. Each saved report also has its own preview and delete option. Device names, room names, local identifiers and exact times stay out of the copy. A report records your experience without changing detector settings.
+Open **Detectors**, select a smoke detector and choose **What works on my device?**. Other detector types have the same button in their details. Choose a function and record your own observation separately from what you saw in Home Assistant. You can mark a simulator run explicitly. **Save locally** keeps the report in this installation. Open **Preview of what you can share** to see the exact fields before copying. Each saved report also has its own preview and delete option. Device names, room names, local identifiers and exact times stay out of the copy. A report records your experience without changing detector settings.
 
 ## Follow an alarm by floor
 
-In **Overview → Silent practice**, choose a smoke detector and select **Show alarm route**. The dotted lines lead from the simulated source to the detectors and phones selected by your settings. Add a second practice detector to see where routes meet. For a water leak or CO exercise, choose a detector here or start **Silent practice** beside its name in **Groups**. The map shows the phones for that detector’s groups, or the default phones if it has no group. The exercise runs on screen. Any active alarm takes priority.
+In **Home → Silent practice**, choose a smoke detector and select **Show alarm route**. The dotted lines lead from the simulated source to the detectors and phones selected by your settings. Add a second practice detector to see where routes meet. For a water leak or CO exercise, choose a detector here or start **Silent practice** beside its name in **Groups**. The map shows the phones for that detector’s groups, or the default phones if it has no group. The exercise runs on screen. Any active alarm takes priority.
 
 Open an incident from the overview or from its phone alert to follow the recorded route. Start requests, siren feedback and phone notification results come from that incident's records. The phone result shows what Home Assistant processed. Older incidents can have incomplete route history.
 
-Floors come from the current Home Assistant area assignments. Detectors in areas without a floor appear under **No floor assigned**. Phones appear together below the floors.
+Floors come from the current Home Assistant area assignments. Detectors in areas without a floor appear under **Unassigned floor**. Phones appear together below the floors.
 
 ## Open and choose sources
 
@@ -48,7 +53,7 @@ at `/alarmmesh`. The panel uses your existing HA session and profile language
 (Dutch/English), light/dark HA theme and local packaged assets. Other users keep
 their normal access to the two overview entities; the management panel is admin-only.
 
-Choose **Detectors > Choose detectors** to open AlarmMesh's existing integration
+Choose **Detectors → Add detector** to open AlarmMesh's existing integration
 page, then **Configure**. This is the original entity selector and backend
 validation. Saving changed options reloads the integration. Cancelling or invalid
 input leaves the saved selection unchanged. No second source selection is stored.
@@ -81,14 +86,13 @@ Local development adds [separate maintenance messages, read-only group action
 examples and anonymized diagnosis](maintenance-tools.md) within the existing
 navigation. All new automatic delivery starts off; no existing setting is enabled.
 
-- **Overview** starts with one **Choose detectors** action when no detector is selected.
-  Once configured, **Set up and check** is collapsed. The source, room and group
-  counts are direct navigation buttons; missing sources are named in the status card.
-  It shows the shared current smoke result, usable/selected source
-  counts, assigned room count, group count, attention items and room cards.
-  Active smoke is prominent and names the reporting detector and assigned room.
+- **Home** starts with **Add detector** and device support when no detector is selected.
+  Once configured, **Set up and check** is collapsed. The detector count opens the list of detectors.
+  Open a floor to see its detectors or choose a room to inspect individual readings.
+  **Readings by alarm type** shows the available measurements. Active incidents and
+  detectors needing attention link directly to their details.
 - **Detectors** lists only selected sources. Search is immediately available;
-  additional filters are under **More filters**. Each row has **What happens during smoke?**.
+  additional filters are under **More filters**. The **Route** shortcut opens a practice view while there is no alarm.
   Each detector row also shows its available battery percentage, including zero,
   or an explicit unknown/low-battery indication. Values are not inferred from smoke status.
   Technical details are collapsed in the detector dialog; duplicate names in the
@@ -101,9 +105,9 @@ navigation. All new automatic delivery starts off; no existing setting is enable
   Change assignments in HA, not in a second AlarmMesh room registry.
 - **Groups** lets administrators create, rename, edit memberships and delete an
   organizational group. A detector can belong to several groups. Deleting asks
-  for confirmation and does not delete any source. Empty groups are allowed.
-  A new group starts with its name and members. **Optional smoke actions**
-  summarizes enabled choices. Its separate sections let you choose which detectors
+  for confirmation and does not delete any source. Smoke groups may be empty.
+  A new group starts with its name and members. Use the section shortcuts
+  to choose which detectors
   start actions, which sound together and which existing scripts run.
   **Sound together** is optional and off by default. Choose exact controls, review
   the source-to-target preview and acknowledge its limits before saving. The
@@ -114,10 +118,10 @@ navigation. All new automatic delivery starts off; no existing setting is enable
 permission help, save and test steps. Saving sends nothing. **Prepare test
 notification** previews the request; only separate confirmation sends it.
 Saving a recipient while automatic alerts are off does not enable delivery.
-Installation, catalog and diagnostic tools remain available under the help section.
+Device support and the catalog are on the settings page. Installation help includes diagnostics.
 
-**Incidents** starts with the current smoke status, then previously observed
-incidents and requests. **Maintenance** and **Activity** summarize what is known;
+**Incidents** starts with the current alarm status, then previously observed
+incidents and requests. **Maintenance** and **Logbook** summarize what is known;
 their detailed evidence limits remain under an expandable explanation. Battery
 information, a request receipt or a handled reminder never proves physical safety.
 For temporary loss of a detector, use **Check connection**. **Replace detector**
@@ -132,7 +136,7 @@ while ordinary status pushes arrive. Escape or Close exits a dialog.
 
 ## Understand incomplete information
 
-Smoke always takes priority, including when a different source is unavailable.
+The smoke summary gives priority to reported smoke, even when another detector is unavailable. Home shows concurrent incidents of other kinds alongside it.
 Only explicit usable off reports from every selected source mean **No smoke
 reported**. Unknown, unavailable or missing information without active smoke
 means **Smoke status indeterminate**, never silently off.
@@ -210,7 +214,7 @@ for model/provider conditions, reproducible evidence and the separate review URL
 
 ## Guided setup and group troubleshooting (local development)
 
-Open **Set up and check / Instellen en controleren** on Overview or Settings.
+Open **Set up and check / Instellen en controleren** on Home or Settings.
 The guide has five task entries: detectors, HA rooms, groups and actions, phone
 alerts, and problem review. Groups have one destination, with separate server-derived
 assessments for linked sounding and scripts inside that entry. No backend state
@@ -234,7 +238,7 @@ not stop a sounder that is already active.
 
 ### Maintenance
 
-Open **Maintenance / Onderhoud** from Overview or Settings. **Configuration to
+Open **Maintenance / Onderhoud** from Home or Settings. **Configuration to
 review** lists missing sources/rooms, changed sounder mappings, missing scripts
 and saved phone recipients, with a button to the existing editor or detector
 details. Disabled options stay off; a stale saved assignment remains visible
@@ -366,11 +370,11 @@ See the [local clarity review](clarity-review.md) for evidence and limits.
 
 ## Family drill, incident links and dashboard card
 
-Open **Overview → Silent practice** or **Detectors → a detector → What happens if smoke is reported?**. The drill reads the configured routes. Press **Next step** to reveal the sounders, phones and actions together. Open a destination for its groups and limitations. On a live smoke report the drill closes and the incident screen takes priority.
+Open **Home → Silent practice** or **Detectors → a detector → What happens if smoke is reported?**. The drill reads the configured routes. Press **Next step** to reveal the sounders, phones and actions together. Open a destination for its groups and limitations. On a live smoke report the drill closes and the incident screen takes priority.
 
 Smoke alerts carry the incident's relative HA URL in both mobile notification fields. Opening it requires the usual panel permissions. Incident observations follow the activity history limit of 30 days and 1,000 entries. A missing reference opens an explanation. [Companion notification links](https://companion.home-assistant.io/docs/notifications/notifications-basic/#opening-a-url)
 
-In a UI-managed dashboard, register `/alarmmesh-assets/dashboard.js` once as a **JavaScript module** under **Settings → Dashboards → Resources** (advanced mode). Then **Edit dashboard → Add card → AlarmMesh**. For a manual card, use `type: custom:alarmmesh-family-card`. In YAML-managed dashboards declare the same URL under `lovelace.resources` with `type: module`. The card uses the panel's administrator permissions. [Home Assistant custom dashboard cards](https://developers.home-assistant.io/docs/frontend/custom-ui/custom-card/)
+In a UI-managed dashboard, register `/alarmmesh-assets/dashboard.js?v=beta26` once as a **JavaScript module** under **Settings → Dashboards → Resources** (advanced mode). Then **Edit dashboard → Add card → AlarmMesh**. For a manual card, use `type: custom:alarmmesh-family-card`. In YAML-managed dashboards declare the same URL under `lovelace.resources` with `type: module`. The card uses the panel's administrator permissions. [Home Assistant custom dashboard cards](https://developers.home-assistant.io/docs/frontend/custom-ui/custom-card/)
 
 For maintenance, open **Detectors → a detector → Record maintenance**. Choose a date and the type of entry. After a lost reply, use **Check saved entry**. The journal retains the latest 500 entries per integration and binds each to the registered detector identity. The [five-minute family tour and local evidence](family-review.md) cover all four tasks.
 
