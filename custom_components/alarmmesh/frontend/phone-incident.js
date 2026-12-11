@@ -3,7 +3,7 @@ const labels = {
   en:{title:"Incident from your notification",loading:"Loading this incident…",offline:"Connection lost. Waiting for current information.",missing:"This incident is unavailable or you do not have access to its detector.",active:"Incident open",cleared:"Incident cleared",retained:"Recorded incident",smoke:"Smoke",co:"Carbon monoxide",heat:"Heat",gas:"Gas",manual:"Manual alarm",water:"Water leak",level:"Water level",start:"Reported",end:"Cleared",dashboard:"Open dashboard",details:"View incident details",unknown:"Detector reading unavailable"},
   nl:{title:"Incident uit je melding",loading:"Incident laden…",offline:"Verbinding verbroken. Wachten op actuele informatie.",missing:"Dit incident is niet beschikbaar of je hebt geen toegang tot de melder.",active:"Incident open",cleared:"Incident vrijgegeven",retained:"Eerder vastgelegd incident",smoke:"Rook",co:"Koolmonoxide",heat:"Hitte",gas:"Gas",manual:"Handmatig alarm",water:"Waterlekkage",level:"Waterniveau",start:"Gemeld",end:"Vrijgegeven",dashboard:"Open dashboard",details:"Bekijk incidentdetails",unknown:"Melder geeft geen bruikbare status"},
 };
-import { elapsed, refreshElapsed, hazardIcons, icon } from "./ui.js?v=beta26";
+import { elapsed, refreshElapsed, hazardIcons, icon } from "./ui.js?v=beta26-r2";
 
 const element = (tag, text) => {
   const node = document.createElement(tag);
@@ -68,7 +68,7 @@ class PhoneIncident extends HTMLElement {
     clearTimeout(this.elapsedTimer);
     const css = this.shadowRoot.querySelector("link") || element("link");
     css.rel = "stylesheet";
-    css.href = "/alarmmesh-assets/phone-incident.css?v=beta26";
+    css.href = "/alarmmesh-assets/phone-incident.css?v=beta26-r2";
     const main = element("main"), heading = element("h1",t.title);
     main.classList.toggle("dark", Boolean(this.ha?.themes?.darkMode));
     const logo = element("img"); logo.src = "/alarmmesh-brand/icon.png"; logo.alt = "";

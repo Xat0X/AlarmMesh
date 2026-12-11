@@ -1,7 +1,7 @@
-@import url("./components.css?v=beta26");
-@import url("./home.css?v=beta26");
-@import url("./groups.css?v=beta26");
-@import url("./phones.css?v=beta26");
+@import url("./components.css?v=beta26-r2");
+@import url("./home.css?v=beta26-r2");
+@import url("./groups.css?v=beta26-r2");
+@import url("./phones.css?v=beta26-r2");
 
 /* The panel gets its own width from HA. Native modal dialogs live in the viewport. */
 :host {

@@ -1,16 +1,16 @@
-import { exercise, careView, detectorFloorRoute } from "./family.js?v=beta26";
-import { TEXT } from "./translations.js?v=beta26";
+import { exercise, careView, detectorFloorRoute } from "./family.js?v=beta26-r2";
+import { TEXT } from "./translations.js?v=beta26-r2";
 import { deviceReportView } from "./device-reports.js?v=family-beta9";
 import { Drafts } from "./drafts.js?v=alecto-source";
 
-import { elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=beta26";
-import { withGroups } from "./groups.js?v=beta26";
-import { withPhones } from "./phones.js?v=beta26";
+import { elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=beta26-r2";
+import { withGroups } from "./groups.js?v=beta26-r2";
+import { withPhones } from "./phones.js?v=beta26-r2";
 
-import { withHome } from "./home.js?v=beta26";
-import { withDevices } from "./devices.js?v=beta26";
-import { withActivity } from "./activity.js?v=beta26";
-import { withIncidents } from "./incidents.js?v=beta26";
+import { withHome } from "./home.js?v=beta26-r2";
+import { withDevices } from "./devices.js?v=beta26-r2";
+import { withActivity } from "./activity.js?v=beta26-r2";
+import { withIncidents } from "./incidents.js?v=beta26-r2";
 const mainPages = [
   ["overview", "home-outline"], ["devices", "scan-helper"],
   ["groups", "vector-polyline"], ["activity", "history"],
@@ -27,7 +27,9 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     super();
     this.attachShadow({ mode: "open" });
     this.page = "overview";
-    this.shadowRoot.addEventListener("focusin", () => this.scheduleFocusCheck());
+    this.shadowRoot.addEventListener("focusin", event => {
+      if (event.target !== this.offscreenRefresh) this.scheduleFocusCheck();
+    });
     this.resizePanel = () => {
       const viewport = globalThis.visualViewport;
       // Do not counteract pinch zoom. Keyboard resizing happens at normal scale.
@@ -366,7 +368,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=beta26";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=beta26-r2";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const brand = el("div", undefined, "brand");
@@ -509,7 +511,14 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
         if (before && after) after.open = before.open;
       }
     }
-    const top = previous?.dataset.view === this.page && this.data ? previous.querySelector("main")?.scrollTop : 0;
+    const oldMain = previous?.dataset.view === this.page && this.data ? previous.querySelector("main") : null;
+    const top = oldMain?.scrollTop;
+    // A reader may already have scrolled away from a focused input. Refresh its
+    // value and selection without bringing an offscreen control back into view.
+    const priorRect = stickyKey && oldMain?.contains(sticky) && sticky.getBoundingClientRect?.();
+    const bounds = priorRect && oldMain.getBoundingClientRect();
+    const scrolledAway = priorRect && (priorRect.bottom <= Math.max(bounds.top, 0) ||
+      priorRect.top >= Math.min(bounds.bottom, innerHeight));
     if (previous) previous.replaceWith(shell);
     else this.shadowRoot.append(link, shell);
     if (top) main.scrollTop = top;
@@ -520,7 +529,9 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       const fields = [...shell.querySelectorAll("[data-sticky]")];
       const field = fields.find(n => n.dataset.sticky === stickyKey);
       if (field) {
+        this.offscreenRefresh = scrolledAway ? field : null;
         field.focus({preventScroll:true});
+        this.offscreenRefresh = null;
         if (field.setSelectionRange && selection[0] != null) field.setSelectionRange(...selection);
       } else {
         // Practice disappears during alarms. Stay with the associated source or
@@ -779,7 +790,17 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
           const box = actions.getBoundingClientRect();
           if (box.height && box.bottom>top && getComputedStyle(actions).position==="sticky") end = Math.min(end,box.top-6);
         }
-      } else if (getComputedStyle(pane).overflowY !== "auto") return;
+      } else if (getComputedStyle(pane).overflowY !== "auto") {
+        // On wide panels the page (or HA's parent panel) scrolls. A newly
+        // inserted alarm can move the user's focused control off screen.
+        const header = this.shadowRoot.querySelector(".workspace > header");
+        const inset = header && getComputedStyle(header).position === "sticky"
+          ? header.getBoundingClientRect().bottom : 0;
+        const rect = field.getBoundingClientRect();
+        if (rect.height && rect.height <= innerHeight - inset && (rect.top < inset || rect.bottom > innerHeight))
+          field.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+        return;
+      }
       const rect = field.getBoundingClientRect();
       if (!rect.height || rect.height > end-top) return;
       if (rect.top < top) pane.scrollTop -= top-rect.top;

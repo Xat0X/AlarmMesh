@@ -324,14 +324,14 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=beta26",
+            module_url=f"{ASSET_URL}/panel.js?v=beta26-r2",
             require_admin=True,
         )
         await panel_custom.async_register_panel(
             self.hass,
             "alarmmesh-incident",
             "alarmmesh-phone-incident",
-            module_url=f"{ASSET_URL}/phone-incident.js?v=beta26",
+            module_url=f"{ASSET_URL}/phone-incident.js?v=beta26-r2",
             require_admin=False,
         )
         self.hub.controller = self

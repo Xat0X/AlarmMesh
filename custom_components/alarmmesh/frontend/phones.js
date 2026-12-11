@@ -1,5 +1,5 @@
-import { hazardKeys, kindIcons, hazardData, soundEntry, soundGroups, el, icon, button } from "./ui.js?v=beta26";
-import { TEXT } from "./translations.js?v=beta26";
+import { hazardKeys, kindIcons, hazardData, soundEntry, soundGroups, el, icon, button } from "./ui.js?v=beta26-r2";
+import { TEXT } from "./translations.js?v=beta26-r2";
 
 Object.assign(TEXT.nl, {
   phonesByKind: "Per alarm", phonesByDevice: "Per telefoon", phoneView: "Telefoonmeldingen tonen",
@@ -13,7 +13,7 @@ Object.assign(TEXT.nl, {
   phoneRecipientSound: "Ontvangers en geluid", phoneRecipients: "Ontvangers", phonePrivacyShort: "Privacy",
   phoneOn: "Aan", phoneOff: "Uit", phoneUnused: "Ongebruikt", phoneNotChosen: "Niet gekozen",
   phoneUrgent: "Kritiek", phoneNormal: "Gewoon", phoneCheck: "Controle nodig", phoneMissing: "Onbeschikbaar",
-  phoneUngrouped: "Zonder groep",
+  phoneUngrouped: "Zonder groep", phoneGroup: "Groep",
   phonePreviewSource: "Voorbeeld van melder", phoneExampleQuiet: "Voorbeeld · verstuurt niets",
   phonePreviewOpen: "Tikken opent dit incident.", phonePreviewNone: "Kies een melder om de melding te bekijken.",
   phoneAutomaticOff: "Automatische rookmeldingen staan uit.", phoneNotSelected: "Deze telefoon is niet gekozen.",
@@ -37,7 +37,7 @@ Object.assign(TEXT.en, {
   phoneRecipientSound: "Recipients and sound", phoneRecipients: "Recipients", phonePrivacyShort: "Privacy",
   phoneOn: "On", phoneOff: "Off", phoneUnused: "Unused", phoneNotChosen: "Not selected",
   phoneUrgent: "Critical", phoneNormal: "Ordinary", phoneCheck: "Needs review", phoneMissing: "Unavailable",
-  phoneUngrouped: "Ungrouped",
+  phoneUngrouped: "Ungrouped", phoneGroup: "Group",
   phonePreviewSource: "Preview detector", phoneExampleQuiet: "Preview · sends nothing",
   phonePreviewOpen: "Tapping opens this incident.", phonePreviewNone: "Choose a detector to preview its alert.",
   phoneAutomaticOff: "Automatic smoke alerts are off.", phoneNotSelected: "This phone is not selected.",
@@ -188,8 +188,11 @@ export const withPhones = Base => class extends Base {
       const sources = new Set((hazard?.sources || []).map(s => s.key));
       for (const group of groups) {
         const members = group.members.filter(id => sources.has(id));
+        // The default group name can be identical to its alarm type.
+        const title = groups.length === 1 && group.name.toLocaleLowerCase() === label.toLocaleLowerCase()
+          ? t.phoneGroup : group.name;
         routes.push({
-          kind, label, title:group.name, note:this.detectorCount(members.length),
+          kind, label, title, note:this.detectorCount(members.length),
           targets:group.phones, empty:t.noGroupPhones, ...scope(members.length),
           sticky:"phones-group-" + group.id, detail:{kind:"hazardRouting", mode:"group", hazard:kind, group}
         });
@@ -340,7 +343,7 @@ export const withPhones = Base => class extends Base {
       row.dataset.sticky = route.sticky;
       const copy = el("span");
       copy.append(el("strong", route.label));
-      const context = route.detail.group?.name || (route.ungrouped ? t.phoneUngrouped
+      const context = route.detail.group ? route.title : (route.ungrouped ? t.phoneUngrouped
         : route.kind === "smoke" && d.groups.length ? t.phoneShared : "");
       if (context) copy.append(el("small", context, "phone-scope"));
       const recipients = route.targets.map(id => names.get(id)).join(", ");

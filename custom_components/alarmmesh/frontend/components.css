@@ -649,7 +649,7 @@ dialog .choice-picker,dialog .group-phones-info { min-width:0; margin:0; padding
 .state-chip[data-state=fault] { --chip:var(--warn); --chip-bg:var(--warn-soft); --chip-line:color-mix(in srgb,var(--warn) 35%,transparent); }
 .state-chip[data-state=unknown] { --chip:var(--unknown); --chip-bg:var(--unknown-soft); --chip-line:color-mix(in srgb,var(--unknown) 40%,transparent); border-style:dashed; }
 .state-chip[data-state=recovered] { --chip:var(--ok); --chip-bg:var(--ok-soft); }
-.state-chip.badge { padding:3px 10px 3px 7px; font-size:13px; border-radius:999px; }
+.state-chip.badge { color:var(--chip); padding:3px 10px 3px 7px; font-size:13px; border-radius:999px; }
 .state-chip.badge[data-state=ok] { padding-inline-start:0; background:transparent; }
 .shell .source .state-chip.badge { max-width:100%; margin:0; }
 

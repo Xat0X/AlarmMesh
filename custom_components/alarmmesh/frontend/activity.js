@@ -1,4 +1,4 @@
-import { hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=beta26";
+import { hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=beta26-r2";
 
 export const withActivity = Base => class extends Base {
   renderSounderHistory(parent) {
