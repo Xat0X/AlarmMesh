@@ -114,6 +114,14 @@ const cardIcon = symbol => {
 const dashboardStyles = `
 .am-dash { --am-ink:var(--primary-text-color,#172e37); --am-muted:var(--secondary-text-color,#4e666a); --am-surface:var(--ha-card-background,var(--card-background-color,#fff)); --am-line:var(--divider-color,#cfddda); --am-teal:#08675f; --am-alert:#9c2536; --am-warn:#765218; display:block; min-width:0; border:1px solid var(--am-line); border-radius:var(--ha-card-border-radius,16px); background:var(--am-surface); color:var(--am-ink); overflow-wrap:anywhere; }
 .am-dash.am-dark { --am-ink:var(--primary-text-color,#edf5f2); --am-muted:var(--secondary-text-color,#b0c5c6); --am-surface:var(--ha-card-background,var(--card-background-color,#192b32)); --am-line:var(--divider-color,#354b50); --am-teal:#73ddd0; --am-alert:#ffabb2; --am-warn:#f1c178; }
+.am-dash { container:household / inline-size; }
+.am-dash[data-tone=alarm] .am-reading[data-state=on] { padding:14px 0; gap:8px 12px; }
+.am-dash .am-reading[data-state=on] strong { font-size:1.1em; }
+.am-dash .am-reading[data-state=on] span { color:var(--am-alert); font-weight:600; }
+.am-dash .am-reading button:enabled:hover { background:color-mix(in srgb,var(--am-teal) 10%,var(--am-surface)); }
+@container household (min-width:460px) {
+  .am-dash .am-readings .am-reading button { grid-column:3; grid-row:1; max-width:155px; }
+}
 .am-dash .am-body { padding:clamp(12px,3vw,20px); font-family:var(--ha-font-family-body,system-ui),sans-serif; line-height:1.45; }
 .am-dash .am-title { display:flex; align-items:center; gap:9px; margin:0 0 12px; color:var(--am-ink); font-size:1.05rem; font-weight:650; letter-spacing:-.02em; }
 .am-dash .am-title img { width:32px; height:32px; border-radius:9px; }
@@ -278,11 +286,12 @@ class HouseholdCard extends HTMLElement {
         const item=node("li"), description=node("div");
         item.className="am-reading"; item.dataset.state=row.state;
         item.dataset.input=row.id;
-        description.append(node("strong",row.name),node("span",row.label+" · "+(row.state==="on" ? say("Alarm","Alarm") : say("Clear","Vrij gemeld"))));
+        description.append(node("strong",row.name),node("span",row.label+" · "+(row.state==="on" ? say("Alarm","Alarm") : say("No alarm","Geen alarm"))));
         item.append(cardIcon(cardSymbols[row.kind]),description);
         if(row.state==="on" && row.stamp) {
           const seen=this.seen.get(row.id)===row.stamp;
           const button=node("button",seen?say("Seen on this screen","Gezien op dit scherm"):say("Mark as seen","Markeer als gezien"));
+          button.setAttribute("aria-label", [button.textContent, row.label, row.name].join(" · "));
           button.disabled=seen;
           button.addEventListener("click",()=>{this.seen.set(row.id,row.stamp);this.draw();});item.append(button);
         }
