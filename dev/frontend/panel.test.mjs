@@ -3724,3 +3724,245 @@ test("valve progress uses a name only for the same registered identity", () => {
   assert.deepEqual(calls,[]);
   panel.remove();
 });
+
+test("compact group routes keep individual disclosures and direct shortcuts across live updates", () => {
+  const {panel, root, calls, transport} = setup("nl");
+  const data = featureData();
+  const members = data.sources.map(source => source.entity_id);
+  data.groups = ["one","two"].map(id => ({
+    id, name:id, members, origins:[members[0]], unselected:[], result:data.result,
+    linking:{enabled:false, bindings:[]}, actions:{enabled:false, start:[], recovery:[]},
+  }));
+  transport.callbacks.at(-1)(data); panel.go("groups");
+  const cards = () => [...root.querySelectorAll(".smoke-group")];
+  const toggle = i => cards()[i].querySelector(".group-expand");
+  const expanded = () => cards().map(card => card.querySelector(".group-expand").getAttribute("aria-expanded"));
+  assert.deepEqual(expanded(),["false","false"]);
+  const shortcuts = ["members","phones","linking","scripts","origins","edit"];
+  for (const key of shortcuts) {
+    const link = cards()[0].querySelector('[data-sticky="group-' + key + '-one"]');
+    assert.ok(link && !link.closest("[hidden]"));
+  }
+  assert.match(cards()[0].querySelector('[data-list="detectors"] .group-glance').textContent,/Detector A/);
+  assert.doesNotMatch(cards()[0].querySelector('[data-list="detectors"] .group-glance').textContent,/Detector B/);
+  toggle(0).click();
+  assert.deepEqual(expanded(),["true","false"]);
+  const controlled = toggle(0).getAttribute("aria-controls").split(" ");
+  assert.ok(controlled.length >= 3);
+  assert.ok(controlled.every(id => cards()[0].querySelector("#" + id)?.hidden === false));
+  const next = structuredClone(data); next.groups.reverse(); next.sources[1].status = "UNREACHABLE";
+  transport.callbacks.at(-1)(next);
+  assert.deepEqual(expanded(),["false","true"]);
+  assert.match(cards()[0].querySelector('[data-list="detectors"] .group-glance').textContent,/Detector B/);
+  assert.equal(cards()[0].dataset.state,"fault");
+  toggle(1).click();
+  assert.deepEqual(expanded(),["false","false"]);
+  assert.ok([...cards()[1].querySelectorAll(".group-extra")].every(node => node.hidden));
+  cards()[1].querySelector('[data-list="detectors"] .group-edit-link').click();
+  assert.equal(panel.detail.section,"members");
+  assert.deepEqual(calls,[]); panel.remove();
+});
+
+test("compact water group shows enabled closure and unavailable targets while review retains exact bindings", async () => {
+  const {panel,root,calls,transport} = setup("en");
+  const {data,group} = soundData("water","water_leak");
+  const binding = {target:"valve.main", identity:"c".repeat(64)};
+  data.valve_choices = [{name:"Main valve",area:"Utility",binding}];
+  group.valves = [binding];
+  transport.callbacks.at(-1)(data); panel.go("groups");
+  const action = () => root.querySelector(".hazard-group .group-effect");
+  assert.equal(action().dataset.enabled,"true");
+  assert.match(action().querySelector(".group-glance").textContent,/Main valve.*Utility/);
+  const unavailable = structuredClone(data); unavailable.valve_choices = [];
+  transport.callbacks.at(-1)(unavailable);
+  assert.equal(action().dataset.stale,"true");
+  assert.match(action().querySelector(".group-glance").textContent,/Check needed/);
+  transport.callbacks.at(-1)(data);
+  root.querySelector(".group-expand").click();
+  assert.match(action().querySelector(".group-extra").textContent,/valve\.main/);
+  root.querySelector(".group-expand").click();
+  action().click();
+  const form = root.querySelector("dialog .group-editor");
+  assert.equal(panel.detail.section,"outputs");
+  form.dispatchEvent(new Event("submit",{cancelable:true}));
+  assert.match(form.querySelector(".group-review").textContent,/Melder.*Main valve.*valve\.main/);
+  assert.deepEqual(calls,[]);
+  form.querySelector(".save-reviewed-group").click(); await tick();
+  assert.deepEqual(calls[0].valves,[binding]); panel.remove();
+});
+
+test("inspecting a group profile for an unchecked phone does not enable alerts or save a profile", async () => {
+  const {panel,root,calls,transport} = setup("en");
+  const {data,group,target} = soundData("water","water_leak");
+  group.phones = []; transport.callbacks.at(-1)(data);
+  panel.openDialog({kind:"hazardRouting",mode:"group",hazard:"water",group,section:"phones",focusPhone:target});
+  const form = root.querySelector("dialog .group-editor");
+  const settings = form.querySelector(".group-phone-settings");
+  assert.ok(!settings.hidden && !settings.disabled);
+  assert.equal(form.querySelector('[name="group-phone"]').checked,false);
+  form.dispatchEvent(new Event("submit",{cancelable:true}));
+  assert.deepEqual(calls,[]);
+  form.querySelector(".save-reviewed-group").click(); await tick();
+  assert.deepEqual(calls[0].phones,[]);
+  assert.equal(calls[0].phone_profiles,undefined);
+  panel.remove();
+});
+
+// A phone tile opens the recipient and its profile together. Opening the
+// controls or editing a sound must not silently add an unselected phone.
+test("unselected phone opens from either view without enabling smoke or creating a profile", async () => {
+  for (const mode of ["alarm", "device"]) {
+    const {panel, root, calls, transport} = setup("nl"), data = phoneData();
+    const id = data.automation.recipients[0].service;
+    transport.callbacks.at(-1)(data);
+    root.querySelector('[data-task="phones"]').click();
+    if (mode === "device") root.querySelector('.phone-tab[data-mode="device"]').click();
+    const tile = root.querySelector('[data-sticky="phones-smoke-' + id + '"]');
+    assert.equal(tile.dataset.state, "unselected");
+    assert.ok(tile.textContent.includes(panel.t.phoneNotChosen));
+    tile.click(); await tick();
+    const check = root.querySelector('dialog [name="recipient"]');
+    assert.equal(check.value, id); assert.equal(check.checked, false);
+    assert.equal(root.querySelector("dialog .phone-profile").open, true);
+    assert.equal(root.querySelector("dialog .phone-choose-warning").hidden, false);
+    const critical = root.querySelector('dialog [name="phone-critical"]');
+    critical.checked = true; critical.dispatchEvent(new Event("change", {bubbles:true}));
+    assert.equal(check.checked, false);
+    assert.equal(root.querySelector('dialog [name="notifications-enabled"]').checked, false);
+    assert.deepEqual(calls, []);
+    root.querySelector(".phone-form").dispatchEvent(new Event("submit", {cancelable:true}));
+    await tick();
+    assert.deepEqual(calls.map(c => c.type), ["alarmmesh/settings"]);
+    assert.equal(calls[0].notifications.enabled, false);
+    assert.deepEqual(calls[0].notifications.recipients, []);
+    panel.remove();
+  }
+});
+
+test("phone tiles open grouped and default sound controls and save only an explicit selection", async () => {
+  for (const mode of ["alarm", "device"]) for (const grouped of [true,false]) for (const include of [false,true]) {
+    const {panel, root, calls, transport} = setup("en");
+    const {data, group, target} = soundData("water", "water_leak");
+    group.phones = [];
+    if (!grouped) data.hazard_groups = [];
+    data.phone_preferences = {profiles:{}, inherited:{water:{[target]:iosProfile("default")}}};
+    transport.callbacks.at(-1)(data); panel.go("phones");
+    if (mode === "device") root.querySelector('.phone-tab[data-mode="device"]').click();
+    const key = grouped ? "phones-group-attic-" : "phones-defaults-water-";
+    const tile = root.querySelector('[data-sticky="' + key + target + '"]');
+    assert.equal(tile.dataset.state, "unselected");
+    tile.click(); await tick();
+    const form = root.querySelector(".hazard-routing");
+    const settings = form.querySelector(".group-phone-settings"), check = form.querySelector('[name="group-phone"]');
+    assert.equal(settings.disabled, false); assert.equal(settings.hidden, false);
+    assert.equal(settings.querySelector(".phone-profile").open, true);
+    assert.equal(settings.querySelector(".phone-choose-warning").hidden, false);
+    choose(settings.querySelector('[name="phone-sound"]'), waterVoice);
+    assert.equal(check.value, target); assert.equal(check.checked, false);
+    if (include) {
+      check.checked = true; check.dispatchEvent(new Event("change", {bubbles:true}));
+      assert.equal(settings.querySelector(".phone-choose-warning").hidden, true);
+    }
+    assert.deepEqual(calls, []);
+    form.dispatchEvent(new Event("submit", {cancelable:true}));
+    if (grouped) form.querySelector(".save-reviewed-group").click();
+    await tick();
+    assert.deepEqual(calls.map(c => c.type), ["alarmmesh/hazard_routing"]);
+    assert.deepEqual(calls[0].phones, include ? [target] : []);
+    assert.deepEqual(calls[0].phone_profiles, include ? {[target]:iosProfile(waterVoice)} : undefined);
+    panel.remove();
+  }
+});
+
+test("phone tiles distinguish active, inherited, off, unused and blocked without exposing a private voice", () => {
+  const {panel, root, calls, transport} = setup("en");
+  const {data, target} = soundData("water", "water_leak");
+  data.automation.settings.recipients = [{service:target, enabled:true}];
+  data.water_leak.configured_phones = [target];
+  data.hazard_groups.find(group => group.id === "attic").name = panel.t.waterTitle;
+  data.phone_preferences = {profiles:{}, private_alerts:true, inherited:{water:{[target]:iosProfile(sinkVoice)}}};
+  transport.callbacks.at(-1)(data); panel.go("phones");
+  for (const mode of ["alarm", "device"]) {
+    root.querySelector('.phone-tab[data-mode="' + mode + '"]').click();
+    const tile = prefix => root.querySelector('[data-sticky="phones-' + prefix + '-' + target + '"]');
+    assert.equal(tile("smoke").dataset.state, "disabled");
+    assert.equal(tile("defaults-water").dataset.state, "unused");
+    const group = tile("group-attic");
+    assert.equal(group.dataset.state, "active");
+    assert.ok(group.textContent.includes(panel.t.phoneInherited));
+    assert.ok(group.getAttribute("aria-label").includes(panel.t.waterTitle + " · Group"));
+    if (mode === "device") assert.equal(group.querySelector("strong").textContent, panel.t.waterTitle + " · Group");
+    assert.match(group.getAttribute("aria-label"), /Alexa/);
+    assert.doesNotMatch(group.getAttribute("aria-label"), /kitchen|sink/i);
+    assert.doesNotMatch(group.textContent, /Alexa|80%/);
+  }
+  const removed = structuredClone(data);
+  removed.water_leak.sources = [];
+  transport.callbacks.at(-1)(removed);
+  const selector = '[data-sticky="phones-group-attic-' + target + '"]';
+  assert.equal(root.querySelector(selector).dataset.state, "unused");
+  const missing = structuredClone(data);
+  missing.automation.recipients = [];
+  transport.callbacks.at(-1)(missing);
+  assert.equal(root.querySelector(selector).dataset.state, "blocked");
+  assert.deepEqual(calls, []); panel.remove();
+});
+
+test("single-room Home opens each reading directly and retains the complete directory", () => {
+  const {panel,root,transport,calls}=setup("nl"), data=normal();
+  data.rooms=[];
+  data.heat={sources:Array.from({length:6},(_,i)=>({key:"heat-"+i,name:"Heat "+i,state:"off",groups:[]})),incidents:[]};
+  transport.callbacks.at(-1)(data);
+  assert.equal(root.querySelectorAll(".single-room .floor-room").length,5);
+  root.querySelector('[data-sticky="home-reading-heat-heat-2"]').click();
+  assert.equal(panel.detail.id,"heat-2");
+  panel.closeDialog();
+  root.querySelector('[data-sticky="all-room-readings"]').click();
+  assert.match(root.querySelector("dialog").textContent,/Heat 5/);
+  assert.match(root.querySelector("dialog").textContent,/Detector A/);
+  assert.deepEqual(calls,[]);
+  panel.remove();
+});
+
+test("offline report retains the active incident when its sensor has become unavailable", () => {
+  const {panel,transport,root,calls}=setup("nl"), data=normal();
+  data.heat={sources:[{key:"heat",name:"Droogkast",state:"unavailable"}],
+    incidents:[{id:"heat-dryer",name:"Droogkast",area:"Wasruimte",status:"active",source:"heat",phones:{}}]};
+  data.water_leak={sources:[{key:"wash",name:"Wasbak",state:"on"}],incidents:[]};
+  const announce=root.querySelector(".alarm-announcement");
+  transport.callbacks.at(-1)(data);
+  assert.equal(announce,root.querySelector(".alarm-announcement"));
+  assert.match(announce.textContent,/Droogkast.*Wasruimte.*Wasbak/);
+  assert.equal(announce.textContent.split("Droogkast").length,2);
+  assert.equal(root.querySelectorAll(".priority-incident").length,2);
+  root.querySelector('[data-kind="heat"].priority-incident').click();
+  const link=root.querySelector(".other-incidents a");
+  assert.match(link.textContent,/Wasbak/);
+  assert.equal(link.getAttribute("href"),"/alarmmesh?view=incidents");
+  transport.event("disconnected");
+  assert.equal(root.querySelector(".live-shortcut"),null);
+  assert.equal(announce.textContent,"");
+  assert.match(root.querySelector(".last-reading").textContent,/Droogkast.*Wasruimte.*Wasbak/);
+  assert.deepEqual(calls,[]);
+  panel.remove();
+});
+
+test("visible household readings use the entity room, then the device room, without naming hidden entities", async()=>{
+  await import("../../custom_components/alarmmesh/frontend/dashboard.js");
+  const {panel,calls}=setup("en"), card=document.createElement("alarmmesh-household-card");
+  const a="binary_sensor.sim_a", b="binary_sensor.sim_b", hidden="binary_sensor.private";
+  const state={state:"on",last_changed:"first",attributes:{friendly_name:"Ceiling"}};
+  card.setConfig({heat:[a,b,hidden]});
+  card.hass={...panel._hass,user:{id:"family",is_admin:false},states:{[a]:state,[b]:state},
+    entities:{[a]:{area_id:"a",device_id:"dev"},[b]:{device_id:"dev"},[hidden]:{area_id:"c"}},
+    devices:{dev:{area_id:"b"}},areas:{a:{name:"Bedroom"},b:{name:"Study"},c:{name:"Secret"}}};
+  document.body.append(card);
+  const names=()=>[...card.querySelectorAll("button")].map(b=>b.getAttribute("aria-label"));
+  assert.match(names()[0],/Ceiling.*Bedroom/);
+  assert.match(names()[1],/Ceiling.*Study/);
+  assert.doesNotMatch(card.textContent,/Secret|binary_sensor.private/);
+  card.hass={...card.ha,areas:{}};
+  assert.equal(new Set(names()).size,2);
+  assert.deepEqual(calls,[]);
+  card.remove();panel.remove();
+});

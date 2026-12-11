@@ -82,6 +82,12 @@ module.exports = async function exercise(page, display, performanceChecks, candi
     await local('[data-sticky="priority-heat-live"]').click();
     assert.equal(new URL(page.url()).searchParams.get("incident"),"heat-live");
     assert((await panel.locator("main").innerText()).includes(name),"Missing heat incident");
+    if(candidate){
+      await local('[data-sticky="other-incident-water-live"]').click();
+      assert.equal(new URL(page.url()).searchParams.get("incident"),"water-live");
+      assert.equal(await panel.locator(".linked-incident .water-incident").count(),1);
+      assert((await panel.locator("main h1").innerText()).includes(other),"Missing second source");
+    }
     await show("phoneincident");
     const phone=page.locator("alarmmesh-phone-incident");
     assert((await phone.locator("article").innerText()).includes(name),"Wrong member incident");
@@ -339,6 +345,128 @@ module.exports = async function exercise(page, display, performanceChecks, candi
       if(candidate)assert(timing.identicalKeptMain,"Identical updates replaced the main view");
       return {before,after:await measure(),...timing};
     }finally{await cdp.detach();}
+  });
+
+  if(candidate)await run("scrollToAlarm",async()=>{
+    await show("large");
+    const result=await page.evaluate(async()=>{
+      const {panel,snapshots,send,activate}=window, root=panel.shadowRoot;
+      const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      const bottom=root.querySelector("main .author-credit");
+      bottom.scrollIntoView({block:"center"});bottom.focus({preventScroll:true});
+      const data=activate(structuredClone(snapshots.large));
+      send(data);
+      await frame();
+      const access=root.querySelector(".live-shortcut");
+      const hit=node=>{
+        const r=node.getBoundingClientRect();
+        return r.height>=44 && node.contains(root.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+      };
+      const prior=hit(access), userFocus=root.activeElement?.dataset.sticky, userVisible=hit(root.activeElement);
+      access.focus();
+      const change=structuredClone(data);
+      change.sources[0].capability.details.maintenance.battery_percent=71;
+      send(change);
+      await frame();
+      const link=root.querySelector(".live-shortcut");
+      return {prior,userFocus,userVisible,visible:hit(link),focused:link===root.activeElement};
+    });
+    assert(result.prior&&result.visible&&result.focused&&result.userVisible&&result.userFocus==="author-credit",JSON.stringify(result));
+    await panel.locator(".live-shortcut").click();
+    assert.equal(new URL(page.url()).searchParams.get("incident"),"heat-live");
+  });
+
+  if(candidate)await run("scrollPastFocus",async()=>{
+    await show("large");
+    const result=await page.evaluate(async()=>{
+      const {panel,snapshots,send}=window, root=panel.shadowRoot;
+      const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      const field=root.querySelector("main input:not([type=hidden])");
+      field.focus();
+      await frame();
+      root.querySelector(".author-credit").scrollIntoView({block:"end",behavior:"instant"});
+      await frame();
+      const last=()=>root.querySelector(".author-credit").getBoundingClientRect().bottom;
+      const before=last();
+      const data=structuredClone(snapshots.large);
+      data.sources[0].capability.details.maintenance.battery_percent=64;
+      send(data); await frame();
+      return {before,after:last(),restored:!!field.dataset.sticky&&root.activeElement?.dataset.sticky===field.dataset.sticky};
+    });
+    assert(result.restored&&Math.abs(result.before-result.after)<3,JSON.stringify(result));
+  });
+
+  if(candidate)await run("roomDirectory",async()=>{
+    await show("unassigned");
+    const rows=panel.locator(".floor-room");
+    assert.equal(await rows.count(),5);
+    await rows.first().click();
+    await dialog.locator(".dialog-close").click();
+    await panel.locator('[data-sticky="all-room-readings"]').click();
+    assert.equal(await dialog.locator(".source-list .source").count(),7);
+    await page.keyboard.press("Escape");
+    await show("studio");
+    await panel.locator(".floor-link").click();
+    assert.equal(await panel.locator(".filtered-devices .source-entry").count(),3);
+  });
+
+  if(candidate && page.viewportSize().width<700)await run("mobileInsets",async()=>{
+    await show("phones");
+    const measured=await page.evaluate(async()=>{
+      const {panel,send,snapshots}=window, root=panel.shadowRoot;
+      const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      panel.style.cssText+=";--safe-bottom:34px;--safe-top:24px;--safe-left:18px;--safe-right:18px";
+      await frame();
+      let main=root.querySelector("main");
+      const credit=main.querySelector(".author-credit");
+      credit.scrollIntoView({block:"center"});credit.focus({preventScroll:true});
+      await frame();
+      const top=main.scrollTop;
+      const data=structuredClone(snapshots.usual);
+      data.sources[0].capability.details.maintenance.battery_percent=64;
+      send(data); await frame();
+      main=root.querySelector("main");
+      const nav=root.querySelector(".house-tabs");
+      const last=root.querySelector("main .author-credit").getBoundingClientRect();
+      return {stable:top>0&&Math.abs(main.scrollTop-top)<2,focus:root.activeElement?.classList.contains("author-credit"),
+        above:last.bottom<=nav.getBoundingClientRect().top,ends:Math.abs(main.getBoundingClientRect().bottom-nav.getBoundingClientRect().top)<1,
+        inset:nav.lastElementChild.getBoundingClientRect().bottom<=innerHeight-34,
+        docFits:document.documentElement.scrollHeight<=innerHeight+1};
+    });
+    assert(Object.values(measured).every(Boolean),JSON.stringify(measured));
+    return measured;
+  });
+
+  if(candidate && page.viewportSize().width<700)await run("keyboardResize",async()=>{
+    await show("water");
+    const input=dialog.locator("#group-name");
+    const original=page.viewportSize();
+    const check=async()=>{
+      await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+      const state=await dialog.evaluate(modal=>{
+        const root=modal.getRootNode();
+        const field=root.activeElement;
+        const visible=node=>{
+          const r=node.getBoundingClientRect();
+          return r.top>=0&&r.bottom<=innerHeight+1&&node.contains(root.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+        };
+        return {active:field?.id||field?.tagName,visible:visible(field),submit:visible(modal.querySelector("button[type=submit]"))};
+      });
+      assert(state.visible&&state.submit,JSON.stringify(state));
+    };
+    try{
+      await input.fill("Short window");
+      await page.setViewportSize({width:original.width,height:340});
+      await check();
+      for(let i=0;i<5;i++){await page.keyboard.press("Tab");await check();}
+      await input.focus();
+      await page.setViewportSize(original);
+      await check();
+      assert.equal(await input.inputValue(),"Short window");
+    }finally{
+      await page.setViewportSize(original);
+      await panel.evaluate(el=>{for(const side of ["top","bottom","left","right"])el.style.removeProperty("--safe-"+side);});
+    }
   });
 
   await run("roleDowngrade",async()=>{

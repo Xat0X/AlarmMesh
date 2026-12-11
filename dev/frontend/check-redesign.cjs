@@ -16,7 +16,8 @@ assert.match(stage,/^[a-z0-9_-]+$/i);
 const root = path.resolve("config/beta26");
 const out = path.join(root,stage);
 const before = stage === "before";
-const source = path.resolve(before ? path.join(root,"review/snapshot") : ".", "custom_components/alarmmesh");
+const source = path.resolve(before ? path.join(root,"review/snapshot") :
+  options.initial ? path.join(root,"refine/base") : ".", "custom_components/alarmmesh");
 const iconsPath = process.env.ALARMMESH_SIM_ICONS || path.join(root,"review/icons.json");
 const mdi = fs.existsSync(iconsPath) ? JSON.parse(fs.readFileSync(iconsPath,"utf8").replace(/^\uFEFF/,"")) : {};
 const widths = (options.widths || "320,390,430,720,768,1024,1366,1920,2560,3440").split(",").map(Number);
@@ -27,7 +28,7 @@ for(const theme of themes)assert(["light","dark"].includes(theme),"Unknown theme
 for(const width of widths)assert(Number.isSafeInteger(width)&&width>0,"Invalid width");
 const defaults = "home,devices,detector,groups,water,heat,smoke,phones,sound,logbook,maintenance,settings,practice,active,incident,phoneincident,alarmedit,family,empty,faults,small,large";
 const screens=(options.screens||defaults).split(",");
-const extras="devicephones,android,phonepreview,rooms,catalog,support,diagnostics,lowbattery,otheronly,nogroups,nophones,valve,valvelog,largegroups,editor,care,privacy,heatdetails,activity";
+const extras="devicephones,android,phonepreview,rooms,catalog,support,diagnostics,lowbattery,otheronly,nogroups,nophones,valve,valvelog,largegroups,editor,care,privacy,heatdetails,activity,flat,nofloor,unassigned,studio,single,phoneoff,grouproute,scrollalarm";
 const known=new Set((defaults+","+extras).split(","));
 for(const view of screens)assert(known.has(view),"Unknown screen "+view);
 const failures = [], results = [], checks = [];
@@ -105,7 +106,8 @@ async function setup({lang,dark,mdi,snapshots,haPalette}) {
       const row=data[key].sources[0];
       row.state="on";
       const started=new Date(Date.now()-(key==="heat"?127:198)*1000).toISOString();
-      data[key].incidents.unshift({id:key+"-live",source:row.key,name:row.name,area:row.area,started,status:"active",phones:Object.fromEntries(row.phones.map(id=>[id,"accepted"]))});
+      const kind=({water_leak:"water",carbon_monoxide:"co"})[key]||key;
+      data[key].incidents.unshift({id:kind+"-live",source:row.key,name:row.name,area:row.area,started,status:"active",phones:Object.fromEntries(row.phones.map(id=>[id,"accepted"]))});
     }
     return data;
   };
@@ -124,7 +126,29 @@ async function display(view) {
   document.querySelector("alarmmesh-household-card")?.remove();
   document.querySelector("alarmmesh-phone-incident")?.remove();
   history.replaceState(null,"","/alarmmesh");
-  const data=structuredClone(snapshots[view==="largegroups"?"large":view] || snapshots.usual);
+  const data=structuredClone(snapshots[["largegroups","scrollalarm"].includes(view)?"large":view==="studio"?"small":view] || snapshots.usual);
+  if(["flat","nofloor","unassigned","studio"].includes(view)){
+    const floor=data.sources[0].floor, room=data.rooms[0];
+    for(const category of [data,data.water_leak,data.heat,data.carbon_monoxide,data.gas,data.manual,data.level]){
+      for(const row of category.sources){
+        row.floor=["flat","studio"].includes(view)?floor:null;
+        if(view==="studio"||view==="unassigned"){
+          row.area_id=view==="studio"?room.id:null;
+          row[category===data?"area_name":"area"]=view==="studio"?room.name:null;
+        }
+      }
+    }
+    if(view==="studio")data.rooms=[{...room,members:data.sources.map(s=>s.entity_id)}];
+    if(view==="unassigned")data.rooms=[];
+  }
+  if(view==="single")activate(data,["heat"]);
+  if(["phones","phoneoff","nophones"].includes(view))panel.phoneView="alarm";
+  if(view==="phoneoff"){
+    data.automation.settings.enabled=false;
+    data.heat.configured_phones=[];
+    data.hazard_groups.find(g=>g.kind==="heat").phones=[];
+    for(const src of data.heat.sources)src.phones=[];
+  }
   if(["active","incident","family","phoneincident"].includes(view)) activate(data);
   if(["faults","maintenance"].includes(view)) faults(data);
   if(view==="lowbattery")Object.assign(data.sources[0].capability.details.maintenance,{battery_percent:9,battery_low:true});
@@ -157,9 +181,10 @@ async function display(view) {
     data.phone_preferences.inherited={};
   }
   send(data);
-  const routes={catalog:"catalog",support:"matterHelp",diagnostics:"diagnostics",rooms:"rooms",care:"maintenance",privacy:"phones",editor:"groups",heatdetails:"devices",activity:"activity",valvelog:"activity",nogroups:"groups",largegroups:"groups",nophones:"phones",devices:"devices",detector:"devices",large:"devices",groups:"groups",water:"groups",heat:"groups",smoke:"groups",phones:"phones",sound:"phones",phonepreview:"phones",devicephones:"phones",android:"phones",alarmedit:"groups",settings:"settings",maintenance:"maintenance",logbook:"activity"};
+  const routes={scrollalarm:"devices",grouproute:"groups",phoneoff:"phones",catalog:"catalog",support:"matterHelp",diagnostics:"diagnostics",rooms:"rooms",care:"maintenance",privacy:"phones",editor:"groups",heatdetails:"devices",activity:"activity",valvelog:"activity",nogroups:"groups",largegroups:"groups",nophones:"phones",devices:"devices",detector:"devices",large:"devices",groups:"groups",water:"groups",heat:"groups",smoke:"groups",phones:"phones",sound:"phones",phonepreview:"phones",devicephones:"phones",android:"phones",alarmedit:"groups",settings:"settings",maintenance:"maintenance",logbook:"activity"};
   await panel.go(routes[view]||"overview");
   switch(view){
+    case "grouproute":panel.shadowRoot.querySelector(".smoke-group .group-expand")?.click();break;
     case "valve":panel.linkedIncident="water-live";await panel.go("incidents");break;
     case "privacy":panel.openDialog({kind:"hazardRouting",mode:"preferences"});break;
     case "care":panel.openDialog({kind:"maintenance"});break;
@@ -232,12 +257,17 @@ async function display(view) {
       break;
     }
   }
-  window.scrollTo(0,0);
+  if(view==="scrollalarm") {
+    const bottom=panel.shadowRoot.querySelector("main .author-credit");
+    bottom.scrollIntoView({block:"center"});bottom.focus({preventScroll:true});
+    send(activate(structuredClone(data)));
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  } else window.scrollTo(0,0);
   await document.fonts.ready;
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 }
 
-function inspect(view) {
+function inspect({view,checkReach}) {
   const panel=window.panel;
   const root=view==="family"?document.querySelector("alarmmesh-household-card"):view==="phoneincident"?document.querySelector("alarmmesh-phone-incident").shadowRoot:panel.shadowRoot;
   const dialog=root.querySelector("dialog[open]");
@@ -247,7 +277,9 @@ function inspect(view) {
   if(document.documentElement.scrollWidth>innerWidth+2)result.overflow.push("document");
   if(content.scrollWidth>content.clientWidth+2)result.overflow.push(content.tagName);
   if(/\b(undefined|NaN|Invalid Date)\b/.test(content.innerText))result.overflow.push("untranslated value");
-  const controls=[], covered=new Set();
+  const controls=[], covered=new Set(), reachable=[];
+  const pane = !dialog && root.querySelector(".workspace main");
+  const clip = pane && getComputedStyle(pane).overflowY==="auto" ? pane.getBoundingClientRect() : null;
   const floating=el=>{
     for(let node=el;node&&node!==dialog;node=node.parentElement){
       if(["fixed","sticky"].includes(getComputedStyle(node).position)) return true;
@@ -269,6 +301,17 @@ function inspect(view) {
     if(!el.matches("input,select,textarea")&&!el.textContent.trim()&&!el.getAttribute("aria-label")&&!el.getAttribute("aria-labelledby"))result.unlabelled.push(label(el));
     if(el.matches("input,select,textarea")&&!el.labels?.length&&!el.getAttribute("aria-label")&&!el.getAttribute("aria-labelledby"))result.unlabelled.push(label(el));
     if(el.matches("button") && (r.width<43.5||r.height<43.5))result.small.push(label(el));
+    // Bound a scrollable control by its actual scrollport. A button can cross the
+    // bottom edge while scrolling, but it must fit completely once brought into view.
+    let visible=r;
+    if(clip && pane.contains(el)) {
+      if(checkReach)reachable.push(el);
+      if(r.bottom<=clip.top || r.top>=clip.bottom)continue;
+      if(r.top<clip.top || r.bottom>clip.bottom) {
+        covered.add(el);
+        visible={top:Math.max(r.top,clip.top),bottom:Math.min(r.bottom,clip.bottom),left:r.left,right:r.right};
+      }
+    }
     if(r.bottom<0 || r.top>innerHeight) continue;
     if(el.matches("button,summary,select")){
       const x=r.x+r.width/2,y=r.y+r.height/2;
@@ -278,7 +321,7 @@ function inspect(view) {
       }
       for(const [prior,p] of controls) {
         if(prior.contains(el)||el.contains(prior))continue;
-        if(!covered.has(el) && !covered.has(prior) && Math.min(p.right,r.right)-Math.max(p.left,r.left)>3 && Math.min(p.bottom,r.bottom)-Math.max(p.top,r.top)>3)
+        if(!covered.has(el) && !covered.has(prior) && Math.min(p.right,r.right)-Math.max(p.left,r.left)>3 && Math.min(p.bottom,visible.bottom)-Math.max(p.top,visible.top)>3)
           {
             const stickyA=floating(prior),stickyB=floating(el);
             const message=label(prior)+" vs "+label(el);
@@ -288,9 +331,25 @@ function inspect(view) {
             }else result.overlap.push(message);
           }
       }
-      controls.push([el,r]);
+      controls.push([el,visible]);
     }
   }
+  const rect=sel=>root.querySelector(sel)?.getBoundingClientRect();
+  const nav=rect(".house-tabs"), page=rect("main");
+  const bottomNav=nav&&nav.top>page.top&&!dialog;
+  const bottom=bottomNav?nav.top:innerHeight;
+  const footprint={
+    navOverlap:bottomNav?Math.max(0,Math.round(page.bottom-nav.top)):0,
+    rowWidth:Math.round(rect(".floor-room")?.width||0),
+    roomsWidth:Math.round(rect(".floor-rooms")?.width||0),
+    groupHeight:Math.round(rect(".group-card")?.height||0),
+    visibleGroups:Array.from(root.querySelectorAll(".group-card")).filter(node=>{
+      const r=node.getBoundingClientRect();
+      return r.height&&r.top>=0&&r.bottom<=bottom+1;
+    }).length,
+  };
+  if(clip && nav && Math.abs(clip.bottom-nav.top)>1) result.overlap.push("Content vs bottom navigation");
+  if(clip && nav && nav.bottom>innerHeight+1) result.hidden.push("Bottom navigation below viewport");
   // Composite rendered CSS colours, including color-mix(), on solid surfaces.
   // Gradients, images and opacity groups need manual review.
   const context=document.createElement("canvas").getContext("2d",{willReadFrequently:true});
@@ -350,8 +409,21 @@ function inspect(view) {
     const hit=hitAt(rect.x+rect.width/2,rect.y+rect.height/2);
     if(!hit || (!control.contains(hit) && !hit.contains(control))) result.hidden.push(label(control)+" vs "+(hit?label(hit):"viewport"));
   }
+  footprint.controlsChecked=reachable.length;
+  for(const control of reachable){
+    control.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
+    const b=control.getBoundingClientRect();
+    const tall=b.height>clip.height;
+    if(!tall && (b.top<clip.top-1 || b.bottom>clip.bottom+1)) result.hidden.push(label(control)+" outside scrollport");
+    const x=b.left+b.width/2;
+    for(const y of tall?[clip.top+clip.height/2]:[b.top+3,b.top+b.height/2,b.bottom-3]){
+      const hit=hitAt(x,y);
+      if(!hit || !control.contains(hit))result.hidden.push(label(control)+" blocked by "+(hit?label(hit):"viewport"));
+    }
+  }
+  if(clip)pane.scrollTop=0;
   for(const key in result) result[key]=[...new Set(result[key])].slice(0,6);
-  return {...result,stats,scrollHeight:content.scrollHeight,viewport:innerHeight};
+  return {...result,stats,footprint,scrollHeight:content.scrollHeight,viewport:innerHeight};
 }
 
 async function matrix(browser,lang,theme,width){
@@ -380,7 +452,7 @@ async function matrix(browser,lang,theme,width){
         await page.evaluate(display,view);
         const renderMs=Date.now()-start;
         if(!options.noshots)await page.screenshot({path:path.join(out,key+"-"+view+".png"),animations:"disabled"});
-        const info={key,view,...await page.evaluate(inspect,view),renderMs};
+        const info={key,view,...await page.evaluate(inspect,{view,checkReach:options.reach}),renderMs};
         if(errors.length)throw Error(errors.splice(0).join(", "));
         if(options.verbose||info.overflow.length||info.unlabelled.length)console.log(JSON.stringify(info));
         if(options.strict&&["overflow","clipped","overlap","hidden","unlabelled","contrast"].some(name=>info[name].length))failures.push(info);
