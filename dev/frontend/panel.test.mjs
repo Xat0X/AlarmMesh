@@ -3260,7 +3260,66 @@ test("water group previews the valve before save and in silent practice", async 
     transport.callbacks.at(-1)(data);
     panel.openDialog({kind:"coDrill",hazard:"water",id:"washer"});
     assert.match(root.querySelector("dialog").textContent,/Main valve/);
+    panel.closeDialog();
+    panel.go("groups");
+    assert.equal(root.querySelector(".hazard-group").dataset.state,"ok");
+    data.water_leak.incidents = [{id:"water-1",source:"washer",name:"Laundry",status:"cleared",
+      started:"2026-12-10T12:00:00Z",ended:"2026-12-10T12:01:00Z",phones:{},
+      valves:[{binding,events:[{result:"valve_sent",observed_at:"2026-12-10T12:00:01Z"},
+        {result:"valve_confirmed",observed_at:"2026-12-10T12:00:05Z"}]}]}];
+    transport.callbacks.at(-1)(data);
+    panel.go("activity");
+    const log = root.querySelector(".activity-list").textContent;
+    assert.match(log,/Sluitopdracht verstuurd|Close request sent/);
+    assert.match(log,/Sluiten bevestigd|Closure confirmed/);
+    assert.match(log,/valve.main/);
     assert.equal(calls.length,1);
+    panel.remove();
+  }
+});
+
+test("heat and smoke groups offer only profiled sirens and preserve separate origins", async () => {
+  for (const language of ["en","nl"]) {
+    const {panel,root,transport,calls} = setup(language), data = linkedData();
+    const heat = {key:"heat1", entity_id:"binary_sensor.heat", name:"Laundry",state:"off",
+      capability:{status:"linkable", controls:[{source:"binary_sensor.heat",target:"siren.heat",profile:"ias_mqtt",identity:"c".repeat(64)}]}};
+    data.heat = {sources:[heat,{key:"heat2",name:"No siren",state:"off"}],incidents:[],configured_phones:[]};
+    data.phone_preferences = {profiles:{},inherited:{}};
+    data.routing_revision = 0;
+    transport.callbacks.at(-1)(data);
+    panel.openDialog({kind:"hazardRouting",mode:"group",hazard:"heat"});
+    const form = root.querySelector(".hazard-routing");
+    form.querySelector('input[type="text"]').value = "Laundry group";
+    const choices = [...form.querySelectorAll('input[type="checkbox"]')];
+    assert.deepEqual(choices.map(c => c.checked),[false,false,false]);
+    choices[0].checked = choices[2].checked = true;
+    form.dispatchEvent(new Event("submit",{cancelable:true}));
+    assert.match(form.querySelector(".group-review .routing-preview").textContent,/Laundry.*Detector B/);
+    form.querySelector(".save-reviewed-group").click();
+    await tick();
+    assert.deepEqual(calls[0].members,["heat1"]);
+    assert.equal(calls[0].sirens[0].target,"siren.simulation_b");
+    data.hazard_groups = [{...calls[0],id:"heat-group"}];
+    transport.callbacks.at(-1)(data);
+    panel.openDialog({kind:"coDrill",hazard:"heat",id:"heat1"});
+    assert.match(root.querySelector("dialog").textContent,/Detector B/);
+    assert.equal(calls.length,1);
+    panel.closeDialog();
+    panel.openDialog({kind:"edit",group:null});
+    const smoke = root.querySelector("dialog form");
+    smoke.querySelector("#group-name").value = "Reverse";
+    smoke.querySelector('[name="member"]').checked = true;
+    smoke.querySelector('[name="link-enabled"]').checked = true;
+    const targets = smoke.querySelectorAll('[name="link-target"]');
+    assert.equal(targets.length,3);
+    targets[2].checked = true;
+    smoke.dispatchEvent(new Event("submit",{cancelable:true}));
+    assert.match(smoke.querySelector(".link-confirmation").textContent,/Detector A → Laundry/);
+    smoke.querySelector(".confirm-ack").checked = true;
+    smoke.querySelector(".confirm-linking").click();
+    await tick();
+    assert.deepEqual(calls[1].members,[source.entity_id]);
+    assert.deepEqual(calls[1].linking.bindings,heat.capability.controls);
     panel.remove();
   }
 });

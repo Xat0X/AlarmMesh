@@ -52,7 +52,7 @@ function routeDiagram(panel, originIds, connections, options = {}) {
   const say = language(panel), t = panel.t;
   const data = panel.data, origins = [...new Set(originIds)];
   if (!origins.length) return null;
-  const known = new Map((options.hazard ? options.sources || [] : data.sources)
+  const known = new Map((options.hazard ? options.sources || [] : [...data.sources, ...(data.heat?.sources || [])])
     .map(s => [options.hazard ? s.key : s.entity_id, s]));
   const phoneName = id => data.automation?.recipients?.find(phone => phone.service === id)?.name || id.replace(/^mobile_app_/, "").replaceAll("_", " ");
   const sourceName = id => known.get(id)?.name || options.names?.get(id) || id;

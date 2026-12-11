@@ -112,6 +112,9 @@ class LinkingRuntime:
         self.observe_sounder = observe_sounder
         self.runtime = entry.runtime_data
         self.capabilities = Capabilities(hass)
+        # Keep smoke routing, phone episodes and scripts strictly smoke-only.
+        self.heat = None
+        self.start_contexts = {}
         self.active: set[str] = set()
         self.route_cycle = ""
         self.restored_route = None
@@ -147,7 +150,8 @@ class LinkingRuntime:
             return
         related = {
             e.entity_id
-            for source in self.runtime.source_entity_ids
+            for source in set(self.runtime.source_entity_ids)
+            | self.groups.heat_targets()
             for e in self.capabilities.related(source)
         } - set(self.runtime.source_entity_ids)
         if related:
@@ -246,6 +250,68 @@ class LinkingRuntime:
             self.publish()
             self.effects_changed()
 
+    def is_feedback(self, source, state):
+        """Only ignore an echo attributable to our command on this same device."""
+        context = self.start_contexts.get(source)
+        return bool(
+            context
+            and state
+            and state.state == "on"
+            and context in {state.context.id, state.context.parent_id}
+        )
+
+    def _heat_active(self):
+        return (
+            {row["source"] for row in self.heat.rows if row["status"] == "active"}
+            if self.heat
+            else set()
+        )
+
+    def _sound_groups(self):
+        """Project heat groups only into the shared siren planner."""
+        result = list(self.groups.groups)
+        selected = set(self.runtime.source_entity_ids)
+        for group in self.entry.options.get("hazard_groups", ()):
+            if group["kind"] != "heat" or not group.get("sirens"):
+                continue
+            result.append(
+                {
+                    "id": group["id"],
+                    "members": [],
+                    "origins": group["members"],
+                    "linking": {
+                        "enabled": True,
+                        "bindings": [
+                            b for b in group["sirens"] if b["source"] in selected
+                        ],
+                    },
+                }
+            )
+        return result
+
+    def _origin_ready(self, origin, binding, independent):
+        if self.heat and origin in self.heat.keys:
+            inputs = self.heat.inputs.get(origin, ())
+            return (
+                self.heat.running
+                and self.heat.status.get(origin) == "on"
+                and any(
+                    r["source"] == origin
+                    and r["id"] in self.heat.sound_ready
+                    and binding in r.get("sirens", ())
+                    for r in self.heat.rows
+                )
+                and any(
+                    self.hass.states.is_state(s, "on")
+                    and not self.capabilities.test_blocked(s)
+                    for s in inputs
+                )
+            )
+        return (
+            not self.capabilities.test_blocked(origin)
+            or (independent or self.independent_test_source)(origin)
+        ) and not self.capabilities.source_identity_changed(origin)
+
     @callback
     def changed(self, *_args):
         if self._closed or self._paused:
@@ -255,7 +321,8 @@ class LinkingRuntime:
         # identity information still cannot release a previously latched origin.
         statuses = {
             source: SourceStatus.UNKNOWN
-            if self.capabilities.source_identity_changed(source)
+            if self.is_feedback(source, self.hass.states.get(source))
+            or self.capabilities.source_identity_changed(source)
             or (
                 self.capabilities.metadata(source)[2] == "matter"
                 and not matter.origin_allowed(self.hass, source)
@@ -282,13 +349,12 @@ class LinkingRuntime:
         self.previous = dict(statuses)
         # Suppress each target only for its own continuous incident lifetime.
         # Joining/overlapping origins extend it; unrelated groups do not.
+        sounding = self.active | self._heat_active()
         for origins in self.attempted.values():
-            origins.intersection_update(self.active)
-        for group in self.groups.groups:
+            origins.intersection_update(sounding)
+        for group in self._sound_groups():
             if group["linking"]["enabled"]:
-                origins = self.active.intersection(
-                    group.get("origins", group["members"])
-                )
+                origins = sounding.intersection(group.get("origins", group["members"]))
                 for binding in group["linking"]["bindings"]:
                     if (attempted := self.attempted.get(binding["target"])) is not None:
                         attempted.update(origins)
@@ -308,7 +374,7 @@ class LinkingRuntime:
             selected = set(self.runtime.source_entity_ids)
             bindings = [
                 binding
-                for group in self.groups.groups
+                for group in self._sound_groups()
                 if group["linking"]["enabled"] and set(group["members"]) <= selected
                 for binding in group["linking"]["bindings"]
             ]
@@ -316,7 +382,7 @@ class LinkingRuntime:
                 if pending.control.binding() not in bindings:
                     self._forget_pending(target, "stop_binding_changed")
             for target, followup in tuple(self._unconfirmed.items()):
-                if self.active and not was_active:
+                if self.active and not was_active and target not in self.attempted:
                     self._unconfirmed.pop(target)
                     continue
                 record = self.records[target]
@@ -341,7 +407,9 @@ class LinkingRuntime:
             self.records = {
                 key: value
                 for key, value in self.records.items()
-                if key in self.owned or key in self._pending_starts
+                if key in self.owned
+                or key in self._pending_starts
+                or key in self.attempted
             }
         self._dirty = True
         if self._task is None or self._task.done():
@@ -371,16 +439,17 @@ class LinkingRuntime:
         if (
             not state
             or state.state != "off"
-            or self.runtime.source_statuses.get(source)
-            is not SourceStatus.NO_SMOKE_REPORTED
+            or (
+                self.runtime.source_statuses.get(source)
+                is not SourceStatus.NO_SMOKE_REPORTED
+                if source in self.runtime.source_entity_ids
+                else not self._reports_clear(source)
+                or self.capabilities.test_blocked(source)
+            )
         ):
             return None, "preview_source_not_clear"
         if not any(
-            (
-                not self.capabilities.test_blocked(origin)
-                or (independent or self.independent_test_source)(origin)
-            )
-            and not self.capabilities.source_identity_changed(origin)
+            self._origin_ready(origin, activation.binding, independent)
             for origin in current.origins
         ):
             return None, "preview_origin_blocked"
@@ -407,15 +476,15 @@ class LinkingRuntime:
     def _plan(self, active=None):
         selected = set(self.runtime.source_entity_ids)
         return plan_activations(
-            self.active if active is None else active,
-            [g for g in self.groups.groups if set(g["members"]) <= selected],
+            self.active | self._heat_active() if active is None else active,
+            [g for g in self._sound_groups() if set(g["members"]) <= selected],
         )
 
     @callback
     def _no_stop(self, record, reason, observed_at=None):
         if record.get("stop_reason") != reason:
             self.observe_sounder(
-                record, reason, self.groups.groups, observed_at=observed_at
+                record, reason, self._sound_groups(), observed_at=observed_at
             )
         record["stop_reason"] = reason
         record["status"] = "not_stopped"
@@ -473,7 +542,7 @@ class LinkingRuntime:
             else:
                 result = "feedback_after_rejection"
         self.observe_sounder(
-            record, result, self.groups.groups, observed_at=observed_at
+            record, result, self._sound_groups(), observed_at=observed_at
         )
 
     def _confirm_start(self, record, control, state, context_id, observed_at):
@@ -490,7 +559,7 @@ class LinkingRuntime:
             self.owned[control.target] = control
             record["status"] = "sent"
             self.observe_sounder(
-                record, "feedback_linked", self.groups.groups, observed_at=observed_at
+                record, "feedback_linked", self._sound_groups(), observed_at=observed_at
             )
             return
         if reason != "feedback_binding_changed":
@@ -527,9 +596,18 @@ class LinkingRuntime:
                 or (target in self.owned and self.owned[target].safe_stop)
             ):
                 return
+            if activation.origins.isdisjoint(self.active) and not any(
+                self._origin_ready(origin, activation.binding, None)
+                for origin in activation.origins
+            ):
+                # A pending or restored heat incident can keep a shared siren
+                # active, but cannot create a fresh command on its own.
+                return
             record = {
                 "source": activation.binding["source"],
-                "route_cycle": self.route_cycle,
+                "route_cycle": self.route_cycle
+                if activation.origins & self.active
+                else None,
                 "target": target,
                 "origins": sorted(activation.origins),
                 "status": "blocked",
@@ -554,6 +632,7 @@ class LinkingRuntime:
             if control.tone is not None:
                 data["tone"] = control.tone
             context = Context()
+            self.start_contexts[control.source] = context.id
             if control.safe_stop:
                 record["start_group"] = self._sole_sounding_group(control)
                 record["start_revision"] = self.groups.revision
@@ -563,7 +642,9 @@ class LinkingRuntime:
             self._publish()
             try:
                 async with asyncio.timeout(10):
-                    self.observe_sounder(record, "start_requested", self.groups.groups)
+                    self.observe_sounder(
+                        record, "start_requested", self._sound_groups()
+                    )
                     await self.hass.services.async_call(
                         control.domain,
                         control.service,
@@ -608,6 +689,20 @@ class LinkingRuntime:
                 record["status"] = "sent" if control.safe_stop else "sent_no_auto_stop"
 
     def _reports_clear(self, source: str) -> bool:
+        if self.heat:
+            key = self.heat.watched.get(source, source)
+            if key in self.heat.keys:
+                return (
+                    self.heat.status.get(key) == "off"
+                    and bool(self.heat.inputs.get(key))
+                    and all(
+                        (reading := self.hass.states.get(entity_id))
+                        and reading.state == "off"
+                        and not reading.attributes.get("assumed_state")
+                        and not reading.attributes.get("restored")
+                        for entity_id in self.heat.inputs[key]
+                    )
+                )
         state = self.hass.states.get(source)
         return bool(
             state
@@ -626,16 +721,21 @@ class LinkingRuntime:
     def _sole_sounding_group(self, control):
         """A shared sound cannot be stopped on behalf of just one active group."""
         matches = []
-        for group in self.groups.groups:
+        heat = self._heat_active()
+        for group in self._sound_groups():
             if (
                 group["linking"]["enabled"]
                 and control.binding() in group["linking"]["bindings"]
                 and any(
                     origin != control.source
                     and (
-                        origin in self.active
-                        or current_source_status(self.hass, origin)
-                        is SourceStatus.SMOKE_REPORTED
+                        origin in heat
+                        or origin in self.active
+                        or (
+                            origin in self.runtime.source_entity_ids
+                            and current_source_status(self.hass, origin)
+                            is SourceStatus.SMOKE_REPORTED
+                        )
                     )
                     for origin in group.get("origins", group["members"])
                 )
@@ -669,7 +769,7 @@ class LinkingRuntime:
                     and control.target not in self.attempted
                     and all(
                         self._reports_clear(origin)
-                        for related in self.groups.groups
+                        for related in self._sound_groups()
                         if related["linking"]["enabled"]
                         and control.binding() in related["linking"]["bindings"]
                         for origin in related.get("origins", related["members"])
@@ -748,7 +848,7 @@ class LinkingRuntime:
             return
         bindings = [
             b
-            for g in self.groups.groups
+            for g in self._sound_groups()
             if g.get("linking", {}).get("enabled")
             for b in g["linking"]["bindings"]
         ]
@@ -855,7 +955,7 @@ class LinkingRuntime:
                 ):
                     break
             check.record["stop_feedback"] = check.result
-            self.observe_sounder(check.record, check.result, self.groups.groups)
+            self.observe_sounder(check.record, check.result, self._sound_groups())
             return True  # The first request was accepted, independently of feedback.
         finally:
             unsub()
@@ -877,7 +977,7 @@ class LinkingRuntime:
         self._publish()
         try:
             async with asyncio.timeout(10):
-                self.observe_sounder(record, event, self.groups.groups)
+                self.observe_sounder(record, event, self._sound_groups())
                 await self.hass.services.async_call(
                     domain,
                     service,

@@ -14,6 +14,8 @@ AlarmMesh monitors the seven alarm types below. Silent practice shows the route 
 
 Each non-smoke input owns its incident, time, notification recipients and link. Loss of contact, an unknown value or a restored state leaves an active incident open. Smoke and CO can remain active together with a leak or another hazard. AlarmMesh does not derive alarms from concentrations, battery levels or household temperature thresholds. CO is carbon monoxide. CO₂ is a different reading.
 
+See the [group action guide](panel.md#waterkraan-sluiten--close-water-valve) for optional valve closing, heat-triggered sirens and the reverse smoke route.
+
 ## Set up the household
 
 Open **Home** to see the current situation. The house diagram uses your Home Assistant floor names. The list below includes every monitored floor and an **Unassigned floor** section for detectors without a floor. Select a room for its detectors and readings. When an alarm opens, Home puts its detector and location first. Smoke, CO, heat and gas appear ahead of leak and level alarms. You can open each incident independently. Unavailable readings remain visible.

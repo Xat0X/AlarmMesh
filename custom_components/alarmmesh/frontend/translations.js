@@ -1622,7 +1622,7 @@ Object.assign(TEXT.en, {
   "invalid_group": "Enter a group name and select at least one detector of this type.",
   "too_many_groups": "The group limit has been reached.",
   "invalid_dashboard": "Enter a local dashboard path, for example /dashboard-home/alarms.",
-  "practiceOnly": "On-screen exercise. No phone alerts or sounder commands are sent."
+  "practiceOnly": "On-screen exercise. No phone alerts, siren commands or valve requests are sent."
 });
 Object.assign(TEXT.nl, {
   "routingUnselected": "Eerder gekozen melder die niet meer wordt gevolgd",
@@ -1653,7 +1653,7 @@ Object.assign(TEXT.nl, {
   "invalid_group": "Geef de groep een naam en kies minstens één melder van deze soort.",
   "too_many_groups": "Het maximumaantal groepen is bereikt.",
   "invalid_dashboard": "Vul een lokaal dashboardpad in, bijvoorbeeld /dashboard-home/alarmen.",
-  "practiceOnly": "Oefening op het scherm. Er wordt geen telefoonmelding of sireneopdracht verstuurd."
+  "practiceOnly": "Oefening op het scherm. AlarmMesh stuurt geen telefoonmelding of opdracht naar een sirene of kraan."
 });
 
 Object.assign(TEXT.nl, {
@@ -1828,4 +1828,21 @@ Object.assign(TEXT.en, {
   valve_sent: "Close request sent", valve_confirmed: "Closure confirmed", valve_failed: "Close failed",
   valve_already_closed: "Valve already closed", valve_timeout: "No response to close request",
   valve_lost: "Valve feedback lost"
+});
+
+Object.assign(TEXT.nl, {
+  heatStop: "AlarmMesh kan zijn eigen sireneopdracht pas stoppen als alle betrokken melders zijn hersteld.",
+  heatOrigins: "Hittemelders die het alarm starten", linkedSirens: "Sirenes die meeklinken",
+  heatLinkHelp: "Vink de sirenes aan die bij hitte moeten meeklinken. Elke gekozen hittemelder kan ze starten. De telefoonmelding blijft een hittealarm.",
+  noSirens: "Geen bedienbare sirenes. Selecteer een ondersteunde rookmelder met sirenebediening in AlarmMesh.",
+  reverseHelp: "Ook de getoonde hittemelders kunnen meeklinken. Alleen de gekozen rookbronnen starten deze groep.",
+  routesAndActions: "Welke telefoons en acties horen bij elke melder?"
+});
+Object.assign(TEXT.en, {
+  heatStop: "AlarmMesh can stop its own sound only after all involved detectors have cleared.",
+  heatOrigins: "Heat detectors that start the alarm", linkedSirens: "Sirens that sound together",
+  heatLinkHelp: "Choose sirens to sound for heat. Each selected heat detector can start them. The phone alert remains a heat alarm.",
+  noSirens: "No controllable sirens. Select a supported smoke detector with a siren control in AlarmMesh.",
+  reverseHelp: "The heat detectors shown can also sound. Only the selected smoke sources start this group.",
+  routesAndActions: "Which phones and actions apply to each detector?"
 });

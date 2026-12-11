@@ -30,6 +30,7 @@ class GroupStore:
 
     def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
         self.capabilities = Capabilities(hass)
+        self.heat_targets = lambda: set()
         self.store = Store(hass, 1, f"alarmmesh.groups.{entry_id}", atomic_writes=True)
         self.revision = 0
         self.groups: list[dict] = []
@@ -178,12 +179,14 @@ class GroupStore:
         value = command.get("linking", old)
         self.validate_link_shape(value)
         value = deepcopy(value)
-        if any(b["source"] not in members for b in value["bindings"]):
+        targets = {b["source"] for b in value["bindings"]}
+        if not targets <= set(members) | self.heat_targets():
             raise GroupError("invalid_linking")
         if value["enabled"]:
             if (
                 command.get("confirmed") is not True
-                or len(members) < 2
+                or not members
+                or len(set(members) | targets) < 2
                 or not value["bindings"]
                 or not set(members) <= set(selected)
             ):

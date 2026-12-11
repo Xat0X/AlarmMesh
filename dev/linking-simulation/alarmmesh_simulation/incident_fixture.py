@@ -75,7 +75,24 @@ async def async_setup_incidents(hass, entry):
     await async_setup_zwave_fixture(hass, entry)
     from .support_fixture import async_setup_support_fixture
 
-    await async_setup_support_fixture(hass, entry)
+    support = await async_setup_support_fixture(hass, entry)
+    heat_siren = next(key for key in support if key.startswith("siren."))
+    previous_siren = hass.data["alarmmesh_simulation"]["command"]
+
+    async def sound(call):
+        if call.data.get("entity_id") != heat_siren:
+            await previous_siren(call)
+            return
+        calls.append({"kind": "siren", "target": heat_siren})
+        hass.states.async_set(
+            heat_siren,
+            "on",
+            dict(hass.states.get(heat_siren).attributes),
+            context=call.context,
+        )
+        update()
+
+    hass.services.async_register("siren", "turn_on", sound)
 
     async def audit_started(_event):
         """Local mock-only evidence, without account data or raw HA snapshots."""
@@ -102,6 +119,25 @@ async def async_setup_incidents(hass, entry):
             and all(s["ha_state"] == "off" for s in state["sources"]),
             "linking_off": not state
             or not any(g["linking"]["enabled"] for g in state["groups"]),
+            "valves_available": len(state.get("valve_choices", [])) if state else 0,
+            "siren_targets": [
+                s["entity_id"]
+                for s in state["sources"]
+                if s["capability"]["status"] == "linkable"
+            ]
+            if state
+            else [],
+            "heat_control_available": bool(panel)
+            and panel.linking.capabilities.describe("binary_sensor.wasruimte_smoke")[
+                "status"
+            ]
+            == "linkable",
+            "water_sources": len(state["water_leak"]["sources"]) if state else 0,
+            "heat_sources": len(state["heat"]["sources"]) if state else 0,
+            "group_outputs_off": not state
+            or not any(
+                g.get("valves") or g.get("sirens") for g in state["hazard_groups"]
+            ),
             "scripts_off": not state
             or not any(g.get("actions", {}).get("enabled") for g in state["groups"]),
             "notifications_off": not state

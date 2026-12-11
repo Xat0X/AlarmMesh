@@ -465,7 +465,7 @@ export class AlarmMeshPanel extends HTMLElement {
           card.classList.add("hazard-group", "group-card");
           const kind = el("span", t[group.kind + "Title"], "group-kind"); kind.prepend(icon(kindIcons[group.kind] || hazardIcons[group.kind]));
           const sources = hazardData(data, group.kind)?.sources || [];
-          const members = sources.filter(s => group.members.includes(s.key));
+          const members = sources.filter(s => group.members.includes(s.key)).map(s => ({...s, kind:group.kind}));
           const states = members.map(s => this.sourceState(s));
           card.dataset.state = worstState(states);
           const head = el("div", undefined, "group-head");
@@ -1616,7 +1616,16 @@ export class AlarmMeshPanel extends HTMLElement {
     container.insertBefore(columns, memberBox);
     columns.append(memberBox, phoneBox);
   }
+  sounderSources() {
+    return [...this.data.sources, ...(this.data.heat?.sources || []).filter(s => s.entity_id && s.capability?.status === "linkable")];
+  }
   groupAction(kind) {
+    if (kind === "heat") return {field:"sirens", title:this.t.linkedSirens, help:this.t.heatLinkHelp,
+      empty:this.t.noSirens, choices:this.data.sources.flatMap(s => s.capability?.status === "linkable"
+        ? s.capability.controls.map(({source,target,profile,identity,safe_stop}) => ({
+            binding:{source,target,profile,identity},
+            name:this.sourceName(source,true) + " · " + (safe_stop ? this.t.heatStop : this.t.soundManualStop)
+          })) : [])};
     if (kind === "water") return {field:"valves", title:this.t.closeWater, help:this.t.valveHelp,
       empty:this.t.noValves, choices:this.data.valve_choices || []};
   }
@@ -1678,7 +1687,7 @@ export class AlarmMeshPanel extends HTMLElement {
         name = textField(t.name, group?.name || "", 64); name.required = true;
         sourceLabels = new Map(hazard.sources.map(s => [s.key, [...new Set([s.name || s.key, s.area].filter(Boolean))].join(" · ")]));
         for (const id of group?.members || []) if (!sourceLabels.has(id)) sourceLabels.set(id, id + " · " + t.routingUnselected);
-        members = checklist(t.members, sourceLabels, group?.members || [], true);
+        members = checklist(kind === "heat" ? t.heatOrigins : t.members, sourceLabels, group?.members || [], true);
         if (action) {
           const saved = group?.[action.field] || [];
           const choices = [...action.choices];
@@ -1750,7 +1759,7 @@ export class AlarmMeshPanel extends HTMLElement {
       if (!available.length) phoneBox.append(el("p", t.noCompanionPhones));
       if (isGroup) {
         const preview = el("section", undefined, "routing-preview");
-        preview.append(el("h3", t.routeAfterSave));
+        preview.append(el("h3", action ? t.routesAndActions : t.routeAfterSave));
         const results = el("div");
         results.setAttribute("role", "status");
         preview.append(results);
@@ -1878,13 +1887,16 @@ export class AlarmMeshPanel extends HTMLElement {
     const toggle = el("input"); toggle.type = "checkbox"; toggle.name = "link-enabled"; toggle.checked = Boolean(group?.linking?.enabled);
     toggleLabel.append(toggle, el("span", t.enableLink)); linkingSection.append(toggleLabel);
     const bindings = [];
-    const bindingSources = [...this.data.sources, ...(group?.linking?.bindings || []).filter(b => !this.data.sources.some(s => s.entity_id === b.source)).map(b => ({ entity_id: b.source, name: b.source }))];
+    const sounders = this.sounderSources();
+    const bindingSources = [...sounders, ...(group?.linking?.bindings || []).filter(b => !sounders.some(s => s.entity_id === b.source)).map(b => ({ entity_id: b.source, name: b.source }))];
+    linkingSection.append(el("h4", t.linkedSirens));
+    if (sounders.length > this.data.sources.length) linkingSection.append(el("p", t.reverseHelp));
     const availability = source => JSON.stringify([source.capability?.status, source.capability?.reason, source.capability?.controls]);
     for (const source of bindingSources) {
       const row = el("div", undefined, "binding-row");
       const oldBinding = group?.linking?.bindings.find(b => b.source === source.entity_id);
       const field = { source, row, availability: availability(source), readBinding: this.renderSounderChoice(row, source, oldBinding) };
-      row.hidden = !selected.has(source.entity_id);
+      row.hidden = !selected.has(source.entity_id) && !source.key && !oldBinding;
       for (const check of form.querySelectorAll('input[name="member"]')) if (check.value === source.entity_id) check.addEventListener("change", () => { row.hidden = !check.checked; });
       linkingSection.append(row); bindings.push(field);
     }
@@ -1892,12 +1904,12 @@ export class AlarmMeshPanel extends HTMLElement {
       const confirmation = form.querySelector(".link-confirmation");
       for (const field of bindings) {
         const id = field.source.entity_id;
-        const latest = this.data.sources.find(source => source.entity_id === id) || { entity_id: id };
+        const latest = this.sounderSources().find(source => source.entity_id === id) || { entity_id: id };
         const signature = availability(latest);
         if (signature === field.availability) continue;
         const choice = field.readBinding();
         if (confirmation) {
-          if (toggle.checked && choice && selectedMembers().includes(id)) {
+          if (toggle.checked && choice && (field.source.key || selectedMembers().includes(id))) {
             confirmation.dataset.stale = "true";
             confirmation.querySelector(".confirm-ack").checked = false;
             error.textContent = t.control_changed;
@@ -1943,7 +1955,7 @@ export class AlarmMeshPanel extends HTMLElement {
     const updateActionSummary=()=>{advancedSummary.textContent=`${t.optionalActions} · ${t.linkTogether}: ${t[toggle.checked?'enabled':'disabled']} · ${t.incidentActions}: ${t[actionFields().enabled?'enabled':'disabled']}`;};
     form.addEventListener('change',updateActionSummary);updateActionSummary();
     const selectedMembers = () => [...form.querySelectorAll('[name="member"]')].filter(c => c.checked).map(c => c.value);
-    const selectedBindings = members => bindings.filter(b => members.includes(b.source.entity_id)).map(b => b.readBinding()).filter(Boolean);
+    const selectedBindings = members => bindings.filter(b => members.includes(b.source.entity_id) || b.source.key || !sounders.some(s => s.entity_id === b.source.entity_id)).map(b => b.readBinding()).filter(Boolean);
     const readGroup = () => {
       const members = selectedMembers();
       return { name: name.value, members, origins: originRows.filter(c => c.checked && members.includes(c.value)).map(c => c.value),
@@ -2020,8 +2032,8 @@ export class AlarmMeshPanel extends HTMLElement {
       if (toggle.checked || actionValue.enabled) {
         if (!origins.length) { error.textContent = t.invalid_origins; return; }
         if (actionValue.enabled && !actionValue.start.length && !actionValue.recovery.length) { error.textContent = t.invalid_actions; return; }
-        if (toggle.checked && (members.length < 2 || !mapped.length || mapped.some(b => !b) || members.some(id => !this.data.sources.some(s => s.entity_id === id)))) { error.textContent = t.invalid_linking; return; }
-        if (toggle.checked && mapped.some(binding => { const cap = this.data.sources.find(s => s.entity_id === binding.source)?.capability; return cap?.status !== "linkable" || !cap.controls.some(c => c.target === binding.target && c.identity === binding.identity); })) { error.textContent = t.control_changed; return; }
+        if (toggle.checked && (new Set([...members, ...mapped.map(b => b.source)]).size < 2 || !mapped.length || mapped.some(b => !b) || members.some(id => !this.data.sources.some(s => s.entity_id === id)))) { error.textContent = t.invalid_linking; return; }
+        if (toggle.checked && mapped.some(binding => { const cap = this.sounderSources().find(s => s.entity_id === binding.source)?.capability; return cap?.status !== "linkable" || !cap.controls.some(c => c.target === binding.target && c.identity === binding.identity); })) { error.textContent = t.control_changed; return; }
         const restore = this.lockControls(form);
         const confirmation = el("section", undefined, "link-confirmation");
         this.changeSummary(confirmation,"group",original || {},readGroup());
@@ -2029,9 +2041,9 @@ export class AlarmMeshPanel extends HTMLElement {
         confirmation.append(el("p", t.smokePhoneSettings + " · " + this.smokeRecipientSummary()));
         confirmation.append(el("p", `${t.incidentSources}: ${origins.map(id => { const s = this.data.sources.find(s => s.entity_id === id); return s ? `${s.name} (${s.area_name || t.noRoom})` : id; }).join(", ")}`));
         for (const destination of toggle.checked ? mapped : []) {
-          const targetName = this.data.sources.find(s => s.entity_id === destination.source)?.name || destination.source;
+          const targetName = this.sounderSources().find(s => s.entity_id === destination.source)?.name || destination.source;
           for (const source of this.data.sources.filter(s => origins.includes(s.entity_id) && s.entity_id !== destination.source)) confirmation.append(el("p", `${source.name} → ${targetName} (${destination.target})`));
-          const control = this.data.sources.find(s => s.entity_id === destination.source)?.capability?.controls.find(c => c.target === destination.target && c.identity === destination.identity);
+          const control = this.sounderSources().find(s => s.entity_id === destination.source)?.capability?.controls.find(c => c.target === destination.target && c.identity === destination.identity);
           confirmation.append(el("p", control?.safe_stop ? t.automation_stop_separate : t.no_safe_stop, "warning-text"));
         }
         if (actionValue.enabled) {
@@ -2074,7 +2086,7 @@ export class AlarmMeshPanel extends HTMLElement {
     const canChoose = cap?.status === "linkable";
     const fieldId = `binding-${source.entity_id}`;
     const savedFields = c => ({ source: c.source, target: c.target, profile: c.profile, identity: c.identity });
-    const name = this.sourceName(source.entity_id);
+    const name = (source.key ? t.heatTitle + " · " : "") + this.sourceName(source.entity_id);
     let readBinding;
     if (controls.length <= 1) {
       const label = el("label", undefined, "check sound-choice");
@@ -3648,6 +3660,10 @@ export class AlarmMeshPanel extends HTMLElement {
         const location = row.hazard ? [...new Set([row.name, row.area, row.target].filter(Boolean))].join(" · ") || this.sourceName(row.source)
           : row.source ? this.sourceName(row.source) : row.groups.map(id => groups.get(id) || id).join(", ");
         if (location) copy.append(el("small", location));
+        if (row.kind.startsWith("sounder_")) {
+          for (const id of row.origins || []) if (this.data.heat?.sources.some(s => s.key === id))
+            copy.append(el("small", t.heatTitle + " · " + this.sourceName(id)));
+        }
         item.append(icon(row.hazard ? hazardIcons[row.hazard] : symbols[row.category] || "history"), copy, stamp, icon("chevron-right"));
         list.append(item);
       }

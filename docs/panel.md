@@ -394,3 +394,53 @@ Home Assistant valves supporting close are eligible. Verify the valve is for wat
 reported within one minute. A missing or failed target does not block phone
 alerts. There is no automatic retry after restart or automatic opening on dry.
 Controleer de fysieke stand zelf. Bij droogmelding opent AlarmMesh de kraan nooit.
+
+## Hitte en rook / Heat and smoke
+
+**Alarmgroepen → Nieuwe groep → Nieuwe hittegroep**. Kies onder
+**Hittemelders die het alarm starten** de bronnen en onder **Sirenes die
+meeklinken** de bedienbare rookmelders. Kies de telefoons voor hitte en
+controleer per melder de route met **Controleer groep → Groep bewaren**.
+Bij een bestaande groep opent **Sirenes die meeklinken** meteen die keuze.
+Laat de sirenelijst leeg voor alleen de normale hittemelding. **Stille
+oefening** toont de verwachte route zonder opdrachten of meldingen.
+
+Omgekeerd kan een rookgroep een hittemelder met een ondersteund sireneprofiel
+laten meeklinken. Open **Samen laten afgaan** op de rookgroep. Kies de
+rookbronnen bij **Melders die het groepsincident mogen starten**. Vink
+**Samen afgaan inschakelen** en de gewenste sirenes aan, controleer de
+verbindingen en bevestig. De gedeelde rooktelefoons blijven apart ingesteld.
+
+**Alarm groups → New group → New heat group**. Choose **Heat detectors that
+start the alarm**, then **Sirens that sound together** and the phones for
+heat alerts. Use **Review group → Save group**. On a smoke group, select
+**Sound together** to include a heat detector with a supported siren control.
+Check the smoke origins and target list before confirming. The shared smoke
+phone list is unchanged. Empty siren lists leave linking off.
+
+A heat incident keeps its own name, alarm type, phone text and incident link.
+An active smoke or heat source keeps a shared siren in use. Automatic stop
+requires a profile that supports it, a start attributed to this running
+instance and clear reports from all involved detectors. After restart the
+integration does not take ownership of an existing sound. A start-only
+device may time out on its own or keep sounding. Verify actual behavior on
+the device. A command in the logbook cannot confirm audible sound.
+
+### Lokale proefopstelling / Local simulator
+
+In the Incidents simulator, open **Settings → Devices & services → AlarmMesh
+→ Configure**. Keep the existing selections. Include **Wasruimte (hitte)**
+under heat detectors, **Wasmachine Water leak** under leak detectors and
+**SIMULATED A - HS1SA-E-PLUS** under smoke detectors. Use **Hoofdkraan (sim)**
+for water and **SIMULATED A** for the heat group. A custom name such as **Hal**
+takes precedence in the group editor for `binary_sensor.catalog_a_smoke`. Only the simulated phones
+receive test requests. The mock Develco HESZB-120 exposes a separate siren
+for the reverse path. Its Zigbee2MQTT alarm input is called `smoke` even
+though it represents heat.
+
+For a new simulator, use the Incidents mode in `dev/panel-ui.ps1`. On an
+existing installation the selector can be called **Configure** or
+**Configureren**. Use **Developer tools → Actions → alarmmesh_simulation.set_detector**
+only in this local simulator. Choose `binary_sensor.wasruimte_smoke` or
+`binary_sensor.wasmachine_water_leak` and state `on`, then `off` to clear.
+Inspect **Logbook**. The valve remains closed after recovery.

@@ -26,6 +26,7 @@ from homeassistant.helpers.event import async_track_state_change_event
 from .activity import Activity
 from .alert_texts import AlertTexts, normalize_text
 from .automation import MAX_RECIPIENTS, AutomationError, recipients
+from .capabilities import Capabilities
 from .carbon_monoxide import (
     CarbonMonoxideIncidents,
     ProfileIncidents,
@@ -259,6 +260,11 @@ class PanelController:
                 for kind in KINDS[2:]
             },
         }
+        heat = self.hazards["heat"]
+        self.linking.heat = heat
+        heat.sound_changed = self.linking.changed
+        heat.is_feedback = self.linking.is_feedback
+        self.groups.heat_targets = lambda: set(heat.watched)
         self.selftests = SelfTests(hass, entry, self.linking, hub.publish)
         self.maintenance = Maintenance(hass, entry, self.linking, hub.publish)
         self.effects.record_activity = self.activity.record
@@ -508,6 +514,10 @@ class PanelController:
         for room in rooms.values():
             room["result"] = summary(room["members"])
         automation = self.effects.snapshot()
+        heat_targets = {
+            entity_id: self.linking.capabilities.describe(entity_id)
+            for entity_id in self.groups.heat_targets()
+        }
         groups = [
             {
                 **group,
@@ -539,8 +549,8 @@ class PanelController:
                 valid = (
                     binding["source"] in group["members"]
                     and source is not None
-                    and self.linking.capabilities.resolve(binding) is not None
-                )
+                    or binding["source"] in heat_targets
+                ) and self.linking.capabilities.resolve(binding) is not None
                 reason = (
                     source["capability"]["reason"]
                     if source and source["capability"]["status"] != "linkable"
@@ -604,6 +614,11 @@ class PanelController:
         for kind in self.hazards:
             for source in hazards[SNAPSHOT_KEYS[kind]]["sources"]:
                 source["alert_text"] = self.alert_texts.view(self, kind, source["key"])
+                if kind == "heat" and (
+                    inputs := self.hazards["heat"].inputs.get(source["key"])
+                ):
+                    source["entity_id"] = inputs[0]
+                    source["capability"] = heat_targets.get(inputs[0])
         floors = fr.async_get(self.hass)
         for source in [
             *sources,
@@ -1436,6 +1451,7 @@ async def ws_care(hass, connection, msg):
         vol.Optional("phone_profiles"): vol.All(
             {str: dict}, vol.Length(max=MAX_RECIPIENTS)
         ),
+        vol.Optional("sirens"): vol.All([dict], vol.Length(max=256)),
         vol.Optional("valves"): vol.All([dict], vol.Length(max=32)),
         vol.Optional("private_alerts"): bool,
         vol.Optional("phone_dashboard"): str,
@@ -1464,6 +1480,8 @@ def save_hazard_routing(hass, entry, msg):
     hass.config_entries.async_update_entry(
         entry, options={**entry.options, **changes, "routing_revision": revision}
     )
+    if msg.get("kind") == "heat":
+        entry.runtime_data.panel.linking.changed()
     return revision
 
 
@@ -1545,6 +1563,20 @@ def routing_changes(hass, options, msg):
         "members": members,
         "phones": phones,
     }
+    if "sirens" in msg or (group and "sirens" in group):
+        old = (group or {}).get("sirens", [])
+        sirens = msg.get("sirens", old)
+        GroupStore.validate_link_shape({"enabled": bool(sirens), "bindings": sirens})
+        capabilities = Capabilities(hass)
+        selected = set(options.get("source_entity_ids", ()))
+        if kind != "heat" or any(
+            (b["source"] not in selected or capabilities.resolve(b) is None)
+            and (b not in old or members != group["members"])
+            for b in sirens
+        ):
+            raise ValueError("control_changed")
+        if sirens:
+            saved["sirens"] = deepcopy(sirens)
     if "valves" in msg or (group and "valves" in group):
         old = (group or {}).get("valves", [])
         valves = msg.get("valves", old)

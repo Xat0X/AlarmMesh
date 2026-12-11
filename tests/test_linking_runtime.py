@@ -1662,3 +1662,150 @@ async def test_linked_targets_own_smoke_visible_until_explicit_clear(
     assert not history["incomplete"]
     if expected_calls == 2:
         assert calls[-1][2] == {"entity_id": detector["target"], "option": "stop"}
+
+
+@pytest.mark.parametrize("first", ["smoke", "heat"])
+async def test_shared_heat_smoke_target(hass, devices, first):
+    from custom_components.alarmmesh.panel import save_hazard_routing
+
+    add, calls, _ = devices
+    smoke, siren = add("hall"), add("upstairs")
+    heat = add("laundry", "HESZB-120", vendor="Develco")
+    key = er.async_get(hass).async_get(heat["source"]).id
+    members = [smoke["source"], siren["source"]]
+    entry = MockConfigEntry(
+        domain="alarmmesh",
+        data={},
+        options={CONF_SOURCE_ENTITY_IDS: members, "heat_sources": [key]},
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await flush(hass, entry)
+    panel = entry.runtime_data.panel
+    assert not panel.groups.groups
+    assert not entry.options.get("hazard_groups")
+    messages = []
+
+    async def notify(call):
+        messages.append(call.data)
+
+    hass.services.async_register("notify", "mobile_app_laundry", notify)
+    await configure(hass, entry, members, [siren])
+    edit = {
+        "kind": "heat",
+        "operation": "create",
+        "revision": 0,
+        "name": "Laundry",
+        "members": [key],
+        "phones": ["mobile_app_laundry"],
+    }
+    with pytest.raises(ValueError, match="control_changed"):
+        save_hazard_routing(
+            hass,
+            entry,
+            {**edit, "sirens": [{**binding(hass, siren), "identity": "0" * 64}]},
+        )
+    for revision in range(2):
+        save_hazard_routing(
+            hass,
+            entry,
+            {**edit, "revision": revision, "sirens": [binding(hass, siren)]},
+        )
+
+    await panel.alert_texts.save(panel, "heat", key, 0, "Laundry upstairs")
+    sources = {"heat": heat["source"], "smoke": smoke["source"]}
+    second = "heat" if first == "smoke" else "smoke"
+    for name in (first, second):
+        hass.states.async_set(sources[name], "on")
+        await flush(hass, entry)
+        assert len(calls) == 1
+        if name == first == "heat":
+            assert not panel.linking.active
+            assert not panel.effects.episodes
+    assert not panel.linking.group_stop_choices(panel.groups.groups[0])
+    (row,) = panel.snapshot()["heat"]["incidents"]
+    assert row["source"] == key
+    assert len(messages) == 1 and "Heat alarm" in messages[0]["title"]
+    assert messages[0]["message"].startswith("Laundry upstairs")
+    assert row["name"] in messages[0]["message"]
+    assert messages[0]["data"]["url"] == "/alarmmesh-incident?incident=" + row["id"]
+    hass.states.async_set(sources[first], "off")
+    await flush(hass, entry)
+    assert len(calls) == 1
+    hass.states.async_set(sources[second], "off")
+    await flush(hass, entry)
+    assert [c[2]["option"] for c in calls] == ["smoke_siren", "stop"]
+    assert len(messages) == 1
+
+    hass.states.async_set(heat["source"], "on")
+    await flush(hass, entry)
+    assert len(calls) == 3 and len(messages) == 2
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await flush(hass, entry)
+    hass.states.async_set(heat["source"], "off")
+    await flush(hass, entry)
+    assert len(calls) == 3 and len(messages) == 2
+    panel = entry.runtime_data.panel
+    assert panel.alert_texts.text(panel, "heat", key) == "Laundry upstairs"
+    assert panel.groups.groups[0]["linking"]["bindings"] == [binding(hass, siren)]
+    hass.states.async_set(siren["target"], "unavailable")
+    hass.states.async_set(heat["source"], "on")
+    await flush(hass, entry)
+    assert len(calls) == 3 and len(messages) == 3
+    assert panel.linking.records[siren["target"]]["status"] == "blocked"
+
+
+async def test_smoke_to_profiled_heat_siren(hass, devices):
+    from custom_components.alarmmesh.preview import group_preview
+
+    add, calls, _ = devices
+    smoke = add("hall")
+    heat = add("laundry", "HESZB-120", vendor="Develco")
+    registry = er.async_get(hass)
+    sensor = registry.async_get(heat["source"])
+    key = sensor.id
+    target = registry.async_get_or_create(
+        "siren",
+        "mqtt",
+        "sim_laundry_sounder_zigbee2mqtt",
+        config_entry=hass.config_entries.async_get_entry(sensor.config_entry_id),
+        device_id=sensor.device_id,
+    )
+    hass.states.async_set(
+        target.entity_id,
+        "off",
+        {"supported_features": 21, "available_tones": ["burglar"]},
+    )
+    members = [smoke["source"]]
+    entry = MockConfigEntry(
+        domain="alarmmesh",
+        data={},
+        options={CONF_SOURCE_ENTITY_IDS: members, "heat_sources": [key]},
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await flush(hass, entry)
+    panel = entry.runtime_data.panel
+    assert panel.snapshot()["heat"]["sources"][0]["capability"]["status"] == "linkable"
+    group = await configure(hass, entry, members, [heat])
+    assert group_preview(panel, group, smoke["source"])["targets"][0]["eligible"]
+    assert not calls
+
+    async def echo(call):
+        calls.append((call.domain, call.service, dict(call.data)))
+        hass.states.async_set(heat["source"], "on", context=call.context)
+
+    hass.services.async_register("siren", "turn_on", echo)
+    hass.states.async_set(smoke["source"], "on")
+    await flush(hass, entry)
+    assert calls == [
+        (
+            "siren",
+            "turn_on",
+            {"entity_id": target.entity_id, "tone": "burglar", "duration": 60},
+        )
+    ]
+    assert not panel.hazards["heat"].rows
+    hass.states.async_set(smoke["source"], "off")
+    await flush(hass, entry)
+    assert len(calls) == 1

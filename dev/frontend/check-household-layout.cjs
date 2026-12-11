@@ -1,6 +1,6 @@
 const {chromium}=require(process.env.ALARMMESH_PLAYWRIGHT || "playwright");
 const fs=require("fs"), http=require("http"), path=require("path"), assert=require("assert/strict");
-const base=path.resolve("custom_components/alarmmesh/frontend"), out=path.resolve("config/screens");
+const base=path.resolve("custom_components/alarmmesh/frontend"), out=path.resolve(process.env.ALARMMESH_SCREENS || "config/screens");
 // Optional local path dictionary from the simulator's Home Assistant frontend.
 const paths=process.env.ALARMMESH_SIM_ICONS ? JSON.parse(fs.readFileSync(process.env.ALARMMESH_SIM_ICONS,"utf8")) : null;
 fs.mkdirSync(out,{recursive:true});
@@ -175,6 +175,30 @@ const server=http.createServer((req,res)=>{
    await check("phones");
    await panel.locator('.detector-views [data-page="groups"]').click();
    const compactFixture = await page.evaluate(() => structuredClone(window.panel.data));
+   await panel.evaluate(el => {
+     const data = structuredClone(el.data);
+     data.valve_choices = [{name:"Hoofdkraan (sim)",binding:{target:"valve.main",identity:"main"}}];
+     const source = data.sources[0];
+     source.capability = {status:"linkable",controls:[{source:source.entity_id,target:"siren.demo",identity:"test",profile:"ias_mqtt"}]};
+     data.hazard_groups.push({kind:"heat",name:"Heat",id:"h",phones:[],members:["heat"]});
+     window.sendMock(data);
+   });
+   for (const [view, label, expected] of [
+     ["water", /Waterkraan sluiten|Close water valve/, /Hoofdkraan/],
+     ["heat", /Sirenes die meeklinken|Sirens that sound together/, /Plafondmelder|Ceiling detector/]
+   ]) {
+     await panel.getByRole("button",{name:label}).click();
+     const choice = panel.locator('dialog [data-section="outputs"] input');
+     assert.equal(await choice.isChecked(),false);
+     await choice.check();
+     await panel.locator("dialog .hazard-routing button[type=submit]").click();
+     const review = panel.locator("dialog .group-review");
+     assert.match(await review.innerText(),expected);
+     assert.ok(await review.evaluate(el => el.closest("dialog").scrollWidth <= el.closest("dialog").clientWidth + 2));
+     result.push({key,view:view+"-review"});
+     await panel.locator("dialog .dialog-close").click();
+   }
+   await page.evaluate(data => window.sendMock(data), compactFixture);
    await panel.evaluate((el, lang) => {
      const data = structuredClone(el.data), nl = lang === "nl";
      const rooms = nl ? ["Overloop","Hal","Werkkamer","Zolder"] : ["Landing","Hallway","Study","Attic"];
@@ -227,7 +251,7 @@ const server=http.createServer((req,res)=>{
    await panel.locator("dialog .dialog-close").click();
    const group = panel.locator(".hazard-group").filter({has:page.getByRole("heading",{name:lang==="nl"?"Wasruimte":"Laundry",exact:true})});
    const practice = group.getByRole("button",{name:lang==="nl"?"Stille oefening · Wasruimte":"Silent practice · Laundry",exact:true});
-   assert.equal(await group.locator(".group-card-actions button").count(),2);
+   assert.equal(await group.locator(".group-card-actions button").count(),3);
    await group.locator(".group-card-actions button").first().click();
    const editor = panel.locator("dialog .group-editor-columns");
    for (const [selector,query,selected] of [[".group-members", "sink", 2], [".group-phone-picker","spare",1]]) {

@@ -60,9 +60,9 @@ if (-not (Test-Path -LiteralPath $current)) {
     Docker-Checked @('network','create','--label',"org.alarmmesh.purpose=$purpose",'--label',"org.alarmmesh.run=$id",$network) | Out-Null
     $mounts = @('--mount',"type=bind,source=$configuration,target=/config",'--mount',"type=bind,source=$(Join-Path $repo 'custom_components/alarmmesh'),target=/config/custom_components/alarmmesh,readonly")
     if ($Mode -ne 'Panel') { $mounts += @('--mount',"type=bind,source=$(Join-Path $repo 'dev/linking-simulation/alarmmesh_simulation'),target=/config/custom_components/alarmmesh_simulation,readonly") }
-    & docker run --rm --name "$name-check" --network $network @mounts --entrypoint python $image -m homeassistant --script check_config -c /config > (Join-Path $directory 'configuration-check.log') 2>&1
+    & docker run --rm --memory=1g --memory-swap=1g --name "$name-check" --network $network @mounts --entrypoint python $image -m homeassistant --script check_config -c /config > (Join-Path $directory 'configuration-check.log') 2>&1
     if ($LASTEXITCODE -ne 0) { throw "Configuration failed; review $directory/configuration-check.log" }
-    Docker-Checked (@('create','--name',$name,'--label',"org.alarmmesh.purpose=$purpose",'--label',"org.alarmmesh.run=$id",'--network',$network,'--publish',"127.0.0.1:${Port}:8123") + $mounts + @($image)) | Out-Null
+    Docker-Checked (@('create','--memory=1g','--memory-swap=1g','--name',$name,'--label',"org.alarmmesh.purpose=$purpose",'--label',"org.alarmmesh.run=$id",'--network',$network,'--publish',"127.0.0.1:${Port}:8123") + $mounts + @($image)) | Out-Null
     $run = [ordered]@{id=$id;name=$name;network=$network;image=$image;ha_version=$HaVersion;port=$Port;url="http://127.0.0.1:$Port/alarmmesh";config=$configuration;evidence=$directory;configuration_check='PASS';network_boundary='Own bridge permits outbound traffic; not a LAN firewall. No production data/devices.'}
     $run | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 -LiteralPath $current
 }

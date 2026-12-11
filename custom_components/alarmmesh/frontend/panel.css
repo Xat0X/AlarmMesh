@@ -936,7 +936,7 @@ dialog .choice-picker,dialog .group-phones-info { min-width:0; margin:0; padding
 .shell .state-chip > ha-icon, dialog .state-chip > ha-icon { color:inherit; }
 .shell .priority-incident .incident-copy ha-icon, .shell .priority-incident .incident-open ha-icon { color:inherit; }
 .state-chip strong { font-weight:700; }
-.state-chip strong + span::before { content:"·"; margin-inline-end:6px; font-weight:700; }
+.state-chip strong + span::before { content:"\00b7"; margin-inline-end:6px; font-weight:700; }
 .state-chip[data-state=ok] { --chip:var(--ok); padding-inline-start:0; }
 .state-chip[data-state=ok] > span { color:var(--muted); }
 .state-chip[data-state=ok]:has(strong) { --chip-bg:var(--ok-soft); padding-inline-start:7px; }

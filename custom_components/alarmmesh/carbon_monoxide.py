@@ -60,6 +60,10 @@ class DetectorIncidents:
         self.inputs = {}
         self.readings = {}
         self.pending_clears = {}
+        # Only incidents persisted by this runtime may initiate linked sound.
+        self.sound_ready = set()
+        self.sound_changed = lambda: None
+        self.is_feedback = lambda source, state: False
         self.unsubscribe = None
         self.tasks = set()
         self.lock = asyncio.Lock()
@@ -147,11 +151,16 @@ class DetectorIncidents:
             )
         # Sample the entire pair before evaluating it, including on startup.
         self.readings = {
-            source: observed_state(self.kind, self.hass.states.get(source))
+            source: self._reading(source, self.hass.states.get(source))
             for source in watched
         }
         for key in self.keys:
             self._observe(key)
+
+    def _reading(self, source, state):
+        if self.is_feedback(source, state):
+            return "unknown"
+        return observed_state(self.kind, state)
 
     def representative(self, key):
         if key.startswith("pair:"):
@@ -176,7 +185,7 @@ class DetectorIncidents:
             return
         pair = paired_input(self.hass, entity, self.kind)
         if key == (pair[0] if pair else entity.id):
-            self.readings[source] = observed_state(self.kind, event.data["new_state"])
+            self.readings[source] = self._reading(source, event.data["new_state"])
             self._observe(key)
 
     @callback
@@ -233,6 +242,14 @@ class DetectorIncidents:
                     for target in routed_phones(self.entry.options, self.kind, key)
                 },
             }
+            if self.kind == "heat":
+                sirens = {
+                    b["target"]: b
+                    for group in groups_for_source(self.entry.options, "heat", key)
+                    for b in group.get("sirens", ())
+                }
+                if sirens:
+                    row["sirens"] = list(sirens.values())
             if self.kind == "water":
                 bindings = routed_valves(self.entry.options, key)
                 if bindings:
@@ -244,7 +261,9 @@ class DetectorIncidents:
             self._schedule(self._announce(row))
         elif value == "off" and active:
             active.update(status="cleared", ended=now)
+            self.sound_ready.discard(active["id"])
             self._schedule(self._save())
+        self.sound_changed()
         self.publish()
 
     def _schedule(self, coro):
@@ -279,6 +298,9 @@ class DetectorIncidents:
     async def _announce(self, row):
         if not await self._save():
             return
+        if self.kind == "heat" and self.running and row["status"] == "active":
+            self.sound_ready.add(row["id"])
+            self.sound_changed()
         # Dispatch independently after persisting the incident. Restoring an
         # active row never calls _announce again, even after an uncertain result.
         for action in row.get("valves", ()) if self.kind == "water" else ():

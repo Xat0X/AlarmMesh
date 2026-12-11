@@ -22,6 +22,28 @@ OWNER_ID = "alarmmesh_simulation_registry_only_mqtt"
 # (ieee, manufacturer, model, device name, [(domain, property, extra, state, attrs)])
 MQTT_DEVICES = (
     (
+        "0x00158d0009a1b2c4",
+        "Develco",
+        "HESZB-120",
+        "Wasruimte",
+        (
+            (
+                "binary_sensor",
+                "smoke",
+                {"original_device_class": "smoke"},
+                "off",
+                {"device_class": "smoke"},
+            ),
+            (
+                "siren",
+                "sounder",
+                {},
+                "off",
+                {"supported_features": 21, "available_tones": ["burglar"]},
+            ),
+        ),
+    ),
+    (
         "0xa4c138e12c0516a1",
         "Nous",
         "E12",
@@ -138,7 +160,7 @@ async def async_setup_support_fixture(hass, entry):
                 original_name=original,
                 **extra,
             )
-            label = f"{name} {original}"
+            label = "Wasruimte (hitte)" if prop == "smoke" else f"{name} {original}"
             friendly[row.entity_id] = label
             hass.states.async_set(
                 row.entity_id, state, {**attrs, "friendly_name": label}
