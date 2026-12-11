@@ -906,3 +906,60 @@ dialog .alert-text-status:empty, dialog .alert-text .form-error:empty { display:
   .shell .filtered-devices .source-route,.shell .filtered-devices .alert-text-open { margin-inline:0 3px; }
   .shell .filtered-devices .co-reading .alert-text-open { width:44px; }
 }
+
+/* Keep the event itself prominent. Details and actions follow the observation. */
+.shell .workspace main h1:focus-visible { outline:none; }
+.shell .activity-list button.activity-row {
+  border:none; border-radius:0; border-top:1px solid var(--line);
+  padding:12px 14px; font-weight:400;
+}
+.shell .activity-list button.activity-row:focus-visible { outline-offset:-3px; }
+.shell .activity-list .activity-day + .activity-row { border-top:0; }
+.shell .activity-list button.activity-row .event-copy { display:grid; gap:2px; }
+.shell .activity-list button.activity-row .event-copy strong { font-weight:620; }
+.shell .activity-list button.activity-row time { font-size:13px; font-variant-numeric:tabular-nums; }
+.shell .incident-primary > .notice[data-state] > p { margin:6px 0; }
+.shell .incident-primary > .notice[data-state] h2 { font-size:21px; }
+.shell .incident-primary > .notice[data-state=alarm] { border-inline-start:4px solid var(--alarm); }
+.shell .incident-start { font-size:14px; color:var(--muted); }
+.shell .incident-primary > .notice[data-state] .incident-start { margin-top:16px; }
+.shell .incident-primary > .notice[data-state] .elapsed { color:var(--ink); font-weight:700; }
+.shell[data-view=maintenance] .maintenance-priority {
+  display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center;
+  border-inline-start:4px solid var(--warn); padding:16px; margin-block:10px;
+}
+.shell .maintenance-priority p { margin:0; color:var(--muted); font-size:14px; }
+.shell .maintenance-priority .button { margin:6px 0 0; }
+.shell .maintenance-delivery { padding:4px 16px; margin:14px 0; }
+@container alarmmesh (max-width:600px) {
+  .shell .activity-list button.activity-row { padding:10px; }
+  .shell[data-view=activity] .collection-title .button { margin-top:0; }
+}
+
+@container alarmmesh (min-width:861px) {
+  .shell .filtered-devices .source, .shell .filtered-devices .reading-open { padding-block:6px; min-height:64px; }
+}
+
+.valve-progress { margin:14px 0 4px; padding-top:14px; border-top:1px solid var(--line); }
+.valve-progress h3 { display:flex; gap:8px; align-items:center; font-size:16px; }
+.valve-progress h3 ha-icon { color:var(--accent); }
+.valve-progress small { color:var(--muted); }
+.shell .valve-progress .valve-step {
+  display:grid; grid-template-columns:20px minmax(0,1fr); align-items:center; gap:2px 8px;
+  margin:12px 0; font-size:14px;
+}
+.valve-step ha-icon { width:20px; --mdc-icon-size:20px; color:var(--muted); }
+.valve-step[data-state=confirmed] :is(ha-icon,strong) { color:var(--ok); }
+.valve-step[data-state=warning] :is(ha-icon,strong) { color:var(--warn); }
+.valve-step time { grid-column:2; color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
+@container alarmmesh (min-width:690px) {
+  .shell .valve-progress .valve-step { grid-template-columns:20px minmax(0,1fr) auto; }
+  .valve-step time { grid-column:3; }
+  .shell .settings-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr)); gap:14px; }
+}
+.shell .settings-grid .settings-task { padding:18px; }
+.shell .settings-task h2 { font-size:17px; }
+.shell .settings-task p:not(.warning-text) { margin:6px 0; color:var(--muted); font-size:14px; }
+.shell .settings-task .button { margin:8px 8px 0 0; }
+.shell .settings-task details { margin:12px 0 0; padding-top:4px; }
+.shell .settings-task .phone-settings-summary > summary { min-height:44px; }

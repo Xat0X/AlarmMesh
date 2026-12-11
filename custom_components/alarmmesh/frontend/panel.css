@@ -113,14 +113,35 @@
   :is(.shell,dialog) :is(input:not([type=checkbox],[type=radio]),select,textarea) { font-size:16px; }
 }
 dialog { padding-top:14px; scroll-padding-block:78px 98px; overscroll-behavior:contain; }
-dialog .dialog-close { position:sticky; top:-8px; z-index:4; margin:0 0 8px auto; }
+dialog .dialog-head {
+  position:sticky; top:-14px; z-index:4; padding-block:8px; margin:-8px 0 14px;
+  background:var(--surface); display:flex; gap:12px; align-items:center;
+  border-bottom:1px solid var(--line); box-shadow:0 5px 4px -4px var(--surface);
+}
+dialog .dialog-head h2 {
+  flex:1; min-width:0; max-height:16dvh; overflow:auto;
+  font-size:clamp(18px,2.1vw,22px); margin:0; line-height:1.24;
+}
+dialog .dialog-head .dialog-close {
+  margin:0 0 0 auto; justify-content:center; flex:none; padding:6px 10px; max-width:48%;
+  min-width:44px; font-size:14px; text-align:start; border:none; background:var(--raised); color:var(--accent);
+}
+dialog .dialog-head .dialog-close ha-icon { --mdc-icon-size:18px; width:18px; }
+dialog:has(> .recovery-smoke) .dialog-head { position:static; }
+dialog .detector-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+dialog .detector-place { display:inline; margin-inline-start:8px; color:var(--muted); font-size:14px; }
+dialog .detector-actions .button { flex:1 1 175px; }
+@media (max-width:430px) {
+  dialog .dialog-head { gap:8px; }
+  dialog .dialog-head .dialog-close { padding:8px; }
+}
+
 dialog > .recovery-smoke {
   top:-14px; z-index:5; margin:0 0 14px; background:var(--alarm-soft); color:var(--alarm); padding:12px;
   border-radius:var(--small-radius); display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px;
 }
 dialog > .recovery-smoke > span { flex:1 1 175px; max-height:16dvh; }
 dialog > .recovery-smoke .incident-link { color:var(--alarm-ink); background:var(--alarm); }
-dialog:has(> .recovery-smoke) .dialog-close { position:static; }
 dialog:has(> .recovery-smoke) { scroll-padding-top:calc(16dvh + 96px); }
 @media (min-width:1050px) {
   dialog[data-view=source], dialog[data-view=room], dialog[data-view=activity], dialog[data-view=hazardSource] {
@@ -144,14 +165,6 @@ dialog:has(> .recovery-smoke) { scroll-padding-top:calc(16dvh + 96px); }
 }
 
 .workspace :is(.menu-button,.house-settings) { min-width:44px; }
-dialog > button.dialog-close:first-child {
-  float:none; width:100%; justify-content:flex-end; background:var(--surface); border:0;
-  top:-14px; margin:-8px 0 6px; padding-inline:6px; box-shadow:0 8px 5px -5px var(--surface); border-radius:0;
-}
-dialog > .dialog-close + h2 { margin-top:4px; }
-dialog > .dialog-close:focus-visible { outline-offset:-3px; }
-dialog > button.dialog-close:enabled:hover { background:var(--raised); color:var(--accent); }
-
 .house-tabs .tab-short { display:none; }
 @container alarmmesh (max-width:699px) {
   .house-tabs .tab-short { display:inline; }

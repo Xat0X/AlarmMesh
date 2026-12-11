@@ -3690,3 +3690,37 @@ test("same-named replacement valve requires explicit removal of the earlier assi
   form.querySelector(".save-reviewed-group").click(); await tick();
   assert.deepEqual(calls[0].valves,[binding]); panel.remove();
 });
+
+test("low battery changes the home status but never invents an alarm", () => {
+  const {panel,root,transport} = setup("nl"), data = featureData();
+  data.sources[0].capability.details = {maintenance:{battery_percent:9}};
+  transport.callbacks.at(-1)(data);
+  const board = root.querySelector(".status-board");
+  assert.equal(board.dataset.state, "attention");
+  assert.equal(board.dataset.tone, "care");
+  assert.equal(board.querySelector("h2").textContent, "Geen alarm gemeld");
+  assert.match(board.querySelector(".situation-label").textContent,/Vraagt aandacht/);
+  board.querySelector(".home-care button").click();
+  assert.equal(panel.detail.id, data.sources[0].entity_id);
+  panel.remove();
+});
+
+test("valve progress uses a name only for the same registered identity", () => {
+  const {panel,root,transport,calls} = setup("en"), data = normal();
+  const binding = {target:"valve.main",identity:"id1"};
+  data.valve_choices = [{name:"Main stopcock",area:"Utility",binding}];
+  const row = {id:"water-1", source:"sink", name:"Sink", area:"Kitchen", status:"active", phones:{},
+    started:"2026-01-02T03:04:05Z",valves:[{binding,events:["valve_sent","valve_unconfirmed"].map(result => ({result,observed_at:"2026-01-02T03:04:09Z"}))}]};
+  data.water_leak = {sources:[{key:"sink",name:"Sink",state:"on"}],incidents:[row]};
+  transport.callbacks.at(-1)(data);
+  panel.linkedIncident = row.id;
+  panel.go("incidents");
+  assert.match(root.querySelector(".valve-progress").textContent, /Main stopcock.*Close request sent.*Closure unconfirmed/);
+  data.valve_choices = [{name:"New valve",binding:{...binding,identity:"id2"}}];
+  transport.callbacks.at(-1)(data);
+  assert.equal(root.querySelector(".valve-progress h3").textContent,"valve.main");
+  panel.go("activity");
+  assert.doesNotMatch(root.querySelector(".activity-list").textContent,/New valve/);
+  assert.deepEqual(calls,[]);
+  panel.remove();
+});

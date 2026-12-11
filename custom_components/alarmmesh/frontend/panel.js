@@ -92,7 +92,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     this.unsubscribe?.()?.catch?.(() => {}); this.unsubscribe = null;
     this.connection?.removeEventListener("disconnected", this.onDisconnected);
     this.connection?.removeEventListener("ready", this.onReady);
-    this.lastReading = null; this.returnSource = null;
+    this.lastReading = null; this.returnSource = null; this.lastSnapshot = this.lastRenderedData = null;
     this.connection = null; this.catalog = null; this.catalogError = false; this.diagnostics = null;
     this.data = null;
   }
@@ -120,7 +120,8 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
         }
         // Heartbeats must not recreate a focused field, a long list or a live region.
         const snapshot = data.available ? JSON.stringify(data) : null;
-        if (this.data && snapshot && snapshot === this.lastSnapshot && !this.detail) return;
+        if (this.data && snapshot && snapshot === this.lastSnapshot && this.data === this.lastRenderedData &&
+            (!this.detail || ["source","alertText","hazardSource","room","hazardRouting","edit","settings"].includes(this.detail.kind))) return;
         this.lastSnapshot = snapshot;
         this.data = data.available ? data : null;
         this.transport = data.available ? "ready" : "notLoaded";
@@ -143,6 +144,10 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
             delete control.dataset.offlineLock;
             if (!control.dataset.started && !control.dataset.confirmLocked && !control.dataset.reopenRequired) control.disabled = false;
           }
+        }
+        if (data.available && this.suspended) {
+          this.suspended.detail.refresh?.();
+          this.suspended.detail.refreshSounders?.();
         }
         if (data.available && this.detail?.pendingRecovery?.interrupted) this.detail.showMemberships();
         this.updateTestResult();
@@ -261,6 +266,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
   }
   render() {
     if (!this.data) {
+      this.nameSource = this.nameCounts = this.lastSnapshot = null;
       this.groupStopResults.clear();
       if (["group", "deviceReport"].includes(this.detail?.kind)) this.closeDialog();
     } else {
@@ -424,6 +430,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     }
     if (previous) previous.replaceWith(shell);
     else this.shadowRoot.append(link, shell);
+    this.lastRenderedData = this.data;
     refreshElapsed(this);
     if (stickyKey) { const field = [...shell.querySelectorAll('[data-sticky]')].find(n=>n.dataset.sticky === stickyKey); field?.focus({preventScroll:true}); if (field?.setSelectionRange && selection[0] != null) field.setSelectionRange(...selection); }
   }
@@ -466,7 +473,8 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
   // Park the actual form. No device requests, local storage or replay of the Save action.
   suspendEditor() {
     const dialog = this.shadowRoot.querySelector("dialog");
-    if (!dialog || !["edit","hazardRouting","settings","alarmsettings","maintenance","alertText"].includes(this.detail?.kind)) return;
+    const editingText = this.detail?.kind === "source" && this.detail.alertText;
+    if (!dialog || (!editingText && !["edit","hazardRouting","settings","alarmsettings","maintenance","alertText"].includes(this.detail?.kind))) return;
     this.suspended?.detail.dispose?.();
     this.suspended = {
       dialog, detail:this.detail, page:this.page, focus:this.shadowRoot.activeElement, top:dialog.scrollTop,
@@ -485,6 +493,17 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const {dialog, detail, top, focus} = saved;
     this.detail = detail;
     this.previousFocus = saved.previousFocus;
+    if (["source","alertText"].includes(detail.kind)) {
+      // Preserve typed text and its selection, rebuild any controls from current identities.
+      delete detail.alertPreview;
+      this.renderDialog();
+      const fresh = this.shadowRoot.querySelector("dialog");
+      if (fresh) {
+        fresh.scrollTop = top;
+        fresh.querySelector('[name="alert-text"]')?.focus({preventScroll:true});
+      }
+      return;
+    }
     this.shadowRoot.append(dialog);
     dialog.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     this.watchViewport(dialog);
@@ -684,7 +703,9 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     if (!this.detail || !this.data) return;
     const t = this.t, detail = this.detail;
     let dialog = this.shadowRoot.querySelector("dialog");
-    const focusIndex = dialog ? [...dialog.querySelectorAll("button,input")].indexOf(this.shadowRoot.activeElement) : -1;
+    const controls = "button,input,textarea,select,summary,a";
+    const focusIndex = dialog ? [...dialog.querySelectorAll(controls)].indexOf(this.shadowRoot.activeElement) : -1;
+    const expanded = new Set(dialog ? [...dialog.querySelectorAll("details[open] > summary")].map(s => s.textContent) : []);
     const first = !dialog;
     const oldTop = dialog?.dataset.view === detail.kind ? dialog.scrollTop : 0;
     const active = this.shadowRoot.activeElement;
@@ -697,7 +718,8 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     dialog.setAttribute("aria-label", t.details);
     const close = button(detail.returnGroup ? t.backToGroup : t.close, () => this.finishDialog(), "button dialog-close");
     close.prepend(icon(detail.returnGroup ? "arrow-left" : "close"));
-    dialog.append(close);
+    const bar = el("div", undefined, "dialog-head");
+    bar.append(close); dialog.append(bar);
     dialog.oncancel = event => { event.preventDefault(); this.finishDialog(); };
     if(detail.returnTo==='alarmsettings')dialog.append(button(t.backToAlarmSettings,()=>this.openDialog({kind:'alarmsettings'})));
     if(detail.pendingDraft) {
@@ -719,14 +741,18 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       const source = this.data.sources.find(s => s.entity_id === detail.id);
       if (!source) { this.closeDialog(); return; }
       dialog.append(el("h2", source.name), this.badge(source));
-      dialog.append(button(t.deviceReportTitle, () => this.openDialog({kind:"deviceReport", hazard:"smoke", id:source.entity_id, name:source.name})));
-      careView(this,dialog,source);
+      const place = [source.area_name || t.noRoom, source.floor?.name].filter(Boolean).join(" · ");
+      dialog.append(el("p", place, "detector-place"));
+      const shortcuts = el("div", undefined, "detector-actions");
+      if (!this.hasLiveAlarm(this.data)) shortcuts.append(button(t.alarmRoute, () => this.openDialog({kind:"route", id:source.entity_id}), "button primary"));
+      shortcuts.append(button(t.deviceReportTitle, () => this.openDialog({kind:"deviceReport", hazard:"smoke", id:source.entity_id, name:source.name})));
+      dialog.append(shortcuts);
       const props = el("dl");
       for (const [label, value] of [[t.state, source.ha_state || t.MISSING], [t.room, source.area_name || t.noRoom], [t.device, source.device_name], [t.manufacturer, source.manufacturer], [t.model, source.model]]) {
         props.append(el("dt", label), el("dd", value || t.unavailable));
       }
-      dialog.append(el("p", source.area_name || t.noRoom), button(t.alarmRoute, () => this.openDialog({kind:"route", id:source.entity_id}), "button primary"));
       this.alertTextSection(dialog, "smoke", source.entity_id);
+      careView(this,dialog,source);
       const recover = button(t.recoverSource, () => this.openDialog({kind:"recovery", id:source.entity_id}));
       if (source.identity_changed || source.status === "MISSING") dialog.append(el("p", t[source.identity_changed ? "recovery_changed" : "recovery_missing"], "notice"), recover);
       else if (source.status === "UNREACHABLE") dialog.append(el("p", t.recovery_temporary, "notice"));
@@ -848,13 +874,21 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       }, "button destructive"));
     }
     const title = dialog.querySelector("h2");
-    if (title) { title.id = "detail-heading"; dialog.setAttribute("aria-labelledby", title.id); }
+    if (title) {
+      title.id = "detail-heading";
+      dialog.setAttribute("aria-labelledby", title.id);
+      if (title.parentNode === dialog) bar.prepend(title);
+    }
     this.updateDialogAlarms();
     if (first) { dialog.showModal(); close.focus(); }
     else {
+      if (expanded.size) for (const summary of dialog.querySelectorAll("details > summary")) {
+        if (expanded.has(summary.textContent)) summary.parentNode.open = true;
+      }
       dialog.scrollTop = oldTop;
       if (focusIndex >= 0) {
-        const input = [...dialog.querySelectorAll("button,input")][focusIndex] || close;
+        const input = (active.name && [...dialog.querySelectorAll("[name]")].find(n => n.name === active.name)) ||
+          [...dialog.querySelectorAll(controls)][focusIndex] || close;
         input.focus({preventScroll:true});
         if (selection && input.type === active.type) input.setSelectionRange?.(...selection);
       }
@@ -965,6 +999,10 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
   offlineDraft() {
     if(this.detail?.kind==="route"){this.detail.suspend?.();this.shadowRoot.querySelector(".route-sections")?.replaceChildren();return;}
     if (this.detail?.pendingRecovery) this.detail.pendingRecovery.interrupted = true;
+    if (this.detail?.alertText && ["source","alertText"].includes(this.detail.kind)) {
+      this.suspendEditor();
+      return;
+    }
     if (!["edit", "hazardRouting", "settings", "maintenance", "reminder", "copy", "recovery", "phoneObservation","care"].includes(this.detail?.kind)) { this.closeDialog(); return; }
     const dialog = this.shadowRoot.querySelector("dialog");
     if (!dialog) return;

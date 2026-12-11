@@ -271,14 +271,14 @@ const server=http.createServer((req,res)=>{
    await panel.locator("dialog").evaluate(node=>node.scrollTop=0);
    assert.ok(await editor.evaluate(node=>node.scrollWidth<=node.clientWidth+2));
    await check("group-choices");
-   await panel.locator("dialog > button").first().click();
+   await panel.locator("dialog .dialog-close").first().click();
    await practice.focus(); await page.keyboard.press("Enter");
    const choices = panel.locator("dialog .exercise-choices button");
    assert.equal(await choices.count(),2);
    await choices.last().click();
    await panel.locator("dialog .floor-route-map").waitFor();
    assert.match(await panel.locator("dialog").innerText(),/Spoelbak|Kitchen sink/);
-   await panel.locator("dialog > button").first().click();
+   await panel.locator("dialog .dialog-close").first().click();
    await panel.locator('nav [data-page="devices"]').click();
    await panel.locator('[name="device-kind"]').selectOption("");
    await check("compact-detectors");
@@ -298,7 +298,7 @@ const server=http.createServer((req,res)=>{
    await panel.locator("dialog .floor-route-map").waitFor();
    assert.match(await panel.locator("dialog").innerText(),/Wasruimte|Laundry/);
    await check("water-practice");
-   await panel.locator("dialog > button").first().click();
+   await panel.locator("dialog .dialog-close").first().click();
    await panel.locator(".group-create summary").click();
    await panel.getByRole("button", {name:lang==="nl" ? "Nieuwe waterlekgroep" : "New water leak group"}).click();
    await panel.locator("dialog form input[type=text]").fill("Wasruimte");
@@ -321,7 +321,7 @@ const server=http.createServer((req,res)=>{
    assert.doesNotMatch(await preview.innerText(), /Alexa/);
    const fits = await panel.locator("dialog").evaluate(node => node.scrollWidth <= node.clientWidth + 2 && node.getBoundingClientRect().right <= innerWidth);
    const mode = await panel.locator("dialog").evaluate(node => getComputedStyle(node).backgroundColor);
-   assert.equal(mode, dark ? "rgb(23, 33, 39)" : "rgb(255, 255, 255)");
+   assert.equal(mode, dark ? "rgb(25, 36, 49)" : "rgb(255, 255, 255)");
    assert.ok(fits, key + " group editor"); await check("water-group");
    await panel.locator("dialog .phone-profile > summary").click();
    await sound.selectOption("US-EN-Alexa-Water-Detected-Generic.wav");

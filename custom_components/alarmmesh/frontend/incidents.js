@@ -2,6 +2,12 @@ import { hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } f
 import { incidentDetail, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=beta26";
 
 export const withIncidents = Base => class extends Base {
+  valveLabel(binding) {
+    // A replacement may reuse an entity ID. Never attribute old events to a new device.
+    const match = binding.identity && this.data.valve_choices?.find(v =>
+      v.binding.target === binding.target && v.binding.identity === binding.identity);
+    return match && [...new Set([match.name,match.area].filter(Boolean))].join(" · ") || binding.target;
+  }
   renderHazard(parent, kind) {
     if (!parent) return;
     parent.querySelector("." + kind + "-status")?.remove();
@@ -101,16 +107,35 @@ export const withIncidents = Base => class extends Base {
     } else {
       card.append(el("h2", t[kind + "Title"]),el("h3", [...new Set([row.name,row.area].filter(Boolean))].join(" · ")),el("p",t[kind + "_" + row.status]));
     }
-    const started = el("p", t.hazardOpened + " · " + this.formatTime(row.started), "incident-start");
+    const started = el("p", t.hazardOpened + " · " + this.shortTime(row.started), "incident-start");
     if (row.status === "active") started.append(this.elapsed(row.started));
     card.append(started);
     for (const valve of row.valves || []) {
       if (valve.incident && valve.incident !== row.id) card.append(el("p", t.valveShared));
-      for (const event of valve.events) card.append(el("p", valve.binding.target + " · " + t[event.result] + " · " + this.formatTime(event.observed_at)));
+      const log = el("div", undefined, "valve-progress");
+      const name = this.valveLabel(valve.binding);
+      const heading = el("h3", name);
+      heading.prepend(icon("water-pump"));
+      log.append(heading);
+      if (name !== valve.binding.target) log.append(el("small", valve.binding.target));
+      for (const event of valve.events) {
+        const status = el("p", undefined, "valve-step");
+        const done = ["valve_confirmed","valve_already_closed"].includes(event.result);
+        status.dataset.state = done ? "confirmed" : event.result === "valve_sent" ? "sent" : "warning";
+        const symbol = done ? "check-circle-outline" : event.result === "valve_sent" ? "send-outline" :
+          event.result === "valve_failed" ? "alert-outline" : "help-circle-outline";
+        status.append(icon(symbol), el("strong", t[event.result] || t.guide_unknown), el("time", this.shortTime(event.observed_at)));
+        log.append(status);
+      }
+      card.append(log);
     }
     if (row.ended) card.append(el("p", t[kind + "_" + row.status] + " · " + this.formatTime(row.ended)));
     const source = hazardData(this.data, kind).sources.find(s => s.key === row.source);
-    if (source?.floor?.name) started.before(el("p", source.floor.name, "incident-floor"));
+    if (source?.floor?.name) {
+      const area = this.linkedIncident === row.id && row.area && row.area !== row.name && card.querySelector("p");
+      if (area) area.append(" · " + source.floor.name);
+      else started.before(el("p", source.floor.name, "incident-floor"));
+    }
     if (source && source.state !== "on" && row.status === "active") card.append(el("p", t[kind + "_" + source.state]));
     if (other) card.append(other);
     // A linked incident shows its route as a block of its own, so a second incident can follow the alarm directly.

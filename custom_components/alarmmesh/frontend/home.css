@@ -43,24 +43,24 @@
 }
 .browse-detectors { color:var(--muted); font-weight:500; text-align:start; }
 :is(.browse-detectors,.floor-link,.all-rooms-link):hover { text-decoration:underline; text-underline-offset:3px; }
-.house-diagram { width:clamp(86px,26cqw,214px); flex:none; }
-.house-diagram svg { display:block; width:100%; max-height:154px; stroke-linejoin:round; stroke:#59b9af; stroke-width:1.6; }
-.house-diagram .plot { fill:#c1ece4; }
-.house-diagram .side { fill:#a9e3da; }
-.house-diagram .wall { fill:#f9fffd; }
-.house-diagram .window { fill:#39ada2; }
-.house-diagram .roof { fill:#d6f7ef; }
-.house-diagram .gable { fill:#258881; }
-.house-diagram .ridge { fill:#69c7b9; }
-.house-diagram .marker { stroke:white; stroke-width:3; fill:#00665f; }
-.house-diagram .marker.issue { fill:#ae5200; }
-.dark .house-diagram .plot { fill:#1b5053; }
-.dark .house-diagram .side { fill:#327671; }
-.dark .house-diagram .wall { fill:#205250; }
-.dark .house-diagram .window { fill:#9ae6d9; }
-.dark .house-diagram .roof { fill:#388986; }
-.dark .house-diagram .marker { stroke:#193a40; fill:#9dfaea; }
-.dark .house-diagram .marker.issue { fill:var(--warn); }
+:is(.house-diagram,.home-illustration) { width:clamp(86px,26cqw,214px); flex:none; }
+:is(.house-diagram,.home-illustration) svg { display:block; width:100%; max-height:154px; stroke-linejoin:round; stroke:#59b9af; stroke-width:1.6; }
+:is(.house-diagram,.home-illustration) .plot { fill:#c1ece4; }
+:is(.house-diagram,.home-illustration) .side { fill:#a9e3da; }
+:is(.house-diagram,.home-illustration) .wall { fill:#f9fffd; }
+:is(.house-diagram,.home-illustration) .window { fill:#39ada2; }
+:is(.house-diagram,.home-illustration) .roof { fill:#d6f7ef; }
+:is(.house-diagram,.home-illustration) .gable { fill:#258881; }
+:is(.house-diagram,.home-illustration) .ridge { fill:#69c7b9; }
+:is(.house-diagram,.home-illustration) .marker { stroke:white; stroke-width:3; fill:#00665f; }
+:is(.house-diagram,.home-illustration) .marker.issue { fill:#ae5200; }
+.dark :is(.house-diagram,.home-illustration) .plot { fill:#1b5053; }
+.dark :is(.house-diagram,.home-illustration) .side { fill:#327671; }
+.dark :is(.house-diagram,.home-illustration) .wall { fill:#205250; }
+.dark :is(.house-diagram,.home-illustration) .window { fill:#9ae6d9; }
+.dark :is(.house-diagram,.home-illustration) .roof { fill:#388986; }
+.dark :is(.house-diagram,.home-illustration) .marker { stroke:#193a40; fill:#9dfaea; }
+.dark :is(.house-diagram,.home-illustration) .marker.issue { fill:var(--warn); }
 .status-board :is(.hero,.hazard-status) {
   position:relative; margin:0; min-height:0; padding:14px 14px 14px 50px;
   border:none; border-top:1px solid var(--line); border-radius:0; background:none; box-shadow:none;
@@ -141,7 +141,7 @@
   .overview-task small { display:block; color:var(--muted); font-size:13px; margin-top:5px; max-width:22ch; }
 }
 @container alarmmesh (max-width:375px) {
-  .house-diagram { width:65px; }
+  :is(.house-diagram,.home-illustration) { width:65px; }
   .overview-task { padding-inline:2px; }
   .floor-head { padding-inline:12px; }
   .floor-room { padding-inline:12px; }
@@ -152,3 +152,24 @@
 .situation-label .state-chip[data-state=alarm] { color:var(--alarm); }
 .shell .incident-facts small { flex-wrap:wrap; }
 .shell .home-title h1:focus-visible { outline:none; }
+
+@container alarmmesh (min-width:1250px) {
+  .overview-task { justify-content:flex-start; padding-top:clamp(26px,3cqw,42px); }
+  .overview-layout:has(.priority-list) .overview-tasks { min-height:158px; }
+  .overview-layout:has(.priority-list) .overview-task { flex-direction:row; padding:18px; justify-content:center; text-align:start; }
+  .overview-layout:has(.priority-list) .overview-task small { max-width:42ch; }
+}
+.situation-label .state-chip { border:none; }
+
+.situation-label .state-chip[data-state=care] { color:var(--warn); }
+.shell .welcome {
+  display:flex; flex-wrap:wrap; align-items:center; gap:24px;
+  max-width:860px; padding:clamp(20px,4cqw,42px); border:none; border-radius:var(--radius);
+  background:linear-gradient(130deg,var(--accent-soft),var(--surface) 60%); box-shadow:var(--shadow);
+}
+.shell .welcome > .home-illustration { width:clamp(120px,24cqw,220px); margin:auto; }
+.welcome > div:last-child { flex:1 1 350px; }
+.welcome h2 { font-size:clamp(21px,2.4cqw,26px); }
+.shell .welcome p { margin:8px 0; color:var(--muted); }
+.welcome-actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:20px; }
+@container alarmmesh (max-width:480px) { .welcome-actions .button { width:100%; } }

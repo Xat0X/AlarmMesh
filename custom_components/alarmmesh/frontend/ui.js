@@ -2,8 +2,8 @@ const hazardKeys = {co: "carbon_monoxide", heat: "heat", gas: "gas", manual: "ma
 const hazardIcons = {co:"molecule-co", heat:"thermometer-alert", gas:"gas-cylinder", manual:"gesture-tap-button", water:"water-alert", level:"waves-arrow-up"};
 // Calm device symbols for resting overviews; hazardIcons keep their alert form for incidents.
 const kindIcons = {smoke:"smoke-detector-variant", co:"molecule-co", heat:"thermometer", gas:"gas-cylinder", manual:"gesture-tap-button", water:"water-outline", level:"waves"};
-const stateIcons = {alarm:"alarm-light-outline", fault:"alert-outline", unknown:"help-circle-outline", recovered:"restore", ok:"check-circle-outline"};
-const stateLabels = {alarm:"stateAlarm", fault:"stateFault", unknown:"stateUnknown", recovered:"stateRecovered", ok:"stateOk"};
+const stateIcons = {care:"wrench-outline", alarm:"alarm-light-outline", fault:"alert-outline", unknown:"help-circle-outline", recovered:"restore", ok:"check-circle-outline"};
+const stateLabels = {care:"needsAttention", alarm:"stateAlarm", fault:"stateFault", unknown:"stateUnknown", recovered:"stateRecovered", ok:"stateOk"};
 const stateRank = {alarm:0, fault:1, unknown:2, recovered:3, ok:4};
 const worstState = states => states.reduce((worst, state) => stateRank[state] < stateRank[worst] ? state : worst, "ok");
 const hazardData = (data, kind) => data?.[hazardKeys[kind]];

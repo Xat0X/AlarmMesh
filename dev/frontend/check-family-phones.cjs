@@ -160,7 +160,7 @@ module.exports = async function checkFamilyPhones(browser, origin, folder, out) 
       await page.evaluate(data => window.updateFamily(data), run.dry);
       if (household) {
         assert.match(await family.getByRole("status").innerText(), /Actieve alarmen · 1/);
-        assert.match(await family.locator("li").filter({hasText: "Wasmachine"}).innerText(), /Vrij gemeld/);
+        assert.match(await family.locator("li").filter({hasText: "Wasmachine"}).innerText(), /Waterlekkage · Geen alarm/);
         assert.match(await family.locator("li").filter({hasText: "Plafondmelder"}).innerText(), /Rook · Alarm/);
       } else if (kind === "water") {
         assert.match(await main.locator(".other-incidents").innerText(), /Plafondmelder/);

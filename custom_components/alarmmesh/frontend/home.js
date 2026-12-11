@@ -56,10 +56,11 @@ export const withHome = Base => class extends Base {
       (this.data.sources.length > 0 && this.data.result.smoke !== "NO_SMOKE_REPORTED") ||
       Object.keys(hazardKeys).some(kind => hazardData(this.data,kind)?.storage_error);
     const board = el("section", undefined, "status-board");
-    board.dataset.state = active ? "alarm" : incomplete ? "attention" : "quiet";
+    const care = this.data.sources.filter(s => this.needsCare(s));
+    board.dataset.state = active ? "alarm" : incomplete || care.length ? "attention" : "quiet";
     // The board names its state in words as well: alarm, fault, unknown or OK.
     const sourceStates = [...this.data.sources.map(s => this.sourceState(s)), ...otherSources(this.data).map(s => this.sourceState(s))];
-    const tone = active ? "alarm" : incomplete ? (sourceStates.includes("fault") ? "fault" : "unknown") : "ok";
+    const tone = active ? "alarm" : incomplete ? (sourceStates.includes("fault") ? "fault" : "unknown") : care.length ? "care" : "ok";
     board.dataset.tone = tone;
     const title = el("h2", active ? t.activeAlarms : incomplete ? t.checkReadings : t.noActiveAlarm);
     title.id = "home-alarm-status";
@@ -82,7 +83,7 @@ export const withHome = Base => class extends Base {
     }
     lead.append(copy);
     if (!active) {
-      const drawing = this.houseDiagram(floorGroups.filter(group => group.floor));
+      const drawing = this.houseDiagram(floorGroups.filter(group => group.floor), true);
       if (drawing) lead.append(drawing);
     }
     board.append(lead);
@@ -100,7 +101,6 @@ export const withHome = Base => class extends Base {
         : card.getAttribute("role") === "alert" || card.dataset.complete !== "true";
       (show && !active ? board : quiet).append(card);
     }
-    const care = this.data.sources.filter(s => this.needsCare(s));
     if (!active && care.length) {
       const issues = el("div", undefined, "home-care");
       for (const s of care) {
@@ -134,7 +134,12 @@ export const withHome = Base => class extends Base {
     const {total, usable} = this.detectorReadings(data);
     if (!total && !this.hasLiveAlarm(data)) {
       const welcome = el("section", undefined, "notice welcome");
-      welcome.append(el("h2", t.firstDetector), el("p", t.firstDetectorNote), button(t.choose, () => this.choose(), "button primary"));
+      const intro = el("div");
+      intro.append(el("h2", t.firstDetector), el("p", t.firstDetectorNote), el("p", t.detectorHelp));
+      const actions = el("div", undefined, "welcome-actions");
+      actions.append(button(t.addDetector, () => this.choose(), "button primary"), button(t.catalog, () => this.go("catalog")));
+      intro.append(actions);
+      welcome.append(this.houseDiagram([], true), intro);
       main.append(welcome);
       return;
     }
@@ -215,13 +220,13 @@ export const withHome = Base => class extends Base {
     return [...floors.values()].sort((a,b) => Number(!a.floor) - Number(!b.floor) ||
       (b.floor?.level ?? -Infinity) - (a.floor?.level ?? -Infinity) || (a.floor?.name || "").localeCompare(b.floor?.name || ""));
   }
-  houseDiagram(groups) {
-    if (!groups.length) return null;
-    const figure = el("div", undefined, "house-diagram");
+  houseDiagram(groups, generic = false) {
+    if (!groups.length && !generic) return null;
+    const figure = el("div", undefined, groups.length ? "house-diagram" : "home-illustration");
     // The accessible floor list below contains every name, detector and reading.
     figure.setAttribute("aria-hidden", "true");
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    const levels = groups.slice(0, 4);
+    const levels = groups.length ? groups.slice(0, 4) : [null];
     const base = 76 + 28 * levels.length;
     svg.setAttribute("viewBox", `0 0 240 ${base + 28}`);
     const path = (d, cls) => {
@@ -237,7 +242,8 @@ export const withHome = Base => class extends Base {
       path(`M34 ${y - 34}l86 34v28L34 ${y - 6}Z`, "wall");
       path(`M120 ${y}l86-34v28l-86 34Z`, "side");
       path(`M50 ${y - 18}l16 6v11l-16-6ZM81 ${y - 6}l15 6v11l-15-6ZM142 ${y}l18-7v12l-18 7Z`, "window");
-      const attention = [...group.rooms.values()].some(room => room.sources.some(s => this.sourceState(s) !== "ok"));
+      if (!group) continue;
+      const attention = [...group.rooms.values()].some(room => room.sources.some(s => this.sourceState(s) !== "ok" || this.needsCare(s)));
       path(`M178 ${y - 12}a6 6 0 1 0 12 0a6 6 0 1 0-12 0`, attention ? "marker issue" : "marker");
       labels.append(el("span", group.floor.name));
     }

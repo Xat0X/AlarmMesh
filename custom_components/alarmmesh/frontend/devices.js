@@ -79,8 +79,10 @@ export const withDevices = Base => class extends Base {
       if (compact) {
         route.replaceChildren(icon("routes"), el("span", "Route"));
         route.title = this.t.alarmRoute;
+        route.setAttribute("aria-label", ["Route", this.t.alarmRoute, source.name].join(" · "));
       }
-      item.append(row, route);
+      item.append(row);
+      if (!this.hasLiveAlarm(this.data)) item.append(route);
       if (source.device_id && !entries.has(source.device_id)) entries.set(source.device_id, item);
       list.append(item);
     }
@@ -121,7 +123,7 @@ export const withDevices = Base => class extends Base {
       if (!this.hasLiveAlarm(this.data)) {
         const drill = button(this.t.silentDrill, () => this.openDialog({kind:"coDrill", hazard:kind, id:source.key}), "button source-route");
         if (compact) drill.replaceChildren(icon("routes"), el("span", "Route"));
-        drill.setAttribute("aria-label", this.t.silentDrill + " · " + label);
+        drill.setAttribute("aria-label", (compact ? "Route · " : "") + this.t.silentDrill + " · " + label);
         drill.title = this.t.silentDrill;
         reading.append(drill);
       }
@@ -265,8 +267,8 @@ export const withDevices = Base => class extends Base {
       issue.append(button(replacement ? t.recoverSource : t.inspectDetector, () => this.openDialog({kind:replacement ? "recovery" : "source", id:source.entity_id}), "button primary"));
       parent.append(issue);
     }
-    parent.append(el("p",t.maintenanceSummary,"section-note"));
-    const limits=el('details',undefined,'maintenance-limits');limits.append(el('summary',t.aboutInformation),el('p',t.maintenanceNote));parent.append(limits);
+    const limits = el("details",undefined,"maintenance-limits");
+    limits.append(el("summary",t.aboutInformation),el("p",t.maintenanceSummary),el("p",t.maintenanceNote));
     if (data.maintenance) {
       const section = el("details", undefined, "notice maintenance-delivery");
       section.append(el("summary", t.maintenanceNotifications));
@@ -291,7 +293,8 @@ export const withDevices = Base => class extends Base {
       row.append(icon("information-outline"), el("span", `${name}: ${t[issue.code] || t.error}`), button(t.reviewAssignment, () => this.issueAction(issue)));
       config.append(row);
     }
-    parent.append(config, this.section(t.deviceReports));
+    if (issues?.length) parent.append(config);
+    parent.append(this.section(t.deviceReports));
     // Device cards sit side by side on wide panels so each label stays next to its value.
     const devices = el("div", undefined, "maintenance-devices");
     const others = otherSources(data);
@@ -342,6 +345,8 @@ export const withDevices = Base => class extends Base {
       if (!["on","off"].includes(s.state)) { item.classList.add("care-needed"); devices.prepend(item); }
       else devices.append(item);
     }
+    if (!issues?.length) parent.append(config);
+    parent.append(limits);
     if (data.reminders) this.renderReminders(parent);
     if (!data.sources.length) parent.append(button(t.choose, () => this.choose()));
   }

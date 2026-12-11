@@ -71,7 +71,8 @@ export const withActivity = Base => class extends Base {
         rows.push({...base, result:kind + "_on", observed_at:incident.started});
         for (const valve of incident.valves || []) {
           if (valve.incident && valve.incident !== incident.id) continue;
-          for (const event of valve.events) rows.push({...base, ...event, target:valve.binding.target});
+          const target = [...new Set([this.valveLabel(valve.binding), valve.binding.target])].join(" · ");
+          for (const event of valve.events) rows.push({...base, ...event, target});
         }
         if (incident.status !== "active" && incident.ended) rows.push({...base, result:kind + "_" + incident.status, observed_at:incident.ended});
       }
@@ -104,8 +105,9 @@ export const withActivity = Base => class extends Base {
     const tools = el("div", undefined, "activity-tools");
     const limits = el("details", undefined, "activity-limits");
     limits.append(el("summary", t.aboutInformation), el("p", t.activityLimit));
-    parent.append(el("p",t.activitySummary,"section-note"), tools);
-    if(!history) {parent.append(el("p",t.guide_unknown),limits);return;}
+    parent.append(tools);
+    limits.append(el("p",t.activitySummary));
+    if(!history) {parent.append(el("p",t.activityEmpty,"notice"),limits);return;}
     if(history.incomplete) parent.append(el("p",t.activityIncomplete,"notice warning-text"));
     const technical = el("div", undefined, "activity-technical");
     this.renderSounderHistory(technical);
