@@ -2,9 +2,9 @@
 
 ## 0.1.3-beta.26 — Local candidate
 
-- **Home** leads with live incidents or a floor-by-floor overview. Select rooms and floors, follow an alarm or battery warning, or open Phones, Maintenance or Silent practice directly. Compact panels have bottom navigation.
-- **Alarm groups** shows who can start an alarm, which phones are included and which supported actions are enabled. Search or edit sections directly, then review the route. An incoming alarm can interrupt an editor and you can return to your choices. Smoke phone settings remain shared. Linked sounding and automatic water shutoff still start off.
-- **Phones** has views by alarm and by phone, direct profile editing, and iPhone and Android examples that reflect privacy and inheritance. Opening a preview sends nothing.
+- **Home** leads with live incidents or a floor-by-floor overview. Select rooms and floors, follow an alarm or battery warning, or open Phones, Maintenance or Silent practice directly. Small homes show rooms or individual detectors beside the summary on wide screens. Mobile navigation has its own space. Active incidents stay reachable when you scroll.
+- **Alarm groups** shows who can start an alarm, which phones are included and which supported actions are enabled. Expand a compact card for the full route or edit any section directly. Review all changes before saving. An incoming alarm can interrupt an editor and you can return to your choices. Smoke phone settings remain shared. Linked sounding and automatic water shutoff still start off.
+- **Phones** lets you edit recipients, sound and priority from both **By alarm** and **By phone**. Labels distinguish active, inherited, disabled and unused choices. Inspecting a phone keeps its selection unchanged. The iPhone and Android previews respect privacy and send nothing.
 - **Detectors** adds floor filtering and grouping. **Logbook** adds text search, clearer valve results and temporary practice entries. **Maintenance** brings issues to the top with compact detector details.
 - New light and dark themes, responsive dialogs, keyboard navigation and a refreshed [household display](docs/household-alarms.md). If you registered the optional dashboard resource, update its existing URL to `/alarmmesh-assets/dashboard.js?v=beta26-r2`. [Panel guide](docs/panel.md)
 

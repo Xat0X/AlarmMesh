@@ -276,15 +276,25 @@ Use a memory-limited local Chromium process with Playwright. Set `ALARMMESH_PLAY
 
 ```powershell
 $views = "home,devices,detector,groups,water,heat,smoke,phones,sound,logbook,maintenance,settings,practice,active,incident,phoneincident,alarmedit,family,empty,faults,small,large,rooms,catalog,support,diagnostics,lowbattery,otheronly,nogroups,nophones,valve,valvelog,largegroups,editor,care,privacy"
-$allViews = "$views,devicephones,android,phonepreview,heatdetails"
-node dev/frontend/check-redesign.cjs --stage=after --strict=1 --palette=ha --report=results "--screens=$allViews"
-node dev/frontend/check-redesign.cjs --stage=interaction-final --checks=1 --perf=1 --noshots=1 --screens=home --widths=320,390,768,1366 --strict=1 --palette=ha --report=results
+$allViews = "$views,devicephones,android,phonepreview,heatdetails,flat,nofloor,unassigned,studio,single,phoneoff,grouproute,scrollalarm"
+node dev/frontend/check-redesign.cjs --stage=refine-after --strict=1 --reach=1 --palette=ha --report=results "--screens=$allViews"
+node dev/frontend/check-redesign.cjs --stage=refine-interactions --checks=1 --perf=1 --reach=1 --noshots=1 --screens=home --widths=320,390,430,620,768,1366 --strict=1 --palette=ha --report=results
 node dev/frontend/check-redesign.cjs --stage=zoom --zoom=2 --widths=720,1024,1366,1920 --noshots=1 --strict=1 --palette=ha
 node dev/frontend/check-redesign.cjs --stage=text --text=200 --widths=320,390,768,1366 --noshots=1 --strict=1 --palette=ha
 node dev/frontend/check-redesign.cjs --stage=sidebar --sidebar=240 --widths=720,768,1024,1366,1920 --noshots=1 --strict=1 --palette=ha
 ```
 
-For baseline images, extract `custom_components/alarmmesh` at commit `4b0bae3` below `config/beta26/review/snapshot/` with the repository directory structure intact. Use `--stage=before --palette=ha "--screens=$views"`. Baseline findings are recorded separately. Each zoom case uses half the CSS viewport and a device scale of two. The sidebar test reserves the requested width. Inspect representative images of both themes and compare the actual Home Assistant simulator too. See the [design review](beta26-ux-review.md) for what the checks cover.
+For the final UX comparison, extract the tracked `custom_components/alarmmesh` tree from `f07c7a8` into `config/beta26/refine/base/` preserving its path. Keep the two captures in different directories. Run the same browser command with `--stage=refine-before --initial=1 --palette=ha --report=results` and the following views.
+
+```powershell
+$compare = "phones,devicephones,phoneoff,groups,largegroups,grouproute,small,studio,flat,nofloor,unassigned,home,single,active,alarmedit,incident,scrollalarm,faults,devices"
+node dev/frontend/check-redesign.cjs --stage=refine-before --initial=1 --palette=ha --report=results "--screens=$compare"
+node dev/frontend/check-redesign.cjs --stage=refine-edges --widths=480,540,621,699,700,900,1250,1440 --noshots=1 --strict=1 --reach=1 --palette=ha --report=results
+```
+
+Add `--reach=1` to each layout run to bring every enabled control in the mobile page's scrollable area into view and hit-test it at three heights where it fits. The interaction run also exercises the alarm shortcut, focus during a refresh, manual scrolling away from an input, safe insets and a reduced viewport for keyboard entry. See the [refinement measurements](beta26-ux-refinement.md).
+
+For beta 25 baseline images, extract `custom_components/alarmmesh` at commit `4b0bae3` below `config/beta26/review/snapshot/` with the repository directory structure intact. Use `--stage=before --palette=ha "--screens=$views"`. Baseline findings are recorded separately. Each zoom case uses half the CSS viewport and a device scale of two. The sidebar test reserves the requested width. Inspect representative images of both themes and compare the actual Home Assistant simulator too. See the [design review](beta26-ux-review.md) for what the checks cover.
 
 For the installation test, run the following from the clean candidate commit, using local simulator images and synthetic devices. Each ephemeral Home Assistant container is limited to 1 GiB on an internal network. The script creates a package from Git, checks the previous release, upgrade, restart, fresh installation and file restore, and records its evidence under `config/update-checks/`.
 

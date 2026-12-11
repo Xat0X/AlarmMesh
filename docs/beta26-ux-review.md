@@ -1,5 +1,7 @@
 # AlarmMesh 0.1.3-beta.26 · Beoordeling van het ontwerp
 
+> Dit is de oorspronkelijke vergelijking van bèta 25 met de eerste lokale bèta 26 (`f07c7a8`). De [laatste UX-beoordeling](beta26-ux-refinement.md) bevat de nieuwe bediening, metingen en resterende beperkingen. Volg voor de actuele stappen de [gebruikersgids](panel.md).
+
 De lokale kandidaat vertrekt van bèta 25, commit `4b0bae3`. De [gebruikersgids](panel.md) beschrijft de bediening. Open na deze proef lokaal `config/beta26/index.html` in een browser. Kies een scherm, breedte, taal en thema. De pijlen wisselen van scherm. Via de afbeelding open je de oorspronkelijke PNG. De galerij bevat ook de drie ontwerpen en een rondgang in de Home Assistant-simulator.
 
 ## Waar gebruikers tijd verloren
