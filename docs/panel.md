@@ -373,3 +373,24 @@ Smoke alerts carry the incident's relative HA URL in both mobile notification fi
 In a UI-managed dashboard, register `/alarmmesh-assets/dashboard.js` once as a **JavaScript module** under **Settings → Dashboards → Resources** (advanced mode). Then **Edit dashboard → Add card → AlarmMesh**. For a manual card, use `type: custom:alarmmesh-family-card`. In YAML-managed dashboards declare the same URL under `lovelace.resources` with `type: module`. The card uses the panel's administrator permissions. [Home Assistant custom dashboard cards](https://developers.home-assistant.io/docs/frontend/custom-ui/custom-card/)
 
 For maintenance, open **Detectors → a detector → Record maintenance**. Choose a date and the type of entry. After a lost reply, use **Check saved entry**. The journal retains the latest 500 entries per integration and binds each to the registered detector identity. The [five-minute family tour and local evidence](family-review.md) cover all four tasks.
+
+## Waterkraan sluiten / Close water valve
+
+**Alarmgroepen → Nieuwe groep → Nieuwe waterlekgroep → Waterkraan sluiten**.
+Kies de lekmelders en vink alleen de juiste waterkraan aan. Controleer per melder
+welke kranen en telefoons reageren, ook in andere groepen. Sla daarna op.
+Laat de lijst leeg om de actie uit te laten. Gebruik **Stille oefening** voor
+een voorbeeld zonder opdrachten. De lijst bevat bereikbare, geregistreerde
+Home Assistant-kranen met ondersteuning voor sluiten. Controleer zelf of de
+kraan voor water is bedoeld.
+
+**Alarm groups → New group → New water leak group → Close water valve**.
+Select leak detectors and tick the intended water valve. Review each route,
+including overlapping groups, before saving. An empty selection leaves this
+action off. Silent practice previews the route without dispatch. Only registered
+Home Assistant valves supporting close are eligible. Verify the valve is for water.
+
+**Logboek / Logbook** shows a sent request separately from a closed state
+reported within one minute. A missing or failed target does not block phone
+alerts. There is no automatic retry after restart or automatic opening on dry.
+Controleer de fysieke stand zelf. Bij droogmelding opent AlarmMesh de kraan nooit.

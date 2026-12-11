@@ -4,6 +4,7 @@ import hashlib
 import re
 from urllib.parse import urlencode
 
+from homeassistant.components.valve import ValveEntityFeature
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
@@ -319,3 +320,44 @@ def routed_phones(options, kind, key):
             dict.fromkeys(target for group in groups for target in group["phones"])
         )
     return list(options.get(PHONES[kind], ()))
+
+
+def valve_target(hass, entity_id):
+    """Only registered, available HA valves advertising the close action."""
+    entity = er.async_get(hass).async_get(entity_id)
+    state = hass.states.get(entity_id)
+    if (
+        not entity
+        or entity.domain != "valve"
+        or entity.disabled
+        or not state
+        or state.state == "unavailable"
+        or state.attributes.get("restored")
+        or not hass.services.has_service("valve", "close_valve")
+    ):
+        return None
+    features = state.attributes.get("supported_features")
+    if not isinstance(features, int) or not features & ValveEntityFeature.CLOSE:
+        return None
+    identity = (entity.id, entity.device_id, entity.platform, entity.unique_id)
+    return {
+        "target": entity_id,
+        "identity": hashlib.sha256(repr(identity).encode()).hexdigest(),
+    }
+
+
+def valve_choices(hass):
+    return [
+        {"name": state.name, "binding": binding}
+        for state in hass.states.async_all("valve")
+        if (binding := valve_target(hass, state.entity_id))
+    ]
+
+
+def routed_valves(options, key):
+    """Deduplicate before dispatch, including overlapping groups."""
+    return {
+        binding["target"]: binding
+        for group in groups_for_source(options, "water", key)
+        for binding in group.get("valves", ())
+    }

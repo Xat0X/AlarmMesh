@@ -1,5 +1,5 @@
-import { exercise, incidentDetail, careView, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=detector-help-sounds-text";
-import { TEXT } from "./translations.js?v=detector-help-sounds-text";
+import { exercise, incidentDetail, careView, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=group-actions";
+import { TEXT } from "./translations.js?v=group-actions";
 import { deviceReportView } from "./device-reports.js?v=family-beta9";
 import { Drafts } from "./drafts.js?v=alecto-source";
 
@@ -293,7 +293,7 @@ export class AlarmMeshPanel extends HTMLElement {
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=detector-help-sounds-text";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=group-actions";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const brand = el("div", undefined, "brand");
@@ -483,6 +483,8 @@ export class AlarmMeshPanel extends HTMLElement {
           card.append(lists);
           const actions = el("div", undefined, "group-card-actions");
           actions.append(button(t.edit, () => this.openDialog({kind:"hazardRouting", mode:"group", hazard:group.kind, group})));
+          const action = this.groupAction(group.kind);
+          if (action) actions.append(button(action.title + " · " + (group[action.field]?.length || t.actionOff), () => edit("outputs")));
           if (!this.hasLiveAlarm(data) && members.length) {
             const practice = button(t.silentDrill, () => this.openDialog(members.length === 1
               ? {kind:"coDrill", hazard:group.kind, id:members[0].key}
@@ -1414,7 +1416,11 @@ export class AlarmMeshPanel extends HTMLElement {
       dialog.append(el("h2",t.silentDrill));
       const kind = detail.hazard || "co";
       const src = hazardData(this.data, kind)?.sources.find(s => s.key === detail.id);
-      if (src) detectorFloorRoute(this,dialog,src,null,kind);
+      if (src) {
+        detectorFloorRoute(this,dialog,src,null,kind);
+        const routes = (this.data.hazard_groups || []).filter(g => g.kind === kind && g.members.includes(src.key));
+        this.showGroupAction(dialog, this.groupAction(kind), routes);
+      }
       else dialog.append(el("p",t.unavailable));
     }
     else if(detail.kind==="care"){const source=this.data.sources.find(s=>s.entity_id===detail.id);if(source)careView(this,dialog,source,true);}
@@ -1610,6 +1616,19 @@ export class AlarmMeshPanel extends HTMLElement {
     container.insertBefore(columns, memberBox);
     columns.append(memberBox, phoneBox);
   }
+  groupAction(kind) {
+    if (kind === "water") return {field:"valves", title:this.t.closeWater, help:this.t.valveHelp,
+      empty:this.t.noValves, choices:this.data.valve_choices || []};
+  }
+  showGroupAction(parent, action, routes) {
+    if (!action) return;
+    const names = new Map();
+    for (const route of routes) for (const binding of route[action.field] || []) {
+      const match = action.choices.find(c => c.binding.identity === binding.identity && c.binding.target === binding.target);
+      names.set(binding.target, match?.name || binding.target + " · " + this.t.unavailable);
+    }
+    parent.append(el("p", action.title + " · " + ([...names.values()].join(", ") || this.t.actionOff)));
+  }
   hazardRoutingForm(dialog, detail) {
     const t = this.t, data = this.data, kind = detail.hazard, group = detail.group;
     const revision = data.routing_revision, preferences = data.phone_preferences;
@@ -1643,6 +1662,8 @@ export class AlarmMeshPanel extends HTMLElement {
       line.append(input); fields.append(line); return input;
     };
     let read, sourceLabels;
+    const action = isGroup && this.groupAction(kind);
+    let outputs = () => ({});
     if (isPreferences) {
       const urgent = checklist(t.urgentKinds, Object.keys(hazardKeys).map(k => [k, t[k + "Title"]]), preferences.urgent_kinds);
       const privacy = checklist(t.lockScreen, [["private", t.hideDetails]], preferences.private_alerts ? ["private"] : []);
@@ -1658,6 +1679,23 @@ export class AlarmMeshPanel extends HTMLElement {
         sourceLabels = new Map(hazard.sources.map(s => [s.key, [...new Set([s.name || s.key, s.area].filter(Boolean))].join(" · ")]));
         for (const id of group?.members || []) if (!sourceLabels.has(id)) sourceLabels.set(id, id + " · " + t.routingUnselected);
         members = checklist(t.members, sourceLabels, group?.members || [], true);
+        if (action) {
+          const saved = group?.[action.field] || [];
+          const choices = [...action.choices];
+          for (const binding of saved) {
+            if (!choices.some(c => c.binding.target === binding.target && c.binding.identity === binding.identity))
+              choices.push({binding, name:binding.target + " · " + t.unavailable});
+          }
+          const key = b => b.target + "|" + b.identity;
+          const chosen = checklist(action.title, choices.map(c => [key(c.binding), c.name]), saved.map(key));
+          const box = fields.lastElementChild;
+          box.dataset.section = "outputs";
+          box.append(el("p", choices.length ? action.help : action.empty));
+          outputs = () => {
+            const ids = chosen();
+            return ids.length || saved.length ? {[action.field]:choices.filter(c => ids.includes(key(c.binding))).map(c => c.binding)} : {};
+          };
+        }
       } else {
         fields.append(el("p", t.defaultPhoneHelp));
       }
@@ -1728,7 +1766,7 @@ export class AlarmMeshPanel extends HTMLElement {
         }
         const refresh = () => {
           const selectedMembers = new Set(members()), chosenPhones = phones();
-          const draft = {members:[...selectedMembers], phones:chosenPhones, phone_profiles:profiles()};
+          const draft = {...outputs(), members:[...selectedMembers], phones:chosenPhones, phone_profiles:profiles()};
           const routes = (data.hazard_groups || []).filter(g => g.kind === kind).map(g => g.id === group?.id ? draft : g);
           if (!group) routes.push(draft);
           const list = el("ul");
@@ -1752,6 +1790,7 @@ export class AlarmMeshPanel extends HTMLElement {
             const row = el("li");
             row.append(el("strong", sourceLabels.get(source.key)), el("span",
               (useDefault ? t.defaultPhones + " · " : "") + (names.join(", ") || t.noSourcePhones)));
+            this.showGroupAction(row, action, sourceRoutes);
             if (sourceRoutes.length > 1) row.append(el("small", t.overlappingAlertGroups));
             list.append(row);
           }
@@ -1763,7 +1802,7 @@ export class AlarmMeshPanel extends HTMLElement {
       }
       read = () => {
         const edited = profiles();
-        return {kind, phones:phones(), ...(Object.keys(edited).length || Object.keys(saved).length ? {phone_profiles:edited} : {}),
+        return {kind, ...outputs(), phones:phones(), ...(Object.keys(edited).length || Object.keys(saved).length ? {phone_profiles:edited} : {}),
           ...(isGroup ? {operation:group ? "update" : "create", ...(group && {group_id:group.id}), name:name.value.trim(), members:members()} : {operation:"defaults"})};
       };
     }
@@ -3104,6 +3143,9 @@ export class AlarmMeshPanel extends HTMLElement {
     } else {
       card.append(el("h2", t[kind + "Title"]),el("h3", [...new Set([row.name,row.area].filter(Boolean))].join(" · ")),el("p",t[kind + "_" + row.status]));
     }
+    for (const valve of row.valves || []) {
+      for (const event of valve.events) card.append(el("p", valve.binding.target + " · " + t[event.result] + " · " + this.formatTime(event.observed_at)));
+    }
     card.append(el("p", t.hazardOpened + " · " + this.formatTime(row.started)));
     if (row.ended) card.append(el("p", t[kind + "_" + row.status] + " · " + this.formatTime(row.ended)));
     const source = hazardData(this.data, kind).sources.find(s => s.key === row.source);
@@ -3531,6 +3573,9 @@ export class AlarmMeshPanel extends HTMLElement {
         const base = {category:"alarm", kind, hazard:kind, incident:incident.id, source:incident.source,
           groups:source?.groups || [], name:incident.name, area:incident.area};
         rows.push({...base, result:kind + "_on", observed_at:incident.started});
+        for (const valve of incident.valves || []) {
+          for (const event of valve.events) rows.push({...base, ...event, target:valve.binding.target});
+        }
         if (incident.status !== "active" && incident.ended) rows.push({...base, result:kind + "_" + incident.status, observed_at:incident.ended});
       }
     }
@@ -3600,7 +3645,7 @@ export class AlarmMeshPanel extends HTMLElement {
         stamp.setAttribute("aria-label", [t.observedAt, day, stamp.textContent].join(" · "));
         const copy = el("span", undefined, "event-copy");
         copy.append(el("strong", (this.activityKind(row.kind) || row.kind) + " · " + this.activityResult(row)));
-        const location = row.hazard ? [...new Set([row.name, row.area].filter(Boolean))].join(" · ") || this.sourceName(row.source)
+        const location = row.hazard ? [...new Set([row.name, row.area, row.target].filter(Boolean))].join(" · ") || this.sourceName(row.source)
           : row.source ? this.sourceName(row.source) : row.groups.map(id => groups.get(id) || id).join(", ");
         if (location) copy.append(el("small", location));
         item.append(icon(row.hazard ? hazardIcons[row.hazard] : symbols[row.category] || "history"), copy, stamp, icon("chevron-right"));

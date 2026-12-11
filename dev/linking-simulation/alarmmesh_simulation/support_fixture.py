@@ -199,4 +199,20 @@ async def async_setup_support_fixture(hass, entry):
             }
         ),
     )
+    valve = entities.async_get_or_create(
+        "valve",
+        "alarmmesh_simulation",
+        "sim_main_valve",
+        config_entry=entry,
+        suggested_object_id="sim_main_valve",
+    ).entity_id
+    attrs = {"friendly_name": "Hoofdkraan (sim)", "supported_features": 2}
+    hass.states.async_set(valve, "open", attrs)
+
+    async def close_valve(call):
+        if call.data["entity_id"] != valve:
+            raise HomeAssistantError("Only the simulated main valve")
+        hass.states.async_set(valve, "closed", attrs, context=call.context)
+
+    hass.services.async_register("valve", "close_valve", close_valve)
     return friendly

@@ -45,6 +45,7 @@ from .hazards import (
     SNAPSHOT_KEYS,
     SOURCES,
     dashboard_path,
+    valve_choices,
 )
 from .incident_view import phone_incident
 from .linking_runtime import LinkingRuntime
@@ -317,7 +318,7 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=detector-help-sounds-text",
+            module_url=f"{ASSET_URL}/panel.js?v=group-actions",
             require_admin=True,
         )
         await panel_custom.async_register_panel(
@@ -388,7 +389,7 @@ class PanelController:
         ids = [
             e.entity_id
             for e in er.async_get(self.hass).entities.values()
-            if e.domain == "script"
+            if e.domain in {"script", "valve"}
         ]
         if ids:
             self.script_unsubscribe = async_track_state_change_event(
@@ -632,6 +633,7 @@ class PanelController:
             "sources": sources,
             "rooms": list(rooms.values()),
             "groups": groups,
+            "valve_choices": valve_choices(self.hass),
             "hazard_groups": deepcopy(self.entry.options.get("hazard_groups", [])),
             "routing_revision": self.entry.options.get("routing_revision", 0),
             "phone_preferences": {
@@ -1434,6 +1436,7 @@ async def ws_care(hass, connection, msg):
         vol.Optional("phone_profiles"): vol.All(
             {str: dict}, vol.Length(max=MAX_RECIPIENTS)
         ),
+        vol.Optional("valves"): vol.All([dict], vol.Length(max=32)),
         vol.Optional("private_alerts"): bool,
         vol.Optional("phone_dashboard"): str,
         vol.Optional("urgent_kinds"): [vol.In(KINDS)],
@@ -1542,6 +1545,19 @@ def routing_changes(hass, options, msg):
         "members": members,
         "phones": phones,
     }
+    if "valves" in msg or (group and "valves" in group):
+        old = (group or {}).get("valves", [])
+        valves = msg.get("valves", old)
+        choices = [item["binding"] for item in valve_choices(hass)]
+        if kind != "water" or any(
+            v not in choices and (v not in old or members != group["members"])
+            for v in valves
+        ):
+            raise ValueError("valve_changed")
+        if len({v["target"] for v in valves}) != len(valves):
+            raise ValueError("valve_changed")
+        if valves:
+            saved["valves"] = deepcopy(valves)
     if profiles:
         saved["phone_profiles"] = profiles
     if group:

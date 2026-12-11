@@ -1810,3 +1810,22 @@ Object.assign(TEXT.nl, {
   alert_text_changed: "De teksten zijn intussen gewijzigd. Open de melder opnieuw.", alert_text_source: "Deze melder is niet meer geselecteerd.",
   alert_text_storage_error: "De meldingsteksten konden niet worden gelezen of opgeslagen. Meldingen gebruiken de standaardtekst.",
 });
+
+Object.assign(TEXT.nl, {
+  actionOff: "Uit", closeWater: "Waterkraan sluiten",
+  valveHelp: "Kies alleen waterkranen. Bij een nieuw lek vraagt AlarmMesh elke gekozen kraan één keer te sluiten. Na herstel blijft de kraan dicht. Controleer en open ze zelf.",
+  noValves: "Geen kraan beschikbaar. Voeg in Home Assistant een kraan toe die sluiten ondersteunt.",
+  valve_changed: "De kraan is gewijzigd of onbereikbaar. Controleer je keuze.",
+  valve_sent: "Sluitopdracht verstuurd", valve_confirmed: "Sluiten bevestigd", valve_failed: "Sluiten mislukt",
+  valve_already_closed: "Kraan was al dicht", valve_timeout: "Geen antwoord op sluitopdracht",
+  valve_lost: "Terugmelding kraan weggevallen"
+});
+Object.assign(TEXT.en, {
+  actionOff: "Off", closeWater: "Close water valve",
+  valveHelp: "Select water valves only. Each new leak sends one close request per selected valve. Check and reopen the valve yourself after recovery.",
+  noValves: "No valve available. Add a valve that supports closing in Home Assistant.",
+  valve_changed: "Valve changed or unavailable. Check your selection.",
+  valve_sent: "Close request sent", valve_confirmed: "Closure confirmed", valve_failed: "Close failed",
+  valve_already_closed: "Valve already closed", valve_timeout: "No response to close request",
+  valve_lost: "Valve feedback lost"
+});

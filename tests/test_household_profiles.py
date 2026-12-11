@@ -848,3 +848,83 @@ async def test_co_and_gas_on_one_registered_detector(hass, factory, vendor, mode
         panel.co.rows[0]["status"] == "cleared"
         and panel.hazards["gas"].rows[0]["status"] == "active"
     )
+
+
+@pytest.mark.parametrize("mode", ["delayed", "offline", "failure", "replaced"])
+async def test_leak_group_closes_once_and_phones_independently(hass, factory, mode):
+    from custom_components.alarmmesh.hazards import valve_choices
+
+    a, b = [
+        factory("BlitzWolf", "BW-IS9", f"water_leak_alarm_{n}", "washer")
+        for n in (1, 2)
+    ]
+    registry = er.async_get(hass)
+    target = registry.async_get_or_create("valve", "sim", "main").entity_id
+    attrs = {"supported_features": 2}
+    calls = []
+    phones = []
+
+    async def close(call):
+        calls.append(call.data["entity_id"])
+        if mode == "failure":
+            raise RuntimeError("Simulated failure")
+
+    async def notify(call):
+        phones.append(call.data["data"]["url"])
+
+    hass.services.async_register("notify", "mobile_app_fixture", notify)
+    hass.services.async_register("valve", "close_valve", close)
+    hass.states.async_set(target, "open", {"supported_features": 1})
+    assert not valve_choices(hass)
+    hass.states.async_set(target, "open", attrs)
+    binding = valve_choices(hass)[0]["binding"]
+    for source in (a, b):
+        hass.states.async_set(source.entity_id, "off")
+    choice = _source_schema(hass).schema["water_sources"].config["options"][0]
+    entry = await setup_entry(hass, {"water_sources": [choice["value"]]})
+    (key,) = entry.options["water_sources"]
+    assert not entry.options.get("hazard_groups")
+    group = {
+        "kind": "water",
+        "operation": "create",
+        "members": [key],
+        "phones": ["mobile_app_fixture"],
+        "name": "Laundry",
+        "revision": 0,
+    }
+    with pytest.raises(ValueError, match="valve_changed"):
+        save_hazard_routing(
+            hass, entry, {**group, "valves": [{"target": "switch.wrong"}]}
+        )
+    for revision in range(2):
+        save_hazard_routing(
+            hass, entry, {**group, "revision": revision, "valves": [binding]}
+        )
+    if mode == "offline":
+        hass.states.async_set(target, "unavailable", attrs)
+    elif mode == "replaced":
+        registry.async_update_entity(target, new_unique_id="different")
+    hass.states.async_set(a.entity_id, "on")
+    hass.states.async_set(b.entity_id, "on")
+    await hass.async_block_till_done()
+    (row,) = entry.runtime_data.panel.water.rows
+    (action,) = row["valves"]
+    assert phones == ["/alarmmesh-incident?incident=" + row["id"]]
+    if mode == "delayed":
+        assert [e["result"] for e in action["events"]] == ["valve_sent"]
+        hass.states.async_set(target, "closed", attrs)
+        await hass.async_block_till_done()
+        assert action["events"][-1]["result"] == "valve_confirmed"
+    else:
+        assert action["events"][-1]["result"] == "valve_failed"
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    hass.states.async_set(a.entity_id, "on", {"extra": True})
+    await hass.async_block_till_done()
+    assert entry.runtime_data.panel.water.rows == [row]
+    for source in (a, b):
+        hass.states.async_set(source.entity_id, "off")
+    await hass.async_block_till_done()
+    assert len(phones) == 1
+    assert calls == ([target] if mode in {"delayed", "failure"} else [])
+    if mode == "delayed":
+        assert hass.states.is_state(target, "closed")

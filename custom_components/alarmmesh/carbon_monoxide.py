@@ -31,6 +31,8 @@ from .hazards import (
     paired_members,
     paired_name,
     routed_phones,
+    routed_valves,
+    valve_target,
 )
 from .notification_profiles import ProfileError, build_plan, routed_profile
 from .runtime import is_local_co_alarm, is_water_leak_source
@@ -231,6 +233,13 @@ class DetectorIncidents:
                     for target in routed_phones(self.entry.options, self.kind, key)
                 },
             }
+            if self.kind == "water":
+                bindings = routed_valves(self.entry.options, key)
+                if bindings:
+                    row["valves"] = [
+                        {"binding": binding, "events": []}
+                        for binding in bindings.values()
+                    ]
             self.rows.insert(0, row)
             self._schedule(self._announce(row))
         elif value == "off" and active:
@@ -270,6 +279,10 @@ class DetectorIncidents:
     async def _announce(self, row):
         if not await self._save():
             return
+        # Dispatch independently after persisting the incident. Restoring an
+        # active row never calls _announce again, even after an uncertain result.
+        for action in row.get("valves", ()) if self.kind == "water" else ():
+            self._schedule(self._close_valve(row, action))
         if not row["phones"]:
             return
         await asyncio.gather(*(self._notify(row, target) for target in row["phones"]))
@@ -421,6 +434,81 @@ class WaterLeakIncidents(DetectorIncidents):
     matches = staticmethod(is_water_leak_source)
     title_nl = "Waterlekkage gemeld"
     title_en = "Water leak reported"
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.feedback = set()
+
+    async def pause(self):
+        await super().pause()
+        for cancel in tuple(self.feedback):
+            cancel()
+
+    async def _close_valve(self, row, action):
+        binding = action["binding"]
+        target = binding["target"]
+        key = row["source"]
+
+        def record(result):
+            action["events"].append(
+                {"result": result, "observed_at": dt_util.utcnow().isoformat()}
+            )
+            self.publish()
+
+        try:
+            if (
+                not self.running
+                or self.hass.state is CoreState.stopping
+                or row["status"] != "active"
+                or self.status.get(key) != "on"
+                or key not in self.entry.options.get(self.source_option, ())
+                or routed_valves(self.entry.options, key).get(target) != binding
+                or valve_target(self.hass, target) != binding
+            ):
+                record("valve_failed")
+            elif self.hass.states.is_state(target, "closed"):
+                record("valve_already_closed")
+            else:
+                async with asyncio.timeout(10):
+                    await self.hass.services.async_call(
+                        "valve", "close_valve", {"entity_id": target}, blocking=True
+                    )
+                record("valve_sent")
+                self._watch_closed(target, binding, record)
+        except TimeoutError:
+            record("valve_timeout")
+        except Exception:
+            _LOGGER.exception("Water valve request failed")
+            record("valve_failed")
+        await self._save()
+
+    def _watch_closed(self, target, binding, record):
+        """Separate dispatch from a closed report. No inference from elapsed time."""
+
+        def cancel():
+            unsubscribe()
+            timer.cancel()
+            self.feedback.discard(cancel)
+
+        @callback
+        def check(_event=None):
+            if valve_target(self.hass, target) != binding:
+                result = "valve_lost"
+            elif self.hass.states.is_state(
+                target, "closed"
+            ) and not self.hass.states.get(target).attributes.get("assumed_state"):
+                result = "valve_confirmed"
+            else:
+                return
+            cancel()
+            record(result)
+            if _event:
+                self._schedule(self._save())
+
+        unsubscribe = async_track_state_change_event(self.hass, [target], check)
+        timer = self.hass.loop.call_later(60, cancel)
+        self.feedback.add(cancel)
+        check()
 
 
 class ProfileIncidents(DetectorIncidents):

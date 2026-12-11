@@ -3235,3 +3235,32 @@ test("the saved message shows even when the saved update redraws the dialog firs
   assert.equal(root.querySelector("dialog .alert-text-save").disabled, true);
   panel.remove();
 });
+
+test("water group previews the valve before save and in silent practice", async () => {
+  for (const language of ["en","nl"]) {
+    const {panel,root,transport,calls} = setup(language), data = normal();
+    const binding = {target:"valve.main",identity:"main"};
+    data.valve_choices = [{name:"Main valve",binding}];
+    data.water_leak = {sources:[{key:"washer",name:"Laundry",state:"off"}],incidents:[],configured_phones:[]};
+    data.phone_preferences = {profiles:{},inherited:{}};
+    data.routing_revision = 0;
+    transport.callbacks.at(-1)(data);
+    panel.openDialog({kind:"hazardRouting",mode:"group",hazard:"water"});
+    const form = root.querySelector(".hazard-routing");
+    form.querySelector('input[type="text"]').value = "Laundry group";
+    const choices = [...form.querySelectorAll('input[type="checkbox"]')];
+    assert.deepEqual(choices.map(c => c.checked),[false,false]);
+    for (const c of choices) c.checked = true;
+    form.dispatchEvent(new Event("submit",{cancelable:true}));
+    assert.match(form.querySelector(".group-review .routing-preview").textContent,/Laundry.*Main valve/);
+    form.querySelector(".save-reviewed-group").click();
+    await tick();
+    assert.deepEqual(calls[0].valves,[binding]);
+    data.hazard_groups = [{...calls[0],id:"water-group"}];
+    transport.callbacks.at(-1)(data);
+    panel.openDialog({kind:"coDrill",hazard:"water",id:"washer"});
+    assert.match(root.querySelector("dialog").textContent,/Main valve/);
+    assert.equal(calls.length,1);
+    panel.remove();
+  }
+});
