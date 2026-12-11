@@ -383,9 +383,18 @@ def build(repo: Path, output: Path, revision: str | None = None) -> dict:
         revision
         and set(files) == PRE_REDESIGN_FILES
         and subprocess.run(
-            ["git", "-C", str(repo), "merge-base", "--is-ancestor", commit, "0.1.3-beta.25"],
+            [
+                "git",
+                "-C",
+                str(repo),
+                "merge-base",
+                "--is-ancestor",
+                commit,
+                "0.1.3-beta.25",
+            ],
             check=False,
-        ).returncode == 0
+        ).returncode
+        == 0
     )
     manifest = validate_files(
         files,

@@ -93,6 +93,29 @@ async def check_features(hass, entry, phase, root, helper, require, checks):
         }
         await panel.care.append(row, lambda: True)
         journal_path.write_text(json.dumps(row), encoding="utf-8")
+    # Preserve a real non-default voice and identity-bound detector text in
+    # every release that supports them. Earlier packages still use the old seed.
+    text_path = root / "published-alert-text.txt"
+    if phase == "seed" and hasattr(panel, "alert_texts"):
+        words = "SIMULATION ONLY · upstairs hallway"
+        await panel.alert_texts.save(
+            panel, "smoke", a, panel.alert_texts.revision, words
+        )
+        text_path.write_text(words, encoding="utf-8")
+    elif phase == "fresh":
+        require(not panel.alert_texts.items, "Fresh installation inherited alarm text")
+        require(
+            not panel.snapshot().get("hazard_groups"),
+            "Fresh installation inherited hazard group actions",
+        )
+        checks.append("fresh_install_has_no_text_or_hazard_group_actions")
+    elif phase in {"restore", "update", "restart"} and text_path.exists():
+        require(
+            panel.alert_texts.text(panel, "smoke", a)
+            == text_path.read_text(encoding="utf-8"),
+            "Personal alarm text lost or detached from its detector",
+        )
+        checks.append("retained_personal_alarm_text_for_original_identity")
     phones_path = root / "published-phones.json"
     if phase == "seed" and hasattr(panel, "care"):
         from custom_components.alarmmesh.notification_profiles import receiver_metadata
@@ -105,7 +128,11 @@ async def check_features(hass, entry, phase, root, helper, require, checks):
             "platform": "ios",
             "identity": metadata["identity"],
             "critical": True,
-            "sound": "default",
+            "sound": (
+                "US-EN-Alexa-Smoke-Detected-Generic.wav"
+                if hasattr(panel, "alert_texts")
+                else "default"
+            ),
             "sound_source": "bundled",
             "volume": 0.65,
         }
