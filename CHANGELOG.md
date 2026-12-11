@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.3-beta.25 — local release candidate
+## 0.1.3-beta.25 — 2026-12-11
 
 - [Water leaks and the main valve](https://github.com/Xat0X/AlarmMesh/issues/3). Open **Alarm groups → Close water valve** on a leak group. Check the valve name, area and entity ID for each detector. Only registered water valves with close support qualify. Overlapping leaks share one request. The logbook distinguishes dispatch, reported closure, failure and missing confirmation. Phones run independently. Recovery never opens a valve.
 - [Heat and smoke](https://github.com/Xat0X/AlarmMesh/issues/4). Choose heat detectors that start an alarm and the supported smoke sirens that should sound. Smoke groups can also use a supported heat siren. The original alarm type, phone text and incident link stay with the source. Shared sirens wait for all involved incidents to clear before an eligible automatic stop.
