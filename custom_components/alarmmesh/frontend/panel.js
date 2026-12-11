@@ -1,5 +1,5 @@
-import { exercise, incidentDetail, careView, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=group-actions";
-import { TEXT } from "./translations.js?v=group-actions";
+import { exercise, incidentDetail, careView, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=beta25";
+import { TEXT } from "./translations.js?v=beta25";
 import { deviceReportView } from "./device-reports.js?v=family-beta9";
 import { Drafts } from "./drafts.js?v=alecto-source";
 
@@ -293,7 +293,7 @@ export class AlarmMeshPanel extends HTMLElement {
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=group-actions";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=beta25";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const brand = el("div", undefined, "brand");
@@ -1627,7 +1627,8 @@ export class AlarmMeshPanel extends HTMLElement {
             name:this.sourceName(source,true) + " · " + (safe_stop ? this.t.heatStop : this.t.soundManualStop)
           })) : [])};
     if (kind === "water") return {field:"valves", title:this.t.closeWater, help:this.t.valveHelp,
-      empty:this.t.noValves, choices:this.data.valve_choices || []};
+      empty:this.t.noValves, choices:(this.data.valve_choices || []).map(c => ({...c,
+        name:[...new Set([c.name,c.area,c.binding.target].filter(Boolean))].join(" · ")}))};
   }
   showGroupAction(parent, action, routes) {
     if (!action) return;
@@ -3156,6 +3157,7 @@ export class AlarmMeshPanel extends HTMLElement {
       card.append(el("h2", t[kind + "Title"]),el("h3", [...new Set([row.name,row.area].filter(Boolean))].join(" · ")),el("p",t[kind + "_" + row.status]));
     }
     for (const valve of row.valves || []) {
+      if (valve.incident && valve.incident !== row.id) card.append(el("p", t.valveShared));
       for (const event of valve.events) card.append(el("p", valve.binding.target + " · " + t[event.result] + " · " + this.formatTime(event.observed_at)));
     }
     card.append(el("p", t.hazardOpened + " · " + this.formatTime(row.started)));
@@ -3586,6 +3588,7 @@ export class AlarmMeshPanel extends HTMLElement {
           groups:source?.groups || [], name:incident.name, area:incident.area};
         rows.push({...base, result:kind + "_on", observed_at:incident.started});
         for (const valve of incident.valves || []) {
+          if (valve.incident && valve.incident !== incident.id) continue;
           for (const event of valve.events) rows.push({...base, ...event, target:valve.binding.target});
         }
         if (incident.status !== "active" && incident.ended) rows.push({...base, result:kind + "_" + incident.status, observed_at:incident.ended});

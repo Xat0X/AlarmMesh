@@ -111,6 +111,13 @@ class DetectorIncidents:
             ):
                 key = row["source"] = match[0]
                 changed = True
+            # A restart loses the feedback subscription. Keep the uncertainty
+            # visible even if the request was interrupted before acknowledgement.
+            for action in row.get("valves", ()):
+                events = action["events"]
+                if not events or events[-1]["result"] == "valve_sent":
+                    events.append({"result": "valve_unconfirmed", "observed_at": now})
+                    changed = True
             if row["status"] != "active":
                 continue
             if key not in self.keys or key in active_sources:
@@ -253,8 +260,17 @@ class DetectorIncidents:
             if self.kind == "water":
                 bindings = routed_valves(self.entry.options, key)
                 if bindings:
+                    # Claim the valve before yielding to storage. Concurrent wet
+                    # sources share the same attempt until the last one clears.
+                    active_actions = {
+                        a["binding"]["identity"]: a
+                        for r in self.rows
+                        if r["status"] == "active"
+                        for a in r.get("valves", ())
+                    }
                     row["valves"] = [
-                        {"binding": binding, "events": []}
+                        active_actions.get(binding["identity"])
+                        or {"binding": binding, "incident": row["id"], "events": []}
                         for binding in bindings.values()
                     ]
             self.rows.insert(0, row)
@@ -303,8 +319,10 @@ class DetectorIncidents:
             self.sound_changed()
         # Dispatch independently after persisting the incident. Restoring an
         # active row never calls _announce again, even after an uncertain result.
-        for action in row.get("valves", ()) if self.kind == "water" else ():
-            self._schedule(self._close_valve(row, action))
+        if self.kind == "water":
+            for action in row.get("valves", ()):
+                if action.get("incident") == row["id"]:
+                    self._schedule(self._close_valve(action))
         if not row["phones"]:
             return
         await asyncio.gather(*(self._notify(row, target) for target in row["phones"]))
@@ -463,13 +481,24 @@ class WaterLeakIncidents(DetectorIncidents):
 
     async def pause(self):
         await super().pause()
-        for cancel in tuple(self.feedback):
-            cancel()
+        if self.feedback:
+            for finish in tuple(self.feedback):
+                finish(save=False)
+            await self._save()
 
-    async def _close_valve(self, row, action):
+    async def _close_valve(self, action):
         binding = action["binding"]
         target = binding["target"]
-        key = row["source"]
+
+        def wet_source(row):
+            key = row["source"]
+            return (
+                row["status"] == "active"
+                and any(item is action for item in row.get("valves", ()))
+                and self.status.get(key) == "on"
+                and key in self.entry.options.get(self.source_option, ())
+                and routed_valves(self.entry.options, key).get(target) == binding
+            )
 
         def record(result):
             action["events"].append(
@@ -481,15 +510,16 @@ class WaterLeakIncidents(DetectorIncidents):
             if (
                 not self.running
                 or self.hass.state is CoreState.stopping
-                or row["status"] != "active"
-                or self.status.get(key) != "on"
-                or key not in self.entry.options.get(self.source_option, ())
-                or routed_valves(self.entry.options, key).get(target) != binding
+                or not any(wet_source(row) for row in self.rows)
                 or valve_target(self.hass, target) != binding
             ):
                 record("valve_failed")
             elif self.hass.states.is_state(target, "closed"):
-                record("valve_already_closed")
+                record(
+                    "valve_unconfirmed"
+                    if self.hass.states.get(target).attributes.get("assumed_state")
+                    else "valve_already_closed"
+                )
             else:
                 async with asyncio.timeout(10):
                     await self.hass.services.async_call(
@@ -507,10 +537,15 @@ class WaterLeakIncidents(DetectorIncidents):
     def _watch_closed(self, target, binding, record):
         """Separate dispatch from a closed report. No inference from elapsed time."""
 
-        def cancel():
+        def finish(result="valve_unconfirmed", *, save=True):
+            if finish not in self.feedback:
+                return
             unsubscribe()
             timer.cancel()
-            self.feedback.discard(cancel)
+            self.feedback.discard(finish)
+            record(result)
+            if save:
+                self._schedule(self._save())
 
         @callback
         def check(_event=None):
@@ -522,14 +557,11 @@ class WaterLeakIncidents(DetectorIncidents):
                 result = "valve_confirmed"
             else:
                 return
-            cancel()
-            record(result)
-            if _event:
-                self._schedule(self._save())
+            finish(result, save=_event is not None)
 
         unsubscribe = async_track_state_change_event(self.hass, [target], check)
-        timer = self.hass.loop.call_later(60, cancel)
-        self.feedback.add(cancel)
+        timer = self.hass.loop.call_later(60, finish)
+        self.feedback.add(finish)
         check()
 
 

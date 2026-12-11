@@ -18,7 +18,12 @@ from homeassistant.util import dt as dt_util
 from . import matter
 from .capabilities import Capabilities, Control
 from .linking import Activation, plan_activations, update_incidents
-from .runtime import current_source_status, source_status_from_state
+from .runtime import (
+    SOUNDER_CONTEXTS,
+    current_source_status,
+    sounder_echo,
+    source_status_from_state,
+)
 from .status import SourceStatus
 
 GROUP_STOP_CHECK_SECONDS = 5
@@ -114,7 +119,7 @@ class LinkingRuntime:
         self.capabilities = Capabilities(hass)
         # Keep smoke routing, phone episodes and scripts strictly smoke-only.
         self.heat = None
-        self.start_contexts = {}
+        self.start_contexts = hass.data.setdefault(SOUNDER_CONTEXTS, {})
         self.active: set[str] = set()
         self.route_cycle = ""
         self.restored_route = None
@@ -252,13 +257,7 @@ class LinkingRuntime:
 
     def is_feedback(self, source, state):
         """Only ignore an echo attributable to our command on this same device."""
-        context = self.start_contexts.get(source)
-        return bool(
-            context
-            and state
-            and state.state == "on"
-            and context in {state.context.id, state.context.parent_id}
-        )
+        return sounder_echo(self.hass, source, state)
 
     def _heat_active(self):
         return (
@@ -722,6 +721,13 @@ class LinkingRuntime:
         """A shared sound cannot be stopped on behalf of just one active group."""
         matches = []
         heat = self._heat_active()
+        if self.heat:
+            # The live HA state may lead the detector listener by one event.
+            heat.update(
+                key
+                for key, inputs in self.heat.inputs.items()
+                if any(self.hass.states.is_state(source, "on") for source in inputs)
+            )
         for group in self._sound_groups():
             if (
                 group["linking"]["enabled"]
@@ -757,6 +763,10 @@ class LinkingRuntime:
             and control.binding() in group["linking"]["bindings"]
             and set(group["members"]) <= set(self.runtime.source_entity_ids)
             and control.source in group["members"]
+            and all(
+                origin in group["members"] or self._reports_clear(origin)
+                for origin in record["origins"]
+            )
             and self._reports_clear(control.source)
             and not self.capabilities.test_blocked(control.source)
             and (

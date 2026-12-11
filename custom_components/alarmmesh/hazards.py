@@ -4,7 +4,8 @@ import hashlib
 import re
 from urllib.parse import urlencode
 
-from homeassistant.components.valve import ValveEntityFeature
+from homeassistant.components.valve import ValveDeviceClass, ValveEntityFeature
+from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
@@ -331,7 +332,12 @@ def valve_target(hass, entity_id):
         or entity.domain != "valve"
         or entity.disabled
         or not state
-        or state.state == "unavailable"
+        or state.state not in {"open", "closed", "closing", "opening"}
+        # A name, a user override or the CLOSE feature alone cannot establish
+        # what the valve controls. Reject generic and conflicting metadata.
+        or entity.original_device_class != ValveDeviceClass.WATER
+        or entity.device_class not in (None, ValveDeviceClass.WATER)
+        or state.attributes.get("device_class") != ValveDeviceClass.WATER
         or state.attributes.get("restored")
         or not hass.services.has_service("valve", "close_valve")
     ):
@@ -347,11 +353,25 @@ def valve_target(hass, entity_id):
 
 
 def valve_choices(hass):
-    return [
-        {"name": state.name, "binding": binding}
-        for state in hass.states.async_all("valve")
-        if (binding := valve_target(hass, state.entity_id))
-    ]
+    choices = []
+    for state in hass.states.async_all("valve"):
+        if not (binding := valve_target(hass, state.entity_id)):
+            continue
+        entity = er.async_get(hass).async_get(state.entity_id)
+        device = (
+            dr.async_get(hass).async_get(entity.device_id) if entity.device_id else None
+        )
+        area = ar.async_get(hass).async_get_area(
+            entity.area_id or (device.area_id if device else "")
+        )
+        choices.append(
+            {
+                "name": entity.name or state.name,
+                "area": area.name if area else None,
+                "binding": binding,
+            }
+        )
+    return choices
 
 
 def routed_valves(options, key):

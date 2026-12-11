@@ -859,8 +859,10 @@ async def test_leak_group_closes_once_and_phones_independently(hass, factory, mo
         for n in (1, 2)
     ]
     registry = er.async_get(hass)
-    target = registry.async_get_or_create("valve", "sim", "main").entity_id
-    attrs = {"supported_features": 2}
+    target = registry.async_get_or_create(
+        "valve", "sim", "main", original_device_class="water"
+    ).entity_id
+    attrs = {"supported_features": 2, "device_class": "water"}
     calls = []
     phones = []
 
@@ -928,3 +930,84 @@ async def test_leak_group_closes_once_and_phones_independently(hass, factory, mo
     assert calls == ([target] if mode in {"delayed", "failure"} else [])
     if mode == "delayed":
         assert hass.states.is_state(target, "closed")
+
+
+@pytest.mark.parametrize("outcome", ["timeout", "lost", "confirmed", "restart"])
+async def test_simultaneous_leaks_share_one_valve(hass, factory, outcome):
+    from custom_components.alarmmesh.hazards import valve_choices
+
+    sources = [
+        factory("Aqara", "SJCGQ11LM", "water_leak", suffix).entity_id
+        for suffix in ("left", "right")
+    ]
+    for source in sources:
+        hass.states.async_set(source, "off")
+    calls = []
+
+    async def command(call):
+        calls.append(call.service)
+
+    for service in ("close_valve", "open_valve"):
+        hass.services.async_register("valve", service, command)
+    registry = er.async_get(hass)
+    attrs = {"supported_features": 2, "device_class": "water"}
+    for i, (original, live) in enumerate(
+        [(None, "water"), ("gas", "water"), ("water", "gas"), ("water", "water")]
+    ):
+        target = registry.async_get_or_create(
+            "valve", "sim", str(i), original_device_class=original
+        ).entity_id
+        hass.states.async_set(target, "open", {**attrs, "device_class": live})
+    (choice,) = valve_choices(hass)
+    assert choice["binding"]["target"] == target
+    entry = await setup_entry(hass, {"water_sources": sources})
+    save_hazard_routing(
+        hass,
+        entry,
+        {
+            "kind": "water",
+            "operation": "create",
+            "revision": 0,
+            "members": list(entry.options["water_sources"]),
+            "name": "Utility",
+            "phones": [],
+            "valves": [choice["binding"]],
+        },
+    )
+    for source in sources:
+        hass.states.async_set(source, "on")
+    await hass.async_block_till_done()
+    water = entry.runtime_data.panel.water
+    assert len(water.rows) == 2 and len(water.feedback) == 1
+    hass.states.async_set(sources[0], "off")
+    hass.states.async_set(sources[1], "on", {"repeat": True})
+    hass.states.async_set(target, "closed", {**attrs, "assumed_state": True})
+    await hass.async_block_till_done()
+    assert len(water.feedback) == 1
+    if outcome == "timeout":
+        next(iter(water.feedback))()
+    elif outcome == "restart":
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        water = entry.runtime_data.panel.water
+    else:
+        hass.states.async_set(
+            target, "unavailable" if outcome == "lost" else "closed", attrs
+        )
+    await hass.async_block_till_done()
+    assert not water.feedback
+    for row in water.rows:
+        assert [e["result"] for e in row["valves"][0]["events"]] == [
+            "valve_sent",
+            {"confirmed": "valve_confirmed", "lost": "valve_lost"}.get(
+                outcome, "valve_unconfirmed"
+            ),
+        ]
+    hass.states.async_set(sources[1], "off")
+    await hass.async_block_till_done()
+    assert calls == ["close_valve"]
+    hass.states.async_set(target, "open", attrs)
+    hass.states.async_set(sources[1], "on")
+    await hass.async_block_till_done()
+    assert calls == ["close_valve", "close_valve"]
+    hass.states.async_set(target, "closed", attrs)
+    await hass.async_block_till_done()

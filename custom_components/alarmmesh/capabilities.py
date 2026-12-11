@@ -12,6 +12,7 @@ from . import matter, zwave
 from .catalog import action_profile, recognize
 from .const import DOMAIN
 from .custom_inputs import custom_definition
+from .hazards import is_profile_source
 from .profiles import PROFILES
 from .runtime import is_reviewed_mqtt_source, mqtt_source_parts, source_device_class
 
@@ -372,7 +373,13 @@ class Capabilities:
             or (source_state.attributes.get("device_class") if source_state else None)
             or entity.original_device_class
         )
-        if entity.domain != "binary_sensor" or cls != "smoke":
+        heat_input = (
+            cls == "heat"
+            and catalog
+            and catalog["kind"] == "heat"
+            and is_profile_source(self.hass, entity, "heat")
+        )
+        if entity.domain != "binary_sensor" or (cls != "smoke" and not heat_input):
             result.update(reason="source_identity_changed")
             return result
         if any(

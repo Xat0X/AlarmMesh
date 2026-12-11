@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
-from test_linking_runtime import configure, flush, setup
+from test_linking_runtime import binding, configure, flush, setup
 
 from homeassistant.components.siren import SirenEntityFeature
 from homeassistant.core import Context
@@ -1285,3 +1285,80 @@ async def test_link_across_providers_records_only_actual_call(
         ["start_requested", "stop_requested"] if stop else ["start_requested"]
     )
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("echo", [False, True])
+async def test_heat_to_every_supported_smoke_profile(hass, catalog_devices, echo):
+    from custom_components.alarmmesh.panel import save_hazard_routing
+
+    add, calls = catalog_devices
+    targets = {}
+    for definition, row, provider, integration in catalog_variants():
+        profile = row["providers"][provider]["profile"]
+        if profile and definition["kind"] == "smoke" and profile not in targets:
+            targets[profile] = simulated_catalog_device(
+                add, definition, row, provider, integration
+            )
+    assert set(targets) == set(PROFILES)
+    heat = add("HESZB-120", "Develco")
+    key = er.async_get(hass).async_get(heat["source"]).id
+    entry = MockConfigEntry(
+        domain="alarmmesh",
+        data={},
+        options={
+            "source_entity_ids": [t["source"] for t in targets.values()],
+            "heat_sources": [key],
+        },
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await flush(hass, entry)
+    save_hazard_routing(
+        hass,
+        entry,
+        {
+            "kind": "heat",
+            "operation": "create",
+            "revision": 0,
+            "name": "Wasruimte",
+            "phones": [],
+            "members": [key],
+            "sirens": [binding(hass, t) for t in targets.values()],
+        },
+    )
+    hass.states.async_set(heat["source"], "on", {"device_class": "smoke"})
+    await flush(hass, entry)
+    panel = entry.runtime_data.panel
+    assert len(calls) == len(targets)
+    assert {c[2]["entity_id"] for c in calls} == {t["target"] for t in targets.values()}
+    assert panel.snapshot()["heat"]["incidents"][0]["source"] == key
+    if echo:
+        target = targets["heiman_mqtt"]
+        source = target["source"]
+        context = hass.states.get(target["target"]).context
+        hass.states.async_set(
+            source,
+            "on",
+            {"device_class": "smoke"},
+            context=Context(parent_id=context.id),
+        )
+        await flush(hass, entry)
+        panel._registry_changed()
+        assert panel.snapshot()["result"]["smoke"] != "SMOKE_REPORTED"
+        assert not panel.linking.active and not panel.effects.episodes
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await flush(hass, entry)
+        panel = entry.runtime_data.panel
+        assert not panel.linking.active and not panel.effects.episodes
+        hass.states.async_set(
+            source, "on", {"device_class": "smoke", "independent": True}
+        )
+        await flush(hass, entry)
+        assert panel.snapshot()["result"]["smoke"] == "SMOKE_REPORTED"
+        return
+    hass.states.async_set(heat["source"], "off", {"device_class": "smoke"})
+    await flush(hass, entry)
+    stops = [
+        c for profile, t in targets.items() for c in expected_stop(profile, t["target"])
+    ]
+    assert sorted(calls[len(targets) :], key=str) == sorted(stops, key=str)

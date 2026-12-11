@@ -1814,20 +1814,22 @@ Object.assign(TEXT.nl, {
 Object.assign(TEXT.nl, {
   actionOff: "Uit", closeWater: "Waterkraan sluiten",
   valveHelp: "Kies alleen waterkranen. Bij een nieuw lek vraagt AlarmMesh elke gekozen kraan één keer te sluiten. Na herstel blijft de kraan dicht. Controleer en open ze zelf.",
-  noValves: "Geen kraan beschikbaar. Voeg in Home Assistant een kraan toe die sluiten ondersteunt.",
+  noValves: "Geen geschikte waterkraan. Alleen bereikbare kranen die als waterkraan geregistreerd zijn en sluiten ondersteunen, verschijnen hier.",
   valve_changed: "De kraan is gewijzigd of onbereikbaar. Controleer je keuze.",
   valve_sent: "Sluitopdracht verstuurd", valve_confirmed: "Sluiten bevestigd", valve_failed: "Sluiten mislukt",
-  valve_already_closed: "Kraan was al dicht", valve_timeout: "Geen antwoord op sluitopdracht",
-  valve_lost: "Terugmelding kraan weggevallen"
+  valve_already_closed: "Kraan was al dicht", valve_timeout: "Sluiten onbevestigd · geen antwoord",
+  valve_lost: "Sluiten onbevestigd · verbinding verbroken",
+  valve_unconfirmed: "Sluiten onbevestigd", valveShared: "Gedeelde sluitopdracht bij gelijktijdige lekkages."
 });
 Object.assign(TEXT.en, {
   actionOff: "Off", closeWater: "Close water valve",
   valveHelp: "Select water valves only. Each new leak sends one close request per selected valve. Check and reopen the valve yourself after recovery.",
-  noValves: "No valve available. Add a valve that supports closing in Home Assistant.",
+  noValves: "No eligible water valve. Only available valves registered as water valves with close support appear here.",
   valve_changed: "Valve changed or unavailable. Check your selection.",
   valve_sent: "Close request sent", valve_confirmed: "Closure confirmed", valve_failed: "Close failed",
-  valve_already_closed: "Valve already closed", valve_timeout: "No response to close request",
-  valve_lost: "Valve feedback lost"
+  valve_already_closed: "Valve already closed", valve_timeout: "Closure unconfirmed · no response",
+  valve_lost: "Closure unconfirmed · connection lost",
+  valve_unconfirmed: "Closure unconfirmed", valveShared: "Shared close request for simultaneous leaks."
 });
 
 Object.assign(TEXT.nl, {

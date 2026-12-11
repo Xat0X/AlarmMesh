@@ -227,8 +227,16 @@ async def async_setup_support_fixture(hass, entry):
         "sim_main_valve",
         config_entry=entry,
         suggested_object_id="sim_main_valve",
+        original_device_class="water",
     ).entity_id
-    attrs = {"friendly_name": "Hoofdkraan (sim)", "supported_features": 2}
+    if valve_entry := entities.async_get(valve):
+        if valve_entry.original_device_class != "water":
+            entities.async_update_entity(valve, original_device_class="water")
+    attrs = {
+        "friendly_name": "Hoofdkraan (sim)",
+        "supported_features": 2,
+        "device_class": "water",
+    }
     hass.states.async_set(valve, "open", attrs)
 
     async def close_valve(call):

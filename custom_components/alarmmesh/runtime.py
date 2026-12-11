@@ -308,10 +308,27 @@ def can_map_reading(hass, entity, kind, mode):
     return True
 
 
+# Keep the last outbound context per source across an entry reload. A
+# different device or an independent report is never suppressed.
+SOUNDER_CONTEXTS = "alarmmesh_sounder_contexts"
+
+
+def sounder_echo(hass, source, state):
+    context = hass.data.get(SOUNDER_CONTEXTS, {}).get(source)
+    return bool(
+        context
+        and state
+        and state.state == "on"
+        and context in {state.context.id, state.context.parent_id}
+    )
+
+
 def source_status_from_state(hass, entity_id: str, state: State | None) -> SourceStatus:
     """Translate a cached local state; unexpected values remain unknown."""
     if state is None:
         return SourceStatus.MISSING
+    if sounder_echo(hass, entity_id, state):
+        return SourceStatus.UNKNOWN
     entity = er.async_get(hass).async_get(entity_id)
     if (
         entity

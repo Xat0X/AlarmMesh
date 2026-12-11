@@ -1665,7 +1665,8 @@ async def test_linked_targets_own_smoke_visible_until_explicit_clear(
 
 
 @pytest.mark.parametrize("first", ["smoke", "heat"])
-async def test_shared_heat_smoke_target(hass, devices, first):
+@pytest.mark.parametrize("clear_first", ["smoke", "heat"])
+async def test_shared_heat_smoke_target(hass, devices, first, clear_first):
     from custom_components.alarmmesh.panel import save_hazard_routing
 
     add, calls, _ = devices
@@ -1729,10 +1730,10 @@ async def test_shared_heat_smoke_target(hass, devices, first):
     assert messages[0]["message"].startswith("Laundry upstairs")
     assert row["name"] in messages[0]["message"]
     assert messages[0]["data"]["url"] == "/alarmmesh-incident?incident=" + row["id"]
-    hass.states.async_set(sources[first], "off")
+    hass.states.async_set(sources[clear_first], "off")
     await flush(hass, entry)
     assert len(calls) == 1
-    hass.states.async_set(sources[second], "off")
+    hass.states.async_set(sources["heat" if clear_first == "smoke" else "smoke"], "off")
     await flush(hass, entry)
     assert [c[2]["option"] for c in calls] == ["smoke_siren", "stop"]
     assert len(messages) == 1
@@ -1755,7 +1756,8 @@ async def test_shared_heat_smoke_target(hass, devices, first):
     assert panel.linking.records[siren["target"]]["status"] == "blocked"
 
 
-async def test_smoke_to_profiled_heat_siren(hass, devices):
+@pytest.mark.parametrize("provider", ["mqtt", "zha"])
+async def test_smoke_to_profiled_heat_siren(hass, devices, provider):
     from custom_components.alarmmesh.preview import group_preview
 
     add, calls, _ = devices
@@ -1763,10 +1765,30 @@ async def test_smoke_to_profiled_heat_siren(hass, devices):
     heat = add("laundry", "HESZB-120", vendor="Develco")
     registry = er.async_get(hass)
     sensor = registry.async_get(heat["source"])
+    if provider == "zha":
+        owner = MockConfigEntry(domain="zha")
+        owner.add_to_hass(hass)
+        ieee = "00:00:00:00:00:00:00:35"
+        dev = dr.async_get(hass).async_get_or_create(
+            config_entry_id=owner.entry_id,
+            identifiers={("zha", ieee)},
+            manufacturer="frient A/S",
+            model="HESZB-120",
+        )
+        sensor = registry.async_get_or_create(
+            "binary_sensor",
+            "zha",
+            ieee + "-35-1280",
+            config_entry=owner,
+            device_id=dev.id,
+            original_device_class="heat",
+        )
+        heat = {"source": sensor.entity_id}
+        hass.states.async_set(sensor.entity_id, "off", {"device_class": "heat"})
     key = sensor.id
     target = registry.async_get_or_create(
         "siren",
-        "mqtt",
+        provider,
         "sim_laundry_sounder_zigbee2mqtt",
         config_entry=hass.config_entries.async_get_entry(sensor.config_entry_id),
         device_id=sensor.device_id,
@@ -1774,7 +1796,9 @@ async def test_smoke_to_profiled_heat_siren(hass, devices):
     hass.states.async_set(
         target.entity_id,
         "off",
-        {"supported_features": 21, "available_tones": ["burglar"]},
+        {"supported_features": 21, "available_tones": ["burglar"]}
+        if provider == "mqtt"
+        else {"supported_features": 17},
     )
     members = [smoke["source"]]
     entry = MockConfigEntry(
@@ -1802,7 +1826,11 @@ async def test_smoke_to_profiled_heat_siren(hass, devices):
         (
             "siren",
             "turn_on",
-            {"entity_id": target.entity_id, "tone": "burglar", "duration": 60},
+            {
+                "entity_id": target.entity_id,
+                **({"tone": "burglar"} if provider == "mqtt" else {}),
+                "duration": 60,
+            },
         )
     ]
     assert not panel.hazards["heat"].rows
