@@ -1666,7 +1666,8 @@ async def test_linked_targets_own_smoke_visible_until_explicit_clear(
 
 @pytest.mark.parametrize("first", ["smoke", "heat"])
 @pytest.mark.parametrize("clear_first", ["smoke", "heat"])
-async def test_shared_heat_smoke_target(hass, devices, first, clear_first):
+@pytest.mark.parametrize("restart", [False, True])
+async def test_shared_heat_smoke_target(hass, devices, first, clear_first, restart):
     from custom_components.alarmmesh.panel import save_hazard_routing
 
     add, calls, _ = devices
@@ -1730,11 +1731,26 @@ async def test_shared_heat_smoke_target(hass, devices, first, clear_first):
     assert messages[0]["message"].startswith("Laundry upstairs")
     assert row["name"] in messages[0]["message"]
     assert messages[0]["data"]["url"] == "/alarmmesh-incident?incident=" + row["id"]
+    if restart:
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await flush(hass, entry)
+        panel = entry.runtime_data.panel
+        assert panel.snapshot()["heat"]["incidents"][0]["id"] == row["id"]
+        assert not panel.linking.group_stop_choices(panel.groups.groups[0])
+        assert len(calls) == 1 and len(messages) == 1
     hass.states.async_set(sources[clear_first], "off")
     await flush(hass, entry)
     assert len(calls) == 1
-    hass.states.async_set(sources["heat" if clear_first == "smoke" else "smoke"], "off")
+    remaining = sources["heat" if clear_first == "smoke" else "smoke"]
+    hass.states.async_set(remaining, "unavailable")
     await flush(hass, entry)
+    assert len(calls) == 1
+    hass.states.async_set(remaining, "off")
+    await flush(hass, entry)
+    if restart:
+        # A new instance cannot claim ownership of a previously started tone.
+        assert len(calls) == 1 and len(messages) == 1
+        return
     assert [c[2]["option"] for c in calls] == ["smoke_siren", "stop"]
     assert len(messages) == 1
 
