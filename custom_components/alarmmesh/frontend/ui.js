@@ -1,0 +1,39 @@
+const hazardKeys = {co: "carbon_monoxide", heat: "heat", gas: "gas", manual: "manual", water: "water_leak", level: "level"};
+const hazardIcons = {co:"molecule-co", heat:"thermometer-alert", gas:"gas-cylinder", manual:"gesture-tap-button", water:"water-alert", level:"waves-arrow-up"};
+// Calm device symbols for resting overviews; hazardIcons keep their alert form for incidents.
+const kindIcons = {smoke:"smoke-detector-variant", co:"molecule-co", heat:"thermometer", gas:"gas-cylinder", manual:"gesture-tap-button", water:"water-outline", level:"waves"};
+const stateIcons = {alarm:"alarm-light-outline", fault:"alert-outline", unknown:"help-circle-outline", recovered:"restore", ok:"check-circle-outline"};
+const stateLabels = {alarm:"stateAlarm", fault:"stateFault", unknown:"stateUnknown", recovered:"stateRecovered", ok:"stateOk"};
+const stateRank = {alarm:0, fault:1, unknown:2, recovered:3, ok:4};
+const worstState = states => states.reduce((worst, state) => stateRank[state] < stateRank[worst] ? state : worst, "ok");
+const hazardData = (data, kind) => data?.[hazardKeys[kind]];
+const soundEntry = (catalog, id) => {
+  const entry = catalog?.[id];
+  if (typeof entry !== "string") return entry;
+  return id === "default" ? {group:"default", label:entry} : {group:"voice", label:entry, kinds:[entry.startsWith("sound_water") ? "water" : "smoke"]};
+};
+const soundGroups = ["default", "tone", "voice"];
+const otherSources = data => Object.entries(hazardKeys).flatMap(([kind, key]) =>
+  (data?.[key]?.sources || []).map(source => ({...source, kind})));
+
+// Safe DOM construction: names, labels and registry data are always text nodes.
+const el = (tag, text, cls) => {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+};
+const icon = (name) => {
+  const node = el("ha-icon");
+  node.setAttribute("icon", `mdi:${name}`);
+  node.setAttribute("aria-hidden", "true");
+  return node;
+};
+const button = (label, action, cls = "button") => {
+  const node = el("button", label, cls);
+  node.type = "button";
+  node.addEventListener("click", action);
+  return node;
+};
+
+export { hazardKeys, hazardIcons, kindIcons, stateIcons, stateLabels, stateRank, worstState, hazardData, soundEntry, soundGroups, otherSources, el, icon, button };
