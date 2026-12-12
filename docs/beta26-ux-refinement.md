@@ -47,7 +47,7 @@ Dit telt het openen, zonder scrollen, wijzigingen of de bevestiging. De extra ti
 
 De knop bovenaan toont het aantal actieve alarmen, de alarmsoort en de plaats wanneer de normale melding uit beeld is. De knop opent het passende incident. Tijdens bewerken blijft de waarschuwing in het venster beschikbaar. Het incident kan worden bekeken zonder het concept te verliezen. De alarmtekst op de melderkaart heeft ook tijdens een actief alarm contrast met de achtergrond.
 
-De mobiele navigatie heeft een eigen rij. Het formulier volgt de zichtbare hoogte van het scherm. Bij toetsenbordbediening schuift het gefocuste veld zo nodig in beeld, ook als het alarm extra plaats inneemt. Wanneer je zelf van een veld wegscrolt, trekt een gewone statusupdate je er niet naar terug.
+De mobiele navigatie heeft een eigen rij. In de eerste versie overlapte de navigatiebalk een bediening op 82 van de 228 vergeleken mobiele schermen. Na de wijziging gebeurde dat op geen enkel van die schermen. Het formulier volgt de zichtbare hoogte van het scherm. Bij toetsenbordbediening schuift het gefocuste veld zo nodig in beeld, ook als het alarm extra plaats inneemt. Verdwijnt een oefenknop, dan blijft de bijbehorende melder zichtbaar onder de alarmbalk. Wanneer je zelf van een veld wegscrolt, trekt een gewone statusupdate je er niet naar terug.
 
 ## Controle en grenzen
 

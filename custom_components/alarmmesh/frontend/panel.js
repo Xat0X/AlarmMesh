@@ -794,8 +794,9 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
         // On wide panels the page (or HA's parent panel) scrolls. A newly
         // inserted alarm can move the user's focused control off screen.
         const header = this.shadowRoot.querySelector(".workspace > header");
-        const inset = header && getComputedStyle(header).position === "sticky"
-          ? header.getBoundingClientRect().bottom : 0;
+        // IntersectionObserver reveals the shortcut after this frame. Reserve
+        // the header now so it cannot cover the replacement for a practice link.
+        const inset = header?.querySelector(".live-shortcut") ? header.offsetHeight + 6 : 0;
         const rect = field.getBoundingClientRect();
         if (rect.height && rect.height <= innerHeight - inset && (rect.top < inset || rect.bottom > innerHeight))
           field.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});

@@ -428,7 +428,8 @@ function inspect({view,checkReach}) {
 
 async function matrix(browser,lang,theme,width){
   const key=[lang,theme,width].join("-");
-  const height=width<390?700:width<=430?844:width>=1920?1080:940;
+  const height=options.height ? Number(options.height) : width<390?700:width<=430?844:width>=1920?1080:940;
+  assert(Number.isSafeInteger(height)&&height>0,"Invalid height");
   const zoom=Number(options.zoom||1);
   const page=await browser.newPage({
     viewport:{width:Math.floor(width/zoom),height:Math.floor(height/zoom)},

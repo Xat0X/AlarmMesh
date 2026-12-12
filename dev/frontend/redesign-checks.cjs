@@ -376,6 +376,29 @@ module.exports = async function exercise(page, display, performanceChecks, candi
     assert.equal(new URL(page.url()).searchParams.get("incident"),"heat-live");
   });
 
+  if(candidate)await run("practiceFocusDuringAlarm",async()=>{
+    await show("large");
+    const buttons=panel.locator("main button.source-route:visible");
+    const current=buttons.nth(Math.floor(.7*await buttons.count()));
+    await current.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    const result=await page.evaluate(async()=>{
+      const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      await frame();
+      const {panel,activate,send}=window, root=panel.shadowRoot;
+      const before=root.activeElement.dataset.sticky;
+      const start=root.activeElement.getBoundingClientRect().top;
+      send(activate(structuredClone(panel.data)));
+      await frame(); await frame();
+      const node=root.activeElement, r=node.getBoundingClientRect();
+      return {before,start,after:node.dataset.sticky,top:r.top,visible:[r.top+3,r.top+r.height/2,r.bottom-3]
+        .every(y=>node.contains(root.elementFromPoint(r.left+r.width/2,y)))};
+    });
+    assert(result.before?.startsWith("route-")&&result.after===result.before.replace(/^route-/,"reading-")&&result.visible,JSON.stringify(result));
+    return result;
+  });
+
   if(candidate)await run("scrollPastFocus",async()=>{
     await show("large");
     const result=await page.evaluate(async()=>{

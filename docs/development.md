@@ -290,9 +290,10 @@ For the final UX comparison, extract the tracked `custom_components/alarmmesh` t
 $compare = "phones,devicephones,phoneoff,groups,largegroups,grouproute,small,studio,flat,nofloor,unassigned,home,single,active,alarmedit,incident,scrollalarm,faults,devices"
 node dev/frontend/check-redesign.cjs --stage=refine-before --initial=1 --palette=ha --report=results "--screens=$compare"
 node dev/frontend/check-redesign.cjs --stage=refine-edges --widths=480,540,621,699,700,900,1250,1440 --noshots=1 --strict=1 --reach=1 --palette=ha --report=results
+node dev/frontend/check-redesign.cjs --stage=refine-drop --widths=1366 --height=920 --checks=1 --screens=home --noshots=1 --strict=1 --reach=1 --palette=ha --report=results
 ```
 
-Add `--reach=1` to each layout run to bring every enabled control in the mobile page's scrollable area into view and hit-test it at three heights where it fits. The interaction run also exercises the alarm shortcut, focus during a refresh, manual scrolling away from an input, safe insets and a reduced viewport for keyboard entry. See the [refinement measurements](beta26-ux-refinement.md).
+Add `--reach=1` to each layout run to bring every enabled control in the mobile page's scrollable area into view and hit-test it at three heights where it fits. The interaction run also exercises the alarm shortcut, focus during a refresh, manual scrolling away from an input, safe insets and a reduced viewport for keyboard entry. The 1366 × 920 case checks all three points on the detector that takes focus when an arriving alarm removes its practice button. See the [refinement measurements](beta26-ux-refinement.md).
 
 For beta 25 baseline images, extract `custom_components/alarmmesh` at commit `4b0bae3` below `config/beta26/review/snapshot/` with the repository directory structure intact. Use `--stage=before --palette=ha "--screens=$views"`. Baseline findings are recorded separately. Each zoom case uses half the CSS viewport and a device scale of two. The sidebar test reserves the requested width. Inspect representative images of both themes and compare the actual Home Assistant simulator too. See the [design review](beta26-ux-review.md) for what the checks cover.
 
