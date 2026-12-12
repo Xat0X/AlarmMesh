@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.3-beta.26 — Local candidate
+## 0.1.3-beta.26 — 2026-12-12
 
 - **Home** leads with live incidents or a floor-by-floor overview. Select rooms and floors, follow an alarm or battery warning, or open Phones, Maintenance or Silent practice directly. Small homes show rooms or individual detectors beside the summary on wide screens. Mobile navigation has its own space. Active incidents stay reachable when you scroll.
 - **Alarm groups** shows who can start an alarm, which phones are included and which supported actions are enabled. Expand a compact card for the full route or edit any section directly. Review all changes before saving. An incoming alarm can interrupt an editor and you can return to your choices. Smoke phone settings remain shared. Linked sounding and automatic water shutoff still start off.

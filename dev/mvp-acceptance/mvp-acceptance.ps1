@@ -172,6 +172,7 @@ function Check-Config {
     function Invoke-CheckContainer {
         param([string]$Phase, [string[]]$Command)
         $dockerArgs = @('run', '--rm', '--name', "$runName-$Phase", '--network', $runNetwork,
+            '--memory=1g', '--memory-swap=1g',
             '--label', 'org.alarmmesh.purpose=compatibility', '--label', "org.alarmmesh.run=$runId",
             '-e', 'PYTHONDONTWRITEBYTECODE=1') + $mounts + @('--entrypoint', 'python', $imageName) + $Command
         & docker @dockerArgs > (Join-Path $checkPath "$Phase.log") 2>&1
