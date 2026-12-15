@@ -228,3 +228,85 @@ dialog.short-viewport:has(> .recovery-smoke) { scroll-padding-top:96px; }
   .workspace:has(.live-shortcut:not([hidden])) .house-tabs { position:sticky; top:0; z-index:7; }
   .workspace .live-shortcut { max-width:min(265px,calc(50cqw - 334px)); }
 }
+
+/* Quick search stays on the header edge, outside the centred desktop tabs. */
+.workspace .task-search {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  min-height:44px; min-width:44px; flex:none; padding:0 10px; border:0;
+  border-radius:var(--small-radius); background:var(--soft); color:var(--accent); font-weight:600;
+}
+.task-search span { display:none; }
+.brand + .task-search { margin-inline-start:auto; }
+@container alarmmesh (min-width:1450px) {
+  .task-search span { display:inline; }
+  .workspace .home-name { max-width:calc(50cqw - 540px); }
+}
+@container alarmmesh (min-width:1050px) and (max-width:1299px) {
+  /* Reserve the right-hand side for the persistent incident shortcut. */
+  .workspace .house-tabs .nav-item { padding-inline:8px; gap:5px; }
+  .workspace .live-shortcut ha-icon:last-child { display:none; }
+}
+@container alarmmesh (min-width:1050px) and (max-width:1449px) {
+  .workspace .home-name { max-width:calc(50cqw - 445px); }
+}
+@container alarmmesh (max-width:525px) {
+  .workspace .home-name { display:none; }
+  .workspace .task-search { margin-inline-start:auto; }
+  .workspace .task-search + .house-settings { margin-inline-start:0; }
+}
+.workspace > header:has(.live-shortcut:not([hidden])) .task-search { display:none; }
+dialog .task-field {
+  display:flex; align-items:center; gap:10px; padding:0 14px; margin:4px 0 12px;
+  border:1px solid var(--field-line); background:var(--field); border-radius:var(--small-radius); color:var(--accent);
+}
+dialog .task-field:focus-within { outline:2px solid var(--focus); }
+dialog .task-field input[type=search] {
+  flex:1; min-width:0; padding:0; margin:0; min-height:48px; outline:0; border:0; background:transparent;
+}
+.task-list { display:grid; border-radius:var(--small-radius); background:var(--raised); }
+.task-list .task-item {
+  display:grid; grid-template-columns:32px minmax(0,1fr) 22px; align-items:center; text-align:start;
+  min-width:0; gap:10px; min-height:62px; padding:10px 12px; color:var(--ink);
+  background:none; border:none; border-bottom:1px solid var(--line); font:inherit;
+}
+.task-list .task-item:hover, .workspace .task-search:hover { background:var(--accent-soft); }
+.task-item ha-icon { color:var(--accent); }
+.task-item span { display:grid; overflow-wrap:anywhere; }
+.task-item small, .sound-trial small { color:var(--muted); line-height:1.4; font-size:14px; }
+dialog .sound-trial:not([hidden]) { display:grid; gap:6px; margin:10px 0; }
+dialog .sound-trial .button:not([hidden]) { display:flex; align-items:center; justify-content:center; gap:8px; }
+dialog .sound-trial .sound-audition { background:var(--accent-soft); color:var(--accent); border:1px solid var(--accent); }
+dialog .sound-trial .voice-audition { margin-top:6px; }
+.phone-profile .request-confirmation { scroll-margin-block:12px; overflow-wrap:anywhere; }
+.phone-profile .request-confirmation .message-preview { white-space:pre-line; }
+
+dialog .phone-profile .trial-review { margin:8px 0; padding:12px; }
+dialog .trial-review h3 { margin:0; }
+dialog .trial-review p { margin:6px 0; }
+dialog .trial-review .trial-value {
+  display:block; padding:8px; border-radius:8px; background:var(--soft); font-size:14px;
+}
+dialog .trial-review .button { margin:4px 4px 4px 0; }
+dialog .trial-review .confirm-execute { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+dialog .trial-review small { display:block; margin-top:4px; color:var(--muted); }
+
+.shell .settings-grid { align-items:start; gap:12px; }
+.shell .settings-task > .button { margin:4px 6px 4px 0; }
+.shell .settings-overview, .shell .settings-task > .all-phones { display:inline-flex; align-items:center; gap:8px; }
+@container alarmmesh (max-width:699px) {
+  .shell .settings-grid .settings-task { padding:14px; }
+  .shell .settings-grid .settings-task > .button { width:100%; justify-content:center; margin-right:0; }
+}
+
+.shell .settings-kinds {
+  display:grid; gap:4px; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); margin-top:10px;
+}
+.shell .settings-kinds .button {
+  display:flex; align-items:center; justify-content:space-between; min-height:44px;
+  margin:0; padding:6px 9px; text-align:start; background:var(--raised); border-color:var(--line);
+}
+.shell .settings-kinds .button:hover { background:var(--accent-soft); }
+.settings-kinds ha-icon { color:var(--accent); --mdc-icon-size:18px; width:18px; flex:none; }
+@container alarmmesh (min-width:1050px) {
+  .shell .settings-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}

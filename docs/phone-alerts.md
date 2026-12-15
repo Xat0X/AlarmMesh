@@ -123,6 +123,8 @@ Een ander geluid kiezen wijzigt de prioriteit niet.
 | **Gesproken melding (Engels)** | Meegeleverde Engelse opnamen die passen bij de alarmsoort. Een rookstem verschijnt bij rook, een water- of lekstem bij waterlekkage en hoogwater. De evacuatiestem van Morgan Freeman is beschikbaar bij rook, CO, hitte en gas. |
 | **Eigen geluid** | Geef de exacte bestandsnaam op van een bestand dat je zelf hebt geïmporteerd. |
 
+Er zijn elf extra Engelse opnamen in de [geluidenlijst van Companion](https://companion.home-assistant.io/docs/notifications/notification-sounds/). Daisy heeft extra lekwaarschuwingen voor twee badkamers en de koelkast. Morgan meldt rook of water in keuken, kelder of garage. Twee opnamen noemen SmartThings bij CO of rook. Die naam is onderdeel van de opname. Gebruik een plaatsgebonden stem alleen als de locatie voor de hele gekozen route klopt.
+
 Voor de alarmtonen open je in de Home Assistant-app **Instellingen → Companion
 App → Meldingen → Geluiden → Systeem → Systeemgeluiden importeren**. Herstart
 daarna de iPhone. Zonder import kan het stil blijven. AlarmMesh kan niet
@@ -144,7 +146,16 @@ kanaal opnieuw aan en verandert geen telefoonvolume. Een kritieke melding met
 
 ## Testen en uitkomsten begrijpen
 
-**Testmelding voorbereiden** bij een rooktelefoon toont eerst een voorbeeld.
+1. Kies **Telefoons** en tik op een telefoon bij het gewenste alarm. Je kunt ook via het vergrootglas naar de telefoon zoeken.
+2. Open **Geluid en prioriteit**. Kies zo nodig het platform. Kies je geluid en tik op **Geluid testen**. Je hoeft je keuze niet eerst te bewaren.
+3. Controleer de telefoon en het effectieve geluid. Privacy kan een plaatsnaam vervangen door een algemene stem. Een opname kan als een echt alarm klinken. Een kritieke test kan ook in stille modus luid zijn.
+4. Vink de bevestiging aan en tik op **Testmelding versturen**. Annuleren stuurt niets. Bewaar de instellingen afzonderlijk als je deze keuze wilt blijven gebruiken.
+
+Een proef gebruikt één telefoon en wijzigt geen ontvangers of alarmgroepen. Tijdens een actief alarm is de geluidsproef geblokkeerd. Het resultaat blijft bij de lopende sessie en geldt niet als bewijs voor een opgeslagen profiel.
+
+Op Android spreekt **Stem proberen** een vaste voorbeeldzin uit met de [spraakfunctie van Companion](https://companion.home-assistant.io/docs/notifications/notifications-basic/#text-to-speech-notifications). De telefoon bepaalt de stem en taalinstelling. Dit is een afzonderlijke proef. Voor alarmen blijft het meldingskanaal met de incidentlink in gebruik.
+
+Via **Meer telefoonopties → Opgeslagen rookmelding testen** blijft ook de bestaande test voor een opgeslagen rookprofiel beschikbaar.
 Alleen na afzonderlijke bevestiging met **Testmelding versturen** vraagt
 AlarmMesh een bericht aan. Die test kan geluid maken.
 

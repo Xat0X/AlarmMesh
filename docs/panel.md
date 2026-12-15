@@ -1,9 +1,10 @@
 # AlarmMesh panel
 
-## Snel aan de slag met bèta 27
+## Snel aan de slag met bèta 28
 
 Open **AlarmMesh** in de zijbalk van Home Assistant. Onderaan een klein scherm vind je **Woning**, **Melders**, **Groepen** en **Logboek**. Op grotere schermen heet Groepen **Alarmgroepen**. Het tandwiel brengt je naar Instellingen.
 
+- **Snel zoeken** vind je bij het vergrootglas bovenaan. Zoek op een taak, ruimte, melder, groep of gekozen telefoon. Typ bijvoorbeeld de naam van een telefoon en kies het alarm waarvoor je het geluid wilt testen. Zoeken en openen wijzigen niets.
 - **Woning** toont de actuele meldingen. Bij één ruimte of als alle melders nog zonder ruimte zijn, kun je de eerste vijf metingen direct openen. Via **Alle ruimtes** vind je de hele lijst. Tik bij rust op een verdieping voor alle melders daar of op een ruimte voor de metingen. Ontbreekt een verdieping, wijs die dan in Home Assistant aan de ruimte toe. *Zonder verdieping* blijft beschikbaar zolang die indeling ontbreekt.
 - **Bij alarm** staat elk incident bovenaan. Tik op de melding voor de bron, plaats, tijd, meldingen en acties. Een tweede alarm is apart te openen. Verderop in een lange lijst toont de knop bovenaan het aantal actieve alarmen, de alarmsoort en de ruimte. Tik erop om het incident te openen. Verschijnt er een alarm tijdens het aanpassen van een groep, tik dan op **Incidentdetails**. Met **Verder met bewerken** keer je terug naar je keuzes. Controleer ze opnieuw voordat je opslaat. Het onderbroken formulier blijft alleen in dit venster en bij hetzelfde account beschikbaar.
 - **Melders → Melder toevoegen** opent de integratie in Home Assistant. Kies **Configureren** en gebruik de keuze voor je toestel of een eigen alarmingang. Zoek in AlarmMesh op naam, ruimte of verdieping. Met **Groepeer op** wissel je tussen verdieping, ruimte en alarmsoort. Open een melder om te zien wat die ondersteunt. Via **Tekst op telefoon** pas je de eigen woorden aan.
@@ -17,6 +18,7 @@ Open **AlarmMesh** in de zijbalk van Home Assistant. Onderaan een klein scherm v
 
 The administration panel follows the width available beside the Home Assistant sidebar. On small panels use the bottom bar. **Groups** opens **Alarm groups**. The gear opens **Settings**. See the [household card](household-alarms.md) for a shared status display.
 
+- **Quick search** opens from the magnifying glass in the header. Search for tasks, rooms, detectors, groups or selected phones. Type a phone name and choose its alarm to jump to the sound controls. Use **Test sound** to review one test before saving. On Android **Try voice** speaks a separate sample using the device's text-to-speech settings. A critical test may be loud even in silent mode.
 - **Home** shows live alarms first. Tap an alarm to open that incident. When quiet, select a floor for a filtered detector list or a room for its readings. In a single room or a home without area assignments, open the first five readings directly. Use **All rooms** for the full list. If an alarm arrives while you scroll through a long list, the button at the top shows the count, type and location. Select it to open the incident.
 - **Detectors → Add detector** opens the Home Assistant integration. Choose **Configure** and select a supported detector or assign a custom alarm input. **Group by** offers floor, room and alarm type. Open the detector to inspect its capabilities and settings.
 - **Alarm groups → New group** starts with the available alarm types. Choose detectors, recipients and any supported actions. Review the route and save. On an existing card, select the section you want to edit. Use the down arrow or **Route** to see the full list of detectors, recipients and actions. Bulk selection applies only to matching inputs or recipients. It leaves sirens and valves untouched.

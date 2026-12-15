@@ -12,6 +12,23 @@ module.exports = async function exercise(page, display, performanceChecks, candi
     }catch(error){results.push({name,ok:false,error:error.message.slice(0,320)});}
   };
   const show=view=>page.evaluate(display,view);
+  if(candidate)await run("quickSound",async()=>{
+    await show("home");
+    await panel.locator(".task-search").click();
+    const search=dialog.locator(".task-field input");
+    assert.ok(await search.evaluate(n=>n.matches(":focus")));
+    await search.fill("Steven");
+    await dialog.locator(".task-item").first().click();
+    const trigger=dialog.locator(".phone-profile[open] .sound-audition");
+    await trigger.click();
+    const review=dialog.locator(".trial-review");
+    await review.waitFor();
+    assert.ok(await review.locator("h3").evaluate(n=>n.matches(":focus")));
+    assert.equal(await review.locator("input").isChecked(),false);
+    await review.locator("button:not(.confirm-execute)").click();
+    assert.ok(await trigger.evaluate(n=>n.matches(":focus")));
+    await show("sound");
+  });
   await run("keyboard",async()=>{
     await show("home");
     const devices=local('[data-page="devices"]');

@@ -70,6 +70,39 @@ IOS_SOUND_CATALOG = {
     "US-EN-Daisy-Water-Heater-Leak.wav": _voice(
         "sound_leak_heater", _WATER, _WATER_GENERIC
     ),
+    "US-EN-Daisy-Guest-Bath-Leak.wav": _voice(
+        "sound_guest_bath", _WATER, _WATER_GENERIC
+    ),
+    "US-EN-Daisy-Master-Bath-Leak.wav": _voice(
+        "sound_master_bath", _WATER, _WATER_GENERIC
+    ),
+    "US-EN-Daisy-Refrigerator-Leak.wav": _voice(
+        "sound_refrigerator", _WATER, _WATER_GENERIC
+    ),
+    "US-EN-Morgan-Freeman-Smoke-Detected-In-Basement.wav": _voice(
+        "sound_morgan_smoke_basement", _SMOKE, _SMOKE_GENERIC
+    ),
+    "US-EN-Morgan-Freeman-Smoke-Detected-In-Kitchen.wav": _voice(
+        "sound_morgan_smoke_kitchen", _SMOKE, _SMOKE_GENERIC
+    ),
+    "US-EN-Morgan-Freeman-Smoke-Detected-In-Garage.wav": _voice(
+        "sound_morgan_smoke_garage", _SMOKE, _SMOKE_GENERIC
+    ),
+    "US-EN-Morgan-Freeman-Water-Detected-In-Basement.wav": _voice(
+        "sound_morgan_water_basement", _WATER, _WATER_GENERIC
+    ),
+    "US-EN-Morgan-Freeman-Water-Detected-In-Kitchen.wav": _voice(
+        "sound_morgan_water_kitchen", _WATER, _WATER_GENERIC
+    ),
+    "US-EN-Morgan-Freeman-Water-Detected-In-Garage.wav": _voice(
+        "sound_morgan_water_garage", _WATER, _WATER_GENERIC
+    ),
+    "US-EN-Morgan-Freeman-Smartthings-Detected-Carbon-Monoxide.wav": _voice(
+        "sound_st_co", ("co",)
+    ),
+    "US-EN-Morgan-Freeman-Smartthings-Detected-Smoke.wav": _voice(
+        "sound_st_smoke", _SMOKE
+    ),
 }
 # Pre-installed sounds, valid as a "bundled" profile sound.
 IOS_SOUNDS = {

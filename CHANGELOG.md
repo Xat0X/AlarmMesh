@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3-beta.28
+
+- **Quick search** opens tasks, detectors, groups and selected phone routes from the panel header.
+- **Test sound** previews the current selection on one phone before saving, with an explicit confirmation. Tests respect room privacy, are blocked during alarms and leave routing and urgency unchanged.
+- Eleven additional English Companion recordings for iPhone, filtered by alarm type. Android keeps notification channels and offers a separate voice sample. The existing saved smoke notification test remains under More phone options.
+
 ## 0.1.3-beta.27 — 2026-12-12
 
 - **Logbook** opens with the 100 most recent events. Use **Older events** and **Newer events** to browse the rest. Search and filters still cover the full retained history.

@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import json
 import re
+import secrets
 from contextlib import suppress
 from copy import deepcopy
 from datetime import timedelta
@@ -34,8 +35,10 @@ from .notification_profiles import (
     IOS_SOUND_CATALOG,
     ProfileError,
     build_plan,
+    check_profile,
     private_sound,
     receiver_metadata,
+    sound_matches_kind,
 )
 from .runtime import valid_source_ref
 from .status import SourceStatus
@@ -66,6 +69,7 @@ class IncidentEffects:
         self._task = None
         self.manual_tasks = set()
         self.manual_ids = set()
+        self._audition_nonce = secrets.token_hex(16)
         self.manual_results = []
         self.phone_evidence = None
         self.dirty = False
@@ -688,7 +692,49 @@ class IncidentEffects:
             "phone_confirmed": False,
         }
 
-    def confirmation(self, target, request_id=None):
+    def sound_plan(self, target, sound_test):
+        """Audition one draft without modifying any route or incident."""
+        profile = sound_test["profile"]
+        nl = self.hass.config.language.startswith("nl")
+        try:
+            check_profile(self.hass, target, profile)
+            if profile["platform"] == "unknown" or not sound_matches_kind(
+                profile, sound_test["kind"]
+            ):
+                raise ProfileError("invalid_phone_sound")
+            profile = private_sound(profile, self.entry.options.get("private_alerts"))
+            if sound_test["voice"]:
+                if profile["platform"] != "android":
+                    raise ProfileError("invalid_phone_sound")
+                # Companion TTS replaces a notification. Never use it for an incident.
+                speech = (
+                    "Dit is een stemtest van AlarmMesh."
+                    if nl
+                    else "This is an AlarmMesh voice test."
+                )
+                data = {"tts_text": speech}
+                if profile["critical"]:
+                    data["media_stream"] = "alarm_stream"
+                message = {"message": "TTS", "data": data}
+            else:
+                message = build_plan(
+                    self.hass,
+                    target,
+                    profile,
+                    {
+                        "title": "AlarmMesh · "
+                        + ("Geluidstest" if nl else "Sound test"),
+                        "message": "Alleen een test van het gekozen geluid."
+                        if nl
+                        else "Testing the selected sound only.",
+                    },
+                    apply_sound=True,
+                )
+        except ProfileError as err:
+            raise AutomationError(str(err)) from err
+        return {"message": message, "profile": profile, "phone_confirmed": False}
+
+    def confirmation(self, target, request_id=None, sound_test=None):
         """Bind a browser acknowledgement to current recipient and message context."""
         service = self.hass.services.async_services().get("notify", {}).get(target)
         if service is None or target not in {
@@ -696,13 +742,27 @@ class IncidentEffects:
         }:
             return ""
         try:
-            message = self.phone_plan(target, test=True, include_time=False)
+            message = (
+                self.sound_plan(target, sound_test)
+                if sound_test
+                else self.phone_plan(target, test=True, include_time=False)
+            )
         except AutomationError:
             return ""
         # The time of dispatch changes naturally; substantive content must not.
         return hashlib.sha256(
             json.dumps(
-                [target, id(service), self.settings.revision, message, request_id]
+                [
+                    target,
+                    id(service),
+                    self.settings.revision,
+                    message,
+                    request_id,
+                    sound_test,
+                    self._audition_nonce if sound_test else None,
+                    bool(self.entry.options.get("private_alerts")),
+                ],
+                sort_keys=True,
             ).encode()
         ).hexdigest()
 
@@ -718,6 +778,7 @@ class IncidentEffects:
                 plans[target] = {"error": str(err), "phone_confirmed": False}
         return {
             "profile_support": True,
+            "sound_test_support": True,
             "phone_metadata": {
                 target: receiver_metadata(self.hass, target) for target in available
             },
@@ -762,7 +823,15 @@ class IncidentEffects:
         }
 
     async def manual(
-        self, kind, target, identity, confirmed, request_id, authorized=lambda: True
+        self,
+        kind,
+        target,
+        identity,
+        confirmed,
+        request_id,
+        authorized=lambda: True,
+        *,
+        sound_test=None,
     ):
         if confirmed is not True:
             raise AutomationError("test_confirmation_required")
@@ -784,20 +853,25 @@ class IncidentEffects:
             )
         ):
             raise AutomationError("test_busy")
-        if kind == "notification":
-            if self.phone_profile(target) is not None and not identity:
-                raise AutomationError("notification_confirmation_stale")
+
+        def verify_phone():
             if target not in {r["service"] for r in recipients(self.hass)}:
                 raise AutomationError("recipient_unavailable")
             if (
-                identity
-                and identity != self.confirmation(target, request_id)
-                and (
-                    self.phone_profile(target) is not None
-                    or identity != self.confirmation(target)
-                )
+                not sound_test
+                and self.phone_profile(target) is None
+                and (not identity or identity == self.confirmation(target))
+            ):
+                return
+            if not identity or identity != self.confirmation(
+                target, request_id, sound_test
             ):
                 raise AutomationError("notification_confirmation_stale")
+
+        if sound_test and kind != "notification":
+            raise AutomationError("invalid_request")
+        if kind == "notification":
+            verify_phone()
         elif kind == "script":
             current = script_target(self.hass, target)
             if current is None or current["identity"] != identity:
@@ -815,7 +889,13 @@ class IncidentEffects:
             "started": dt_util.utcnow().isoformat(),
         }
         if kind == "notification":
-            row["alarm_profile"] = deepcopy(self.phone_profile(target))
+            row["alarm_profile"] = deepcopy(
+                self.sound_plan(target, sound_test)["profile"]
+                if sound_test
+                else self.phone_profile(target)
+            )
+            if sound_test and sound_test["voice"]:
+                row["alarm_profile"] = None
         # One latest receipt per target, bounded and without message contents.
         self.manual_results = [row] + [
             r for r in self.manual_results if (r["kind"], r["target"]) != (kind, target)
@@ -828,29 +908,20 @@ class IncidentEffects:
                 if self.closed or self.linking._paused or not authorized():
                     raise AutomationError("not_loaded")
                 if kind == "notification":
-                    if target not in {r["service"] for r in recipients(self.hass)}:
-                        raise AutomationError("recipient_unavailable")
-                    if (
-                        identity
-                        and identity != self.confirmation(target, request_id)
-                        and (
-                            self.phone_profile(target) is not None
-                            or identity != self.confirmation(target)
-                        )
-                    ):
-                        raise AutomationError("notification_confirmation_stale")
-                    if self.phone_evidence:
+                    verify_phone()
+                    # An unsaved audition is not evidence about the saved smoke
+                    # route. Its request is bound to this session and manual_ids.
+                    if self.phone_evidence and not sound_test:
                         await self.phone_evidence.register(row)
                     if self.closed or self.linking._paused or not authorized():
                         raise AutomationError("not_loaded")
-                    if identity and identity not in {
-                        self.confirmation(target, request_id),
-                        self.confirmation(target)
-                        if self.phone_profile(target) is None
-                        else "",
-                    }:
-                        raise AutomationError("notification_confirmation_stale")
-                    message = self.phone_plan(target, test=True)["message"]
+                    verify_phone()
+                    plan = (
+                        self.sound_plan(target, sound_test)
+                        if sound_test
+                        else self.phone_plan(target, test=True)
+                    )
+                    message = plan["message"]
                     row["attempted"] = True
                     await send_notification(self.hass, target, message)
                 else:
@@ -882,7 +953,7 @@ class IncidentEffects:
             row["status"] = "accepted"
         finally:
             self.manual_tasks.discard(task)
-            if kind == "notification" and self.phone_evidence:
+            if kind == "notification" and self.phone_evidence and not sound_test:
                 await self.phone_evidence.finish(row)
             if not self.closed:
                 self.publish()

@@ -399,3 +399,108 @@ async def test_maintenance_and_reminders_stay_ordinary_with_critical_profile(
             payload.get("data", {})
         )
     assert p.effects.settings.value["recipients"][0]["profile"]["critical"]
+
+
+@pytest.mark.parametrize(
+    "platform,voice", [("ios", False), ("android", False), ("android", True)]
+)
+async def test_draft_sound_requires_exact_consent(
+    hass, companion, hass_ws_client, platform, voice
+):
+    _, delivered = companion
+    target = "mobile_app_simulation_phone"
+    profile, _ = phone(hass, target, platform)
+    if platform == "ios":
+        profile.update(sound="US-EN-Daisy-Refrigerator-Leak.wav", volume=0.4)
+    entry = await new_entry(hass, (A,))
+    effects = entry.runtime_data.panel.effects
+    before = deepcopy(effects.settings.value)
+    client = await hass_ws_client(hass)
+    draft = {"profile": profile, "kind": "water", "voice": voice}
+    request = {"target": target, "request_id": uuid4().hex, "sound_test": draft}
+    preview = {**request, "type": "alarmmesh/notification_preview"}
+    await client.send_json({**preview, "id": 1})
+    response = await client.receive_json()
+    assert response["success"], response
+    plan = response["result"]
+    send = {
+        **request,
+        "type": "alarmmesh/test",
+        "kind": "notification",
+        "identity": plan["confirmation"],
+        "confirmed": True,
+    }
+    for number, edits in enumerate(
+        [
+            {"confirmed": False},
+            {"identity": effects.confirmation(target)},
+            {"sound_test": {**draft, "kind": "smoke"}},
+            {"request_id": uuid4().hex},
+            {"sound_test": {**draft, "voice": not voice}},
+            {"sound_test": {**draft, "profile": {**profile, "critical": False}}},
+        ],
+        2,
+    ):
+        await client.send_json({**send, **edits, "id": number})
+        assert not (await client.receive_json())["success"]
+    assert not delivered
+    await client.send_json({**send, "id": 8})
+    assert (await client.receive_json())["result"]["status"] == "accepted"
+    await client.send_json({**send, "id": 9})
+    assert not (await client.receive_json())["success"]
+    assert len(delivered) == 1
+    assert effects.settings.value == before
+    assert not effects.phone_evidence.rows
+    payload = delivered[0][1]
+    assert payload["message"] == plan["message"]["message"]
+    data = payload["data"]
+    assert data == plan["message"]["data"]
+    if voice:
+        assert payload["message"] == "TTS"
+        assert set(data) == {"tts_text", "media_stream"}
+        assert data["media_stream"] == "alarm_stream"
+    elif platform == "ios":
+        assert data == {
+            "push": {"sound": {"name": profile["sound"], "volume": 0.4, "critical": 1}}
+        }
+    else:
+        assert data == {"priority": "high", "ttl": 0, "channel": "alarm_stream"}
+
+
+async def test_sound_preview_privacy_and_alarm(hass, companion, hass_ws_client):
+    _, delivered = companion
+    target = "mobile_app_simulation_phone"
+    profile, _ = phone(hass, target, "ios", False)
+    profile.update(sound="US-EN-Morgan-Freeman-Smoke-Detected-In-Kitchen.wav")
+    entry = await new_entry(hass, (A,))
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, "private_alerts": True}
+    )
+    await settle(hass, entry)
+    client = await hass_ws_client(hass)
+    draft = {"profile": profile, "kind": "smoke", "voice": False}
+    request = {"target": target, "request_id": uuid4().hex, "sound_test": draft}
+    preview = {**request, "type": "alarmmesh/notification_preview"}
+    await client.send_json({**preview, "id": 1})
+    plan = (await client.receive_json())["result"]
+    assert plan["profile"]["sound"] == "US-EN-Alexa-Smoke-Detected-Generic.wav"
+    assert "Kitchen" not in str(plan)
+    for i, edits in enumerate(
+        [{"voice": True}, {"kind": "water"}, {"message": "bad"}], 2
+    ):
+        await client.send_json({**preview, "id": i, "sound_test": {**draft, **edits}})
+        assert not (await client.receive_json())["success"]
+    hass.states.async_set(A, "on", {"device_class": "smoke"})
+    await settle(hass, entry)
+    await client.send_json(
+        {
+            **request,
+            "type": "alarmmesh/test",
+            "kind": "notification",
+            "confirmed": True,
+            "identity": plan["confirmation"],
+            "id": 5,
+        }
+    )
+    assert (await client.receive_json())["error"]["code"] == "sound_test_blocked"
+    assert not delivered

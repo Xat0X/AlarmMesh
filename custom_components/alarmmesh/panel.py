@@ -324,7 +324,7 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=logbook-100",
+            module_url=f"{ASSET_URL}/panel.js?v=beta28-ux",
             require_admin=True,
         )
         await panel_custom.async_register_panel(
@@ -887,9 +887,29 @@ async def ws_settings(hass, connection, msg):
     controller.hub.publish()
 
 
+SOUND_TEST = {
+    vol.Required("profile"): dict,
+    vol.Required("kind"): vol.In(("smoke", *KINDS)),
+    vol.Required("voice"): bool,
+}
+
+
+def _alarm_active(controller):
+    if controller.linking.active:
+        return True
+    for engine in controller.hazards.values():
+        snapshot = engine.snapshot()
+        if any(row["status"] == "active" for row in snapshot["incidents"]) or any(
+            row["state"] == "on" for row in snapshot["sources"]
+        ):
+            return True
+    return False
+
+
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "alarmmesh/notification_preview",
+        vol.Optional("sound_test"): SOUND_TEST,
         vol.Required("target"): vol.All(str, vol.Length(max=255)),
         vol.Required("request_id"): vol.Match(r"^[a-f0-9]{32}$"),
     }
@@ -903,11 +923,18 @@ def ws_phone_preview(hass, connection, msg):
         return
     try:
         effects = controller.effects
-        confirmation = effects.confirmation(msg["target"], msg["request_id"])
+        sound_test = msg.get("sound_test")
+        if sound_test and _alarm_active(controller):
+            raise AutomationError("sound_test_blocked")
+        target = msg["target"]
+        plan = (
+            effects.sound_plan(target, sound_test)
+            if sound_test
+            else effects.phone_plan(target, test=True)
+        )
+        confirmation = effects.confirmation(target, msg["request_id"], sound_test)
         if not confirmation:
-            effects.phone_plan(msg["target"], test=True)
             raise AutomationError("recipient_unavailable")
-        plan = effects.phone_plan(msg["target"], test=True)
     except AutomationError as err:
         connection.send_error(msg["id"], str(err), str(err))
         return
@@ -925,6 +952,7 @@ def ws_phone_preview(hass, connection, msg):
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "alarmmesh/test",
+        vol.Optional("sound_test"): SOUND_TEST,
         vol.Required("kind"): vol.In(["notification", "script", "selftest"]),
         vol.Required("target"): vol.All(str, vol.Length(max=255)),
         vol.Optional("identity", default=""): vol.All(str, vol.Length(max=64)),
@@ -940,9 +968,18 @@ async def ws_test(hass, connection, msg):
         connection.send_error(msg["id"], "not_loaded", "AlarmMesh is not loaded")
         return
     try:
+        sound_test = msg.get("sound_test")
+        if sound_test and msg["kind"] != "notification":
+            raise AutomationError("invalid_request")
+        if sound_test and _alarm_active(controller):
+            raise AutomationError("sound_test_blocked")
 
         def authorized():
-            return connection.user is not None and connection.user.is_admin
+            return (
+                connection.user is not None
+                and connection.user.is_admin
+                and (not sound_test or not _alarm_active(controller))
+            )
 
         if msg["kind"] == "selftest":
             if not re.fullmatch("[a-f0-9]{32}", msg["request_id"]):
@@ -955,15 +992,7 @@ async def ws_test(hass, connection, msg):
                 msg["request_id"],
             )
         else:
-            if msg["kind"] == "notification" and (
-                not msg["identity"]
-                or msg["identity"]
-                != controller.effects.confirmation(msg["target"], msg["request_id"])
-                and (
-                    controller.effects.phone_profile(msg["target"]) is not None
-                    or msg["identity"] != controller.effects.confirmation(msg["target"])
-                )
-            ):
+            if msg["kind"] == "notification" and not msg["identity"]:
                 raise AutomationError("notification_confirmation_stale")
             result = await controller.effects.manual(
                 msg["kind"],
@@ -972,6 +1001,7 @@ async def ws_test(hass, connection, msg):
                 msg["confirmed"],
                 msg["request_id"],
                 authorized,
+                sound_test=sound_test,
             )
     except (AutomationError, OSError) as err:
         code = (

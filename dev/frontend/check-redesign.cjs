@@ -28,7 +28,7 @@ for(const theme of themes)assert(["light","dark"].includes(theme),"Unknown theme
 for(const width of widths)assert(Number.isSafeInteger(width)&&width>0,"Invalid width");
 const defaults = "home,devices,detector,groups,water,heat,smoke,phones,sound,logbook,maintenance,settings,practice,active,incident,phoneincident,alarmedit,family,empty,faults,small,large";
 const screens=(options.screens||defaults).split(",");
-const extras="devicephones,android,phonepreview,rooms,catalog,support,diagnostics,lowbattery,otheronly,nogroups,nophones,valve,valvelog,largegroups,editor,care,privacy,heatdetails,activity,flat,nofloor,unassigned,studio,single,phoneoff,grouproute,scrollalarm";
+const extras="audition,find,devicephones,android,phonepreview,rooms,catalog,support,diagnostics,lowbattery,otheronly,nogroups,nophones,valve,valvelog,largegroups,editor,care,privacy,heatdetails,activity,flat,nofloor,unassigned,studio,single,phoneoff,grouproute,scrollalarm";
 const known=new Set((defaults+","+extras).split(","));
 for(const view of screens)assert(known.has(view),"Unknown screen "+view);
 const failures = [], results = [], checks = [];
@@ -83,6 +83,10 @@ async function setup({lang,dark,mdi,snapshots,haPalette}) {
     async callWS(msg){
       const d=window.panel.data;
       if(msg.type==="alarmmesh/route") return {readonly:true,revision:d.revision,targets:[],groups:[],phones:d.automation.recipients.map(r=>({name:r.name,target:r.service,selected:true,eligible:true})),actions:[]};
+      if(msg.type==="alarmmesh/notification_preview" && msg.sound_test) return {
+        request_id:msg.request_id,confirmation:"fixture",context:d.automation.confirmations[msg.target],
+        profile:msg.sound_test.profile,message:{title:"AlarmMesh",message:lang==="nl"?"Geluidstest":"Sound test"}
+      };
       if(msg.type==="alarmmesh/current") return d;
       if(msg.type==="alarmmesh/alert_text_preview"){
         const key={co:"carbon_monoxide",water:"water_leak"}[msg.kind]||msg.kind;
@@ -209,6 +213,8 @@ async function display(view) {
       preview.scrollIntoView({block:"center",behavior:"instant"});
       break;
     }
+    case "find": panel.shadowRoot.querySelector(".task-search").click(); break;
+    case "audition":
     case "sound":{
       panel.openDialog({kind:"settings"});
       const profile=panel.shadowRoot.querySelector("dialog .phone-profile");
@@ -216,6 +222,11 @@ async function display(view) {
       const sound=panel.shadowRoot.querySelector("dialog [name=phone-sound]");
       if(!sound) throw Error("Missing iOS sound selector");
       sound.scrollIntoView({block:"center",behavior:"instant"});
+      if(view==="audition"){
+        profile.querySelector(".sound-audition").click();
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+        if(!profile.querySelector(".confirm-execute")) throw Error("No sound confirmation");
+      }
       break;
     }
     case "alarmedit":{

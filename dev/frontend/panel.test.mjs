@@ -4048,3 +4048,81 @@ test("visible household readings use the entity room, then the device room, with
   assert.deepEqual(calls,[]);
   card.remove();panel.remove();
 });
+
+
+test("Quick search opens the right detector, group and phone without changing routes", () => {
+  for (const language of ["nl","en"]) {
+    const {panel,root,transport,calls} = setup(language);
+    const {data, target} = soundData("water","water_leak","ios",iosProfile(waterVoice));
+    data.water_leak.sources[0].name = "Café <alarm>";
+    data.automation.recipients[0].name = "Pixel";
+    data.automation.sound_test_support = true;
+    const before = JSON.stringify(data);
+    transport.callbacks.at(-1)(data);
+    const find = value => {
+      root.querySelector(".task-search").click();
+      const input = root.querySelector(".task-field input");
+      assert.ok(input);
+      input.value = value; input.dispatchEvent(new Event("input"));
+      return root.querySelector(".task-item");
+    };
+    assert.equal(find("not-a-match"),null); panel.closeDialog();
+    const detector = find("cafe");
+    assert.equal(detector.querySelector("alarm"),null);
+    detector.click();
+    assert.equal(panel.detail.kind,"hazardSource");
+    assert.equal(panel.detail.id,"watch"); panel.closeDialog();
+    find("Zolder " + panel.t.groupsTab).click();
+    assert.equal(panel.detail.group.id,"attic"); panel.closeDialog();
+    find("Pixel").click();
+    assert.equal(panel.detail.focusPhone,target);
+    assert.ok(root.querySelector("dialog .sound-audition").closest(".phone-profile").open);
+    assert.deepEqual(calls,[]);
+    assert.equal(JSON.stringify(data),before);
+    panel.remove();
+  }
+});
+
+for (const platform of ["ios","android"]) test(platform + " draft audition stays local until reviewed and never saves", async () => {
+  const {panel,root,transport} = setup("nl");
+  const {data,group,target} = soundData("water","water_leak",platform,platform === "ios" ? iosProfile("default") : undefined);
+  const a = data.automation;
+  a.sound_test_support = true;
+  transport.callbacks.at(-1)(data);
+  const calls = [];
+  panel._hass.callWS = async msg => {
+    calls.push(msg);
+    return msg.type === "alarmmesh/notification_preview" ? {
+      request_id:msg.request_id,confirmation:"d".repeat(64),context:a.confirmations[target],
+      profile:msg.sound_test.profile,message:msg.sound_test.voice ? {message:"TTS",data:{tts_text:"Stemtest"}} : {title:"AlarmMesh",message:"Test"}
+    } : {status:"accepted"};
+  };
+  panel.openDialog({kind:"hazardRouting",mode:"group",hazard:"water",group});
+  const profile = root.querySelector("dialog .phone-profile"); profile.open = true;
+  if (platform === "ios") choose(profile.querySelector("[name=phone-sound]"),sinkVoice);
+  const button = profile.querySelector(".sound-audition");
+  button.click(); await tick();
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].type,"alarmmesh/notification_preview");
+  assert.equal(calls[0].sound_test.voice,false);
+  assert.equal(calls[0].sound_test.kind,"water");
+  if (platform === "ios") assert.equal(calls[0].sound_test.profile.sound,sinkVoice);
+  const execute = () => profile.querySelector(".confirm-execute").click();
+  execute(); await tick(); assert.equal(calls.length,1);
+  profile.querySelector(".trial-review button:not(.confirm-execute)").click();
+  assert.ok(button.isConnected);
+  assert.equal(button.disabled,false);
+  (platform === "android" ? profile.querySelector(".voice-audition") : button).click(); await tick();
+  if (platform === "android") assert.match(profile.querySelector(".trial-review").textContent,/Stemtest/);
+  const ack = profile.querySelector("[name=confirm-request]");
+  ack.checked=true; ack.dispatchEvent(new Event("change",{bubbles:true}));
+  execute(); execute(); await tick();
+  assert.equal(calls.length,3);
+  assert.equal(calls[2].type,"alarmmesh/test");
+  assert.equal(calls[2].target,target);
+  assert.equal(calls[2].identity,"d".repeat(64));
+  assert.equal(calls[2].request_id,calls[1].request_id);
+  assert.deepEqual(calls[2].sound_test,calls[1].sound_test);
+  assert.equal(calls[2].sound_test.voice,platform === "android");
+  panel.remove();
+});

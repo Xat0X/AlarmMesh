@@ -41,7 +41,7 @@ module.exports = function household(language, size = 15) {
   const profile = id => ({...metadata[id],version:1,critical:true,volume:0.8,sound:"default",sound_source:"bundled"});
   data.automation = {
     settings:{enabled:Boolean(size),recovery:false,revision:0,recipients:phoneIds.map(service=>({service,enabled:true,profile:profile(service)}))},
-    profile_support:true,phone_metadata:metadata,recipients,missing_recipients:[],episodes:[],manual_results:[],scripts:[],confirmations:{},
+    profile_support:true,sound_test_support:true,phone_metadata:metadata,recipients,missing_recipients:[],episodes:[],manual_results:[],scripts:[],confirmations:{},
     ios_sounds:{
       default:{group:"default",label:"sound_default"},
       "alarm.caf":{group:"tone",label:"sound_tone_alarm"},

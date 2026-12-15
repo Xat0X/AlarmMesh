@@ -2,14 +2,35 @@ import { hazardKeys, kindIcons, hazardData, soundEntry, soundGroups, el, icon, b
 import { TEXT } from "./translations.js?v=logbook-100";
 
 Object.assign(TEXT.nl, {
+  findTask: "Snel zoeken", taskHint: "Taak of naam zoeken", noTasks: "Geen resultaat. Probeer een kortere naam of een alarmsoort.",
+  findAudio: "Geluid testen, stem en ontvangers", findRoutes: "Melders, sirenes en waterkranen", findHistory: "Meldingen en eerdere incidenten",
+  findDevices: "Status en eigen meldingstekst", findCare: "Batterij, bereikbaarheid en tests",
+  testSound: "Geluid testen", testVoice: "Stem proberen", voiceDemo: "Alleen een voorbeeld met de Android-stem. Alarmen gebruiken het meldingskanaal.",
+  trialHint: "Probeer je keuze zonder op te slaan.",
+  soundConsent: "Eén proef. Een opname kan als een echt alarm klinken.",
+  voiceConsent: "Deze telefoon leest één voorbeeldzin voor met de Android-stem. Je alarmmeldingen blijven ongewijzigd.",
+  sound_test_blocked: "Tijdens een actief alarm kun je geen geluid testen.",
+  soundDone: "Terug naar geluid", confirmSound: "Test op deze telefoon", loudTrial: "Kan ook in stille modus luid klinken.",
+  phoneActions: "Meer telefoonopties", savedTest: "Opgeslagen rookmelding testen",
+  sound_guest_bath: "Daisy · Lek bij gastenbadkamer",
+  sound_master_bath: "Daisy · Lek bij grote badkamer",
+  sound_refrigerator: "Daisy · Lek bij koelkast",
+  sound_morgan_smoke_basement: "Morgan · Rook in de kelder",
+  sound_morgan_smoke_kitchen: "Morgan · Rook in de keuken",
+  sound_morgan_smoke_garage: "Morgan · Rook in de garage",
+  sound_morgan_water_basement: "Morgan · Water in de kelder",
+  sound_morgan_water_kitchen: "Morgan · Water in de keuken",
+  sound_morgan_water_garage: "Morgan · Water in de garage",
+  sound_st_co: "Morgan · SmartThings meldt CO",
+  sound_st_smoke: "Morgan · SmartThings meldt rook",
   phonesByKind: "Per alarm", phonesByDevice: "Per telefoon", phoneView: "Telefoonmeldingen tonen",
   findPhoneRoute: "Zoek telefoon, groep of alarm", phonePrivacy: "Privacy en voorkeuren",
   phonePrivacyOn: "Namen en ruimtes verborgen", phonePrivacyOff: "Meldingsdetails zichtbaar",
   phoneEditRoute: "Telefoons kiezen", phoneRoutesEmpty: "Geen alarmen gekozen voor deze telefoon.",
   phoneNoSources: "Geen melders voor deze lijst", phoneFromGroup: "Groepskeuze", phoneInherited: "Overgenomen",
   soundFrom_shared: "gedeeld voor rook", phoneShared: "Alle rookgroepen", phoneFindShort: "Zoeken",
-  phoneGuide: "Tik op een telefoon voor ontvangers en geluid.",
-  phoneDeviceGuide: "Tik op een alarm voor ontvangers en geluid.",
+  phoneGuide: "Tik op een telefoon om het geluid te testen of ontvangers te wijzigen.",
+  phoneDeviceGuide: "Tik op een alarm om het geluid te testen of ontvangers te wijzigen.",
   phoneRecipientSound: "Ontvangers en geluid", phoneRecipients: "Ontvangers", phonePrivacyShort: "Privacy",
   phoneOn: "Aan", phoneOff: "Uit", phoneUnused: "Ongebruikt", phoneNotChosen: "Niet gekozen",
   phoneUrgent: "Kritiek", phoneNormal: "Gewoon", phoneCheck: "Controle nodig", phoneMissing: "Onbeschikbaar",
@@ -26,14 +47,35 @@ Object.assign(TEXT.nl, {
   phoneNoRouteMatch: "Geen resultaten. Zoek op een andere telefoon, groep of alarmsoort.",
 });
 Object.assign(TEXT.en, {
+  findTask: "Quick search", taskHint: "Find a task or name", noTasks: "No matches. Try a shorter name or an alarm type.",
+  findAudio: "Test a sound, voice and recipients", findRoutes: "Detectors, sirens and water valves", findHistory: "Notifications and past incidents",
+  findDevices: "Status and custom alert text", findCare: "Battery, availability and tests",
+  testSound: "Test sound", testVoice: "Try voice", voiceDemo: "Android voice preview only. Alerts use the notification channel.",
+  trialHint: "Try your choice without saving.",
+  soundConsent: "One test. A recording can sound like a real alarm.",
+  voiceConsent: "This phone will read one sample sentence using the Android voice. Your alerts stay unchanged.",
+  sound_test_blocked: "Sound tests are unavailable during an active alarm.",
+  soundDone: "Back to sound", confirmSound: "Test on this phone", loudTrial: "May sound loudly even in silent mode.",
+  phoneActions: "More phone options", savedTest: "Test saved smoke notification",
+  sound_guest_bath: "Daisy · Guest Bath leak",
+  sound_master_bath: "Daisy · Master Bath leak",
+  sound_refrigerator: "Daisy · Refrigerator leak",
+  sound_morgan_smoke_basement: "Morgan · Smoke in the basement",
+  sound_morgan_smoke_kitchen: "Morgan · Smoke in the kitchen",
+  sound_morgan_smoke_garage: "Morgan · Smoke in the garage",
+  sound_morgan_water_basement: "Morgan · Water in the basement",
+  sound_morgan_water_kitchen: "Morgan · Water in the kitchen",
+  sound_morgan_water_garage: "Morgan · Water in the garage",
+  sound_st_co: "Morgan · SmartThings detected CO",
+  sound_st_smoke: "Morgan · SmartThings detected smoke",
   phonesByKind: "By alarm", phonesByDevice: "By phone", phoneView: "Show phone alerts",
   findPhoneRoute: "Find a phone, group or alarm", phonePrivacy: "Privacy and preferences",
   phonePrivacyOn: "Names and rooms hidden", phonePrivacyOff: "Alert details visible",
   phoneEditRoute: "Choose phones", phoneRoutesEmpty: "No alarms selected for this phone.",
   phoneNoSources: "No detectors for this list", phoneFromGroup: "Group setting", phoneInherited: "Inherited",
   soundFrom_shared: "shared for smoke", phoneShared: "All smoke groups", phoneFindShort: "Search",
-  phoneGuide: "Select a phone to change recipients and sound.",
-  phoneDeviceGuide: "Select an alarm to change recipients and sound.",
+  phoneGuide: "Select a phone to test the sound or change recipients.",
+  phoneDeviceGuide: "Select an alarm to test the sound or change recipients.",
   phoneRecipientSound: "Recipients and sound", phoneRecipients: "Recipients", phonePrivacyShort: "Privacy",
   phoneOn: "On", phoneOff: "Off", phoneUnused: "Unused", phoneNotChosen: "Not selected",
   phoneUrgent: "Critical", phoneNormal: "Ordinary", phoneCheck: "Needs review", phoneMissing: "Unavailable",
@@ -427,12 +469,16 @@ export const withPhones = Base => class extends Base {
         if(problem) row.append(el("p",t[problem] || t.invalid_phone_profile,"warning-text"));
       }
       const testHelp=el("p","","phone-test-help");testHelp.setAttribute("role","status");
-      if (!recipient.missing) row.append(button(t.testNotification, () => {
+      const more = el("details", undefined, "phone-more");
+      const hasTrial = a.sound_test_support && a.phone_metadata?.[recipient.service]?.identity;
+      more.append(el("summary", hasTrial && !recipient.missing ? t.phoneActions : t.morePhoneOptions));
+      if (!recipient.missing) (hasTrial ? more : row).append(button(hasTrial ? t.savedTest : t.testNotification, () => {
         const saved=this.data?.automation?.settings.recipients.find(r=>r.service===recipient.service)?.profile;
         if(a.profile_support && JSON.stringify(profiles.get(recipient.service)?.())!==JSON.stringify(saved)) {testHelp.textContent=t.saveBeforeTest;return;}
         this.confirmRequest(form, { actionKind: "notification", target: recipient.service, name: recipient.name });
       }, "button phone-test"),testHelp);
-      if (stored.has(recipient.service)) {const more=el('details',undefined,'phone-more');more.append(el('summary',t.morePhoneOptions),button(t.forgetRecipient, () => { removed.add(recipient.service); row.remove(); refreshPicker(); }, "button destructive"));row.append(more);}
+      if (stored.has(recipient.service)) more.append(button(t.forgetRecipient, () => { removed.add(recipient.service); row.remove(); refreshPicker(); }, "button destructive"));
+      if (more.childElementCount > 1) row.append(more);
       phoneBox.append(row);
     }
     const refreshPicker = this.choicePicker(phoneBox, t.searchPhones);
@@ -778,8 +824,7 @@ export const withPhones = Base => class extends Base {
     const android = el("section", undefined, "phone-android"), channel = el("p", "", "phone-channel");
     android.append(channel, el("p", t.androidChannelHelp, "phone-channel-help"));
     controls.append(ios, android);
-    const read = () => {
-      if (!changed) return saved;
+    const current = () => {
       const profile = {version:1, platform:platform.value, origin, identity, critical:critical.checked};
       if (profile.platform === "ios") {
         const tone = soundEntry(catalog, sound.value)?.group === "tone";
@@ -791,6 +836,25 @@ export const withPhones = Base => class extends Base {
       }
       return profile;
     };
+    const read = () => changed ? current() : saved;
+    const trial = el("div", undefined, "sound-trial");
+    const trySound = voice => {
+      const trigger = button(voice ? t.testVoice : t.testSound, () => {
+        if (this.hasLiveAlarm(this.data)) { draw(); return; }
+        const form = box.closest("form");
+        if (!form || form.querySelector(".request-confirmation")) return;
+        this.confirmRequest(form, {
+          actionKind:"notification", target:service, name:this.routingPhoneName(service),
+          soundTest:{kind, profile:read() || current(), voice}, trigger,
+          note:voice ? t.voiceConsent : t.soundConsent
+        });
+      }, "button " + (voice ? "voice-audition" : "sound-audition"));
+      trigger.prepend(icon(voice ? "account-voice" : "volume-high"));
+      return trigger;
+    };
+    const audition = trySound(false), speech = trySound(true), hint = el("small");
+    trial.append(audition, hint, speech, el("small", t.voiceDemo));
+    if (this.data.automation.sound_test_support && meta?.identity && !recipient.missing) controls.append(trial);
     const displayed = () => read() || {platform:platform.value, critical:false};
     const example = this.phoneExample(box, kind, service, chosen, displayed, soundOrigin);
     const helpText = el("div");
@@ -799,6 +863,13 @@ export const withPhones = Base => class extends Base {
     let drawnPrivacy;
     const draw = () => {
       drawnPrivacy = Boolean(this.data?.phone_preferences?.private_alerts);
+      trial.hidden = platform.value === "unknown";
+      speech.hidden = speech.nextElementSibling.hidden = platform.value !== "android";
+      const blocked = this.hasLiveAlarm(this.data);
+      hint.textContent = blocked ? t.sound_test_blocked : t.trialHint;
+      for (const control of [audition, speech]) {
+        if (!control.dataset.confirmLocked) control.disabled = blocked || identity !== meta?.identity;
+      }
       ios.hidden = platform.value !== "ios"; android.hidden = platform.value !== "android";
       nameLabel.hidden = sound.value !== "imported"; volumeLabel.hidden = !critical.checked;
       critical.disabled = platform.value === "unknown"; permission.hidden = !critical.checked;
@@ -817,7 +888,7 @@ export const withPhones = Base => class extends Base {
       example.refresh();
     };
     box.refreshExample = () => {
-      if (this.data?.available && drawnPrivacy !== Boolean(this.data.phone_preferences?.private_alerts)) draw();
+      if (this.data?.available && (drawnPrivacy !== Boolean(this.data.phone_preferences?.private_alerts) || this.hasLiveAlarm(this.data) !== (hint.textContent === t.sound_test_blocked))) draw();
       else example.refresh();
     };
     const update = () => { changed = true; onEdit?.(read()); draw(); };
