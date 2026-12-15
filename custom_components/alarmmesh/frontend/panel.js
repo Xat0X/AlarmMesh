@@ -1,16 +1,16 @@
-import { exercise, careView, detectorFloorRoute } from "./family.js?v=beta26-r2";
-import { TEXT } from "./translations.js?v=logbook-100";
-import { deviceReportView } from "./device-reports.js?v=family-beta9";
-import { Drafts } from "./drafts.js?v=alecto-source";
+import { exercise, careView, detectorFloorRoute } from "./family.js?v=0.1.4";
+import { TEXT } from "./translations.js?v=0.1.4";
+import { deviceReportView } from "./device-reports.js?v=0.1.4";
+import { Drafts } from "./drafts.js?v=0.1.4";
 
-import { elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=beta26-r2";
-import { withGroups } from "./groups.js?v=beta30-unified";
-import { withPhones } from "./phones.js?v=beta30-unified";
+import { elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.1.4";
+import { withGroups } from "./groups.js?v=0.1.4";
+import { withPhones } from "./phones.js?v=0.1.4";
 
-import { withHome } from "./home.js?v=beta30-unified";
-import { withDevices } from "./devices.js?v=beta30-unified";
-import { withActivity } from "./activity.js?v=beta30-unified";
-import { withIncidents } from "./incidents.js?v=beta26-r2";
+import { withHome } from "./home.js?v=0.1.4";
+import { withDevices } from "./devices.js?v=0.1.4";
+import { withActivity } from "./activity.js?v=0.1.4";
+import { withIncidents } from "./incidents.js?v=0.1.4";
 Object.assign(TEXT.nl, {openMaintenance:"Bekijk onderhoud"});
 Object.assign(TEXT.en, {openMaintenance:"View maintenance"});
 const mainPages = [
@@ -409,7 +409,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=beta30-unified";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.1.4";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const brand = el("div", undefined, "brand");

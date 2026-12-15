@@ -1,5 +1,5 @@
-import { activeReadings, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=beta26-r2";
-import { incidentDetail, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=beta26-r2";
+import { activeReadings, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.1.4";
+import { incidentDetail, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=0.1.4";
 
 export const withIncidents = Base => class extends Base {
   valveLabel(binding) {

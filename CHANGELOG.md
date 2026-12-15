@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.4 — 2026-12-15
+
+- The panel now uses one layout across phones, tablets and desktops. Browse rooms by floor, find a task or phone with quick search, and review multiple active incidents.
+- Review phone recipients by alarm or by phone, add a personal line per detector and test the selected sound on a single phone after confirmation. Silent practice sends nothing.
+- Smoke and heat groups can share supported sirens. Water leak groups can request closure of a compatible water valve. Both options are off by default.
+- Logbook loads 100 events at a time. The custom input wizard guides recognized devices to their detector list. The integration declares its HACS categories.
+- [Release notes and upgrade instructions](docs/releases/0.1.4.md)
+
 ## 0.1.3-beta.30
 
 - Unified page headings, view switches, navigation, dialogs and expandable sections across the panel in both themes.

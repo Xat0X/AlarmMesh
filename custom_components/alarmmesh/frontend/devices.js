@@ -1,4 +1,4 @@
-import { hazardKeys, hazardIcons, stateRank, kindIcons, stateIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=beta26-r2";
+import { hazardKeys, hazardIcons, stateRank, kindIcons, stateIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.1.4";
 
 export const withDevices = Base => class extends Base {
   readingLabel(source) {
