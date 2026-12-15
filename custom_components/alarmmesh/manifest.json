@@ -1,6 +1,7 @@
 {
   "domain": "alarmmesh",
   "name": "AlarmMesh",
+  "categories": ["security_safety.smoke_co_alarms", "water.meters_leak_detection"],
   "codeowners": ["@Xat0X"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "websocket_api"],

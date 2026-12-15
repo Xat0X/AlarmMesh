@@ -18,6 +18,10 @@ def test_packaging_metadata() -> None:
     ]
     assert integrations == ["alarmmesh"]
     assert manifest["domain"] == INTEGRATION.name
+    assert manifest["categories"] == [
+        "security_safety.smoke_co_alarms",
+        "water.meters_leak_detection",
+    ]
     assert manifest["config_flow"] is True
     assert manifest["single_config_entry"] is True
     assert manifest["requirements"] == []
