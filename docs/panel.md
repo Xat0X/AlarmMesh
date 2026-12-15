@@ -1,5 +1,7 @@
 # AlarmMesh panel
 
+[Verken de voorbeeldwoning](../README.nl.md) · [English quick guide](#find-a-task) · [Install AlarmMesh](installation.md)
+
 ## Snel aan de slag met bèta 30
 
 Open **AlarmMesh** in de zijbalk van Home Assistant. Onderaan een klein scherm vind je **Woning**, **Melders**, **Groepen** en **Logboek**. Op grotere schermen heet Groepen **Alarmgroepen**. Het tandwiel brengt je naar Instellingen.
@@ -37,7 +39,7 @@ The administration panel follows the width available beside the Home Assistant s
 - Each state shows a symbol and a word, not only a colour: **Alarm**, **Fault** (for example an unreachable detector), **Unknown** and **Restored**. Leak and water-level readings use their own words and never mention smoke.
 - **Home** shows the current situation and its main action first. On a wide panel, the shortcuts sit beside it and multiple floors have their own columns below. A single floor uses the available width for its rooms. On a phone, they follow one another. Each floor card says how many readings need attention.
 - With several active alarms, the title counts them. Each alarm card names the alarm type, place, detector, start time and the phones for which Home Assistant accepted an alert request. Open a card for its incident. Other active incidents stay beside it on a wide panel and directly below the alarm on a phone.
-- **Detectors** starts with **Needs attention**, listing every reading that is not clear or alarming.
+- **Detectors** lets you switch between the full list and rooms. Use **More filters** to narrow the results and **Clear filters** beside the count to see the full list again.
 - Each **Alarm groups** card lists its detectors and phones. **Change** beside a list opens that part of the group editor. Smoke groups share one phone list, so **Change** next to their phones opens the phone notification settings.
 - On a phone, dialogs open at full width and follow the visible area when the on-screen keyboard opens. Every group editor keeps **Cancel** and **Review group** at the bottom, so the last choice and the save step stay reachable.
 
@@ -86,12 +88,10 @@ phone receives for an active alarm from that detector, including the effect of
 
 ## Panel screens
 
-The current local additions are [activity, optional check reminders, detector
-filters and safe group copies](activity-reminders.md), within existing navigation.
+For more on the Logbook, see [activity, optional check reminders, detector
+filters and group copies](activity-reminders.md).
 
-Local development adds [separate maintenance messages, read-only group action
-examples and anonymized diagnosis](maintenance-tools.md) within the existing
-navigation. All new automatic delivery starts off; no existing setting is enabled.
+The [maintenance guide](maintenance-tools.md) covers reminders, previews and diagnostic reports. Automatic maintenance notifications are off by default.
 
 - **Home** starts with **Add detector** and device support when no detector is selected.
   Once configured, **Set up and check** is collapsed. The detector count opens the list of detectors.
@@ -204,7 +204,9 @@ the old committed payload, not this new local interface. Physical smoke detectio
 real connection failure and production restart remain separate unperformed acceptance.
 
 
-## Device support in the current working tree
+<a id="device-support-in-the-current-working-tree"></a>
+
+## Device support
 
 **Compatibility** searches the offline catalog by brand/model and filters provider
 and function; it never discovers/selects/enables devices. **Detectors** separates
@@ -219,7 +221,9 @@ smoke sources. Exact confirmation, actual control validation and existing source
 selection rules remain in force. Read the [device guide](device-compatibility.md)
 for model/provider conditions, reproducible evidence and the separate review URL.
 
-## Guided setup and group troubleshooting (local development)
+<a id="guided-setup-and-group-troubleshooting-local-development"></a>
+
+## Guided setup and group troubleshooting
 
 Open **Set up and check / Instellen en controleren** on Home or Settings.
 The guide has five task entries: detectors, HA rooms, groups and actions, phone
@@ -280,7 +284,9 @@ checks. The new maintenance/example/diagnosis screens have separate
 [current evidence and outstanding visual checks](maintenance-tools.md#local-review-and-evidence).
 
 
-## Incident features in the current working tree
+<a id="incident-features-in-the-current-working-tree"></a>
+
+## Incident features
 
 **Settings** now contains Companion recipients, per-recipient toggles, previews and
 separately confirmed test notifications. The compatibility catalog is accessible
@@ -305,7 +311,9 @@ follow only their own request's activity/result. Incident details also show grou
 and sources still awaiting explicit no-smoke values. See the
 [finishing review](finish-review.md) for current evidence and open visual checks.
 
-## Matter and local drafts — current unpublished review
+<a id="matter-and-local-drafts--current-unpublished-review"></a>
+
+## Matter and local drafts
 
 Matter smoke entities can join the existing source selection and mixed-provider
 groups. Detector details show endpoint functions, honest transport information,
@@ -320,7 +328,9 @@ restores confirmation. If identities changed, discard and reopen; if another
 browser saved first, the original revision is still rejected. Private browser
 storage may not retain drafts. See the guide for exact fields and privacy limits.
 
-## Alarm route and guided source recovery (local review)
+<a id="alarm-route-and-guided-source-recovery-local-review"></a>
+
+## Alarm route and guided source recovery
 
 In **Detectors > detector details > View alarm route**, inspect all associated
 groups at once. Shared sounder targets show one eligible request and each group's
@@ -361,7 +371,9 @@ See the [morning review](morning-review.md) for the five-minute simulator tour,
 before/after evidence, actual browser coverage and automated validation. No physical
 smoke detection, phone delivery or sounder output was tested in this UI review.
 
-## Clearer sound roles and phone routes (local development)
+<a id="clearer-sound-roles-and-phone-routes-local-development"></a>
+
+## Clearer sound roles and phone routes
 
 The group choice **Do not sound along / Niet laten meeklinken** leaves smoke
 reporting intact and does not disable the detector's own smoke alarm. The other

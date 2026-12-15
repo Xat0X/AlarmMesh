@@ -15,6 +15,12 @@ The button at the top opens the listing in your own Home Assistant. If the Marke
 
 If the Marketplace listing has a blank icon, you can still find **AlarmMesh** by name. The Marketplace fetches artwork from a separate index that syncs periodically. After installation, Home Assistant uses the images bundled with AlarmMesh. [How Marketplace icons work](https://github.com/home-assistant/brands#marketplace-icons)
 
+### Try the panel shown in the screenshots
+
+The [English overview](../README.md) and [Dutch walkthrough](../README.nl.md) show [0.1.3-beta.30](https://github.com/Xat0X/AlarmMesh/releases/tag/0.1.3-beta.30). This is a pre-release. Back up your Home Assistant configuration before changing versions.
+
+In HACS, open **AlarmMesh → ⋮ → Redownload** and choose **0.1.3-beta.30**. If the version is missing, enable pre-releases and refresh the repository information. Restart Home Assistant and reload the panel. If AlarmMesh is already configured, open it from the sidebar. There is no need to remove your integration.
+
 ## Configure AlarmMesh
 
 1. Open **Settings → Devices & services → Add integration**, search for **AlarmMesh** and select it.
@@ -23,9 +29,9 @@ If the Marketplace listing has a blank icon, you can still find **AlarmMesh** by
    - **AVATTO ZSD20** — select **Smoke sensor state**.
    - **Sunricher SR-ZG9070A-SS** — select **Smoke alarm 1** and **Smoke alarm 2**. When creating a group, include both inputs so that a smoke report on either one is visible.
 3. Under **Carbon monoxide (CO) detectors**, choose the local alarm from your device. The Nous E12, Heiman HS1CA-E and HS1CA-E-PLUS publish this alarm through Zigbee2MQTT. Other devices can appear when their integration provides a native CO alarm on a registered device. A ppm reading, a CO₂ sensor or a forwarded Matter alarm is not a local CO alarm. In **Detectors**, filter by **Smoke** or **Carbon monoxide (CO)**, or choose **All** for every selected detector. Open **Alarm groups** and choose **New CO group** under **New group** when more than one alarm type is available. Choose the CO detectors and Companion App phones for that group. Each CO alert opens its own incident. CO does not trigger a linked smoke siren.
-4. Under **Water leak detectors**, choose the **Water leak** binary sensor of an Aqara SJCGQ11LM paired through Zigbee2MQTT. In **Alarm groups**, choose **New water leak group**. When several alarm types are available, open **New group** first. Choose the leak detectors and their phones. Leave **Close water valve** empty unless you intend to use this action. Check the valve name, room and entity ID before saving. Recovery never opens it. A wet report opens a leak incident and sends each chosen phone one standard notification. Tap it to open that incident. A dry report closes it. If the sensor goes offline while wet, the incident stays open until it reports dry. You can use AlarmMesh with just a leak sensor. [Zigbee2MQTT model guide](https://www.zigbee2mqtt.io/devices/SJCGQ11LM.html)
+4. Under **Water leak detectors**, choose the **Water leak** binary sensor of an Aqara SJCGQ11LM paired through Zigbee2MQTT. In **Alarm groups**, choose **New water leak group**. When several alarm types are available, open **New group** first. Choose the leak detectors and their phones. Leave **Close water valve** empty unless you intend to use this action. Check the valve name, room and entity ID before saving. Recovery never opens it. A wet report opens a leak incident. Each selected phone receives at most one notification request per incident, using its configured priority and sound. Tap it to open that incident. A dry report closes it. If the sensor goes offline while wet, the incident stays open until it reports dry. You can use AlarmMesh with just a leak sensor. [Zigbee2MQTT model guide](https://www.zigbee2mqtt.io/devices/SJCGQ11LM.html)
 5. For heat, select a supported heat alarm under **Configure**. You can [choose sirens for a heat group or a smoke group](panel.md) if the devices support it.
-6. Open **AlarmMesh** in the sidebar. Check that the detector names and areas are recognizable. Use **Silent practice** to see how a smoke report would reach the rest of your home. Linked sound and automatic actions are off by default.
+6. Open **AlarmMesh** in the sidebar. Check that the detector names and areas are recognizable. Use **Silent practice** to inspect a detector’s route without sending commands. To try an audible notification separately, choose **Home → Phones**, pick a phone and alarm type, then select **Test sound**. Confirm only when ready for a potentially loud test. Linked sound and automatic actions are off by default.
 
 AlarmMesh supports one configuration entry. To change the selected detectors later, use **Configure** on that entry. If you rename a source entity ID, select its new ID there.
 
@@ -67,8 +73,8 @@ For developer installation in a disposable instance, see the [development guide]
 
 ## Household alarms and local evidence
 
-For heat, gas, high water, manual help and expanded leak support, follow the [device selection, heat migration and household dashboard guide](household-alarms.md). Use **AlarmMesh → Settings → Phone recipients** to choose default phones per alarm type or change lock-screen privacy. The household card reads the viewer’s Home Assistant states. Choose the detector’s alarm input in the card editor. Use the per-device report view to preview and download a local observation.
+For heat, gas, high water, manual help and expanded leak support, follow the [device selection, heat migration and household dashboard guide](household-alarms.md). Use **AlarmMesh → Settings → Default phones** to choose recipients for ungrouped detectors. Use **Home → Phones → Privacy and preferences** to manage lock-screen privacy. The household card reads the viewer’s Home Assistant states. Choose the detector’s alarm input in the card editor. Use the per-device report view to preview and download a local observation.
 
 To register the dashboard cards, enable **Advanced mode** in your profile. Open **Settings → Dashboards → ⋮ → Resources**, add `/alarmmesh-assets/dashboard.js?v=beta26-r2` as a **JavaScript module**, and refresh the dashboard. If this module already exists, update its URL in place. Add the household card to a dashboard visible to its intended readers.
 
-Tapping a smoke, CO, water or other AlarmMesh incident notification opens that incident for the signed-in user. Home Assistant controls which detector they can see. To set the destination of **Open dashboard** below the incident, enter a local path under **Settings → Phone alert preferences**, for example `/dashboard-home/alarms`. An empty path returns to Home Assistant’s home screen.
+Tapping a smoke, CO, water or other AlarmMesh incident notification opens that incident for the signed-in user. Home Assistant controls which detector they can see. To set the destination of **Open dashboard** below the incident, enter a local path under **Home → Phones → Privacy and preferences**, for example `/dashboard-home/alarms`. An empty path returns to Home Assistant’s home screen.

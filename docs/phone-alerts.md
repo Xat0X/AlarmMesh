@@ -1,5 +1,10 @@
 # Telefoonmeldingen
 
+[Terug naar de rondleiding](../README.nl.md) · [Geluid testen](#testen-en-uitkomsten-begrijpen) · [Eigen tekst en privacy](#eigen-tekst-en-privacy)
+
+Met **Stille oefening** bekijk je wie een melding zou krijgen. De oefening stuurt niets.
+Met **Geluid testen** kun je na bevestiging één echte testmelding naar de gekozen telefoon sturen.
+
 Open **Woning → Telefoons** of **Alarmgroepen → Telefoons**. Je kunt zoeken op
 telefoon, groep of alarmsoort.
 

@@ -1,11 +1,17 @@
 # Troubleshooting AlarmMesh
 
+### My panel looks different from the screenshots
+
+The [walkthrough](../README.md) shows **0.1.3-beta.30**. Check your installed version before changing any settings. If you have just updated, restart Home Assistant and reload the app or browser. On narrow screens the tabs move to the bottom and **Alarm groups** is called **Groups**. See [installation and updates](installation.md).
+
+### Checking the setup without triggering an alarm
+
 Use the AlarmMesh entry under **Settings > Devices & services**. It has two
 overview entities, not a device. Do not use test buttons, sirens or real-source
 state overrides to troubleshoot AlarmMesh. See [installation](installation.md)
 for installer actions and [the passive pilot](read-only-pilot.md) for observation.
 
-In the panel, open **Set up and check** on Overview, then open a group to
+In the panel, open **Set up and check** on **Home**, then open a group to
 see its **Configuration check**. This reads current configuration and source
 values without changing assignments, enabling linking or sending sounder commands.
 The guide and check are available in English and Dutch.
