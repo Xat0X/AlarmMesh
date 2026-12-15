@@ -56,7 +56,7 @@ A physical helper test, mute control or siren command is never inferred from a r
 
 | Phase | Result | Evidence boundary |
 | --- | --- | --- |
-| Baseline | Preserved beta 7 smoke linking, CO, water and their separate histories | Previous hardware reports apply only to the model, firmware and function tested |
+| Baseline | Smoke linking, CO, water and their separate histories | Previous hardware reports apply only to the model, firmware and function tested |
 | Household view and local evidence | Read-only dashboard card, per-screen acknowledgement, private phone text, local JSON export and optional observation | Dashboard visibility uses Home Assistant’s existing access. Delivery and audible alarms require device-side confirmation |
 | Water | Reviewed MQTT models and owner-confirmed native moisture contacts with an independent leak incident | Wet, offline, reconnect and dry are exercised in simulation |
 | Additional hazards | Heat migration, gas, high level and manual help, per-type recipients, practice, floor route and incident history | The software path is exercised with synthetic devices and phones |

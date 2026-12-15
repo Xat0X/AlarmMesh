@@ -2,7 +2,7 @@
 
 [Verken de voorbeeldwoning](../README.nl.md) · [English quick guide](#find-a-task) · [Install AlarmMesh](installation.md)
 
-## Snel aan de slag met bèta 30
+## Snel aan de slag met AlarmMesh
 
 Open **AlarmMesh** in de zijbalk van Home Assistant. Onderaan een klein scherm vind je **Woning**, **Melders**, **Groepen** en **Logboek**. Op grotere schermen heet Groepen **Alarmgroepen**. Het tandwiel brengt je naar Instellingen.
 

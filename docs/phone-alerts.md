@@ -55,8 +55,8 @@ optionele gedeelde dashboard. Op smalle schermen heet de knop **Privacy**.
 Een al lopend rookincident veroorzaakt bij opslaan geen inhaalmelding.
 Een nieuw rookincident kan wel een melding veroorzaken. Herstel, onderhoud en
 herinneringen gebruiken geen kritisch rookalarmprofiel. Bestaande gewone
-meldingen behouden hun instellingen. Bewaar bij terugkeer naar bèta 11 een
-backup van vóór de upgrade, omdat die versie de profielvelden nog niet kent.
+meldingen behouden hun instellingen. Maak vóór een update een back-up. Als je teruggaat naar een oudere versie die de
+profielvelden nog niet kent, heb je de bijbehorende back-up nodig.
 
 ## Groepen en standaardtelefoons
 

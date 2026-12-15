@@ -11,15 +11,15 @@ AlarmMesh is listed in both the Home Assistant Marketplace and HACS. Use an admi
 | 2026.11 or later | Open **Settings → Marketplace**, search for **AlarmMesh**, open it and choose **Install**. |
 | 2026.10.4 or a later 2026.10 patch, with HACS installed | Open **HACS**, search for **AlarmMesh**, open it and choose **Download**. |
 
-The button at the top opens the listing in your own Home Assistant. If the Marketplace asks you to connect GitHub, follow its sign-in prompt. Choose the stable release for a regular installation. If the installer asks you to restart Home Assistant, do so before continuing.
+The button at the top opens the listing in your own Home Assistant. If the Marketplace asks you to connect GitHub, follow its sign-in prompt. If the installer asks you to restart Home Assistant, do so before continuing.
 
 If the Marketplace listing has a blank icon, you can still find **AlarmMesh** by name. The Marketplace fetches artwork from a separate index that syncs periodically. After installation, Home Assistant uses the images bundled with AlarmMesh. [How Marketplace icons work](https://github.com/home-assistant/brands#marketplace-icons)
 
-### Try the panel shown in the screenshots
+### Already using AlarmMesh?
 
-The [English overview](../README.md) and [Dutch walkthrough](../README.nl.md) show [0.1.3-beta.30](https://github.com/Xat0X/AlarmMesh/releases/tag/0.1.3-beta.30). This is a pre-release. Back up your Home Assistant configuration before changing versions.
+See the [English overview](../README.md) or [Dutch walkthrough](../README.nl.md) for a tour of the panel. The guides follow the current code on GitHub. If a feature is missing, compare your installed version with the [release notes](https://github.com/Xat0X/AlarmMesh/releases) and check for updates in your installer.
 
-In HACS, open **AlarmMesh → ⋮ → Redownload** and choose **0.1.3-beta.30**. If the version is missing, enable pre-releases and refresh the repository information. Restart Home Assistant and reload the panel. If AlarmMesh is already configured, open it from the sidebar. There is no need to remove your integration.
+Back up your Home Assistant configuration before updating. Restart Home Assistant after the update and reload the panel. You can keep your existing integration.
 
 ## Configure AlarmMesh
 

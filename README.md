@@ -8,12 +8,12 @@ A leak under the dishwasher and a heat alarm upstairs need different responses. 
 
 ![AlarmMesh Home in dark mode. Fifteen detectors are reporting across three floors, with shortcuts to Silent practice, Phones and Maintenance.](https://raw.githubusercontent.com/Xat0X/AlarmMesh/main/assets/screenshots/overview.png)
 
-*Example home with simulated devices. The screens and features shown here are from [0.1.3-beta.30](https://github.com/Xat0X/AlarmMesh/releases/tag/0.1.3-beta.30). The stable release may look different.*
+*A simulated home with 15 detectors across three floors. Select a room to see its readings.*
 
 ## Try one detector first
 
 1. **Start with a device you already use.** You need Home Assistant 2026.10.4 or newer, administrator access and a supported alarm input. Set it up in its own integration first. A single leak sensor is enough.
-2. **Install AlarmMesh** from Marketplace or HACS. To try the version pictured here, select **0.1.3-beta.30** in HACS. Restart Home Assistant, then open **Settings → Devices & services → Add integration → AlarmMesh**. Select the input under its alarm type. [Installation and updates](https://github.com/Xat0X/AlarmMesh/blob/main/docs/installation.md)
+2. **Install AlarmMesh** from Marketplace or HACS. Restart Home Assistant, then open **Settings → Devices & services → Add integration → AlarmMesh**. Select the input under its alarm type. [Installation and updates](https://github.com/Xat0X/AlarmMesh/blob/main/docs/installation.md)
 3. **Open Home → Silent practice.** Choose the detector. Follow the route to see which phones, sirens or actions would take part and which are off. This walkthrough sends no messages or commands.
 
 You can start with monitoring alone. Linked sirens and automatic water shutoff are off by default.

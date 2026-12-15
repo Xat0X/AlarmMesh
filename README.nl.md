@@ -8,13 +8,13 @@ Met AlarmMesh kun je dat vooraf nakijken. Je kiest een melder en ziet welke tele
 
 ![Woning met vijftien melders op drie verdiepingen en snelkoppelingen naar Stille oefening, Telefoons en Onderhoud.](assets/screenshots/woning.png)
 
-*Een gesimuleerde woning in [0.1.3-beta.30](https://github.com/Xat0X/AlarmMesh/releases/tag/0.1.3-beta.30). De stabiele versie kan andere schermen en functies hebben.*
+*Voorbeeldwoning met 15 gesimuleerde melders op drie verdiepingen. Tik op een ruimte om de metingen te bekijken.*
 
 ## Kijk even mee in deze woning
 
 ### 1. Wie hoort het als de droogkast een hittealarm meldt?
 
-Open **Woning → Stille oefening** en kies de hittemelder in de wasruimte. In dit voorbeeld krijgen Steven en Noor allebei een melding en blijven de andere sirenes stil. De oefening speelt zich volledig op het scherm af. Er gaat geen bericht naar een gsm en er vertrekt geen opdracht naar een sirene of kraan.
+Open **Woning → Stille oefening** en kies de hittemelder in de wasruimte. In dit voorbeeld zouden Steven en Noor allebei een melding krijgen en zouden de andere sirenes stil blijven. De oefening speelt zich volledig op het scherm af. Er gaat geen bericht naar een gsm en er vertrekt geen opdracht naar een sirene of kraan.
 
 ### 2. Wat als er tegelijk een lek in de keuken is?
 
@@ -42,7 +42,7 @@ Zoek in **Logboek** op de naam van de vaatwasser. Je ziet wanneer de melder wate
 ## Begin met één melder
 
 1. Gebruik Home Assistant **2026.10.4 of hoger** en een beheerdersaccount. Koppel je melder eerst via zijn bestaande integratie. Onder meer Zigbee2MQTT, ZHA, Matter en Z-Wave JS komen in aanmerking. Ondersteuning verschilt per model, verbinding en functie.
-2. Zoek **AlarmMesh** in Marketplace of HACS. Voor de schermen hierboven kies je in HACS **0.1.3-beta.30**. Herstart Home Assistant en ga naar **Instellingen → Apparaten & diensten → Integratie toevoegen → AlarmMesh**.
+2. Zoek **AlarmMesh** in Marketplace of HACS. Herstart Home Assistant en ga naar **Instellingen → Apparaten & diensten → Integratie toevoegen → AlarmMesh**.
 3. Selecteer de juiste alarmingang. Heb je bijvoorbeeld een Nous E12 via Zigbee2MQTT? Kies de alarmmelding onder **Koolmonoxidemelders (CO)**. Je kunt dit later wijzigen via **Configureren**.
 4. Open **AlarmMesh** in de zijbalk en controleer de ruimte van je eerste melder. Probeer **Stille oefening**. Koppeling en automatische kraansluiting staan standaard uit.
 

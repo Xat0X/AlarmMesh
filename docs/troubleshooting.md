@@ -2,7 +2,7 @@
 
 ### My panel looks different from the screenshots
 
-The [walkthrough](../README.md) shows **0.1.3-beta.30**. Check your installed version before changing any settings. If you have just updated, restart Home Assistant and reload the app or browser. On narrow screens the tabs move to the bottom and **Alarm groups** is called **Groups**. See [installation and updates](installation.md).
+The [walkthrough](../README.md) follows the code on GitHub. Your installed version and the width of your screen can affect what you see. If you have just updated, restart Home Assistant and reload the app or browser. On narrow screens the tabs move to the bottom and **Alarm groups** is called **Groups**. See [installation and updates](installation.md).
 
 ### Checking the setup without triggering an alarm
 
