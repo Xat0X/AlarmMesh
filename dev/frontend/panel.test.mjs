@@ -2026,6 +2026,88 @@ test("a new care note edited during readback can be saved separately with a fres
   panel.remove();
 });
 
+function openTrace(root) {
+  const box = root.querySelector(".sounder-history");
+  box.open = true;
+  box.dispatchEvent(new Event("toggle"));
+  return box;
+}
+
+for (const language of ["nl", "en"]) {
+  test(`logbook pages 100 combined events and searches all retained entries (${language})`, () => {
+    const {panel, root, calls, transport} = setup(language), data = normal();
+    const time = i => new Date(Date.UTC(2026, 11, 12, 12, -i)).toISOString();
+    data.activity = {events:Array.from({length:1000}, (_, i) => ({
+      id:String(i), kind:"source", category:"alarm", result:"NO_SMOKE_REPORTED",
+      source:source.entity_id, groups:[], observed_at:time(i), target:i === 999 ? "needle" : ""
+    }))};
+    data.water_leak = {sources:[{key:"sink", name:"Sink", state:"off"}], incidents:[
+      {id:"water-1", source:"sink", name:"Sink", status:"cleared", started:time(-1), ended:time(-2), phones:{}}
+    ]};
+    transport.callbacks.at(-1)(data);
+    panel.go("activity");
+    const rows = () => [...root.querySelectorAll(".activity-row")];
+    const controls = () => [...root.querySelectorAll(".activity-pager-newer button, .activity-pager button")];
+    const count = () => root.querySelector(".collection-count").textContent;
+    assert.equal(rows().length, 100);
+    assert.equal(rows()[0].dataset.hazard, "water");
+    assert.equal(rows().at(-1).querySelector("time").dateTime, time(97));
+    assert.match(count(), /1–100 .*1002/);
+    assert.equal(controls().length, 1);
+    assert.equal(controls()[0].textContent, language === "nl" ? "Oudere gebeurtenissen" : "Older events");
+    assert.equal(root.querySelector(".trace-events"), null);
+    controls()[0].click();
+    assert.equal(rows()[0].querySelector("time").dateTime, time(98));
+    assert.equal(rows().length, 100);
+    const refreshed = structuredClone(data);
+    refreshed.activity.events.unshift({...refreshed.activity.events[0],id:"latest",observed_at:time(-3)});
+    refreshed.activity.events.splice(999, 1);
+    transport.callbacks.at(-1)(refreshed);
+    assert.match(count(), /101–200 /);
+    assert.equal(rows()[0].querySelector("time").dateTime, time(97));
+    controls()[0].click();
+    assert.match(count(), /1–100 /);
+    assert.equal(rows()[0].querySelector("time").dateTime, time(-3));
+    controls()[0].click();
+    const search = root.querySelector('[name="activity-q"]');
+    search.value = "needle"; search.dispatchEvent(new Event("input"));
+    assert.equal(rows().length, 1);
+    assert.equal(rows()[0].querySelector("time").dateTime, time(999));
+    assert.equal(controls().length, 0);
+    search.value = ""; search.dispatchEvent(new Event("input"));
+    assert.match(count(), /1–100 /);
+    assert.equal(panel.data.activity.events.length, 1000);
+    assert.deepEqual(calls, []);
+    panel.remove();
+  });
+}
+
+test("sounder trace is lazy and pages independently while counting starts across pages", () => {
+  const {panel, root, transport, calls} = setup(), data = normal();
+  data.activity = {events:Array.from({length:101}, (_, i) => ({
+    id:String(i), category:"alarm", source:source.entity_id, groups:[],
+    kind:"sounder_command", result:"start_requested", observed_at:new Date(2026,10,20,10,100-i).toISOString()
+  }))};
+  transport.callbacks.at(-1)(data); panel.go("activity");
+  assert.equal(root.querySelector(".trace-events"), null);
+  const box = openTrace(root);
+  assert.match(box.textContent, /Start requests 101/);
+  assert.equal(box.querySelectorAll(".trace-events li").length, 100);
+  box.querySelector(".trace-pager button").click();
+  assert.equal(box.querySelectorAll(".trace-events li").length, 1);
+  assert.equal(root.querySelectorAll(".activity-row").length, 100);
+  transport.callbacks.at(-1)({...data,revision:1});
+  assert.equal(root.querySelectorAll(".trace-events li").length, 1);
+  const since = root.querySelector(".sounder-history input");
+  since.value = "2026-11-20T10:01"; since.dispatchEvent(new Event("change"));
+  assert.equal(root.querySelectorAll(".trace-events li").length, 100);
+  assert.equal(root.querySelector(".trace-pager button"), null);
+  assert.equal(root.querySelector(".trace-pager-newer button"), null);
+  assert.match(root.querySelector(".trace-counts").textContent, /Start requests 100/);
+  assert.deepEqual(calls, []);
+  panel.remove();
+});
+
 test("smoke history counts HA dispatches and distinguishes a startup observation", () => {
   const v = setup('nl'), d = evidenceData();
   const events = [
@@ -2035,13 +2117,13 @@ test("smoke history counts HA dispatches and distinguishes a startup observation
     groups:[], origins:kind==='sounder_command'?[source.entity_id]:[], observed_at:new Date(2026,10,20,10,i).toISOString()}));
   d.activity={events:events.reverse(), incomplete:true};
   v.transport.callbacks.at(-1)(d); v.panel.go('activity');
-  const box=v.root.querySelector('.sounder-history');
+  const box=openTrace(v.root);
   assert.match(box.textContent,/Startopdrachten 2/);
   assert.match(box.textContent,/al rook bij het opstarten/);
   assert.equal(box.querySelectorAll('time[datetime]').length,5);
   const since=box.querySelector('input'); since.value='2026-11-20T10:03'; since.dispatchEvent(new Event('change'));
   assert.match(box.textContent,/Startopdrachten 1/);
-  v.panel.go('incidents'); assert.match(v.root.querySelector('.sounder-history').textContent,/Startopdrachten 1/);
+  v.panel.go('incidents'); assert.match(openTrace(v.root).textContent,/Startopdrachten 1/);
   assert.equal(v.calls.length,0); v.panel.remove();
 });
 
@@ -2064,7 +2146,7 @@ for (const lang of ['nl', 'en']) {
       event('sounder_command', 'start_requested', start, 'first', source.entity_id)
     ]};
     v.transport.callbacks.at(-1)(d); v.panel.go('activity');
-    const box = v.root.querySelector('.sounder-history');
+    const box = openTrace(v.root);
     const rows = [...box.querySelectorAll('.trace-events li')];
     assert.deepEqual(rows.map(row => row.querySelector('time').getAttribute('datetime')),
       [report, expiry, expiry, otherStart, start]);

@@ -1,5 +1,5 @@
 import { hazardKeys, kindIcons, hazardData, soundEntry, soundGroups, el, icon, button } from "./ui.js?v=beta26-r2";
-import { TEXT } from "./translations.js?v=beta26-r2";
+import { TEXT } from "./translations.js?v=logbook-100";
 
 Object.assign(TEXT.nl, {
   phonesByKind: "Per alarm", phonesByDevice: "Per telefoon", phoneView: "Telefoonmeldingen tonen",

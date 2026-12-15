@@ -1,17 +1,63 @@
 import { hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=beta26-r2";
 
+const PAGE_SIZE = 100;
+
+// Page the filtered results, never the shared history used by incident links.
+function logPages(panel, name) {
+  const t = panel.t;
+  const count = el("p", "", "collection-count"), controls = el("div", undefined, name);
+  const newer = el("div", undefined, name + "-newer");
+  count.setAttribute("role", "status");
+  count.tabIndex = -1;
+  const previous = panel.shadowRoot.querySelector(`.shell[data-view="${panel.page}"] .${name}`);
+  const initial = Number(previous?.dataset.offset || 0);
+  function page(rows, offset, redraw, total) {
+    const first = Math.min(offset, Math.max(0, Math.floor((rows.length - 1) / PAGE_SIZE) * PAGE_SIZE));
+    const end = Math.min(rows.length, first + PAGE_SIZE);
+    controls.dataset.offset = first;
+    newer.replaceChildren();
+    controls.replaceChildren();
+    const move = next => {
+      redraw(next);
+      count.focus({preventScroll:true});
+      count.scrollIntoView?.({block:"start"});
+    };
+    if (first) newer.append(button(t.logNewer, () => move(first - PAGE_SIZE)));
+    if (end < rows.length) controls.append(button(t.logOlder, () => move(end)));
+    controls.classList.toggle("actions", !!controls.childElementCount);
+    const paged = rows.length > PAGE_SIZE;
+    count.hidden = !paged && total === undefined;
+    count.textContent = t.logMatches.replace("{shown}", paged ? `${first + 1}–${end}` : rows.length)
+      .replace("{total}", paged ? rows.length : total ?? rows.length);
+    return rows.slice(first, end);
+  }
+  return {count, newer, controls, initial, page};
+}
+
 export const withActivity = Base => class extends Base {
-  renderSounderHistory(parent) {
+  renderSounderHistory(parent, recorded) {
     const t = this.t, history = this.data.activity;
     if (!history) return;
-    const events = history.events.map(row => this.activityEvent(row)).filter(event =>
+    const rows = recorded || history.events.map(row => this.activityEvent(row));
+    const isTrace = event =>
       (!event.hazard && ["source", "startup_smoke", "sounder_command", "sounder_feedback"].includes(event.kind)) ||
-      (event.kind === "sounder" && ["failed", "outcome_unknown", "already_active", "stop_failed"].includes(event.result))
-    ).sort((a, b) => Date.parse(b.observed_at) - Date.parse(a.observed_at));
-    if (!this.data.sources.length && !events.length) return;
+      (event.kind === "sounder" && ["failed", "outcome_unknown", "already_active", "stop_failed"].includes(event.result));
+    if (!this.data.sources.length && !rows.some(isTrace)) return;
     const box = el("details", undefined, "notice sounder-history");
     box.append(el("summary", t.traceTitle), el("p", t.traceHelp));
     if (history.incomplete) box.append(el("p", t.activityIncomplete, "warning-text"));
+    parent.append(box);
+    // Build the trace only on demand. Restore an expanded trace before scroll/focus restoration.
+    const expand = () => {
+      if (box.querySelector(".trace-events")) return;
+      const events = rows.filter(isTrace).sort((a, b) => Date.parse(b.observed_at) - Date.parse(a.observed_at));
+      this.renderTraceEvents(box, events);
+    };
+    box.addEventListener("toggle", () => { if (box.open) expand(); });
+    if (this.shadowRoot.querySelector(`.shell[data-view="${this.page}"] .sounder-history`)?.open) expand();
+  }
+  renderTraceEvents(box, events) {
+    const t = this.t, pages = logPages(this, "trace-pager");
     const label = el("label", t.traceSince), since = el("input");
     since.type = "datetime-local";
     since.value = this.traceSince || "";
@@ -25,11 +71,14 @@ export const withActivity = Base => class extends Base {
     const starts = new Map(events.filter(event =>
       event.kind === "sounder_command" && event.result === "start_requested" && event.correlation
     ).map(event => [event.correlation, event.observed_at]));
-    const draw = () => {
+    const draw = (offset = 0) => {
       summary.replaceChildren(); list.replaceChildren();
       const cutoff = Date.parse(since.value), counts = new Map();
-      for (const event of events) {
-        if (Date.parse(event.observed_at) < cutoff) continue;
+      const matches = Number.isFinite(cutoff) ? events.filter(event => Date.parse(event.observed_at) >= cutoff) : events;
+      for (const event of matches) {
+        if (event.kind === "sounder_command" && event.result === "start_requested") counts.set(event.source, (counts.get(event.source) || 0) + 1);
+      }
+      for (const event of pages.page(matches, offset, draw)) {
         const item = el("li"), time = el("time", clock.format(new Date(event.observed_at)));
         time.title = event.observed_at;
         time.setAttribute("datetime", event.observed_at);
@@ -39,14 +88,14 @@ export const withActivity = Base => class extends Base {
           item.append(el("small", t.traceStartTime + " · " + clock.format(new Date(starts.get(event.correlation)))));
         }
         if (event.origins?.length) item.append(el("small", t.recordedOrigins + " · " + this.sirenOrigins(event)));
-        if (event.kind === "sounder_command" && event.result === "start_requested") counts.set(event.source, (counts.get(event.source) || 0) + 1);
         list.append(item);
       }
       for (const [id, count] of counts) summary.append(el("li", this.sourceName(id) + " · " + t.traceStarts + " " + count));
       if (!counts.size) summary.append(el("li", t.traceNoStarts));
     };
     since.addEventListener("change", () => { this.traceSince = since.value; draw(); });
-    box.append(label, summary, list); parent.append(box); draw();
+    box.append(label, summary, pages.count, pages.newer, list, pages.controls);
+    draw(pages.initial);
   }
   recordPractice(detail) {
     const kind = detail.kind === "route" ? "smoke" : detail.hazard || "co";
@@ -110,8 +159,9 @@ export const withActivity = Base => class extends Base {
     if(!history) {parent.append(el("p",t.activityEmpty,"notice"),limits);return;}
     if(history.incomplete) parent.append(el("p",t.activityIncomplete,"notice warning-text"));
     const technical = el("div", undefined, "activity-technical");
-    this.renderSounderHistory(technical);
-    const events = this.mergeActivity(history.events.map(row => this.activityEvent(row)), hazardRows);
+    const recordedRows = history.events.map(row => this.activityEvent(row));
+    this.renderSounderHistory(technical, recordedRows);
+    const events = this.mergeActivity(recordedRows, hazardRows);
     const incidents = this.incidentButton();
     (parent.querySelector(".collection-title") || tools).append(incidents);
     if(!events.length) {parent.append(el("p",t.activityEmpty,"notice"),technical,limits);return;}
@@ -119,9 +169,9 @@ export const withActivity = Base => class extends Base {
     const timeZone = this._hass.config?.time_zone;
     const dateFormat = new Intl.DateTimeFormat(this._hass.language, {dateStyle:"long", timeZone});
     const clockFormat = new Intl.DateTimeFormat(this._hass.language, {timeStyle:"medium", timeZone});
-    const count = el("p", "", "collection-count"); count.setAttribute("role", "status");
+    const pages = logPages(this, "activity-pager");
     const groups = new Map([...this.data.groups, ...(this.data.hazard_groups || [])].map(g => [g.id,g.name]));
-    const draw = () => {
+    const draw = (offset = 0) => {
       list.replaceChildren();
       const query = f.q.trim().toLocaleLowerCase();
       const matches = row => !query || [this.activityKind(row.kind), this.activityResult(row), row.name, row.area, row.target,
@@ -130,11 +180,10 @@ export const withActivity = Base => class extends Base {
       const rows = events.filter(row => matches(row) && (!f.source || row.source === f.source) &&
         (!f.group || row.groups.includes(f.group)) && (!f.kind || row.kind === f.kind) &&
         (!f.result || row.result === f.result) && (!f.category || row.category === f.category));
-      count.textContent = t.logMatches.replace("{shown}", rows.length).replace("{total}", events.length);
       if (!rows.length) list.append(el("p", t.noFilterResults), button(t.clearFilters, clearFilters));
       const symbols = {practice:"map-marker-path", alarm:"bell-outline", maintenance:"wrench-outline", selftest:"check-circle-outline", configuration:"cog-outline"};
       let lastDay;
-      for (const row of rows) {
+      for (const row of pages.page(rows, offset, draw, events.length)) {
         const date = new Date(row.observed_at);
         const valid = row.observed_at && Number.isFinite(date.getTime());
         const day = valid ? dateFormat.format(date) : t.guide_unknown;
@@ -171,13 +220,14 @@ export const withActivity = Base => class extends Base {
     this.filterField(tools,t.activityCategory,"activity-category",f.category,unique("category").map(id=>[id,t['category_'+id] || id]),value=>{f.category=value;draw();});
     const clearFilters = () => {
       for (const key of Object.keys(f)) f[key]="";
+      pages.controls.dataset.offset = 0;
       this.render(); this.shadowRoot.querySelector('[name="activity-category"]')?.focus();
     };
     bar.append(button(t.clearFilters, clearFilters));
     const filters = el("details", undefined, "more-filters");
     filters.open = Object.entries(f).some(([key,value]) => key !== "category" && key !== "q" && value);
     filters.append(el("summary", t.moreFilters), bar);
-    tools.append(filters); parent.append(count, list, technical, limits); draw();
+    tools.append(filters); parent.append(pages.count, pages.newer, list, pages.controls, technical, limits); draw(pages.initial);
   }
   activityResult(row) {
     const t=this.t;

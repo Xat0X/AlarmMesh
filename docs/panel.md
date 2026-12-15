@@ -1,6 +1,6 @@
 # AlarmMesh panel
 
-## Snel aan de slag met bèta 26
+## Snel aan de slag met bèta 27
 
 Open **AlarmMesh** in de zijbalk van Home Assistant. Onderaan een klein scherm vind je **Woning**, **Melders**, **Groepen** en **Logboek**. Op grotere schermen heet Groepen **Alarmgroepen**. Het tandwiel brengt je naar Instellingen.
 
@@ -10,6 +10,7 @@ Open **AlarmMesh** in de zijbalk van Home Assistant. Onderaan een klein scherm v
 - **Alarmgroepen** toont per kaart de melders, telefoons en acties. Tik op een onderdeel om het te wijzigen. Met de pijl omlaag of **Route** bekijk je de volledige route. **Alarmgroepen → Nieuwe groep** biedt de alarmsoorten van de gekozen melders. Geef de groep een naam en kies melders en telefoons. Kies alleen gewenste acties. Controleer de route vóór het bewaren. Bij rook is de telefoonlijst gedeeld. Wie acties mag starten en welke sirenes meeklinken zijn aparte keuzes. De sectieknoppen bovenaan springen naar de juiste keuze. De zoekopdracht beperkt ook *Kies getoonde*. Een actie of sirene wordt nooit door zo’n bulkkeuze geactiveerd.
 - **Woning → Telefoons** toont de keuzes **Per alarm** en **Per telefoon**. Tik bij een alarm op een telefoon of bij een telefoon op een alarm. Daar pas je de ontvanger, het geluid en de prioriteit aan. **Ontvangers** opent de hele lijst. Alleen kijken schakelt niets in. De voorbeelden volgen de actuele privacykeuze. Zie de [telefoongids](phone-alerts.md).
 - **Woning → Stille oefening** toont de verwachte route. Bij meerdere melders kies je eerst de bron. Er wordt niets naar apparaten gestuurd. Het **Logboek** toont de laatste twintig bekeken oefeningen alleen tijdens dit bezoek. Ze verdwijnen bij het verlaten van het paneel en worden niet opgeslagen in Home Assistant.
+- **Logboek** toont de 100 recentste gebeurtenissen. Tik onderaan op **Oudere gebeurtenissen** of bovenaan op **Nieuwere gebeurtenissen**. Zoeken en filteren werkt over de hele bewaarde geschiedenis. De aparte lijst met rookmeldingen en sireneopdrachten verschijnt als je die openklapt.
 - **Woning → Onderhoud** bundelt verbinding, batterij en testinformatie. Tik op de regel voor de details. Je kunt ook rechtstreeks op een waarschuwing op Woning tikken. Bij het tandwiel vind je toestelondersteuning en de installatiehulp met diagnose.
 
 ## Find a task
@@ -22,7 +23,7 @@ The administration panel follows the width available beside the Home Assistant s
 - **Home → Phones** shows recipients **By alarm** or **By phone**. Select a phone within an alarm or an alarm within a phone to change the recipient, sound and priority. **Recipients** opens the full list. Opening an unselected phone leaves it unchecked. The iPhone and Android examples use the selected settings. An example sends nothing.
 - **Home → Silent practice** shows what a detector would trigger. Select a detector if there is more than one. The last 20 practice views are visible in **Logbook** during this visit. They are held in memory and disappear when you leave the panel.
 - **Home → Maintenance** puts battery, fault, connectivity and test information together. Expand a detector for details. **Settings** also links to device support.
-- **Logbook** groups observations by date. Search a name or result and combine it with a category or more filters. A request accepted by Home Assistant does not confirm delivery to a phone or the physical result of a command.
+- **Logbook** shows the newest 100 events first, grouped by date. Use **Older events** and **Newer events** to move through the results. Search and filters cover the full retained history. The separate smoke and sounder history loads when expanded and counts starts across the entire selected period, even when only one page is visible. A request accepted by Home Assistant does not confirm delivery to a phone or the physical result of a command.
 - **Incident details** opens an alarm during group editing. **Continue editing** returns to the interrupted form in this panel for the same account. Review any changed choices. Closing the panel or signing out ends the in-memory interruption.
 
 ## Read the panel at a glance

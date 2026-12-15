@@ -1,15 +1,15 @@
 import { exercise, careView, detectorFloorRoute } from "./family.js?v=beta26-r2";
-import { TEXT } from "./translations.js?v=beta26-r2";
+import { TEXT } from "./translations.js?v=logbook-100";
 import { deviceReportView } from "./device-reports.js?v=family-beta9";
 import { Drafts } from "./drafts.js?v=alecto-source";
 
 import { elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=beta26-r2";
-import { withGroups } from "./groups.js?v=beta26-r2";
-import { withPhones } from "./phones.js?v=beta26-r2";
+import { withGroups } from "./groups.js?v=logbook-100";
+import { withPhones } from "./phones.js?v=logbook-100";
 
 import { withHome } from "./home.js?v=beta26-r2";
 import { withDevices } from "./devices.js?v=beta26-r2";
-import { withActivity } from "./activity.js?v=beta26-r2";
+import { withActivity } from "./activity.js?v=logbook-100";
 import { withIncidents } from "./incidents.js?v=beta26-r2";
 const mainPages = [
   ["overview", "home-outline"], ["devices", "scan-helper"],

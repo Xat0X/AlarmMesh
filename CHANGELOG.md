@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3-beta.27 — 2026-12-12
+
+- **Logbook** opens with the 100 most recent events. Use **Older events** and **Newer events** to browse the rest. Search and filters still cover the full retained history.
+- The smoke and sounder history now renders when expanded, with 100 events per page. Start counts still cover the entire selected period. Alarm processing, retention and existing settings are unchanged.
+
 ## 0.1.3-beta.26 — 2026-12-12
 
 - **Home** leads with live incidents or a floor-by-floor overview. Select rooms and floors, follow an alarm or battery warning, or open Phones, Maintenance or Silent practice directly. Small homes show rooms or individual detectors beside the summary on wide screens. Mobile navigation has its own space. Active incidents stay reachable when you scroll.
