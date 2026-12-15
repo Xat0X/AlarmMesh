@@ -8,7 +8,7 @@ import { withGroups } from "./groups.js?v=logbook-100";
 import { withPhones } from "./phones.js?v=beta28-ux";
 
 import { withHome } from "./home.js?v=beta26-r2";
-import { withDevices } from "./devices.js?v=beta26-r2";
+import { withDevices } from "./devices.js?v=beta29-layout";
 import { withActivity } from "./activity.js?v=logbook-100";
 import { withIncidents } from "./incidents.js?v=beta26-r2";
 const mainPages = [
@@ -33,10 +33,27 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     this.resizePanel = () => {
       const viewport = globalThis.visualViewport;
       // Do not counteract pinch zoom. Keyboard resizing happens at normal scale.
-      if (!viewport || Math.abs(viewport.scale - 1) > .01) return;
-      this.style.setProperty("--visible-height", Math.round(viewport.height) + "px");
-      this.style.setProperty("--visible-top", Math.round(viewport.offsetTop) + "px");
+      if (viewport && Math.abs(viewport.scale - 1) > .01) return;
+      const height = viewport?.height || globalThis.innerHeight;
+      if (!(height > 0) || !this.isConnected) return;
+      const top = Math.max(0, viewport?.offsetTop || 0);
+      // HA can reserve space above the panel. Measure the shell, not its scrollable main.
+      const inset = this.shadowRoot.querySelector(".shell")?.getBoundingClientRect?.().top ?? 0;
+      const set = (key, value) => {
+        const px = value + "px";
+        if (this.style.getPropertyValue(key) !== px) this.style.setProperty(key, px);
+      };
+      set("--visible-height", height);
+      set("--visible-top", top);
+      set("--panel-inset", Math.max(0, inset));
       this.scheduleFocusCheck();
+    };
+    this.queueResize = () => {
+      if (!this.isConnected || this.resizeFrame != null) return;
+      this.resizeFrame = globalThis.requestAnimationFrame?.(() => {
+        this.resizeFrame = null;
+        this.resizePanel();
+      });
     };
     this.data = null;
     this.transport = "loading";
@@ -87,6 +104,14 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
   connectedCallback() {
     this.readLocation();
     this.resizePanel();
+    this.queueResize();
+    window.addEventListener("resize", this.queueResize);
+    window.addEventListener("pageshow", this.queueResize);
+    if (globalThis.ResizeObserver) {
+      this.sizeObserver = new ResizeObserver(this.queueResize);
+      this.sizeObserver.observe(this);
+      if (this.parentElement) this.sizeObserver.observe(this.parentElement, {box:"border-box"});
+    }
     globalThis.visualViewport?.addEventListener("resize", this.resizePanel);
     globalThis.visualViewport?.addEventListener("scroll", this.resizePanel);
     window.addEventListener("location-changed", this.onIncidentLocation);
@@ -97,6 +122,12 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
   disconnectedCallback() {
     globalThis.visualViewport?.removeEventListener("resize", this.resizePanel);
     globalThis.visualViewport?.removeEventListener("scroll", this.resizePanel);
+    this.sizeObserver?.disconnect();
+    this.sizeObserver = null;
+    window.removeEventListener("resize", this.queueResize);
+    window.removeEventListener("pageshow", this.queueResize);
+    if (this.resizeFrame != null) globalThis.cancelAnimationFrame?.(this.resizeFrame);
+    this.resizeFrame = null;
     this.alarmObserver?.disconnect();
     this.alarmObserver = null;
     if (this.focusFrame) globalThis.cancelAnimationFrame?.(this.focusFrame);
@@ -209,7 +240,10 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const main = this.shadowRoot.querySelector("main");
     if (main) main.scrollTop = 0;
     main?.querySelector("h1")?.focus({preventScroll:true});
-    this.shadowRoot.querySelector(".shell")?.scrollIntoView?.({ block: "start", behavior: "instant" });
+    // Mobile owns its scroll area. Moving the outer HA page shifts both bars.
+    if (main && globalThis.getComputedStyle?.(main).overflowY !== "auto") {
+      this.shadowRoot.querySelector(".shell")?.scrollIntoView?.({ block: "start", behavior: "instant" });
+    }
     await this.loadPageData(page);
   }
   async loadPageData(page) {
@@ -368,7 +402,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=beta28-ux";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=beta29-layout";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const brand = el("div", undefined, "brand");
@@ -526,7 +560,18 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const scrolledAway = priorRect && (priorRect.bottom <= Math.max(bounds.top, 0) ||
       priorRect.top >= Math.min(bounds.bottom, innerHeight));
     if (previous) previous.replaceWith(shell);
-    else this.shadowRoot.append(link, shell);
+    else {
+      // Keep navigation out of normal document flow until the grid CSS has loaded.
+      const pending = el("style", ":host{display:block}.house-tabs{display:none!important}");
+      const ready = () => {
+        pending.remove();
+        this.resizePanel();
+        this.queueResize();
+      };
+      link.addEventListener("load", ready, {once:true});
+      link.addEventListener("error", ready, {once:true});
+      this.shadowRoot.append(pending, link, shell);
+    }
     if (top) main.scrollTop = top;
     this.updateAlarmAccess(stickyKey === "live-shortcut");
     this.lastRenderedData = this.data;
@@ -1289,7 +1334,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       details.append(el('p',t.phoneUnchecked));phones.append(details);
     }
     for(const row of (a.manual_results || []).filter(r=>r.kind==='notification').slice(0,3)){
-      const last=el('details',undefined,'phone-latest');last.append(el('summary',`${t.lastPhoneTest}: ${row.target.replace(/^mobile_app_/,'')}`));this.notificationReceipt(last,row);phoneNotes.append(last);
+      const last=el('details',undefined,'phone-latest');last.append(el('summary',`${t.lastPhoneTest}: ${this.routingPhoneName(row.target)}`));this.notificationReceipt(last,row);phoneNotes.append(last);
     }
     this.phoneEvidenceList(phoneNotes);
     if(a.error)phoneNotes.append(el('p',t[a.error] || t.error,'warning-text'));
@@ -1301,7 +1346,27 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     support.append(button(t.matterHelp, () => this.go("matterHelp")));
     const overview = button(t.myAlarmSettings, () => this.openDialog({kind:"alarmsettings"}), "button settings-overview");
     overview.prepend(icon("bell-outline"));
-    parent.append(overview, grid);
+    const title = parent.querySelector("h1");
+    if (title) {
+      const row = el("div", undefined, "settings-title");
+      title.before(row);
+      row.append(title, overview);
+    } else parent.append(overview);
+    // Keep reading and keyboard order identical as each independent stack expands.
+    const calls = el("div", undefined, "settings-stack");
+    const house = el("div", undefined, "settings-stack house-tasks");
+    const first = grid.firstElementChild;
+    for (const task of [...grid.children]) {
+      const column = task === phones || task === routing ? calls : house;
+      const actions = el("div", undefined, "settings-actions");
+      for (const action of [...task.children].filter(node => node.tagName === "BUTTON")) actions.append(action);
+      task.querySelector(".setting-value").after(actions);
+      column.append(task);
+    }
+    if (calls.childElementCount) grid.append(calls);
+    if (house.contains(first)) grid.prepend(house);
+    else grid.append(house);
+    parent.append(grid);
     const help=el('details',undefined,'advanced-options settings-help');help.append(el('summary',t.installationAndHelp));this.renderSetupGuide(help);
     help.append(button(t.diagnostics,()=>this.go('diagnostics')));parent.append(help);
     for (const control of parent.querySelectorAll("button,summary")) {
@@ -1782,7 +1847,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
   }
   notificationReceipt(parent,row) {
     const t=this.t,card=el("section",undefined,"notice");
-    card.append(el("strong",`${t.explicitTest} · ${row.target.replace(/^mobile_app_/,"")}`),el("p",t['delivery_'+row.status] || t.guide_unknown),el("small",this.formatTime(row.started)));
+    card.append(el("strong",`${t.explicitTest} · ${this.routingPhoneName(row.target)}`),el("p",t['delivery_'+row.status] || t.guide_unknown),el("small",this.formatTime(row.started)));
     if(row.kind==="notification") {
       if(row.alarm_profile)card.append(el('p',this.phoneSummary(row.alarm_profile)));
       card.append(el("p",t.phoneDeliveryUnconfirmed));

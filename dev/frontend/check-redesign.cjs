@@ -455,8 +455,41 @@ async function matrix(browser,lang,theme,width){
     await page.goto(origin+"/alarmmesh");
     if(options.text) await page.addStyleTag({content:`html{font-size:${Number(options.text)}%}body{font-size:1rem}`});
     if(options.sidebar) await page.addStyleTag({content:`body{margin-left:${Number(options.sidebar)}px}`});
+    // Before any synthetic navigation, simulate the space reserved by the HA host.
+    const startup=options.startup && width < 700;
+    if(startup) await page.addStyleTag({content:"body{padding-top:36px}alarmmesh-panel{--safe-bottom:30px}"});
     await page.evaluate(setup,{lang,dark:theme==="dark",mdi,haPalette:options.palette==="ha",snapshots:{usual:household(lang),large:household(lang,90),empty:household(lang,0),small:household(lang,3)}});
     await page.locator("alarmmesh-panel main").waitFor();
+    if(startup){
+      const measure=()=>page.evaluate(async()=>{
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        const nav=window.panel.shadowRoot.querySelector(".house-tabs");
+        const box=nav.getBoundingClientRect();
+        return {bottom:Math.round(box.bottom),top:Math.round(box.top),scrollY,
+          gap:Math.round(box.bottom-nav.firstElementChild.getBoundingClientRect().bottom),
+          target:nav.contains(window.panel.shadowRoot.elementFromPoint(box.width/2,box.top+25))};
+      });
+      const tabs=page.locator("alarmmesh-panel .house-tabs .nav-item");
+      await tabs.first().waitFor();
+      const initial=await measure();
+      await tabs.nth(1).click();
+      const next=await measure();
+      await tabs.first().click();
+      await page.evaluate(()=>document.body.style.paddingTop="0");
+      const expanded=await measure();
+      await page.mouse.move(0,0);
+      const size=page.viewportSize();
+      await page.setViewportSize({...size,height:size.height-180});
+      const resized=await measure();
+      await page.setViewportSize(size);
+      await page.evaluate(()=>window.panel.style.setProperty("--safe-bottom","0px"));
+      const ok=[initial,next,expanded,resized].every((r,i)=>r.target && r.scrollY===0 &&
+        r.gap>=30 && Math.abs(r.bottom-size.height+(i===3?180:0))<=1) && initial.top===next.top;
+      const row={key,name:"first paint, first tap, host inset and viewport resize",ok,initial,next,expanded,resized};
+      checks.push(row);
+      if(!ok){console.log(JSON.stringify(row));failures.push(row);}
+    }
     for(const view of screens){
       assert.match(view,/^[a-z0-9_-]+$/i);
       try{

@@ -1,9 +1,11 @@
 # AlarmMesh panel
 
-## Snel aan de slag met bèta 28
+## Snel aan de slag met bèta 29
 
 Open **AlarmMesh** in de zijbalk van Home Assistant. Onderaan een klein scherm vind je **Woning**, **Melders**, **Groepen** en **Logboek**. Op grotere schermen heet Groepen **Alarmgroepen**. Het tandwiel brengt je naar Instellingen.
 
+- **Melders → Per ruimte** groepeert kamers per verdieping. Elke alarmsoort heeft een eigen symbool en status. Tik op de ruimte voor de afzonderlijke melders. Ruimtes zonder verdieping staan onderaan.
+- **Instellingen** zet telefoons en standaardontvangers bij elkaar. De overige taken staan daarnaast of eronder op een smal scherm. Via **Mijn alarminstellingen** bekijk je je eigen overzicht.
 - **Snel zoeken** vind je bij het vergrootglas bovenaan. Zoek op een taak, ruimte, melder, groep of gekozen telefoon. Typ bijvoorbeeld de naam van een telefoon en kies het alarm waarvoor je het geluid wilt testen. Zoeken en openen wijzigen niets.
 - **Woning** toont de actuele meldingen. Bij één ruimte of als alle melders nog zonder ruimte zijn, kun je de eerste vijf metingen direct openen. Via **Alle ruimtes** vind je de hele lijst. Tik bij rust op een verdieping voor alle melders daar of op een ruimte voor de metingen. Ontbreekt een verdieping, wijs die dan in Home Assistant aan de ruimte toe. *Zonder verdieping* blijft beschikbaar zolang die indeling ontbreekt.
 - **Bij alarm** staat elk incident bovenaan. Tik op de melding voor de bron, plaats, tijd, meldingen en acties. Een tweede alarm is apart te openen. Verderop in een lange lijst toont de knop bovenaan het aantal actieve alarmen, de alarmsoort en de ruimte. Tik erop om het incident te openen. Verschijnt er een alarm tijdens het aanpassen van een groep, tik dan op **Incidentdetails**. Met **Verder met bewerken** keer je terug naar je keuzes. Controleer ze opnieuw voordat je opslaat. Het onderbroken formulier blijft alleen in dit venster en bij hetzelfde account beschikbaar.

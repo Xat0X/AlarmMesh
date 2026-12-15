@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3-beta.29
+
+- Mobile navigation now fits the space available inside Home Assistant from the first load. Switching tabs scrolls only the panel content on narrow screens.
+- Rooms are grouped by floor, with separate readings by alarm type, alerts first within a room, and unassigned rooms last. Open any room for the full list of detectors.
+- Settings now keeps phones and defaults together, with a separate list of household tasks. Expanding phone history keeps the other column in place.
+- Added first-open and mixed-room regression checks. Alarm logic, device actions and saved preferences are unchanged.
+
 ## 0.1.3-beta.28
 
 - **Quick search** opens tasks, detectors, groups and selected phone routes from the panel header.

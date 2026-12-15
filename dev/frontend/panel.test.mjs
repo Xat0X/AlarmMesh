@@ -4126,3 +4126,26 @@ for (const platform of ["ios","android"]) test(platform + " draft audition stays
   assert.equal(calls[2].sound_test.voice,platform === "android");
   panel.remove();
 });
+
+test("room directory separates hazard readings and puts unassigned rooms last", () => {
+  for (const language of ["nl","en"]) {
+    const {panel,root,transport,calls} = setup(language), data = normal();
+    data.water_leak = {incidents:[],sources:[
+      {key:"sink",name:"Sink",area_id:"kitchen",area:"Kitchen",floor:{id:"lower",name:"Lower",level:-1},state:"off"},
+      {key:"tap",name:"Tap",area_id:null,state:"on"},
+      {key:"drip",name:"Reserve",area_id:null,state:"unavailable"}
+    ]};
+    transport.callbacks.at(-1)(data);
+    panel.go("rooms");
+    const rows = root.querySelectorAll(".room-card");
+    assert.deepEqual([...root.querySelectorAll(".room-level h2")].map(e=>e.textContent),["Lower",panel.t.unassignedFloor]);
+    assert.equal(rows[0].querySelector('[data-kind="smoke"]'),null);
+    assert.ok(rows[0].textContent.includes(panel.t.waterQuiet));
+    assert.deepEqual([...rows[1].querySelectorAll(".room-reading")].map(tag=>tag.dataset.state),["alarm","fault","ok"]);
+    assert.ok(rows[1].textContent.includes("Reserve"));
+    rows[0].click();
+    assert.match(root.querySelector("dialog").textContent,/Sink/);
+    assert.deepEqual(calls,[]);
+    panel.remove();
+  }
+});

@@ -1,4 +1,4 @@
-import { hazardKeys, hazardIcons, kindIcons, stateIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=beta26-r2";
+import { hazardKeys, hazardIcons, stateRank, kindIcons, stateIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=beta26-r2";
 
 export const withDevices = Base => class extends Base {
   readingLabel(source) {
@@ -159,19 +159,61 @@ export const withDevices = Base => class extends Base {
     return [...rooms.values()];
   }
   roomCards(parent, rooms) {
-    const cards = el("div", undefined, "cards detector-rooms");
+    const t = this.t, levels = new Map();
+    const byId = new Map(this.data.sources.map(source => [source.entity_id, source]));
     for (const room of rooms) {
-      const card = button("", () => this.openDialog({ kind: "room", id: room.id }), "card room-card");
-      const copy = el("span", undefined, "room-summary");
-      copy.append(el("strong",room.name || this.t.noRoom));
-      if (room.result) copy.append(this.badge(room.result), el("small", this.t[room.result.availability]));
-      for (const source of room.other) copy.append(el("small", [source.name, this.readingLabel(source)].join(" · ")));
-      const smoke = this.data.sources.filter(s => room.members.includes(s.entity_id));
-      const total = new Set([...smoke.map(s => s.device_id || s.entity_id), ...room.other.map(s => s.device_id || s.key)]).size;
-      card.append(icon("floor-plan"), copy, el("small",this.detectorCount(total)), icon("chevron-right"));
-      cards.append(card);
+      const smoke = room.members.map(id => byId.get(id)).filter(Boolean);
+      const sources = [...smoke, ...room.other];
+      const floor = sources.find(s => s.floor)?.floor;
+      const key = floor?.id ?? floor?.name ?? null;
+      if (!levels.has(key)) levels.set(key, {floor, rows:[]});
+      const total = new Set(sources.map(s => s.device_id || s.entity_id || s.key)).size;
+      const readings = [];
+      const add = (kind, state, label, name) => {
+        const tag = el("span", undefined, "room-reading");
+        tag.dataset.state = state;
+        tag.dataset.kind = kind;
+        tag.append(icon(kindIcons[kind] || "information-outline"), el("span",label));
+        if (name) tag.append(el("small",name));
+        readings.push({tag, state});
+      };
+      if (smoke.length && room.result) {
+        const result = room.result;
+        add("smoke", this.sourceState(result), t[result.smoke] || t.UNKNOWN);
+        if (result.availability && result.availability !== "COMPLETE")
+          add("smoke", "fault", t[result.availability] || t.UNKNOWN);
+      } else {
+        for (const source of smoke) add("smoke", this.sourceState(source), t[source.status] || t.UNKNOWN, source.name);
+      }
+      const kinds = new Set(), multiple = new Set();
+      for (const {kind} of room.other) {
+        if (kinds.has(kind)) multiple.add(kind);
+        kinds.add(kind);
+      }
+      for (const source of room.other) {
+        const state = this.sourceState(source);
+        add(source.kind, state, this.readingLabel(source), multiple.has(source.kind) || state !== "ok" ? source.name : null);
+      }
+      readings.sort((a,b) => stateRank[a.state] - stateRank[b.state]);
+      const row = button("", () => this.openDialog({kind:"room", id:room.id}), "room-card");
+      const title = el("span", undefined, "room-heading room-summary");
+      title.append(el("strong",room.name || t.noRoom), el("small",this.detectorCount(total)));
+      const statuses = el("span",undefined,"room-readings");
+      for (const reading of readings) statuses.append(reading.tag);
+      row.append(icon("floor-plan"), title, statuses, icon("chevron-right"));
+      levels.get(key).rows.push(row);
     }
-    parent.append(cards);
+    const directory = el("div",undefined,"detector-rooms");
+    const sorted = [...levels.values()].sort((a,b) => Number(!a.floor) - Number(!b.floor) ||
+      (b.floor?.level ?? -Infinity) - (a.floor?.level ?? -Infinity) || (a.floor?.name || "").localeCompare(b.floor?.name || ""));
+    for (const {floor,rows} of sorted) {
+      const section = el("section", undefined, "room-level");
+      const heading = el("h2",floor?.name || t.unassignedFloor);
+      heading.prepend(icon("layers-outline"));
+      section.append(heading,...rows);
+      directory.append(section);
+    }
+    parent.append(directory);
   }
   renderDevices(parent) {
     const t=this.t, data=this.data, f=this.deviceFilters;

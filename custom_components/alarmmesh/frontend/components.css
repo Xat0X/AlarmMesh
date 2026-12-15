@@ -557,14 +557,7 @@ dialog .routing-preview { border-radius:0 12px 12px 0; background:var(--soft); }
 .detector-reading-summary { display:flex; align-items:center; gap:8px; margin:9px 0; font-size:.9rem; }
 .detector-reading-summary ha-icon { color:var(--teal); --mdc-icon-size:18px; width:18px; }
 .detector-reading-summary.warning-text ha-icon { color:inherit; }
-.detector-rooms { display:grid; grid-template-columns:1fr; gap:0; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
 .detector-rooms:empty { display:none; }
-.detector-rooms .room-card { display:grid; grid-template-columns:30px minmax(0,1fr) auto 16px; align-items:center; gap:8px; min-height:54px; padding:10px 12px; border:0; border-radius:0; text-align:start; }
-.detector-rooms .room-card + .room-card { border-top:1px solid var(--line); }
-.detector-rooms .room-summary { display:flex; flex-wrap:wrap; align-items:center; gap:3px 8px; }
-.detector-rooms .room-summary strong { flex-basis:100%; overflow-wrap:anywhere; }
-.detector-rooms small { color:var(--muted); }
-.detector-rooms .room-card > ha-icon:last-child { grid-column:4; width:16px; --mdc-icon-size:16px; }
 .filtered-devices .co-reading > strong small { display:block; font-size:.78rem; font-weight:400; color:var(--muted); }
 .filtered-devices .co-reading > .badge { margin:2px 0; }
 .filtered-devices .co-reading > strong ha-icon { display:grid; place-items:center; flex:none; width:22px; height:30px; background:var(--soft); border-radius:8px; --mdc-icon-size:18px; }
