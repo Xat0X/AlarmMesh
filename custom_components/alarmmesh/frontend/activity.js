@@ -1,4 +1,4 @@
-import { hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.1.4";
+import { hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.1.5";
 
 const PAGE_SIZE = 100;
 

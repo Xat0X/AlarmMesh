@@ -540,6 +540,8 @@ class LinkingRuntime:
                     record["stop_reason"] = "feedback_late_group_stop"
             else:
                 result = "feedback_after_rejection"
+        if result == "feedback_late_matched":
+            record["start_feedback"] = result
         self.observe_sounder(
             record, result, self._sound_groups(), observed_at=observed_at
         )
@@ -557,6 +559,8 @@ class LinkingRuntime:
         else:
             self.owned[control.target] = control
             record["status"] = "sent"
+            # Display evidence only. Stop eligibility still uses the ownership gates.
+            record["start_feedback"] = "feedback_linked"
             self.observe_sounder(
                 record, "feedback_linked", self._sound_groups(), observed_at=observed_at
             )

@@ -49,6 +49,18 @@ Open **Detectors**, select a smoke detector and choose **What works on my device
 
 ## Follow an alarm by floor
 
+**Silent practice** flags unavailable detectors, missing entities and unknown
+readings in the picker. A configured receiver that cannot participate because
+its reading is unavailable appears on the map even before playback, without
+an active arrow. Expand **Why would these actions stay off?** for the underlying
+checks. Practice uses Home Assistant's latest readings and sends no commands.
+
+**Start request sent** means Home Assistant processed the request. **Activation
+confirmed** requires matching feedback for that specific start. A late match
+is labelled separately. Missing or unrelated feedback leaves activation
+unconfirmed. A reported state cannot establish that the siren was audible.
+The map keeps the start result visible when a later stop is recorded.
+
 In **Home → Silent practice**, choose a smoke detector and select **Show alarm route**. The dotted lines lead from the simulated source to the detectors and phones selected by your settings. Add a second practice detector to see where routes meet. For a water leak or CO exercise, choose a detector here or start **Silent practice** beside its name in **Groups**. The map shows the phones for that detector’s groups, or the default phones if it has no group. The exercise runs on screen. Any active alarm takes priority.
 
 Open an incident from the overview or from its phone alert to follow the recorded route. Start requests, siren feedback and phone notification results come from that incident's records. The phone result shows what Home Assistant processed. Older incidents can have incomplete route history.

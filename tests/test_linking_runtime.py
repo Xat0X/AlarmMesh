@@ -1225,6 +1225,9 @@ async def test_delayed_heiman_start_confirmation_and_physical_hush(
     hass.states.async_set(origin["source"], "on", {"device_class": "smoke"})
     await flush(hass, entry)
     # Another HA observation arrives before the detector acknowledges the start.
+    panel = entry.runtime_data.panel
+    (receiver,) = panel.linking.snapshot()["targets"]
+    assert receiver["status"] == "sent" and "start_feedback" not in receiver
     hass.states.async_set(origin["test"], "off", {"sequence": 1})
     await flush(hass, entry)
     hass.states.async_set(
@@ -1235,6 +1238,11 @@ async def test_delayed_heiman_start_confirmation_and_physical_hush(
     )
     await flush(hass, entry)
     # A physical button can silence a device while its smoke entity stays on.
+    (receiver,) = panel.linking.snapshot()["targets"]
+    assert receiver.get("start_feedback") == (
+        "feedback_linked" if attributable else None
+    )
+    assert not panel.linking.snapshot()["physical_confirmed"]
     hass.states.async_set(
         origin["source"], "on", {"device_class": "smoke", "muted": True}
     )
@@ -1255,6 +1263,24 @@ async def test_delayed_heiman_start_confirmation_and_physical_hush(
         else ["start_requested", "feedback_context_missing"]
     )
     assert len({r["correlation"] for r in trace}) == 1
+
+
+async def test_practice_keeps_unavailable_receiver_without_dispatch(hass, devices):
+    from custom_components.alarmmesh.preview import source_preview
+
+    add, calls, _ = devices
+    landing, hall = add("landing"), add("hall")
+    members = [landing["source"], hall["source"]]
+    entry = await setup(hass, members)
+    await configure(hass, entry, members, [hall])
+    panel = entry.runtime_data.panel
+    for state in ("off", "unavailable", "unknown", "off"):
+        hass.states.async_set(hall["source"], state, {"device_class": "smoke"})
+        await flush(hass, entry)
+        (receiver,) = source_preview(panel, landing["source"])["targets"]
+        assert receiver["source"] == hall["source"]
+        assert receiver["eligible"] == (state == "off")
+        assert not calls
 
 
 async def test_manual_tone_replaces_our_ownership_before_clear(hass, devices):

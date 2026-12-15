@@ -1,16 +1,16 @@
-import { exercise, careView, detectorFloorRoute } from "./family.js?v=0.1.4";
-import { TEXT } from "./translations.js?v=0.1.4";
-import { deviceReportView } from "./device-reports.js?v=0.1.4";
-import { Drafts } from "./drafts.js?v=0.1.4";
+import { exercise, careView, detectorFloorRoute, practiceChoice } from "./family.js?v=0.1.5";
+import { TEXT } from "./translations.js?v=0.1.5";
+import { deviceReportView } from "./device-reports.js?v=0.1.5";
+import { Drafts } from "./drafts.js?v=0.1.5";
 
-import { elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.1.4";
-import { withGroups } from "./groups.js?v=0.1.4";
-import { withPhones } from "./phones.js?v=0.1.4";
+import { elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.1.5";
+import { withGroups } from "./groups.js?v=0.1.5";
+import { withPhones } from "./phones.js?v=0.1.5";
 
-import { withHome } from "./home.js?v=0.1.4";
-import { withDevices } from "./devices.js?v=0.1.4";
-import { withActivity } from "./activity.js?v=0.1.4";
-import { withIncidents } from "./incidents.js?v=0.1.4";
+import { withHome } from "./home.js?v=0.1.5";
+import { withDevices } from "./devices.js?v=0.1.5";
+import { withActivity } from "./activity.js?v=0.1.5";
+import { withIncidents } from "./incidents.js?v=0.1.5";
 Object.assign(TEXT.nl, {openMaintenance:"Bekijk onderhoud"});
 Object.assign(TEXT.en, {openMaintenance:"View maintenance"});
 const mainPages = [
@@ -409,7 +409,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.1.4";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.1.5";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const brand = el("div", undefined, "brand");
@@ -1116,10 +1116,10 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       dialog.append(el("h2",group ? t.silentDrill + " · " + group.name : t.silentDrill),el("p", other.length ? (this._hass.language?.startsWith("nl") ? "Met welke melder wil je oefenen?" : "Which detector would you like to practise with?") : t.chooseDrillSource));
       if (!smoke.length && !other.length) dialog.append(el("p",t.noSources || t.NOT_CONFIGURED));
       const choices=el("div",undefined,"exercise-choices");
-      for(const source of smoke)choices.append(button(this.sourceName(source.entity_id),()=>this.openDialog({kind:"route",id:source.entity_id})));
+      for(const source of smoke)choices.append(practiceChoice(this,source,this.sourceName(source.entity_id),()=>this.openDialog({kind:"route",id:source.entity_id})));
       for (const src of other) {
         const label = group ? [src.name || src.key, src.area].filter(Boolean).join(" · ") : t[src.kind + "Title"] + " · " + (src.name || src.key);
-        choices.append(button(label, () => this.openDialog({kind:"coDrill",hazard:src.kind,id:src.key})));
+        choices.append(practiceChoice(this,src,label, () => this.openDialog({kind:"coDrill",hazard:src.kind,id:src.key})));
       }
       dialog.append(choices);
     } else if (detail.kind === "alertText") {
@@ -1508,7 +1508,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     let serial = 0;
     // A group revision alone does not cover receiver settings, source loss or changed control identities.
     const routeContext = data => JSON.stringify([
-      data.entry_id, data.revision, data.matter_revision, data.groups, data.sources,
+      data.entry_id, data.revision, data.matter_revision, data.groups, data.sources, data.heat?.sources,
       data.incident, data.selftest, data.automation?.settings, data.automation?.notification_routes,
       data.automation?.recipients, data.automation?.scripts, data.automation?.episodes, data.automation?.error
     ]);
@@ -1985,9 +1985,13 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     }).join(", ");
   }
   sounderStatus(target) {
-    const reason = target.status === "not_stopped" && target.stop_reason;
+    const reason = target.status === "not_stopped" ? target.stop_reason : null;
     const status = (reason && this.t["activity_result_" + reason]) || this.t[target.status] || this.t.guide_unknown;
-    return target.stop_feedback ? status + " · " + this.t["activity_result_" + target.stop_feedback] : status;
+    const sent = ["sent","sent_no_auto_stop"].includes(target.status);
+    const activation = target.start_feedback === "feedback_linked" ? this.t.activationConfirmed :
+      target.start_feedback === "feedback_late_matched" ? this.t.activationLate :
+      sent || reason?.startsWith("feedback_") ? this.t.activationUnconfirmed : "";
+    return [status, activation, this.t["activity_result_" + target.stop_feedback]].filter(Boolean).join(" · ");
   }
   renderReminders(parent) {
     const t=this.t, data=this.data.reminders, section=el("section",undefined,"notice reminder-list"); section.append(el("h2",t.reminders),el("p",t.reminderNote));

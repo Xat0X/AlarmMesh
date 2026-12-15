@@ -2261,6 +2261,87 @@ test("practice connects only eligible destinations, deduplicates floors and keep
   panel.remove();
 });
 
+for (const lang of ["en","nl"]) {
+  test("silent practice names skipped receivers before play and keeps eligible arrows separate · "+lang, async () => {
+    const {panel,root,transport,calls} = setup(lang), d = normal();
+    const a = d.sources[0];
+    for (const [name,status] of [["Hall","UNREACHABLE"],["Attic","UNKNOWN"],["Shed","MISSING"],["Office","NO_SMOKE_REPORTED"],["Garage","NO_SMOKE_REPORTED"]])
+      d.sources.push({...source,entity_id:"binary_sensor."+name.toLowerCase(),name,status});
+    transport.callbacks.at(-1)(d);
+    panel._hass.callWS = async msg => {
+      calls.push(msg);
+      return {readonly:true,revision:0,groups:[],phones:[],targets:d.sources.slice(1).map(s=>({
+        source:s.entity_id,target:"siren."+s.name,eligible:s.name==="Office",
+        via:["one","two"].map(group=>({group,safe_stop:false,eligible:s.name==="Office",
+          reason:s.name==="Office"?"preview_eligible":s.name==="Garage"?"disabled":"preview_source_not_clear"}))
+      }))};
+    };
+    panel.openDialog({kind:"drill"});
+    assert.equal(root.querySelectorAll(".exercise-choices .practice-warning").length,3);
+    root.querySelector(".exercise-choices button").click();await tick();
+    const map=()=>root.querySelector(".exercise alarmmesh-floor-routes");
+    for (const step of [0,1]) {
+      if(step)root.querySelector(".exercise-controls button").click();
+      assert.equal(map().querySelectorAll(".route-warning").length,3);
+      assert.match(map().textContent,lang==="en"?/HallDetector unavailable.*Start request would be skipped/:/HallMelder onbereikbaar.*Geen startopdracht/);
+      assert.match(map().textContent,lang==="en"?/AtticStatus unknown/:/AtticStatus onbekend/);
+      assert.match(map().textContent,lang==="en"?/ShedDetector missing/:/ShedMelder ontbreekt/);
+      assert.doesNotMatch(map().textContent,/Garage/);
+      assert.equal(map().links.length,step);
+    }
+    assert.match(map().links[0].to.textContent,/Office/);
+    assert.equal(root.querySelector(".exercise-blocked").hasAttribute("open"),false);
+    assert.ok(calls.every(m=>m.type==="alarmmesh/route"));
+    panel.remove();
+  });
+
+  test("heat practice distinguishes missing receiver and offline origin · "+lang, () => {
+    const {panel,root,transport,calls}=setup(lang), d=normal();
+    d.heat={sources:[{key:"heat1",name:"Laundry",state:"unavailable"}],incidents:[],configured_phones:[]};
+    d.hazard_groups=[{kind:"heat",members:["heat1"],sirens:[{source:"binary_sensor.lost",target:"siren.lost"}]}];
+    transport.callbacks.at(-1)(d);
+    panel.openDialog({kind:"coDrill",hazard:"heat",id:"heat1"});
+    const map=root.querySelector("dialog alarmmesh-floor-routes");
+    assert.equal(map.querySelectorAll(".route-warning").length,2);
+    assert.equal(map.links.length,0);
+    assert.match(map.textContent,/binary_sensor.lost/);
+    assert.deepEqual(calls,[]);panel.remove();
+  });
+
+  test("only matched feedback confirms its own start and survives a stop · "+lang, () => {
+    const {panel,root,transport,calls}=setup(lang), d=phoneData(), a=d.sources[0];
+    const b={...source,entity_id:"binary_sensor.b",name:"Hall"};
+    d.sources.push(b);
+    const time="2026-11-28T15:00:00Z";
+    const base={category:"alarm",observed_at:time,groups:[],source:b.entity_id,target:"siren.hall",correlation:"request",route_cycle:"cycle"};
+    const start={...base,kind:"sounder_command",result:"start_requested",origins:[a.entity_id]};
+    const origin={...base,kind:"incident_origin",source:a.entity_id,correlation:"event",result:"SMOKE_REPORTED"};
+    const sent={...base,kind:"sounder",result:"sent",route_cycle:undefined};
+    const matched={...base,kind:"sounder_feedback",result:"feedback_linked"};
+    d.activity={events:[start,origin]};
+    const show=(...events)=>{
+      d.activity.events=[...events,start,origin];transport.callbacks.at(-1)(d);
+      panel.linkedIncident="event";panel.go("incidents");
+      return root.querySelector(".route-evidence");
+    };
+    assert.equal(show().dataset.state,"unconfirmed");
+    for (const change of [{correlation:"other"},{source:"other"},{target:"other"},{route_cycle:"previous"},
+      {result:"feedback_context_missing"},{result:"feedback_late_unmatched"},{result:"feedback_window_expired"}]) {
+      const card=show({...matched,...change},sent);
+      assert.equal(card.dataset.state,"unconfirmed");
+      assert.match(card.textContent,lang==="en"?/Start request sent.*Activation unconfirmed/:/Startopdracht verstuurd.*Activering niet bevestigd/);
+    }
+    assert.equal(show({...sent,result:"failed"}).dataset.state,"unconfirmed");
+    assert.equal(show({...sent,result:"sent_no_auto_stop"}).dataset.state,"unconfirmed");
+    assert.match(show({...matched,result:"feedback_late_matched"},sent).textContent,lang==="en"?/confirmed late/:/later bevestigd/);
+    const card=show({...start,result:"stop_requested"},matched,sent);
+    assert.equal(card.dataset.state,"confirmed");
+    assert.match(card.textContent,lang==="en"?/Activation confirmed.*stop/:/Activering bevestigd.*stop/);
+    assert.match(root.querySelector("main").textContent,lang==="en"?/confirmed by feedback/:/bevestigd via de terugmelding/);
+    assert.deepEqual(calls,[]);panel.remove();
+  });
+}
+
 test("live and archived smoke maps follow recorded requests, even with a newer alarm at the same detector", () => {
   const {panel,root,transport,calls} = setup(), data = phoneData(), a = data.sources[0];
   const b={...source,entity_id:"binary_sensor.sim_b",name:"Bedroom",floor:{id:"one",name:"Upper floor",level:1}};

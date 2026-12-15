@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5 — 2026-12-15
+
+- Silent practice flags unavailable, missing and unknown readings when choosing a detector and on the floor map. Skipped receivers have no active arrow.
+- Incident routes distinguish a start request from matching activation feedback, including late reports. The incident timeline keeps related command and feedback records together.
+
 ## 0.1.4 — 2026-12-15
 
 - The panel now uses one layout across phones, tablets and desktops. Browse rooms by floor, find a task or phone with quick search, and review multiple active incidents.

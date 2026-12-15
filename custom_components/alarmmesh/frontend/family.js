@@ -14,6 +14,44 @@ const action = (text, handler) => {
 };
 const language = panel => (nl, en) => panel._hass.language?.startsWith("nl") ? nl : en;
 
+// Keep a missing reading distinct from an unavailable siren or a disabled route.
+function readingWarning(panel, source) {
+  const say = language(panel);
+  if (!source || source.status === "MISSING" || source.state === "missing") return say("Melder ontbreekt", "Detector missing");
+  if (source.status === "UNREACHABLE" || source.state === "unavailable") return say("Melder onbereikbaar", "Detector unavailable");
+  if (source.status === "UNKNOWN" || source.state === "unknown") return say("Status onbekend", "Status unknown");
+  return "";
+}
+
+export function practiceChoice(panel, source, label, onClick) {
+  const choice = action(label, onClick);
+  const warning = readingWarning(panel,source);
+  if (warning) {
+    choice.classList.add("practice-warning");
+    choice.append(node("span", warning));
+  }
+  return choice;
+}
+
+function skippedReceivers(panel, routes, ids) {
+  const say = language(panel);
+  const sources = new Map([...panel.data.sources, ...(panel.data.heat?.sources || [])].map(s => [s.entity_id,s]));
+  const skipped = new Map();
+  const eligible = new Set(routes.flatMap(route => route.targets.filter(t => t.eligible).map(t => t.target)));
+  for (const [i, route] of routes.entries()) for (const target of route.targets) {
+    if (eligible.has(target.target) || ids.includes(target.source)) continue;
+    const reason = readingWarning(panel, sources.get(target.source)) ||
+      (target.via.some(v => v.reason === "control_unavailable") ? say("Sirene niet beschikbaar", "Siren unavailable") : "");
+    if (!reason) continue;
+    const row = skipped.get(target.source) || {to:target.source, from:[], groups:[], skipped:true,
+      state:reason + say(" · Geen startopdracht", " · Start request would be skipped")};
+    row.from.push(ids[i]);
+    row.groups.push(...target.via.map(v => v.group));
+    skipped.set(target.source, row);
+  }
+  return [...skipped.values()];
+}
+
 
 const svgNS = "http://www.w3.org/2000/svg";
 
@@ -70,6 +108,8 @@ function routeDiagram(panel, originIds, connections, options = {}) {
     if (!parents.length || !edge.to) continue;
     const key = (edge.phone ? "phone:" : "source:") + edge.to;
     const row = rows.get(key) || {id:edge.to, phone:edge.phone, name:edge.name, states:new Set(), from:new Set()};
+    if (edge.skipped) row.skipped = true;
+    if (edge.evidence) (row.evidence ??= []).push(edge.evidence);
     for (const id of parents) row.from.add(id);
     if (edge.state) row.states.add(edge.state);
     for (const group of edge.groups || []) {
@@ -96,9 +136,11 @@ function routeDiagram(panel, originIds, connections, options = {}) {
     for (const row of floor.rows) {
       const src = known.get(row.id), card = node("div");
       card.className = "route-card" + (row.origin ? " route-origin" : "");
+      const warning = options.practice && row.origin && readingWarning(panel, src);
+      if (row.skipped || warning) card.classList.add("route-warning");
       const icon = node("ha-icon");
       icon.setAttribute("aria-hidden","true");
-      icon.setAttribute("icon","mdi:" + (row.phone ? "cellphone-message" : row.origin ? "access-point" : "volume-high"));
+      icon.setAttribute("icon","mdi:" + (row.skipped || warning ? "alert-outline" : row.phone ? "cellphone-message" : row.origin ? "access-point" : "volume-high"));
       const body = node("div");
       body.append(node("strong", row.phone ? row.name || phoneName(row.id) : sourceName(row.id)));
       if (!row.phone && (src?.area_name || src?.area) && (src.area_name || src.area) !== sourceName(row.id)) body.append(node("small", src.area_name || src.area));
@@ -111,13 +153,22 @@ function routeDiagram(panel, originIds, connections, options = {}) {
         else if (hazard && src?.state !== "on") state = t[hazard + "_" + (src?.state || "unavailable")];
         else if (!hazard && src?.status !== "SMOKE_REPORTED") state = t[src?.status] || t.guide_unknown;
         body.append(node("span", state));
+        if (warning) body.append(node("strong", warning));
         if (src?.capability?.matter?.source_kind === "interconnect_smoke") body.append(node("small", t.forwardedSmoke));
       }
-      for (const state of row.states) body.append(node("span", state));
+      for (const evidence of row.evidence || []) {
+        const receipt = node("div");
+        receipt.className = "route-evidence";
+        receipt.dataset.state = evidence.level;
+        receipt.append(node("span", evidence.request), node("strong", evidence.feedback));
+        if (evidence.detail) receipt.append(node("small", evidence.detail));
+        body.append(receipt);
+      }
+      for (const state of row.states) body.append(node(row.skipped ? "strong" : "span", state));
       if (row.from.size) {
         body.append(node("small", say("Van ", "From ") + [...row.from].map(sourceName).join(" + ")));
         if (row.groups?.size) body.append(node("small", say("Via ", "Via ") + [...row.groups].join(" · ")));
-        for (const id of row.from) links.push({origin:id, to:card});
+        if (!row.skipped) for (const id of row.from) links.push({origin:id, to:card});
       }
       card.append(icon, body);
       group.append(card);
@@ -127,10 +178,28 @@ function routeDiagram(panel, originIds, connections, options = {}) {
   diagram.links = links.map(link => ({from:originCards.get(link.origin), to:link.to}));
   wrapper.append(diagram);
   if (!options.practice) {
-    wrapper.append(node("small", options.hazard ? say("De kaart toont de huidige ruimte-indeling.", "The map shows current room assignments.") : say("De kaart gebruikt de huidige ruimte-indeling. Een opdracht bevestigt geen geluid of ontvangst op de telefoon.", "The map uses current room assignments. A request does not confirm audible sound or phone delivery.")));
+    wrapper.append(node("small", options.hazard ? say("De kaart toont de huidige ruimte-indeling.", "The map shows current room assignments.") : say("De kaart gebruikt de huidige ruimte-indeling. Een bevestiging betekent dat Home Assistant een passende terugmelding ontving. Hoorbaarheid en telefoonontvangst blijven onzeker.", "The map uses current room assignments. Confirmation means Home Assistant received matching feedback. Audible sound and phone delivery remain unverified.")));
     if (!links.length) wrapper.append(node("p", options.hazard ? say("Bij dit incident was geen telefoonmelding gepland.", "No phone notification was planned for this incident.") : say("Geen doorsturing vastgelegd bij dit incident.", "No outgoing route recorded for this incident.")));
   }
   return wrapper;
+}
+
+// A service call and a matched device report have different meanings. Keep
+// evidence per start, even if a later stop is the newest event on the route.
+function startEvidence(panel, events) {
+  const matched = events.find(e => e.kind === "sounder_feedback" &&
+    ["feedback_linked", "feedback_late_matched"].includes(e.result));
+  const sent = events.some(e => e.kind === "sounder" && ["sent","sent_no_auto_stop"].includes(e.result));
+  const failed = events.some(e => e.kind === "sounder" && e.result === "failed");
+  const latest = events.find(e => e.kind !== "sounder" || ["failed","outcome_unknown","stop_failed","stop_sent"].includes(e.result));
+  const late = matched?.result === "feedback_late_matched";
+  return {
+    request:failed ? panel.t.failed : sent || matched ? panel.t.sent : panel.t.activity_result_start_requested,
+    level:matched ? "confirmed" : "unconfirmed",
+    feedback:!matched ? panel.t.activationUnconfirmed : late ? panel.t.activationLate : panel.t.activationConfirmed,
+    detail:latest && latest !== matched && !["start_requested","failed"].includes(latest.result)
+      ? panel.activityResult(latest) : ""
+  };
 }
 
 export function smokeFloorRoute(panel, parent, episode, incidentId = episode?.id) {
@@ -143,21 +212,17 @@ export function smokeFloorRoute(panel, parent, episode, incidentId = episode?.id
   if (incidentId) cycles.add(incidentId);
   else if (data.incident?.route_cycle) cycles.add(data.incident.route_cycle);
   const starts = events.filter(e => e.kind === "sounder_command" && e.result === "start_requested" && cycles.has(e.route_cycle));
-  const requests = new Set(starts.map(start => start.correlation));
-  const latestByRequest = new Map(), delivery = new Map();
+  const requests = new Map(starts.filter(s => s.correlation).map(start => [start.correlation, {start, events:[]}]));
   for (const event of events) {
-    if (!requests.has(event.correlation)) continue;
-    if (event.kind === "sounder" && !delivery.has(event.correlation)) delivery.set(event.correlation, event);
-    if (cycles.has(event.route_cycle) && ["sounder_command", "sounder_feedback"].includes(event.kind) && !latestByRequest.has(event.correlation)) {
-      latestByRequest.set(event.correlation, event);
-    }
+    const request = requests.get(event.correlation);
+    if (!request || event.source !== request.start.source || event.target !== request.start.target) continue;
+    if (event.kind === "sounder" ? !event.route_cycle || event.route_cycle === request.start.route_cycle
+      : ["sounder_command", "sounder_feedback"].includes(event.kind) && event.route_cycle === request.start.route_cycle)
+      request.events.push(event);
   }
   for (const start of starts) {
-    let latest = latestByRequest.get(start.correlation);
-    if (latest?.result === "start_requested" && delivery.has(start.correlation)) latest = delivery.get(start.correlation);
-    const state = latest?.result === "feedback_linked" ? say("Meeklinken teruggemeld", "Linked siren reported active") :
-      latest?.result === "feedback_idle_observed" ? say("Sirene meldt stop", "Siren reported stopped") : panel.activityResult(latest || start);
-    edges.push({from:start.origins, to:start.source, groups:start.groups, state});
+    const evidence = startEvidence(panel, requests.get(start.correlation)?.events || [start]);
+    edges.push({from:start.origins, to:start.source, groups:start.groups, evidence});
   }
   for (const receipt of Object.values(episode?.receipts || {})) {
     if (receipt.kind !== "notification" || receipt.phase !== "start") continue;
@@ -176,6 +241,7 @@ export function smokeFloorRoute(panel, parent, episode, incidentId = episode?.id
   }
   const map = routeDiagram(panel, origins, edges, {archived:Boolean(incidentId && episode?.phase !== "start")});
   if (map) parent.append(map);
+  return new Set([...requests.values()].flatMap(request => request.events));
 }
 
 export function detectorFloorRoute(panel, parent, source, incident, kind) {
@@ -194,9 +260,24 @@ export function detectorFloorRoute(panel, parent, source, incident, kind) {
       panel.data.automation?.recipients?.some(r => r.service === target) ?
       panel.t[kind + "WouldNotify"] : say("Telefoondienst onbeschikbaar", "Phone service unavailable")
   }));
-  parent.append(routeDiagram(panel, [id], edges, {hazard:kind, sources:data.sources, practice:!incident, archived:incident && incident.status !== "active",
+  const sources = [...data.sources];
+  if (!incident && kind === "heat") {
+    const receivers = new Map(panel.data.sources.map(s => [s.entity_id,s]));
+    for (const group of panel.data.hazard_groups || []) {
+      if (group.kind !== kind || !group.members.includes(id)) continue;
+      for (const binding of group.sirens || []) {
+        const receiver = receivers.get(binding.source);
+        const warning = readingWarning(panel, receiver);
+        if (!warning) continue;
+        sources.push({...receiver,key:binding.source});
+        edges.push({from:[id], to:binding.source, skipped:true,
+          state:warning + say(" · Geen startopdracht", " · Start request would be skipped")});
+      }
+    }
+  }
+  parent.append(routeDiagram(panel, [id], edges, {hazard:kind, sources, practice:!incident, archived:incident && incident.status !== "active",
     names:new Map([[id, incident?.name]])}));
-  if (!incident && !edges.length) parent.append(node("p", panel.t.noSourcePhones));
+  if (!incident && !phones.length) parent.append(node("p", panel.t.noSourcePhones));
 }
 
 export function exercise(panel, host, detail, initial) {
@@ -272,7 +353,7 @@ export function exercise(panel, host, detail, initial) {
         map.querySelector(".exercise-controls button:last-child")?.focus?.();
       }));
     }
-    if (!phase && sources.size) map.append(routeDiagram(panel, ids, [], {practice:true}));
+    if (!phase && sources.size) map.append(routeDiagram(panel, ids, skippedReceivers(panel,routes,ids), {practice:true}));
     if (phase && sources.size) {
       if (!routes.length) map.append(node("p", t.loading));
       else drawRoutes(names, nameOf);
@@ -293,7 +374,7 @@ export function exercise(panel, host, detail, initial) {
     if (phase && sources.size === 1 && remaining.length) {
       const chooser = node("details");
       chooser.append(node("summary", say("Voeg een tweede oefenmelder toe", "Add a second practice detector")));
-      for (const source of remaining) chooser.append(action(nameOf(source.entity_id), async () => {
+      for (const source of remaining) chooser.append(practiceChoice(panel,source,nameOf(source.entity_id), async () => {
         sources.add(source.entity_id); await refresh(); focusHeading();
       }));
       map.append(chooser);
@@ -318,12 +399,12 @@ export function exercise(panel, host, detail, initial) {
       rows.set(id, row);
       return row;
     }
-    const connections = [], ids = [...sources];
+    const ids = [...sources], connections = skippedReceivers(panel,routes,ids);
     const participating = new Set(sources);
     for (const [i, route] of routes.entries()) {
       for (const target of route.targets) {
         if (target.eligible) connections.push({from:[ids[i]], to:target.source, groups:target.via.filter(v => v.eligible).map(v => v.group),
-          state:say("Zou meeklinken", "Would sound along")});
+          state:say("Zou een startopdracht krijgen", "Would be sent a start request")});
         participating.add(target.source);
         for (const via of target.via) {
           const path = [names[i], groupName(via.group), nameOf(target.source)].join(" → ");
@@ -351,7 +432,7 @@ export function exercise(panel, host, detail, initial) {
     blocked.className = "exercise-blocked";
     let activeCount = 0, blockedCount = 0;
     for (const [rows, symbol, title, inactiveTitle] of [
-      [sound, "volume-high", say("Zouden meeklinken", "Would sound along"), say("Meeklinken", "Linked sound")],
+      [sound, "volume-high", say("Zouden een startopdracht krijgen", "Would be sent a start request"), say("Meeklinken", "Linked sound")],
       [phones, "cellphone-message", say("Zouden een bericht krijgen", "Would be sent an alert"), t.notifications],
       [scripts, "lightning-bolt-outline", t.incidentActions, t.incidentActions]
     ]) {
@@ -398,7 +479,7 @@ export function exercise(panel, host, detail, initial) {
       const paths = node("div");
       paths.className = "exercise-branches";
       for (const [symbol, label, message] of [
-        ["volume-high", say("Melder op de overloop", "Landing detector"), say("Zou meeklinken via de groep Boven.", "Would sound through the Upstairs group.")],
+        ["volume-high", say("Melder op de overloop", "Landing detector"), say("Zou een startopdracht krijgen via de groep Boven.", "Would be sent a start request through the Upstairs group.")],
         ["cellphone-message", say("Gezinstelefoon", "Family phone"), say("AlarmMesh zou een rookmelding aanvragen.", "AlarmMesh would request a smoke alert.")]
       ]) {
         const section = node("section"), heading = node("h3");
@@ -420,7 +501,7 @@ export function exercise(panel, host, detail, initial) {
 }
 
 export function incidentDetail(panel, parent, id, other = null) {
-  const say=language(panel), events=(panel.data.activity?.events || []).filter(e=>e.category==="alarm" && e.correlation===id);
+  const say=language(panel);
   const viewCurrent = action(say("Bekijk de huidige situatie","View current situation"),()=>{panel.linkedIncident=null;panel.go("incidents");});
   const episode = panel.data.automation?.episodes?.find(item =>
     item.id === id && item.group_id === "notifications" && item.phase === "start");
@@ -470,7 +551,9 @@ export function incidentDetail(panel, parent, id, other = null) {
     parent.append(current);
   }
   const archived = panel.data.automation?.episodes?.find(item => item.id === id && item.group_id === "notifications");
-  smokeFloorRoute(panel, parent, episode || archived, id);
+  const sounderEvents = smokeFloorRoute(panel, parent, episode || archived, id);
+  const events = (panel.data.activity?.events || []).filter(e => e.category === "alarm" &&
+    (e.correlation === id || sounderEvents.has(e)));
   const history = episode ? node("details") : parent;
   if (episode) {
     history.className = "phone-incident-history";
