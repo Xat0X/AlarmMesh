@@ -28,7 +28,7 @@ Object.assign(TEXT.nl, {
   phonePrivacyOn: "Namen en ruimtes verborgen", phonePrivacyOff: "Meldingsdetails zichtbaar",
   phoneEditRoute: "Telefoons kiezen", phoneRoutesEmpty: "Geen alarmen gekozen voor deze telefoon.",
   phoneNoSources: "Geen melders voor deze lijst", phoneFromGroup: "Groepskeuze", phoneInherited: "Overgenomen",
-  soundFrom_shared: "gedeeld voor rook", phoneShared: "Alle rookgroepen", phoneFindShort: "Zoeken",
+  soundFrom_shared: "gedeeld voor rook", phoneShared: "Alle rookgroepen", phoneFindShort: "Zoek telefoon of alarm",
   phoneGuide: "Tik op een telefoon om het geluid te testen of ontvangers te wijzigen.",
   phoneDeviceGuide: "Tik op een alarm om het geluid te testen of ontvangers te wijzigen.",
   phoneRecipientSound: "Ontvangers en geluid", phoneRecipients: "Ontvangers", phonePrivacyShort: "Privacy",
@@ -73,7 +73,7 @@ Object.assign(TEXT.en, {
   phonePrivacyOn: "Names and rooms hidden", phonePrivacyOff: "Alert details visible",
   phoneEditRoute: "Choose phones", phoneRoutesEmpty: "No alarms selected for this phone.",
   phoneNoSources: "No detectors for this list", phoneFromGroup: "Group setting", phoneInherited: "Inherited",
-  soundFrom_shared: "shared for smoke", phoneShared: "All smoke groups", phoneFindShort: "Search",
+  soundFrom_shared: "shared for smoke", phoneShared: "All smoke groups", phoneFindShort: "Find phone or alarm",
   phoneGuide: "Select a phone to test the sound or change recipients.",
   phoneDeviceGuide: "Select an alarm to test the sound or change recipients.",
   phoneRecipientSound: "Recipients and sound", phoneRecipients: "Recipients", phonePrivacyShort: "Privacy",
@@ -299,13 +299,6 @@ export const withPhones = Base => class extends Base {
   }
   renderPhones(parent) {
     const t = this.t, d = this.data, routes = this.phoneRoutes();
-    const toolbar = parent.querySelector(".detector-toolbar");
-    const back = toolbar?.querySelector('[data-page="groups"]');
-    if (back) {
-      back.textContent = t.groupsTab; back.prepend(icon("arrow-left"));
-      toolbar.classList.add("phone-back");
-      parent.querySelector(".collection-title")?.append(toolbar);
-    }
     const available = d.automation?.recipients || [];
     const availableIds = new Set(available.map(r => r.service));
     const ids = new Set([...availableIds, ...routes.flatMap(r => r.targets)]);
@@ -326,9 +319,9 @@ export const withPhones = Base => class extends Base {
       tabs.append(tab);
     }
     search.addEventListener("input", () => { this.phoneFilter = search.value; draw(); });
-    const field = el("label", undefined, "phone-filter");
+    const field = el("label", undefined, "phone-filter search-label");
     field.append(icon("magnify"), search);
-    if (routes.length || ids.size) tools.append(tabs, field);
+    if (routes.length || ids.size) tools.append(field, tabs);
     if (d.phone_preferences) {
       const prefs = button("", () => this.openDialog({kind:"hazardRouting", mode:"preferences"}), "phone-preferences");
       const copy = el("span");
@@ -336,9 +329,10 @@ export const withPhones = Base => class extends Base {
       copy.append(el("strong", t.phonePrivacy), el("small", privacy), el("span", t.phonePrivacyShort, "phone-privacy-short"));
       prefs.setAttribute("aria-label", t.phonePrivacy + " · " + privacy);
       prefs.append(icon(d.phone_preferences.private_alerts ? "lock-outline" : "lock-open-outline"), copy, icon("chevron-right"));
-      prefs.dataset.sticky = "phones-preferences"; tools.append(prefs);
+      prefs.dataset.sticky = "phones-preferences"; (parent.querySelector(".collection-title") || tools).append(prefs);
     }
-    parent.append(tools, hint);
+    if (tools.childElementCount) parent.append(tools);
+    parent.append(hint);
     if (!available.length) {
       const setup = el("div", undefined, "notice phone-setup");
       setup.append(el("strong", t.noCompanionPhones), el("p", t.phoneSetupHelp));

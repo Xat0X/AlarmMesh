@@ -1962,7 +1962,10 @@ test("detector search finds a room and can reset an empty result in place", () =
   search.value = "  BOVEN  "; search.dispatchEvent(new Event("input"));
   assert.equal(root.querySelectorAll(".filtered-devices .source").length, 1);
   search.value = "kelder"; search.dispatchEvent(new Event("input"));
-  root.querySelector(".filtered-devices .notice button").click();
+  assert.ok(root.querySelector(".filtered-devices .notice"));
+  assert.equal(root.querySelector(".filter-summary .reset-filters").hidden, false);
+  root.querySelector(".filter-summary .reset-filters").click();
+  assert.equal(root.querySelector(".filter-summary .reset-filters").hidden, true);
   assert.equal(root.querySelector('[name="device-name"]').value, "");
   assert.equal(root.querySelectorAll(".filtered-devices .source").length, 1);
   assert.deepEqual(calls, []); panel.remove();

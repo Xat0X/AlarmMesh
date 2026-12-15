@@ -4,17 +4,24 @@ import { deviceReportView } from "./device-reports.js?v=family-beta9";
 import { Drafts } from "./drafts.js?v=alecto-source";
 
 import { elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=beta26-r2";
-import { withGroups } from "./groups.js?v=logbook-100";
-import { withPhones } from "./phones.js?v=beta28-ux";
+import { withGroups } from "./groups.js?v=beta30-unified";
+import { withPhones } from "./phones.js?v=beta30-unified";
 
-import { withHome } from "./home.js?v=beta26-r2";
-import { withDevices } from "./devices.js?v=beta29-layout";
-import { withActivity } from "./activity.js?v=logbook-100";
+import { withHome } from "./home.js?v=beta30-unified";
+import { withDevices } from "./devices.js?v=beta30-unified";
+import { withActivity } from "./activity.js?v=beta30-unified";
 import { withIncidents } from "./incidents.js?v=beta26-r2";
+Object.assign(TEXT.nl, {openMaintenance:"Bekijk onderhoud"});
+Object.assign(TEXT.en, {openMaintenance:"View maintenance"});
 const mainPages = [
   ["overview", "home-outline"], ["devices", "scan-helper"],
   ["groups", "vector-polyline"], ["activity", "history"],
 ];
+const pageIcons = {
+  ...Object.fromEntries(mainPages), rooms:"floor-plan", phones:"cellphone", settings:"cog-outline",
+  maintenance:"wrench-outline", catalog:"help-circle-outline", matterHelp:"connection",
+  diagnostics:"clipboard-text-outline", incidents:"bell-outline",
+};
 const pageLabel = {overview:"homeTab", groups:"groupsTab", activity:"logTab", phones:"phonesTab"};
 // Subviews share their parent's tab; "rooms" and "phones" are reached through a view toggle.
 const toggledViews = {devices:["devices", "rooms"], rooms:["devices", "rooms"], groups:["groups", "phones"], phones:["groups", "phones"]};
@@ -402,7 +409,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=beta29-layout";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=beta30-unified";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const brand = el("div", undefined, "brand");
@@ -442,6 +449,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       settings.append(icon("cog-outline")); settings.setAttribute("aria-label", t.settings);
       settings.title = t.settings; settings.dataset.sticky = "header-settings";
       if (this.page === "settings") settings.setAttribute("aria-current","page");
+      else if (parentPage[this.page] === "settings") settings.setAttribute("aria-current","location");
       header.append(settings);
     }
     const main = el("main");
@@ -449,6 +457,9 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const linkedKind = readingAlert && Object.keys(hazardKeys).find(k => this.linkedIncident.startsWith(k + "-"));
     const linkedRow = linkedKind && hazardData(this.data, linkedKind)?.incidents?.find(row => row.id === this.linkedIncident);
     const heading = el("h1", linkedKind ? [t[linkedKind + "Title"], linkedRow?.name].filter(Boolean).join(" · ") : readingAlert ? t.phoneIncident : t[pageLabel[this.page] || this.page]);
+    const mark = icon(pageIcons[this.page] || "home-outline");
+    mark.classList.add("page-mark");
+    heading.prepend(mark);
     heading.dataset.sticky = "heading-" + this.page;
     heading.tabIndex = -1;
     if (parentPage[this.page] && !toggledViews[this.page]) {
@@ -482,6 +493,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
         const labels = {devices:t.allDetectors, rooms:t.byRoom, groups:t.groupList, phones:t.phonesTab};
         for (const page of toggledViews[this.page]) {
           const item = button(labels[page], () => this.go(page));
+          item.prepend(icon(pageIcons[page]));
           item.dataset.page = page; item.dataset.sticky = "view-" + page;
           if (page === this.page) item.setAttribute("aria-current", "page");
           views.append(item);
@@ -493,7 +505,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
           add.prepend(icon("plus")); add.title = t.setupHelp;
           collectionTitle.append(add);
         }
-        main.append(toolbar);
+        collectionTitle.append(toolbar);
       }
       if (this.page === "overview") {
         const floors = this.hasLiveAlarm(data) ? [] : this.homeFloors();
@@ -522,6 +534,9 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       if (this.page === "rooms") this.roomCards(main, this.detectorRooms());
       if (this.page === "phones") this.renderPhones(main);
       if (this.page === "groups") this.renderGroups(main, collectionTitle);
+      // The title, primary action and paired views stay in the same order on every page.
+      const views = collectionTitle?.querySelector(".detector-toolbar");
+      if (views) collectionTitle.append(views);
 
       if (!data.sources.length && !otherSources(data).length && !["overview", "devices", "maintenance", "settings"].includes(this.page)) main.append(el("p", t.empty, "notice"), button(t.choose, () => this.choose(), "button primary"));
     }
@@ -979,6 +994,18 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const close = button(detail.returnGroup ? t.backToGroup : t.close, () => this.finishDialog(), "button dialog-close");
     close.prepend(icon(detail.returnGroup ? "arrow-left" : "close"));
     const bar = el("div", undefined, "dialog-head");
+    const symbol = {
+      find:"magnify", source:"smoke-detector-variant", hazardSource:hazardIcons[detail.hazard],
+      edit:pageIcons.groups, room:pageIcons.rooms, group:pageIcons.groups, settings:pageIcons.phones,
+      hazardRouting:detail.mode === "group" ? pageIcons.groups : pageIcons.phones,
+      alarmsettings:"bell-outline", maintenance:pageIcons.maintenance, activity:pageIcons.activity,
+      route:"map-marker-path", coDrill:"map-marker-path", deviceReport:"clipboard-text-outline"
+    }[detail.kind];
+    if (symbol) {
+      const mark = icon(symbol);
+      mark.classList.add("dialog-mark");
+      bar.append(mark);
+    }
     bar.append(close); dialog.append(bar);
     dialog.oncancel = event => { event.preventDefault(); this.finishDialog(); };
     if(detail.returnTo==='alarmsettings')dialog.append(button(t.backToAlarmSettings,()=>this.openDialog({kind:'alarmsettings'})));
@@ -1139,7 +1166,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     if (title) {
       title.id = "detail-heading";
       dialog.setAttribute("aria-labelledby", title.id);
-      if (title.parentNode === dialog) bar.prepend(title);
+      if (title.parentNode === dialog) close.before(title);
     }
     this.updateDialogAlarms();
     if (first) { dialog.showModal(); close.focus(); }
@@ -1286,7 +1313,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       box.append(heading,el('p',summary,'setting-value'),button(label,action,primary?'button primary':'button'));grid.append(box);return box;
     };
     const {total, usable} = this.detectorReadings(d);
-    card('detectors',t.settingsDetectors,`${usable} / ${total} · ${usable === 1 ? t.usableSource : t.usable}`,t.choose,()=>this.choose(),!total);
+    card('detectors',t.devices,`${usable} / ${total} · ${usable === 1 ? t.usableSource : t.usable}`,t.choose,()=>this.choose(),!total);
     const linked = d.groups.filter(g => g.linking?.enabled).length +
       (d.hazard_groups || []).filter(g => g.sirens?.length).length;
     const groupCount = d.groups.length + (d.hazard_groups?.length || 0);
@@ -1340,7 +1367,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     if(a.error)phoneNotes.append(el('p',t[a.error] || t.error,'warning-text'));
     const actions=d.groups.filter(g=>g.actions?.enabled).length;
     groupCard.append(el('p',`${actions} ${actions === 1 ? t.groupActionsOn : t.groupsActionsOn}`));
-    const maintenance=card('maintenance',t.settingsMaintenance,t.maintenanceSetupShort,t.maintenance,()=>this.go('maintenance'));
+    const maintenance=card('maintenance',t.maintenance,t.maintenanceSetupShort,t.openMaintenance,()=>this.go('maintenance'));
     if(d.maintenance)maintenance.append(el('p',`${t.maintenanceNotifications}: ${t[d.maintenance.settings.enabled?'enabled':'disabled']}`));
     const support = card("support", t.discover, t.detectorHelp, t.catalog, () => this.go("catalog"));
     support.append(button(t.matterHelp, () => this.go("matterHelp")));
@@ -1649,7 +1676,12 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
   }
   renderDiagnostics(parent) {
     const t=this.t, report=this.diagnostics;
-    parent.append(el("p",t.diagnosticNote,"notice"),button(t.refreshReport,()=>this.loadDiagnostics()));
+    const refresh = button(t.refreshReport,()=>this.loadDiagnostics());
+    refresh.prepend(icon("refresh"));
+    const heading = parent.querySelector("h1");
+    const row = el("div",undefined,"home-title collection-title");
+    heading.before(row); row.append(heading,refresh);
+    parent.append(el("p",t.diagnosticNote,"notice"));
     if(!report) { parent.append(el("p",this.diagnosticError ? t.error : t.loading)); return; }
     const table=el("dl");
     for(const [key,value] of Object.entries(report.versions || {})) table.append(el("dt",key==="alarmmesh" ? "AlarmMesh" : "Home Assistant"),el("dd",value));
@@ -1662,7 +1694,9 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const label=el("label",t.reportPreview); label.htmlFor="support-report";
     const area=el("textarea"); area.id="support-report"; area.readOnly=true; area.value=JSON.stringify(report,null,2); area.rows=16;
     const status=el("p", ""); status.setAttribute("role","status");
-    parent.append(label,area,button(t.copyReport,async()=>{ try { await navigator.clipboard.writeText(area.value); status.textContent=t.reportCopied; } catch { area.focus(); area.select?.(); status.textContent=t.copyManually; } }),status);
+    const preview = el("section",undefined,"notice report-preview");
+    parent.append(preview);
+    preview.append(label,area,button(t.copyReport,async()=>{ try { await navigator.clipboard.writeText(area.value); status.textContent=t.reportCopied; } catch { area.focus(); area.select?.(); status.textContent=t.copyManually; } }),status);
   }
   checkField(parent, text, checked, name) {
     const label = el("label", undefined, "check"), input = el("input");
@@ -1899,14 +1933,45 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     parent.append(button(t.matterHelp,()=>this.go("matterHelp")));
   }
   renderMatterHelp(parent) {
-    const t=this.t;parent.append(el("p",t.matterHelpIntro,"notice"));
-    const steps=el("ol",undefined,"incident-flow");for(let i=1;i<=6;i++) steps.append(el("li",t['matterStep'+i]));parent.append(steps,el("p",t.matterTransportNote),el("p",t.matterRouteLimits));
-    for(const [url,label] of [[t.matterSetupUrl,t.matterSetupLink],[t.threadSetupUrl,t.threadSetupLink]]) {const link=el("a",label);link.href=url;link.target="_blank";link.rel="noopener noreferrer";parent.append(link,el("br"));}
-    parent.append(button(t.choose,()=>this.choose()),button(t.groups,()=>this.go("groups")),button(t.catalog,()=>this.go("catalog")));
+    const t = this.t;
+    const guide = el("section", undefined, "setup-guide matter-steps");
+    guide.append(el("p",t.matterHelpIntro));
+    parent.append(guide);
+    const steps=el("ol",undefined,"incident-flow");for(let i=1;i<=6;i++) steps.append(el("li",t['matterStep'+i]));guide.append(steps);
+    const notes = el("section",undefined,"notice matter-notes");
+    notes.append(el("p",t.matterTransportNote),el("p",t.matterRouteLimits));
+    parent.append(notes);
+    for(const [url,label] of [[t.matterSetupUrl,t.matterSetupLink],[t.threadSetupUrl,t.threadSetupLink]]) {const link=el("a",label);link.href=url;link.target="_blank";link.rel="noopener noreferrer";notes.append(link);}
+    const actions = el("div",undefined,"settings-actions");
+    actions.append(button(t.choose,()=>this.choose(),"button primary"),button(t.groupsTab,()=>this.go("groups")),button(t.catalog,()=>this.go("catalog")));
+    parent.append(actions);
     if(this.data.matter_error) parent.append(el("p",t[this.data.matter_error] || t.error,"notice warning-text"));
+  }
+  // Keep the result count live without announcing the reset button on every keystroke.
+  filterSummary(count, state, clear, key, advanced) {
+    const row = el("div", undefined, "filter-summary");
+    const reset = button(this.t.clearFilters, clear, "button reset-filters");
+    reset.prepend(icon("close"));
+    reset.dataset.sticky = key + "-clear";
+    row.append(count, reset);
+    const title = advanced.querySelector("summary");
+    title.dataset.sticky = key + "-filters";
+    const keys = [...advanced.querySelectorAll("select")].map(field => field.name.slice(key.length + 1));
+    const update = () => {
+      reset.hidden = !Object.values(state).some(Boolean);
+      const n = keys.filter(name => state[name]).length;
+      title.textContent = this.t.moreFilters + (n ? " (" + n + ")" : "");
+    };
+    return {row, update};
   }
   filterField(parent, label, key, value, choices, change) {
     const wrapper=el("label",label), field=el(choices ? "select" : "input");
+    if (!choices) {
+      wrapper.classList.add("search-label");
+      wrapper.replaceChildren(el("span",label,"phone-a11y"), icon("magnify"));
+      field.setAttribute("aria-label",label);
+      field.placeholder=label;
+    }
     field.dataset.sticky=key; field.name=key;
     if(choices) for(const [id,name] of [["",this.t.allFilters],...choices]) { const option=el("option",name); option.value=id; option.selected=id===value; field.append(option); }
     else { field.type="search"; field.value=value; }

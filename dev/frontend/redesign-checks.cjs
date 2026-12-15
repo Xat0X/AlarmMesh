@@ -12,6 +12,47 @@ module.exports = async function exercise(page, display, performanceChecks, candi
     }catch(error){results.push({name,ok:false,error:error.message.slice(0,320)});}
   };
   const show=view=>page.evaluate(display,view);
+  if(candidate)await run("pairedViews",async()=>{
+    for(const [first,second] of [["groups","phones"],["devices","rooms"]]){
+      await show(first);
+      const switcher=panel.locator(".collection-title .detector-views");
+      const selected=()=>switcher.locator('[aria-current="page"]').getAttribute("data-page");
+      assert.equal(await selected(),first);
+      await switcher.locator('[data-page="'+second+'"]').click();
+      assert.equal(await selected(),second);
+      assert.equal(await panel.locator("nav [aria-current]").getAttribute("data-page"),first);
+      await switcher.locator('[data-page="'+first+'"]').click();
+      assert.equal(await selected(),first);
+    }
+  });
+  if(candidate)await run("collectionFilters",async()=>{
+    for(const view of ["devices","logbook"]){
+      await show(view);
+      const search=panel.locator("main .search-label input");
+      assert.ok(await search.getAttribute("aria-label"));
+      const reset=panel.locator(".filter-summary .reset-filters");
+      const more=panel.locator(".more-filters");
+      await search.fill("missing-device-1493");
+      await more.locator("summary").click();
+      await more.locator("select").first().selectOption({index:1});
+      await more.locator("summary").click();
+      assert.match(await more.locator("summary").innerText(),/\(1\)/);
+      await reset.click();
+      assert.equal(await search.inputValue(),"");
+      assert.equal(await reset.isVisible(),false);
+      assert.doesNotMatch(await more.locator("summary").innerText(),/\(1\)/);
+    }
+  });
+  if(candidate)await run("settingsNavigation",async()=>{
+    await show("settings");
+    const settings=panel.locator(".house-settings");
+    for(const jump of ["catalog","matterHelp","diagnostics"]){
+      await page.evaluate(page=>window.panel.go(page),jump);
+      assert.equal(await settings.getAttribute("aria-current"),"location");
+      await panel.locator("main .back-link").click();
+      assert.equal(await settings.getAttribute("aria-current"),"page");
+    }
+  });
   if(candidate)await run("quickSound",async()=>{
     await show("home");
     await panel.locator(".task-search").click();

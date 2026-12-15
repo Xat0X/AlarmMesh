@@ -68,7 +68,7 @@ class PhoneIncident extends HTMLElement {
     clearTimeout(this.elapsedTimer);
     const css = this.shadowRoot.querySelector("link") || element("link");
     css.rel = "stylesheet";
-    css.href = "/alarmmesh-assets/phone-incident.css?v=beta26-r2";
+    css.href = "/alarmmesh-assets/phone-incident.css?v=beta30-unified";
     const main = element("main"), heading = element("h1",t.title);
     main.classList.toggle("dark", Boolean(this.ha?.themes?.darkMode));
     const logo = element("img"); logo.src = "/alarmmesh-brand/icon.png"; logo.alt = "";

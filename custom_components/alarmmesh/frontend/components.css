@@ -619,7 +619,7 @@ dialog .choice-picker,dialog .group-phones-info { min-width:0; margin:0; padding
 .shell :is(input,select,textarea):hover, dialog :is(input,select,textarea):hover { border-color:var(--ink); }
 .shell input[type=checkbox], dialog input[type=checkbox], dialog input[type=radio] { accent-color:var(--accent); width:20px; height:20px; }
 .shell ::placeholder, dialog ::placeholder { color:var(--muted); opacity:1; }
-.shell .detector-views { background:var(--soft); border-radius:12px; padding:4px; }
+.shell .detector-views { background:var(--soft); border-radius:var(--small-radius); padding:4px; }
 .shell .detector-views .button { border-color:transparent; background:transparent; color:var(--muted); }
 .shell .detector-views [aria-current=page] { background:var(--surface); color:var(--accent); border-color:var(--line); box-shadow:0 1px 2px #0002; }
 .shell .back-link { color:var(--accent); font-weight:600; }
@@ -736,14 +736,6 @@ dialog .choice-picker,dialog .group-phones-info { min-width:0; margin:0; padding
 .shell .activity-row > ha-icon:first-child { background:var(--raised); color:var(--muted); border:1px solid var(--line); }
 .shell .activity-row[data-hazard] > ha-icon:first-child { color:var(--ink); }
 .shell .activity-row time { font-variant-numeric:tabular-nums; }
-@container alarmmesh (min-width:1200px) {
-  .shell[data-view=activity] main { display:grid; grid-template-columns:minmax(0,1fr) 320px; column-gap:28px; max-width:1400px; align-content:start; }
-  .shell[data-view=activity] main > * { grid-column:1; min-width:0; }
-  .shell[data-view=activity] main > .activity-tools { grid-column:2; grid-row:1 / span 12; align-self:start; position:sticky; top:16px; flex-direction:column; align-items:stretch; margin:0; padding:14px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); box-shadow:var(--shadow); }
-  .shell[data-view=activity] main > .activity-tools > * { width:100%; }
-  .shell[data-view=activity] main > footer { grid-column:1 / -1; }
-}
-
 /* Dialogs share the panel palette, keep Save in view and follow the on-screen keyboard. */
 dialog { background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:18px; box-shadow:0 24px 80px #0b1e2666;
   max-height:calc(var(--viewport-height,100dvh) - 32px); scroll-padding-block:16px 104px; }
@@ -824,7 +816,7 @@ dialog .alert-text-status:empty, dialog .alert-text .form-error:empty { display:
 
 /* Detector rows, task filters and maintenance summaries. */
 .shell .add-detector { display:inline-flex; gap:5px; align-items:center; }
-.shell .device-filters { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr) auto; gap:10px 14px; padding:14px; }
+.shell .device-filters { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) auto; gap:10px 14px; padding:14px; }
 .shell .device-filters label, .shell .activity-tools label { color:var(--muted); font-weight:550; font-size:13px; }
 .shell .device-filters :is(select,input), .shell .activity-tools :is(select,input) {
   display:block; min-width:0; width:100%; margin-top:5px; color:var(--ink); padding:8px; font-size:15px; font-weight:400;

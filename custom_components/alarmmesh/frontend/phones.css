@@ -1,15 +1,7 @@
 /* Each alarm and each phone share the same recipient controls. Full sound
    settings and the notification example live in the existing editor. */
-.shell .phone-back { margin:0; }
-.shell .phone-back .detector-views { margin:0; padding:0; background:none; }
-.shell .phone-back [data-page=phones] { display:none; }
-.shell .phone-back .detector-views [data-page=groups] {
-  display:flex; align-items:center; gap:8px; padding:8px 10px;
-  color:var(--teal); border:1px solid var(--line); background:var(--surface);
-}
-.shell .phone-back [data-page=groups] ha-icon { width:18px; --mdc-icon-size:18px; }
 .shell .phone-tools {
-  display:grid; grid-template-columns:max-content minmax(210px,1fr) minmax(240px,max-content);
+  display:grid; grid-template-columns:minmax(0,1fr) max-content;
   gap:12px; align-items:center; margin:14px 0 0;
 }
 .phone-tabs, .phone-tab, .phone-filter, .phone-preferences, .phone-recipients {
@@ -94,12 +86,12 @@
   position:absolute; inset:0 auto auto 0; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
 }
 @container alarmmesh (max-width:980px) {
-  .shell .phone-tools { grid-template-columns:1fr 1fr; gap:10px; }
+
   .shell .phone-routes { grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr)); }
-  .shell .phone-tabs { grid-column:1 / -1; }
+
 }
 @container alarmmesh (max-width:760px) {
-  .shell .phone-tools { grid-template-columns:minmax(0,1fr) auto; margin-top:10px; gap:8px; }
+  .shell .phone-tools { grid-template-columns:minmax(0,1fr); margin-top:10px; gap:8px; }
   .shell .phone-tab { flex:1 1 0; padding:8px 6px; }
   .shell .phone-routes { gap:10px; }
   .shell .phone-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; padding:0 10px 10px; }

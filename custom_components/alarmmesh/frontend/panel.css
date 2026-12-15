@@ -1,17 +1,17 @@
-@import url("./components.css?v=beta29-layout");
+@import url("./components.css?v=beta30-unified");
 @import url("./home.css?v=beta26-r2");
-@import url("./groups.css?v=beta26-r2");
-@import url("./phones.css?v=beta26-r2");
+@import url("./groups.css?v=beta30-unified");
+@import url("./phones.css?v=beta30-unified");
 
 /* The panel gets its own width from HA. Native modal dialogs live in the viewport. */
 :host {
   display:block; min-width:0;
   font:15px/1.5 var(--ha-font-family-body,"Segoe UI",system-ui,-apple-system,BlinkMacSystemFont,Roboto,sans-serif);
   --unit:4px; --gap:calc(4 * var(--unit)); --pad:calc(5 * var(--unit));
-  --radius:18px; --small-radius:12px; --tap:44px;
+  --radius:16px; --small-radius:11px; --tap:44px;
 }
 .shell, dialog{
-  --bg:#f1f5f8; --surface:#fff; --raised:#f7f9fb; --soft:#e9eff3;
+  --bg:#f3f6f9; --surface:#fff; --raised:#f7f9fb; --soft:#e7edf3;
   --field:#fff; --field-line:#798991; --line:#dfe7ed; --line-strong:#bdcdd5;
   --ink:#142d40; --muted:#52677a; --accent:#006e6b; --accent-ink:#fff;
   --accent-soft:#daf5ef; --teal:var(--accent); --focus:#0465bd;
@@ -22,10 +22,10 @@
   color-scheme:light; color:var(--ink); overflow-wrap:anywhere; text-align:start;
 }
 .shell.dark, dialog.dark{
-  --bg:#0e151f; --surface:#192431; --raised:#202e3d; --soft:#253445;
-  --field:#121c28; --field-line:#708798; --line:#314152; --line-strong:#495d6e;
-  --ink:#f2f7fc; --muted:#b3c5d5; --accent:#6ee0d1; --accent-ink:#063632;
-  --accent-soft:#173e42; --focus:#8dc8ff;
+  --bg:#0d1521; --surface:#162334; --raised:#1d2d40; --soft:#25384d;
+  --field:#101b2a; --field-line:#71899f; --line:#304358; --line-strong:#536b81;
+  --ink:#f3f7ff; --muted:#b4c6db; --accent:#72e3d1; --accent-ink:#073630;
+  --accent-soft:#163e43; --focus:#8dc8ff;
   --alarm:#ff9b9f; --alarm-ink:#470515; --alarm-soft:#42232e;
   --warn:#ffd08c; --warn-soft:#3c3123; --unknown:#c9d5ea; --unknown-soft:#29374a;
   --ok:#74dfc3; --ok-soft:#153e3c; --shadow:0 2px 6px #030c171f;
@@ -324,12 +324,6 @@ dialog .trial-review small { display:block; margin-top:4px; color:var(--muted); 
 .shell .settings-task > details > summary {
   display:flex; align-items:center; gap:8px; min-height:46px; padding:8px 0; list-style:none; font-size:14px;
 }
-.settings-task > details > summary::-webkit-details-marker { display:none; }
-.settings-task > details > summary::after {
-  content:""; margin-inline:auto 5px; width:7px; height:7px; flex:none; border:solid var(--accent);
-  border-width:0 2px 2px 0; transform:rotate(45deg);
-}
-.settings-task > details[open] > summary::after { transform:rotate(225deg); }
 .shell .settings-kinds { display:grid; gap:6px; grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr)); margin-top:12px; }
 .shell .settings-kinds .button {
   display:flex; align-items:center; justify-content:space-between; min-height:46px;
@@ -367,8 +361,8 @@ dialog .trial-review small { display:block; margin-top:4px; color:var(--muted); 
   display:inline-flex; padding:4px 8px; gap:6px; align-items:center; border-radius:8px;
   color:var(--ok); background:var(--ok-soft); font-size:13px; font-weight:600; line-height:1.4;
 }
-.room-reading[data-kind=water][data-state=ok] { color:#155f8b; background:#e2f2ff; }
-.dark .room-reading[data-kind=water][data-state=ok] { color:#9ad5ff; background:#173850; }
+.shell { --water:#155f8b; --water-soft:#e2f2ff; }
+.shell.dark { --water:#9ad5ff; --water-soft:#173850; }
 .room-reading:is([data-state=fault],[data-state=unknown]) { color:var(--warn); background:var(--warn-soft); }
 .room-reading[data-state=alarm] { color:var(--alarm); background:var(--alarm-soft); }
 .room-reading ha-icon { width:17px; height:17px; --mdc-icon-size:17px; flex:none; }
@@ -386,4 +380,246 @@ dialog .trial-review small { display:block; margin-top:4px; color:var(--muted); 
   .house-tabs .nav-item[aria-current]::before {
     content:""; position:absolute; top:-5px; width:26px; height:3px; border-radius:0 0 4px 4px; background:var(--accent);
   }
+}
+
+/* One navigation hierarchy for all panel pages. The HA host determines width. */
+.shell .workspace main { max-width:1640px; }
+.shell .workspace :is(.collection-title,.settings-title,.home-title) { gap:10px 16px; margin-block-end:16px; }
+.shell .workspace main h1 {
+  display:flex; gap:12px; align-items:center; min-width:0; line-height:1.2;
+  font-size:clamp(23px,2.4cqw,30px); letter-spacing:-.03em; font-weight:710;
+}
+.shell h1 .page-mark {
+  flex:none; box-sizing:content-box; --mdc-icon-size:24px; width:24px; height:24px;
+  padding:10px; color:var(--accent); background:var(--accent-soft); border-radius:var(--small-radius);
+}
+.workspace .house-tabs .nav-item { position:relative; border-radius:var(--small-radius); }
+.workspace .house-tabs .nav-item ha-icon { --mdc-icon-size:21px; width:21px; height:21px; }
+@container alarmmesh (min-width:700px) {
+  .house-tabs .nav-item[aria-current]::after {
+    content:""; position:absolute; inset:auto calc(50% - 13px) 0; height:3px; border-radius:3px; background:var(--accent);
+  }
+}
+.shell .workspace :is(.back-link,.add-detector,.group-create > summary,.settings-overview,.collection-title > .button) {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px;
+  font-size:14px; font-weight:630; border-radius:var(--small-radius); padding:9px 14px; line-height:1.35;
+}
+.shell .workspace .back-link { color:var(--accent); background:none; padding-inline:2px; margin:0 0 6px; }
+.shell .workspace .back-link:hover { text-decoration:underline; text-underline-offset:3px; }
+.shell .collection-title :is(.button,summary) ha-icon { --mdc-icon-size:19px; width:19px; height:19px; }
+.shell .workspace .collection-title { justify-content:flex-start; }
+.shell .collection-title h1 { margin-inline-end:auto; }
+.shell .collection-title .detector-toolbar { margin:0; min-width:0; }
+.shell .collection-title .detector-views, .shell .phone-tabs {
+  display:flex; gap:4px; flex-wrap:nowrap; padding:4px; border-radius:calc(var(--small-radius) + 3px);
+  background:var(--soft); max-width:100%;
+}
+.shell .collection-title .detector-views .button, .shell .phone-tabs .phone-tab {
+  display:inline-flex; align-items:center; justify-content:center; flex:1 1 auto; gap:6px; padding:7px 12px;
+  margin:0; border:1px solid transparent; border-radius:var(--small-radius); color:var(--muted);
+  font-size:14px; font-weight:620; line-height:1.3; background:transparent;
+}
+.shell .collection-title .detector-views .button:is(:hover,[aria-current]),
+.shell .phone-tabs .phone-tab:is(:hover,[aria-pressed=true]) {
+  color:var(--accent); background:var(--surface); border-color:var(--line); box-shadow:var(--shadow);
+}
+.shell .collection-title .detector-views .button:not([aria-current]):hover,
+.shell .phone-tabs .phone-tab[aria-pressed=false]:hover { color:var(--ink); background:var(--raised); }
+.shell .collection-title .phone-preferences { padding:7px 12px; min-height:44px; font-size:14px; border-radius:var(--small-radius); }
+.shell .collection-title .phone-preferences small { font-size:13px; }
+.shell .collection-title .group-create[open] { order:3; }
+@container alarmmesh (min-width:920px) {
+  .shell .collection-title h1 { order:-2; margin-inline-end:0; min-width:245px; }
+  .shell .collection-title .detector-toolbar { order:-1; margin-inline-end:auto; }
+  .shell .collection-title:not(:has(.detector-toolbar)) h1 { margin-inline-end:auto; }
+}
+@container alarmmesh (max-width:919px) {
+  .shell .collection-title .detector-toolbar { flex:1 0 100%; }
+  .shell .collection-title .detector-views { width:100%; }
+  .shell .detector-views .button { flex-basis:0; }
+}
+@container alarmmesh (max-width:699px) {
+  .shell h1 .page-mark { display:none; }
+  .shell .workspace :is(.collection-title,.settings-title,.home-title) { gap:8px; margin-block-end:12px; }
+  .shell .workspace :is(.add-detector,.group-create > summary,.settings-overview,.collection-title > .button) { padding-inline:10px; }
+}
+@container alarmmesh (max-width:369px) {
+  .shell .collection-title .detector-views .button { padding-inline:5px; }
+  .shell .collection-title .detector-views ha-icon { display:none; }
+  .shell .workspace main h1 { font-size:21px; }
+}
+
+/* The same search row, advanced filters and reset point in each collection. */
+.shell main :is(.device-filters,.activity-tools,.group-filter,.phone-tools,.catalog-filters) {
+  gap:10px; margin:0 0 12px; padding:12px; background:var(--surface);
+  border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow);
+}
+.shell main .group-filter .search-label { flex:1 1 200px; }
+.shell main .group-filter select { flex:1 1 155px; max-width:340px; }
+.shell main .activity-tools { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(0,1fr) auto; align-items:end; }
+.shell main .activity-tools:empty { display:none; }
+.shell main :is(.device-filters,.activity-tools) label { margin:0; min-width:0; font-size:13px; color:var(--muted); }
+.shell main :is(.device-filters,.activity-tools) .more-filters {
+  align-self:end; justify-self:stretch; margin:0; padding:0 12px; min-width:0;
+  background:var(--raised); border:1px solid var(--line); border-radius:var(--small-radius);
+}
+.shell main :is(.device-filters,.activity-tools) .more-filters > summary {
+  padding:11px 22px 11px 0; text-align:start; line-height:1.5; font-size:14px; font-weight:620; color:var(--ink);
+}
+.shell main .more-filters[open] { grid-column:1/-1; }
+.shell .more-filters[open] > .filter-bar, .shell main .device-filters .more-filters[open] {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:8px 12px;
+  margin:0; padding-bottom:12px;
+}
+.shell .device-filters .more-filters[open] > summary { grid-column:1/-1; }
+.shell .filter-summary { display:flex; align-items:center; justify-content:space-between; gap:4px; flex-wrap:wrap; margin:0 0 8px; }
+.shell .filter-summary .collection-count { margin:0; color:var(--muted); font-size:14px; }
+.shell .reset-filters[hidden], .shell .group-reset[hidden] { display:none; }
+.shell .filter-summary .reset-filters:not([hidden]), .shell .group-filter .group-reset:not([hidden]) {
+  display:flex; gap:6px; align-items:center; background:var(--accent-soft); border-color:transparent; color:var(--accent); padding-inline:12px;
+}
+.shell .reset-filters ha-icon { width:16px; --mdc-icon-size:16px; }
+
+@container alarmmesh (max-width:760px) {
+  .shell main .activity-tools, .shell main .device-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .shell main .activity-tools .search-label, .shell main .device-filters .search-label { grid-column:1/-1; }
+  .shell main .device-filters .more-filters { grid-column:1/-1; }
+  .shell main .group-filter select { max-width:none; }
+}
+@container alarmmesh (max-width:699px) {
+  .shell main :is(.device-filters,.activity-tools,.group-filter,.catalog-filters) { padding:10px; gap:8px; }
+  .shell main .device-filters .more-filters:not([open]) { padding-inline:10px; }
+  .shell main .phone-tools { gap:8px; }
+}
+
+/* One accessible search treatment, with the full prompt also available to screen readers. */
+.shell main :is(.group-filter,.phone-tools,.activity-tools,.device-filters) label.search-label {
+  display:flex; flex-direction:row; align-items:center; gap:9px; background:var(--field); color:var(--muted);
+  border:1px solid var(--field-line); padding:0 12px; min-height:46px; min-width:0; margin:0;
+  border-radius:var(--small-radius);
+}
+.shell main .search-label ha-icon { flex:none; width:19px; height:19px; --mdc-icon-size:19px; color:var(--accent); }
+.shell main .search-label:focus-within { outline:3px solid var(--focus); outline-offset:2px; }
+.shell main :is(.group-filter,.phone-tools,.activity-tools,.device-filters) .search-label input[type=search] {
+  flex:1; width:100%; min-width:0; margin:0; padding:0; min-height:44px;
+  line-height:1.35; font-size:15px; font-weight:400; color:var(--ink);
+  outline:none; background:none; border:0; box-shadow:none;
+}
+.shell main :is(.group-filter,.phone-tools,.activity-tools,.device-filters,.catalog-filters) select {
+  min-height:46px; border-radius:var(--small-radius); font-weight:400; font-size:15px; line-height:1.35;
+}
+.shell .workspace :is(.group-filter,.activity-tools,.device-filters,.phone-tools) { align-items:end; }
+.shell .workspace .phone-tools { align-items:center; }
+.shell .workspace main .group-filter:has(.group-reset:not([hidden])) > span { flex-basis:55%; margin-inline-end:auto; }
+.shell .group-reset ha-icon { width:16px; --mdc-icon-size:16px; }
+.shell main .device-filters .more-filters, .shell main .activity-tools .more-filters { text-align:start; }
+@container alarmmesh (max-width:760px) {
+  .shell main .group-filter .search-label { flex:1 0 45%; }
+  .shell main .group-filter .search-label + select { flex:1 1 36%; }
+  .shell main .device-filters, .shell main .activity-tools { gap:8px; }
+  .shell main .device-filters .more-filters:not([open]) > summary { min-height:42px; padding-block:10px; }
+}
+@container alarmmesh (max-width:369px) {
+  .shell main .group-filter .search-label { flex-basis:100%; }
+  .shell main .activity-tools .more-filters, .shell main .device-filters .more-filters { padding-inline:8px; }
+}
+/* Raised headers, calm icon tiles and the same rhythm for every collection. */
+.shell :is(.floor-card,.phone-kind,.overview-task,.activity-list,.maintenance-device,.care-reading) {
+  border-radius:var(--radius); box-shadow:inset 0 0 0 1px var(--line),var(--shadow);
+}
+.shell .floor-head, .shell .room-level h2, .shell .activity-list .activity-day {
+  background:var(--raised); color:var(--ink); font-size:15px; font-weight:650;
+}
+.shell .floor-head { border-radius:var(--radius) var(--radius) 0 0; }
+.shell .room-level h2 { min-height:52px; }
+.shell .floor-head .floor-link { font-size:15px; }
+.shell .floor-room:not([data-state=alarm]) > ha-icon:first-child,
+.shell .filtered-devices .source > ha-icon:first-child,
+.shell .filtered-devices .co-reading[data-state=off] .reading-open > strong > ha-icon:first-child {
+  display:grid; place-items:center; width:32px; height:32px; border-radius:10px;
+  background:var(--accent-soft); color:var(--accent); --mdc-icon-size:19px; padding:0; border:0;
+}
+.shell .floor-room:is([data-state=unknown],[data-state=fault]) > ha-icon:first-child { color:var(--warn); background:var(--warn-soft); }
+.shell .floor-room[data-state=alarm] > ha-icon:first-child { color:var(--alarm); }
+.shell .floor-room > ha-icon:last-child, .shell .room-card > ha-icon:last-child,
+.shell .activity-list .activity-row > ha-icon:last-child, .shell .filtered-devices .source > ha-icon:last-child {
+  --mdc-icon-size:18px; width:18px; color:var(--muted);
+}
+.shell .group-card .group-head h3, .shell .phone-kind > h2, .shell .settings-task h2,
+.shell .floor-overview .section-head h2 { font-size:17px; font-weight:670; letter-spacing:-.015em; }
+.shell .phone-kind .phone-route > ha-icon:first-child, .shell .group-card .group-head > ha-icon {
+  width:34px; height:34px; border-radius:10px; --mdc-icon-size:20px;
+}
+.shell .floor-room[data-kind=water][data-state=ok] > ha-icon:first-child,
+.shell .filtered-devices .co-reading[data-kind=water][data-state=off] .reading-open > strong > ha-icon:first-child,
+.shell .group-card[data-kind=water] .group-head > ha-icon, .shell .phone-kind[data-kind=water] .phone-route > ha-icon:first-child,
+.shell .room-reading[data-kind=water][data-state=ok] { color:var(--water); background:var(--water-soft); }
+.shell .activity-list .activity-row[data-category=alarm] > ha-icon:first-child { color:var(--alarm); background:var(--alarm-soft); }
+.shell main .group-first, .shell main .phone-empty:not(:empty) {
+  border:1px solid var(--line); padding:var(--pad); border-radius:var(--radius); background:var(--surface);
+}
+.shell main .group-first h2 { margin:0; }
+.shell .workspace main > footer { line-height:1.55; font-size:13px; padding-block-start:18px; margin-block-start:28px; }
+@container alarmmesh (max-width:699px) {
+  .shell .workspace main > footer { margin-block-start:20px; }
+  .shell .group-card .group-head h3, .shell .phone-kind > h2, .shell .settings-task h2 { font-size:16px; }
+  .shell .group-card .group-head > ha-icon, .shell .phone-kind .phone-route > ha-icon:first-child { width:30px; height:30px; }
+}
+/* A right chevron expands content. Native details and keyboard semantics stay intact. */
+:is(.shell,dialog) details:not(.group-create,.maintenance-device,.phone-route-details,.phone-route-others) > summary:not(:has(ha-icon)) {
+  list-style:none; position:relative; padding-inline-end:26px; align-content:center; cursor:pointer;
+}
+:is(.shell,dialog) summary:not(:has(ha-icon))::-webkit-details-marker { display:none; }
+:is(.shell,dialog) details:not(.group-create,.maintenance-device,.phone-route-details,.phone-route-others) > summary:not(:has(ha-icon))::after {
+  content:""; position:absolute; inset-inline-end:6px; top:50%; margin:-6px 0 0; width:8px; height:8px;
+  border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg);
+}
+:is(.shell,dialog) details[open]:not(.group-create,.maintenance-device,.phone-route-details,.phone-route-others) > summary:not(:has(ha-icon))::after {
+  transform:rotate(225deg); margin-top:-1px;
+}
+:is(.shell,dialog) summary:focus-visible { outline-offset:-2px; border-radius:8px; }
+.shell main > :is(.advanced-options,.setup-guide,.maintenance-delivery,.activity-limits,.settings-help),
+.shell .activity-technical > details {
+  background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:var(--radius);
+  margin:12px 0; padding:5px 16px;
+}
+.shell main > details > summary, .shell .activity-technical > details > summary { font-size:15px; font-weight:630; }
+.shell main > details[open], .shell .activity-technical > details[open] { padding-block-end:16px; }
+.shell[data-view=matterHelp] .workspace main, .shell[data-view=diagnostics] .workspace main { max-width:1100px; }
+.shell .workspace .matter-steps { padding:var(--pad); }
+.shell .matter-steps > p { font-size:16px; color:var(--ink); margin:0 0 12px; }
+.shell .matter-steps ol { margin:0; padding:0; list-style:none; counter-reset:step; }
+.shell .matter-steps li {
+  counter-increment:step; display:flex; align-items:center; gap:12px; padding:12px 0; margin:0; border-top:1px solid var(--line);
+}
+.shell .matter-steps li::before {
+  content:counter(step); display:grid; place-items:center; flex:none; width:30px; height:30px;
+  border-radius:50%; background:var(--accent-soft); color:var(--accent); font-weight:650;
+}
+.shell .matter-notes a { display:inline-flex; align-items:center; color:var(--accent); margin-inline-end:20px; min-height:44px; }
+.shell .report-preview textarea { display:block; margin:10px 0; width:100%; padding:12px; font-family:ui-monospace,monospace; }
+.shell[data-view=diagnostics] main > dl { border-radius:var(--radius); background:var(--surface); padding:var(--pad); }
+.shell .report-preview label { font-size:16px; font-weight:650; }
+.shell .report-preview [role=status]:empty { display:none; }
+
+/* Shared reading, editing, search and confirmation sheets. */
+dialog .dialog-head .dialog-mark {
+  display:grid; place-items:center; flex:none; width:34px; height:34px; border-radius:10px;
+  background:var(--accent-soft); color:var(--accent); --mdc-icon-size:20px;
+}
+dialog .dialog-head h2 { letter-spacing:-.02em; font-weight:680; }
+dialog .dialog-head .dialog-close { color:var(--ink); border:1px solid var(--line); border-radius:var(--small-radius); }
+dialog :is(.check,.recipient-row,.picker-selected) { border-radius:var(--small-radius); }
+dialog :is(.choice-picker,.phone-delivery,.alert-text,.phone-example,.group-option,.advanced-options,.notice) { border-radius:var(--radius); }
+dialog .check input[type=checkbox] { flex:none; }
+dialog .actions .button,dialog .phone-actions .button { border-radius:var(--small-radius); font-weight:640; font-size:14px; }
+dialog .group-option > summary, dialog .phone-profile > summary { font-size:15px; font-weight:630; }
+dialog :is(label,legend) { line-height:1.45; }
+@media (max-width:480px) {
+  dialog .dialog-head .dialog-mark { display:none; }
+  dialog .actions .button { padding-inline:8px; }
+}
+@media (pointer:coarse) {
+  :is(.shell,dialog) :is(input:not([type=checkbox],[type=radio]),select,textarea),
+  .shell main :is(.group-filter,.phone-tools,.activity-tools,.device-filters) .search-label input[type=search] { font-size:max(16px,1rem); }
 }

@@ -98,6 +98,7 @@ export const withDevices = Base => class extends Base {
       const reading = el("div", undefined, "co-reading");
       const label = [...new Set([source.name || this.t[kind + "Unnamed"], source.area || this.t.noRoom])].join(" · ");
       reading.dataset.state = source.state;
+      reading.dataset.kind = kind;
       const title = el("strong", compact ? undefined : label);
       if (compact) {
         const copy = el("span", source.name || this.t[kind + "Unnamed"]);
@@ -259,7 +260,7 @@ export const withDevices = Base => class extends Base {
       this.render();
       this.shadowRoot.querySelector('[name="device-name"]')?.focus();
     };
-    const draw=()=> { results.replaceChildren(); const term = f.name.trim().toLocaleLowerCase(); const rows=f.kind && f.kind !== "smoke" ? [] : data.sources.filter(s=>{
+    const draw=()=> { summary.update(); results.replaceChildren(); const term = f.name.trim().toLocaleLowerCase(); const rows=f.kind && f.kind !== "smoke" ? [] : data.sources.filter(s=>{
       const h=s.capability?.details?.maintenance, attention=this.needsCare(s);
       return (!f.floor || (s.floor?.id || "none") === f.floor) && (!term || [s.name, s.area_name, s.floor?.name, s.entity_id, s.model, s.manufacturer].some(label => label?.toLocaleLowerCase().includes(term))) && (!f.room || (s.area_id || "none")===f.room) && (!f.group || s.groups.includes(f.group)) && (!f.provider || (s.capability?.origin === "zigbee2mqtt" ? "mqtt" : s.capability?.origin || "unknown_origin")===f.provider) && (!f.status || (f.status==="unusable" ? ["UNREACHABLE","MISSING"].includes(s.status) : s.status===f.status)) && (!f.maintenance || (f.maintenance==="attention" ? attention : h?.fault==null && h?.battery_low==null && h?.battery_percent==null));
     });
@@ -276,7 +277,7 @@ export const withDevices = Base => class extends Base {
       if (rows.length || filtered.length) this.groupedSources(results, rows, filtered, f.by);
       else {
         const empty = el("div", undefined, "notice");
-        empty.append(el("p", t.noFilterResults), button(t.clearFilters, clearFilters));
+        empty.append(el("p", t.noFilterResults));
         results.append(empty);
       }
     };
@@ -285,8 +286,8 @@ export const withDevices = Base => class extends Base {
     for (const s of other) rooms.set(s.area_id || "none", s.area || t.noRoom);
     // Offer only the detector types this home has, so a water sensor never sits under a smoke choice.
     const smokeChoice = data.sources.length ? [["smoke",t.smokeKind]] : [];
-    field(t.detectorKind,"kind",[...smokeChoice,...Object.keys(hazardKeys).filter(k => hazardData(data,k)?.sources.length).map(k => [k,t[k+"Title"]])]);
     field(t.findDetector,"name");
+    field(t.detectorKind,"kind",[...smokeChoice,...Object.keys(hazardKeys).filter(k => hazardData(data,k)?.sources.length).map(k => [k,t[k+"Title"]])]);
     field(t.groupBy,"by",[["floor",t.byFloor],["room",t.byRoom],["kind",t.byKind]]);
     const floors = new Map([...data.sources, ...other].map(s => [s.floor?.id || "none", s.floor?.name || t.unassignedFloor]));
     field(t.floor,"floor",[...floors]);
@@ -304,8 +305,8 @@ export const withDevices = Base => class extends Base {
     filters.open = Object.entries(f).some(([key, value]) => key !== "name" && key !== "kind" && key !== "by" && value);
     filters.append(el("summary", t.moreFilters));
     for (const field of [...bar.children].slice(3)) filters.append(field);
-    filters.append(button(t.clearFilters, clearFilters));
-    bar.append(filters); parent.append(bar,count,results); draw();
+    const summary = this.filterSummary(count, f, clearFilters, "device", filters);
+    bar.append(filters); parent.append(bar,summary.row,results); draw();
   }
   renderMaintenance(parent) {
     const t = this.t, data = this.data;

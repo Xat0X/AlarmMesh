@@ -1,20 +1,20 @@
 :host { display:block; font:16px/1.5 var(--ha-font-family-body,system-ui,sans-serif); }
 * { box-sizing:border-box; }
 main {
-  --bg:#f1f5f8; --paper:#fff; --ink:#142d40; --muted:#52677a; --line:#dfe7ed;
+  --bg:#f3f6f9; --paper:#fff; --ink:#142d40; --muted:#52677a; --line:#dfe7ed;
   --accent:#006e6b; --on-accent:#fff; --danger:#b31d32; --soft:#fff0ee;
   display:flex; flex-direction:column; gap:16px; align-items:stretch; min-height:100dvh;
   background:var(--bg); color:var(--ink); overflow-wrap:anywhere; padding:24px max(16px, (100% - 620px) / 2);
   padding-block:max(20px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-bottom));
 }
 main.dark {
-  --bg:#0e151f; --paper:#192431; --ink:#f2f7fc; --muted:#b3c5d5; --line:#314152;
-  --accent:#6ee0d1; --on-accent:#063632; --danger:#ff9b9f; --soft:#42232e;
+  --bg:#0d1521; --paper:#162334; --ink:#f3f7ff; --muted:#b4c6db; --line:#304358;
+  --accent:#72e3d1; --on-accent:#073630; --danger:#ff9b9f; --soft:#42232e;
 }
 h1,h2,p { display:flex; align-items:center; gap:12px; margin:0; }
 h1 { font-size:17px; font-weight:650; }
 h1 img { width:36px; height:36px; }
-article,main > p { background:var(--paper); padding:22px; border-radius:20px; box-shadow:0 4px 16px #0e222909; }
+article,main > p { background:var(--paper); padding:22px; border-radius:16px; border:1px solid var(--line); box-shadow:0 4px 16px #0e222909; }
 article > p:first-child { font-size:14px; font-weight:700; color:var(--accent); margin-bottom:12px; gap:6px; }
 article[data-status=active] { background:linear-gradient(165deg,var(--soft),var(--paper) 60%); border-top:5px solid var(--danger); }
 article[data-status=active] > p:first-child, article[data-status=active] h2 ha-icon { color:var(--danger); }
@@ -28,7 +28,7 @@ li strong { display:block; font-size:21px; }
 li span { display:block; font-size:18px; color:var(--muted); }
 time { display:block; font-size:15px; font-variant-numeric:tabular-nums; color:var(--muted); }
 .elapsed { white-space:nowrap; }
-a { display:flex; align-items:center; justify-content:center; min-height:52px; border-radius:14px; padding:12px; background:var(--paper); color:var(--accent); font-weight:650; text-decoration:none; text-align:center; }
+a { display:flex; align-items:center; justify-content:center; min-height:52px; border-radius:11px; padding:12px; background:var(--paper); color:var(--accent); font-weight:650; text-decoration:none; text-align:center; }
 article + a { background:var(--accent); color:var(--on-accent); }
 a:hover { text-decoration:underline; }
 a:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }

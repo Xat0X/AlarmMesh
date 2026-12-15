@@ -163,6 +163,7 @@ export const withActivity = Base => class extends Base {
     this.renderSounderHistory(technical, recordedRows);
     const events = this.mergeActivity(recordedRows, hazardRows);
     const incidents = this.incidentButton();
+    incidents.prepend(icon("bell-outline"));
     (parent.querySelector(".collection-title") || tools).append(incidents);
     if(!events.length) {parent.append(el("p",t.activityEmpty,"notice"),technical,limits);return;}
     const bar=el("div",undefined,"filter-bar activity-filters"), list=el("div",undefined,"activity-list");
@@ -172,6 +173,7 @@ export const withActivity = Base => class extends Base {
     const pages = logPages(this, "activity-pager");
     const groups = new Map([...this.data.groups, ...(this.data.hazard_groups || [])].map(g => [g.id,g.name]));
     const draw = (offset = 0) => {
+      summary.update();
       list.replaceChildren();
       const query = f.q.trim().toLocaleLowerCase();
       const matches = row => !query || [this.activityKind(row.kind), this.activityResult(row), row.name, row.area, row.target,
@@ -180,7 +182,7 @@ export const withActivity = Base => class extends Base {
       const rows = events.filter(row => matches(row) && (!f.source || row.source === f.source) &&
         (!f.group || row.groups.includes(f.group)) && (!f.kind || row.kind === f.kind) &&
         (!f.result || row.result === f.result) && (!f.category || row.category === f.category));
-      if (!rows.length) list.append(el("p", t.noFilterResults), button(t.clearFilters, clearFilters));
+      if (!rows.length) list.append(el("p", t.noFilterResults));
       const symbols = {practice:"map-marker-path", alarm:"bell-outline", maintenance:"wrench-outline", selftest:"check-circle-outline", configuration:"cog-outline"};
       let lastDay;
       for (const row of pages.page(rows, offset, draw, events.length)) {
@@ -223,11 +225,11 @@ export const withActivity = Base => class extends Base {
       pages.controls.dataset.offset = 0;
       this.render(); this.shadowRoot.querySelector('[name="activity-category"]')?.focus();
     };
-    bar.append(button(t.clearFilters, clearFilters));
     const filters = el("details", undefined, "more-filters");
     filters.open = Object.entries(f).some(([key,value]) => key !== "category" && key !== "q" && value);
     filters.append(el("summary", t.moreFilters), bar);
-    tools.append(filters); parent.append(pages.count, pages.newer, list, pages.controls, technical, limits); draw(pages.initial);
+    const summary = this.filterSummary(pages.count, f, clearFilters, "activity", filters);
+    tools.append(filters); parent.append(summary.row, pages.newer, list, pages.controls, technical, limits); draw(pages.initial);
   }
   activityResult(row) {
     const t=this.t;

@@ -58,6 +58,8 @@ const server=http.createServer((req,res)=>{
     if(lang==="nl" || (width===1280 && !dark && view==="quiet")) await page.screenshot({path:path.join(out,key+"-"+view+".png")});
     result.push({key,view,...size});
    }
+   // The panel keeps navigation hidden until all imported stylesheets have loaded.
+   await panel.locator(".house-tabs [data-page]").first().waitFor({state:"visible"});
    await check("overview");
    // Tab moves through the four page tabs with a visible focus ring.
    await panel.locator(".house-tabs [data-page]").first().focus(); await page.keyboard.press("Tab");
@@ -321,7 +323,7 @@ const server=http.createServer((req,res)=>{
    assert.doesNotMatch(await preview.innerText(), /Alexa/);
    const fits = await panel.locator("dialog").evaluate(node => node.scrollWidth <= node.clientWidth + 2 && node.getBoundingClientRect().right <= innerWidth);
    const mode = await panel.locator("dialog").evaluate(node => getComputedStyle(node).backgroundColor);
-   assert.equal(mode, dark ? "rgb(25, 36, 49)" : "rgb(255, 255, 255)");
+   assert.equal(mode, dark ? "rgb(22, 35, 52)" : "rgb(255, 255, 255)");
    assert.ok(fits, key + " group editor"); await check("water-group");
    await panel.locator("dialog .phone-profile > summary").click();
    await sound.selectOption("US-EN-Alexa-Water-Detected-Generic.wav");

@@ -224,9 +224,11 @@ export const withGroups = Base => class extends Base {
       select.querySelectorAll("option").forEach(option => { option.selected = option.value === (kinds.has(current.kind) ? current.kind : ""); });
     }
     const count = el("span"); count.setAttribute("role", "status");
-    const reset = button(t.groupReset, () => {
+    const reset = button(t.clearFilters, () => {
       input.value = ""; select.options[0].selected = true; update(); input.focus();
     }, "button group-reset");
+    reset.prepend(icon("close"));
+    reset.dataset.sticky = "group-reset";
     const update = () => {
       const words = searchable(input.value).split(/\s+/);
       let shown = 0;
@@ -240,10 +242,14 @@ export const withGroups = Base => class extends Base {
     };
     input.addEventListener("input", update);
     select.addEventListener("change", update);
-    tools.append(input);
+    const search = el("label", undefined, "search-label");
+    search.append(icon("magnify"),input);
+    tools.append(search);
     if (kinds.size > 1) tools.append(select);
     tools.append(count,reset); update();
-    (main.querySelector(".detector-toolbar") || main).append(tools);
+    const title = main.querySelector(".collection-title");
+    if (title) title.after(tools);
+    else main.append(tools);
   }
   smokeGroupEffects(parent, group, sounders, edit) {
     const t = this.t, enabled = group.linking?.enabled;

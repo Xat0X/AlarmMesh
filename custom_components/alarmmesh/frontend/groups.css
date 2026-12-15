@@ -8,10 +8,6 @@
   border:1px solid var(--field-line); background:var(--field); border-radius:11px;
 }
 .shell .group-filter input { flex:1 1 270px; max-width:460px; }
-.shell .detector-toolbar:has(.group-filter) {
-  display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; margin-bottom:16px;
-}
-.shell .detector-toolbar .group-filter { margin:0; flex:1 1 420px; }
 .shell .group-filter input::placeholder, .group-editor input::placeholder { color:var(--muted); opacity:1; }
 .shell .group-filter select { flex:0 0 auto; }
 .shell .group-filter span { color:var(--muted); font-size:14px; }
@@ -185,7 +181,6 @@
   .shell .group-choices .button { text-align:start; justify-content:start; }
   .shell .group-filter input { flex:1 1 118px; }
   .shell .group-filter select { max-width:50%; flex:0 1 auto; }
-  .shell .detector-toolbar:has(.group-filter) { margin-bottom:12px; }
 }
 
 /* One form with independent sections and an explicit review. */

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3-beta.30
+
+- Unified page headings, view switches, navigation, dialogs and expandable sections across the panel in both themes.
+- Switch between detectors and rooms or between groups and phones from the same place. Settings groups related actions and makes setup and support easier to find.
+- Detectors and Logbook now share a search and filter layout. See active filters, clear them next to the result count and use the full width for events.
+- Added HACS manifest categories for smoke and CO alarms and water leak detection. Alarm routing, automatic actions and saved preferences are unchanged.
+
 ## 0.1.3-beta.29
 
 - Mobile navigation now fits the space available inside Home Assistant from the first load. Switching tabs scrolls only the panel content on narrow screens.

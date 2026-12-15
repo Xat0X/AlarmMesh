@@ -329,7 +329,10 @@ export const withHome = Base => class extends Base {
         const row = button("", () => this.openDialog({kind:"room", id:room.id || null}), "floor-room");
         row.dataset.sticky = "floor-room-" + (room.id || "unassigned");
         row.dataset.state = worstState(room.sources.map(s => this.sourceState(s)));
-        row.append(icon(kindIcons[room.sources[0].kind] || kindIcons.smoke));
+        // Mixed rooms represent the room, not whichever detector arrived first.
+        const kinds = new Set(room.sources.map(source => source.kind || "smoke"));
+        row.dataset.kind = kinds.size === 1 ? [...kinds][0] : "mixed";
+        row.append(icon(kindIcons[row.dataset.kind] || "floor-plan"));
         const contents = el("span", undefined, "room-copy");
         contents.append(el("strong",room.name));
         const readings = room.sources.toSorted((a,b) => Number(this.sourceState(a) === "ok") - Number(this.sourceState(b) === "ok"));
