@@ -1,0 +1,324 @@
+{
+  "title": "AlarmMesh",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Melder auswählen",
+        "description": "Rauchmeldungen und Melderstatus verfolgen. Wähle hier die zu überwachenden Melder aus. Öffne in AlarmMesh den Bereich Gruppen, um Telefone für jede Wasserleck- oder CO-Gruppe auszuwählen. Öffne die Einstellungen für die Standard-Telefone je Alarmtyp. Optionale gekoppelte Alarmierung, Handy-Benachrichtigungen bei Rauch und zusätzliche Aktionen sind standardmäßig deaktiviert und werden im AlarmMesh-Panel verwaltet. Selbsttests erfordern unterstützte Geräte und eine separate Bestätigung. Eine unauffällige Meldung ist keine Sicherheitsgarantie.",
+        "data": {
+          "source_entity_ids": "Rauchmelder",
+          "co_sources": "Kohlenmonoxid-Melder (CO)",
+          "co_phones": "Telefone für CO-Alarme",
+          "water_sources": "Wasserleck-Melder",
+          "water_phones": "Telefone für Wasserlecks",
+          "heat_sources": "Hitze",
+          "heat_phones": "Telefone für Hitze",
+          "gas_sources": "Brennbare Gase",
+          "gas_phones": "Telefone für brennbare Gase",
+          "manual_sources": "Handfeuermelder / Manueller Alarm",
+          "manual_phones": "Telefone für manuellen Alarm",
+          "level_sources": "Hoher Wasserstand",
+          "level_phones": "Telefone für hohen Wasserstand",
+          "confirm_water": "„Nass“ bedeutet ein Leck bei diesen Feuchtigkeitskontakten",
+          "confirm_heat_move": "Ausgewählten Raucheingang zu Hitze verschieben",
+          "private_alerts": "Meldernamen und Räume in Handy-Benachrichtigungen ausblenden",
+          "phone_dashboard": "Geteiltes Dashboard für Handy-Benachrichtigungen (optional)",
+          "urgent_kinds": "Alarmprofil des Telefons verwenden für",
+          "confirm_level_contact": "„Ein“ bedeutet hohen Wasserstand bei den ausgewählten ESPHome-Kontakten",
+          "add_input": "Nicht aufgeführten Melder einrichten"
+        },
+        "data_description": {
+          "source_entity_ids": "Vorhandene Rauchquellen auswählen. Wenn ein Melder über zwei Raucheingänge verfügt, wähle beide aus.",
+          "co_sources": "Jeder ausgewählte Melder kann einen eigenen CO-Vorfall auslösen.",
+          "co_phones": "Optional. Nur diese Telefone erhalten einen neuen CO-Alarm. Ein gespeichertes Tonprofil wird verwendet, sofern verfügbar.",
+          "water_sources": "Leckkontakte auswählen. Bestätige bei allgemeinen Feuchtigkeitssensoren, dass „nass“ ein Leck bedeutet.",
+          "water_phones": "Wähle Telefone, Priorität und Ton für ein Wasserleck in den AlarmMesh-Gruppeneinstellungen aus.",
+          "heat_sources": "Jeder Alarm löst einen eigenen Vorfall aus.",
+          "heat_phones": "Optional. Nur die ausgewählten Telefone erhalten diese Benachrichtigung.",
+          "gas_sources": "Jeder Alarm löst einen eigenen Vorfall aus.",
+          "gas_phones": "Optional. Nur die ausgewählten Telefone erhalten diese Benachrichtigung.",
+          "manual_sources": "Jeder Alarm löst einen eigenen Vorfall aus.",
+          "manual_phones": "Optional. Nur die ausgewählten Telefone erhalten diese Benachrichtigung.",
+          "level_sources": "Wähle einen Hochwassermelder oder einen ESPHome-Schwimmerschalter aus, der bei hohem Wasserstand einschaltet und bei sinkendem Pegel ausschaltet.",
+          "level_phones": "Optional. Nur die ausgewählten Telefone erhalten diese Benachrichtigung.",
+          "confirm_heat_move": "Entfernt diesen Melder aus deiner Rauchmelder-Auswahl. Rauchgruppen reagieren dann nicht mehr auf diesen Eingang.",
+          "phone_dashboard": "Handy-Benachrichtigungen öffnen den gemeldeten Vorfall. Gib einen lokalen Pfad für den Dashboard-Link unterhalb des Vorfalls an, z. B. /dashboard-home/alarms.",
+          "urgent_kinds": "Legt die Standardpriorität für jeden Alarmtyp fest. Du kannst für ein einzelnes Telefon in einer Gruppe eine abweichende Priorität wählen.",
+          "add_input": "Wähle den lokalen Eingang sowie dessen Alarm- und Entwarnungswerte aus. Öffne nach dem Speichern „Konfigurieren“, um den neuen AlarmMesh-Eingang auszuwählen."
+        }
+      },
+      "input_source": {
+        "title": "Benutzerdefinierten Alarmeingang einrichten",
+        "description": "Wähle die Entität aus, die den lokalen Messwert des Melders liefert. Verwende für jeden Alarmtyp einen eigenen Eingang. Ein Melder, den AlarmMesh bereits unter „Konfigurieren“ auflistet, benötigt keinen benutzerdefinierten Eingang.",
+        "data": {
+          "kind": "Alarmtyp",
+          "entity": "Quellmesswert",
+          "name": "Meldername (optional)"
+        }
+      },
+      "input_supported": {
+        "title": "Dieser Melder wird bereits unterstützt",
+        "description": "AlarmMesh kann diesen Melder ohne benutzerdefinierten Eingang überwachen. Aktiviere **Zurück zu den Melderlisten**, um ihn dort auszuwählen. Er erhält dann dieselben Prüfungen, Gruppen und Handy-Benachrichtigungen wie deine anderen Melder.\n\nMöchtest du stattdessen eine andere Entität einrichten? Ändere unten deine Auswahl und lasse den Schalter deaktiviert.",
+        "data": {
+          "kind": "Alarmtyp",
+          "entity": "Quellmesswert",
+          "name": "Meldername (optional)",
+          "use_list": "Zurück zu den Melderlisten"
+        }
+      },
+      "input_values": {
+        "title": "Wann meldet dieser Melder einen Alarm?",
+        "description": "Aktueller Messwert von {entity}: {value}. Gib die beiden exakten Home-Assistant-Zustände inklusive Groß- und Kleinschreibung ein. Andere Werte werden als unbekannt behandelt. Wähle nach dem Speichern den AlarmMesh-Eingang unter „Konfigurieren“ aus.",
+        "data": {
+          "active": "Alarmzustand",
+          "clear": "Entwarnungszustand",
+          "confirm": "Ich habe geprüft, dass diese Werte bei diesem Melder Alarm und Entwarnung bedeuten."
+        }
+      },
+      "input_level": {
+        "title": "Hochwasser- und Entwarnungsgrenzen festlegen",
+        "description": "Aktueller Messwert von {entity}: {value} {unit}. Gib beide Grenzwerte in {unit} an. Wenn der Sensor den Abstand nach unten zur Wasseroberfläche misst, verwende einen niedrigeren Wert für den Alarm. Zwischen den beiden Grenzwerten wird der zuletzt bekannte Zustand beibehalten. Wähle den Eingang nach dem Speichern unter „Konfigurieren“ aus.",
+        "data": {
+          "active": "Messwert bei Hochwasser",
+          "clear": "Messwert nach Rückgang des Wassers",
+          "confirm": "Ich habe Einheit, Messrichtung und beide Grenzwerte für diesen Wassersensor geprüft."
+        }
+      }
+    },
+    "error": {
+      "no_sources": "Wähle mindestens eine Alarmquelle aus.",
+      "invalid_sources": "Wähle Melder aus der Liste aus. Lade die Seite neu, falls die Auswahl nicht funktioniert.",
+      "duplicate_sources": "Wähle jeden Rauchmelder nur einmal aus.",
+      "unknown_entity": "Ein ausgewählter Melder existiert nicht mehr. Überprüfe ihn in Home Assistant oder wähle einen anderen aus.",
+      "wrong_domain": "Wähle den Rauchstatus eines Melders aus, keine Taste oder keinen Schalter.",
+      "wrong_device_class": "Home Assistant erkennt diese Auswahl nicht als Rauchmelder. Überprüfe die Meldereinstellungen oder wähle einen anderen aus.",
+      "own_source": "Wähle den Rauchstatus eines Melders aus, keine AlarmMesh-Übersicht.",
+      "invalid_co_phones": "Wähle einen CO-Melder und verfügbare Telefone aus.",
+      "invalid_water_phones": "Wähle einen Wasserleck-Melder und verfügbare Telefone aus.",
+      "invalid_heat_phones": "Wähle einen Melder und ein verfügbares Telefon aus.",
+      "invalid_gas_phones": "Wähle einen Melder und ein verfügbares Telefon aus.",
+      "invalid_manual_phones": "Wähle einen Melder und ein verfügbares Telefon aus.",
+      "invalid_level_phones": "Wähle einen Melder und ein verfügbares Telefon aus.",
+      "heat_overlap": "Wähle für diesen Eingang entweder Rauch oder Hitze aus.",
+      "heat_move": "Bestätige das Verschieben des vorhandenen Raucheingangs zu Hitze.",
+      "confirm_water": "„Nass“ bedeutet ein Leck bei diesen Feuchtigkeitskontakten",
+      "invalid_dashboard": "Verwende einen lokalen Dashboard-Pfad wie /dashboard-home/alarms.",
+      "invalid_urgency": "Wähle Alarmtypen aus der Liste aus.",
+      "confirm_level_contact": "Bestätige, dass der ausgewählte ESPHome-Schwimmerschalter bei hohem Wasserstand „Ein“ meldet.",
+      "water_level_overlap": "Wähle eine Rolle für diesen Kontakt: Wasserleck oder hoher Wasserstand.",
+      "input_type": "Wähle einen registrierten, schreibgeschützten Meldereingang für diesen Alarmtyp aus. Numerische Werte werden für den Wasserstand in einer unterstützten Einheit akzeptiert.",
+      "input_values": "Gib zwei unterschiedliche, gültige Messwerte ein.",
+      "input_confirm": "Bestätige die Bedeutung der beiden Messwerte für diesen Melder.",
+      "already_mapped": "Für diesen Eingang existiert bereits eine Definition. Öffne den bestehenden Eintrag, um die Messwerte zu bearbeiten.",
+      "paired_input": "Wähle diesen Melder direkt unter „Konfigurieren“ aus. Alarm 1 + 2 überwacht beide Eingänge gemeinsam.",
+      "duplicate_input": "Wähle den ursprünglichen Eingang oder sein AlarmMesh-Äquivalent nur einmal aus.",
+      "input_unit_changed": "Die Einheit hat sich geändert. Überprüfe beide Grenzwerte in der angezeigten Einheit.",
+      "level_fault_required": "Wähle den Bacchus-Wasserstand oder die Füllmenge in Prozent aus. Aktiviere außerdem den zugehörigen Binärsensor „out_of_service“ in Home Assistant.",
+      "supported_smoke": "Dieser Rauchmelder wird bereits unterstützt. Aktiviere unten „Zurück zu den Melderlisten“, um ihn unter „Rauchmelder“ auszuwählen.",
+      "followed_smoke": "Du hast diesen Rauchmelder bereits im vorherigen Schritt unter „Rauchmelder“ ausgewählt. AlarmMesh überwacht ihn, sobald du fertig bist.",
+      "supported_co": "Dieser CO-Melder wird bereits unterstützt. Aktiviere unten „Zurück zu den Melderlisten“, um ihn unter „Kohlenmonoxid-Melder (CO)“ auszuwählen.",
+      "followed_co": "Du hast diesen CO-Melder bereits im vorherigen Schritt unter „Kohlenmonoxid-Melder (CO)“ ausgewählt. AlarmMesh überwacht ihn, sobald du fertig bist.",
+      "supported_water": "Dieser Wasserleck-Melder wird bereits unterstützt. Aktiviere unten „Zurück zu den Melderlisten“, um ihn unter „Wasserleck-Melder“ auszuwählen.",
+      "followed_water": "Du hast diesen Wasserleck-Melder bereits im vorherigen Schritt unter „Wasserleck-Melder“ ausgewählt. AlarmMesh überwacht ihn, sobald du fertig bist.",
+      "supported_heat": "Dieser Hitzemelder wird bereits unterstützt. Aktiviere unten „Zurück zu den Melderlisten“, um ihn unter „Hitze“ auszuwählen.",
+      "followed_heat": "Du hast diesen Hitzemelder bereits im vorherigen Schritt unter „Hitze“ ausgewählt. AlarmMesh überwacht ihn, sobald du fertig bist.",
+      "supported_gas": "Dieser Gasmelder wird bereits unterstützt. Aktiviere unten „Zurück zu den Melderlisten“, um ihn unter „Brennbare Gase“ auszuwählen.",
+      "followed_gas": "Du hast diesen Gasmelder bereits im vorherigen Schritt unter „Brennbare Gase“ ausgewählt. AlarmMesh überwacht ihn, sobald du fertig bist.",
+      "supported_level": "Dieser Hochwassermelder wird bereits unterstützt. Aktiviere unten „Zurück zu den Melderlisten“, um ihn unter „Hoher Wasserstand“ auszuwählen.",
+      "followed_level": "Du hast diesen Hochwassermelder bereits im vorherigen Schritt unter „Hoher Wasserstand“ ausgewählt. AlarmMesh überwacht ihn, sobald du fertig bist.",
+      "supported_manual": "Dieser Handfeuermelder wird bereits unterstützt. Aktiviere unten „Zurück zu den Melderlisten“, um ihn unter „Handfeuermelder / Manueller Alarm“ auszuwählen.",
+      "followed_manual": "Du hast diesen Handfeuermelder bereits im vorherigen Schritt unter „Handfeuermelder / Manueller Alarm“ ausgewählt. AlarmMesh überwacht ihn, sobald du fertig bist.",
+      "device_supported": "Diese Entität ist ein Batterie-, Test- oder Messwert und nicht der Alarmeingang. AlarmMesh unterstützt den Alarmeingang dieses Geräts bereits: Aktiviere unten „Zurück zu den Melderlisten“ und wähle den Melder dort aus.",
+      "not_alarm_input": "Diese Entität meldet einen Messwert, Batteriestand oder Diagnosewert, keinen Alarm. Wähle die Entität aus, die sowohl Alarm als auch Entwarnung meldet."
+    },
+    "abort": {
+      "already_configured": "AlarmMesh ist bereits konfiguriert.",
+      "input_missing": "Die ursprüngliche Quelle ist für diese Definition nicht mehr verfügbar. Überprüfe die Quelle in Home Assistant."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Ausgewählte Melder ändern",
+        "description": "Rauchmeldungen und Melderstatus verfolgen. Wähle hier die zu überwachenden Melder aus. Öffne in AlarmMesh den Bereich Gruppen, um Telefone für jede Wasserleck- oder CO-Gruppe auszuwählen. Öffne die Einstellungen für die Standard-Telefone je Alarmtyp. Optionale gekoppelte Alarmierung, Handy-Benachrichtigungen bei Rauch und zusätzliche Aktionen sind standardmäßig deaktiviert und werden im AlarmMesh-Panel verwaltet. Selbsttests erfordern unterstützte Geräte und eine separate Bestätigung. Eine unauffällige Meldung ist keine Sicherheitsgarantie.",
+        "data": {
+          "source_entity_ids": "Rauchmelder",
+          "co_sources": "Kohlenmonoxid-Melder (CO)",
+          "co_phones": "Telefone für CO-Alarme",
+          "water_sources": "Wasserleck-Melder",
+          "water_phones": "Telefone für Wasserlecks",
+          "heat_sources": "Hitze",
+          "heat_phones": "Telefone für Hitze",
+          "gas_sources": "Brennbare Gase",
+          "gas_phones": "Telefone für brennbare Gase",
+          "manual_sources": "Handfeuermelder / Manueller Alarm",
+          "manual_phones": "Telefone für manuellen Alarm",
+          "level_sources": "Hoher Wasserstand",
+          "level_phones": "Telefone für hohen Wasserstand",
+          "confirm_water": "„Nass“ bedeutet ein Leck bei diesen Feuchtigkeitskontakten",
+          "confirm_heat_move": "Ausgewählten Raucheingang zu Hitze verschieben",
+          "private_alerts": "Meldernamen und Räume in Handy-Benachrichtigungen ausblenden",
+          "phone_dashboard": "Geteiltes Dashboard für Handy-Benachrichtigungen (optional)",
+          "urgent_kinds": "Alarmprofil des Telefons verwenden für",
+          "confirm_level_contact": "„Ein“ bedeutet hohen Wasserstand bei den ausgewählten ESPHome-Kontakten"
+        },
+        "data_description": {
+          "source_entity_ids": "Vorhandene Rauchquellen auswählen. Wenn ein Melder über zwei Raucheingänge verfügt, wähle beide aus.",
+          "co_sources": "Jeder ausgewählte Melder kann einen eigenen CO-Vorfall auslösen.",
+          "co_phones": "Optional. Nur diese Telefone erhalten einen neuen CO-Alarm. Ein gespeichertes Tonprofil wird verwendet, sofern verfügbar.",
+          "water_sources": "Leckkontakte auswählen. Bestätige bei allgemeinen Feuchtigkeitssensoren, dass „nass“ ein Leck bedeutet.",
+          "water_phones": "Wähle Telefone, Priorität und Ton für ein Wasserleck in den AlarmMesh-Gruppeneinstellungen aus.",
+          "heat_sources": "Jeder Alarm löst einen eigenen Vorfall aus.",
+          "heat_phones": "Optional. Nur die ausgewählten Telefone erhalten diese Benachrichtigung.",
+          "gas_sources": "Jeder Alarm löst einen eigenen Vorfall aus.",
+          "gas_phones": "Optional. Nur die ausgewählten Telefone erhalten diese Benachrichtigung.",
+          "manual_sources": "Jeder Alarm löst einen eigenen Vorfall aus.",
+          "manual_phones": "Optional. Nur die ausgewählten Telefone erhalten diese Benachrichtigung.",
+          "level_sources": "Wähle einen Hochwassermelder oder einen ESPHome-Schwimmerschalter aus, der bei hohem Wasserstand einschaltet und bei sinkendem Pegel ausschaltet.",
+          "level_phones": "Optional. Nur die ausgewählten Telefone erhalten diese Benachrichtigung.",
+          "confirm_heat_move": "Entfernt diesen Melder aus deiner Rauchmelder-Auswahl. Rauchgruppen reagieren dann nicht mehr auf diesen Eingang.",
+          "phone_dashboard": "Handy-Benachrichtigungen öffnen den gemeldeten Vorfall. Gib einen lokalen Pfad für den Dashboard-Link unterhalb des Vorfalls an, z. B. /dashboard-home/alarms.",
+          "urgent_kinds": "Legt die Standardpriorität für jeden Alarmtyp fest. Du kannst für ein einzelnes Telefon in einer Gruppe eine abweichende Priorität wählen."
+        }
+      }
+    },
+    "error": {
+      "no_sources": "Wähle mindestens eine Alarmquelle aus.",
+      "invalid_sources": "Wähle Melder aus der Liste aus. Lade die Seite neu, falls die Auswahl nicht funktioniert.",
+      "duplicate_sources": "Wähle jeden Rauchmelder nur einmal aus.",
+      "unknown_entity": "Ein ausgewählter Melder existiert nicht mehr. Überprüfe ihn in Home Assistant oder wähle einen anderen aus.",
+      "wrong_domain": "Wähle den Rauchstatus eines Melders aus, keine Taste oder keinen Schalter.",
+      "wrong_device_class": "Home Assistant erkennt diese Auswahl nicht als Rauchmelder. Überprüfe die Meldereinstellungen oder wähle einen anderen aus.",
+      "own_source": "Wähle den Rauchstatus eines Melders aus, keine AlarmMesh-Übersicht.",
+      "invalid_co_phones": "Wähle einen CO-Melder und verfügbare Telefone aus.",
+      "invalid_water_phones": "Wähle einen Wasserleck-Melder und verfügbare Telefone aus.",
+      "invalid_heat_phones": "Wähle einen Melder und ein verfügbares Telefon aus.",
+      "invalid_gas_phones": "Wähle einen Melder und ein verfügbares Telefon aus.",
+      "invalid_manual_phones": "Wähle einen Melder und ein verfügbares Telefon aus.",
+      "invalid_level_phones": "Wähle einen Melder und ein verfügbares Telefon aus.",
+      "heat_overlap": "Wähle für diesen Eingang entweder Rauch oder Hitze aus.",
+      "heat_move": "Bestätige das Verschieben des vorhandenen Raucheingangs zu Hitze.",
+      "confirm_water": "„Nass“ bedeutet ein Leck bei diesen Feuchtigkeitskontakten",
+      "invalid_dashboard": "Verwende einen lokalen Dashboard-Pfad wie /dashboard-home/alarms.",
+      "invalid_urgency": "Wähle Alarmtypen aus der Liste aus.",
+      "confirm_level_contact": "Bestätige, dass der ausgewählte ESPHome-Schwimmerschalter bei hohem Wasserstand „Ein“ meldet.",
+      "water_level_overlap": "Wähle eine Rolle für diesen Kontakt: Wasserleck oder hoher Wasserstand.",
+      "duplicate_input": "Wähle den ursprünglichen Eingang oder sein AlarmMesh-Äquivalent nur einmal aus."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "smoke": {
+        "name": "AlarmMesh Rauchmeldung"
+      }
+    },
+    "sensor": {
+      "source_availability": {
+        "name": "AlarmMesh Quellenverfügbarkeit",
+        "state": {
+          "complete": "Alle Quellen melden",
+          "incomplete": "Quelleninformationen unvollständig",
+          "not_configured": "Keine Quellen konfiguriert"
+        }
+      }
+    }
+  },
+  "selector": {
+    "urgent_kinds": {
+      "options": {
+        "co": "Kohlenmonoxid (CO)",
+        "water": "Wasserleck",
+        "heat": "Hitzealarm",
+        "gas": "Gasalarm",
+        "level": "Hoher Wasserstand",
+        "manual": "Manuelle Hilfe"
+      }
+    },
+    "input_kind": {
+      "options": {
+        "smoke": "Rauch",
+        "co": "Kohlenmonoxid (CO)",
+        "water": "Wasserleck",
+        "heat": "Hitzealarm",
+        "gas": "Brennbare Gase",
+        "level": "Hoher Wasserstand",
+        "manual": "Manueller Alarm"
+      }
+    }
+  },
+  "config_subentries": {
+    "alarm_input": {
+      "entry_type": "Benutzerdefinierter Alarmeingang",
+      "initiate_flow": {
+        "user": "Benutzerdefinierten Alarmeingang hinzufügen",
+        "reconfigure": "Alarmwerte ändern"
+      },
+      "step": {
+        "input_source": {
+          "title": "Benutzerdefinierten Alarmeingang einrichten",
+          "description": "Wähle die Entität aus, die den lokalen Messwert des Melders liefert. Verwende für jeden Alarmtyp einen eigenen Eingang. Ein Melder, den AlarmMesh bereits unter „Konfigurieren“ auflistet, benötigt keinen benutzerdefinierten Eingang.",
+          "data": {
+            "kind": "Alarmtyp",
+            "entity": "Quellmesswert",
+            "name": "Meldername (optional)"
+          }
+        },
+        "input_supported": {
+          "title": "Dieser Melder wird bereits unterstützt",
+          "description": "AlarmMesh kann diesen Melder ohne benutzerdefinierten Eingang überwachen.\n\n**[AlarmMesh → Konfigurieren öffnen](/config/integrations/integration/alarmmesh)** und ihn in seiner regulären Melderliste auswählen. Er erhält dann dieselben Prüfungen, Gruppen und Handy-Benachrichtigungen wie deine anderen Melder.\n\nMöchtest du stattdessen eine andere Entität einrichten? Ändere unten deine Auswahl.",
+          "data": {
+            "kind": "Alarmtyp",
+            "entity": "Quellmesswert",
+            "name": "Meldername (optional)"
+          }
+        },
+        "input_values": {
+          "title": "Wann meldet dieser Melder einen Alarm?",
+          "description": "Aktueller Messwert von {entity}: {value}. Gib die beiden exakten Home-Assistant-Zustände inklusive Groß- und Kleinschreibung ein. Andere Werte werden als unbekannt behandelt. Wähle nach dem Speichern den AlarmMesh-Eingang unter „Konfigurieren“ aus.",
+          "data": {
+            "active": "Alarmzustand",
+            "clear": "Entwarnungszustand",
+            "confirm": "Ich habe geprüft, dass diese Werte bei diesem Melder Alarm und Entwarnung bedeuten."
+          }
+        },
+        "input_level": {
+          "title": "Hochwasser- und Entwarnungsgrenzen festlegen",
+          "description": "Aktueller Messwert von {entity}: {value} {unit}. Gib beide Grenzwerte in {unit} an. Wenn der Sensor den Abstand nach unten zur Wasseroberfläche misst, verwende einen niedrigeren Wert für den Alarm. Zwischen den beiden Grenzwerten wird der zuletzt bekannte Zustand beibehalten. Wähle den Eingang nach dem Speichern unter „Konfigurieren“ aus.",
+          "data": {
+            "active": "Messwert bei Hochwasser",
+            "clear": "Messwert nach Rückgang des Wassers",
+            "confirm": "Ich habe Einheit, Messrichtung und beide Grenzwerte für diesen Wassersensor geprüft."
+          }
+        }
+      },
+      "error": {
+        "input_type": "Wähle einen registrierten, schreibgeschützten Meldereingang für diesen Alarmtyp aus. Numerische Werte werden für den Wasserstand in einer unterstützten Einheit akzeptiert.",
+        "input_values": "Gib zwei unterschiedliche, gültige Messwerte ein.",
+        "input_confirm": "Bestätige die Bedeutung der beiden Messwerte für diesen Melder.",
+        "already_mapped": "Für diesen Eingang existiert bereits eine Definition. Öffne den bestehenden Eintrag, um die Messwerte zu bearbeiten.",
+        "paired_input": "Wähle diesen Melder direkt unter „Konfigurieren“ aus. Alarm 1 + 2 überwacht beide Eingänge gemeinsam.",
+        "input_unit_changed": "Die Einheit hat sich geändert. Überprüfe beide Grenzwerte in der angezeigten Einheit.",
+        "level_fault_required": "Wähle den Bacchus-Wasserstand oder die Füllmenge in Prozent aus. Aktiviere außerdem den zugehörigen Binärsensor „out_of_service“ in Home Assistant.",
+        "supported_smoke": "Dieser Rauchmelder wird bereits unterstützt. Öffne AlarmMesh → Konfigurieren und wähle diesen Melder unter „Rauchmelder“ aus.",
+        "followed_smoke": "AlarmMesh überwacht diesen Rauchmelder bereits unter „Rauchmelder“. Du musst ihn nicht erneut hinzufügen.",
+        "supported_co": "Dieser CO-Melder wird bereits unterstützt. Öffne AlarmMesh → Konfigurieren und wähle diesen Melder unter „Kohlenmonoxid-Melder (CO)“ aus.",
+        "followed_co": "AlarmMesh überwacht diesen CO-Melder bereits unter „Kohlenmonoxid-Melder (CO)“. Du musst ihn nicht erneut hinzufügen.",
+        "supported_water": "Dieser Wasserleck-Melder wird bereits unterstützt. Öffne AlarmMesh → Konfigurieren und wähle diesen Melder unter „Wasserleck-Melder“ aus.",
+        "followed_water": "AlarmMesh überwacht diesen Wasserleck-Melder bereits unter „Wasserleck-Melder“. Du musst ihn nicht erneut hinzufügen.",
+        "supported_heat": "Dieser Hitzemelder wird bereits unterstützt. Öffne AlarmMesh → Konfigurieren und wähle diesen Melder unter „Hitze“ aus.",
+        "followed_heat": "AlarmMesh überwacht diesen Hitzemelder bereits unter „Hitze“. Du musst ihn nicht erneut hinzufügen.",
+        "supported_gas": "Dieser Gasmelder wird bereits unterstützt. Öffne AlarmMesh → Konfigurieren und wähle diesen Melder unter „Brennbare Gase“ aus.",
+        "followed_gas": "AlarmMesh überwacht diesen Gasmelder bereits unter „Brennbare Gase“. Du musst ihn nicht erneut hinzufügen.",
+        "supported_level": "Dieser Hochwassermelder wird bereits unterstützt. Öffne AlarmMesh → Konfigurieren und wähle diesen Melder unter „Hoher Wasserstand“ aus.",
+        "followed_level": "AlarmMesh überwacht diesen Hochwassermelder bereits unter „Hoher Wasserstand“. Du musst ihn nicht erneut hinzufügen.",
+        "supported_manual": "Dieser Handfeuermelder wird bereits unterstützt. Öffne AlarmMesh → Konfigurieren und wähle diesen Melder unter „Handfeuermelder / Manueller Alarm“ aus.",
+        "followed_manual": "AlarmMesh überwacht diesen Handfeuermelder bereits unter „Handfeuermelder / Manueller Alarm“. Du musst ihn nicht erneut hinzufügen.",
+        "device_supported": "Diese Entität ist ein Batterie-, Test- oder Messwert und nicht der Alarmeingang. AlarmMesh unterstützt den Alarmeingang dieses Geräts bereits: Öffne AlarmMesh → Konfigurieren und wähle den Melder in seiner regulären Liste aus.",
+        "not_alarm_input": "Diese Entität meldet einen Messwert, Batteriestand oder Diagnosewert, keinen Alarm. Wähle die Entität aus, die sowohl Alarm als auch Entwarnung meldet."
+      },
+      "abort": {
+        "input_missing": "Die ursprüngliche Quelle ist für diese Definition nicht mehr verfügbar. Überprüfe die Quelle in Home Assistant."
+      }
+    }
+  }
+}
