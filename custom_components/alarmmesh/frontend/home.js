@@ -1,4 +1,4 @@
-import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.1.5";
+import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.1";
 
 export const withHome = Base => class extends Base {
   renderSmokeOverview(main) {

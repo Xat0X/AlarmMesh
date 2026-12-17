@@ -1,17 +1,17 @@
-import { exercise, careView, detectorFloorRoute, practiceChoice } from "./family.js?v=0.1.5";
-import { climateText, renderClimate, climateDialog } from "./climate.js?v=indoor-1";
-import { TEXT } from "./translations.js?v=0.1.5";
-import { deviceReportView } from "./device-reports.js?v=0.1.5";
-import { Drafts } from "./drafts.js?v=0.1.5";
+import { exercise, careView, detectorFloorRoute, practiceChoice } from "./family.js?v=0.2.0-beta.1";
+import { climateText, renderClimate, climateDialog } from "./climate.js?v=0.2.0-beta.1";
+import { TEXT } from "./translations.js?v=0.2.0-beta.1";
+import { deviceReportView } from "./device-reports.js?v=0.2.0-beta.1";
+import { Drafts } from "./drafts.js?v=0.2.0-beta.1";
 
-import { elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.1.5";
-import { withGroups } from "./groups.js?v=0.1.5";
-import { withPhones } from "./phones.js?v=0.1.5";
+import { elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.1";
+import { withGroups } from "./groups.js?v=0.2.0-beta.1";
+import { withPhones } from "./phones.js?v=0.2.0-beta.1";
 
-import { withHome } from "./home.js?v=0.1.5";
-import { withDevices } from "./devices.js?v=0.1.5";
-import { withActivity } from "./activity.js?v=indoor-1";
-import { withIncidents } from "./incidents.js?v=0.1.5";
+import { withHome } from "./home.js?v=0.2.0-beta.1";
+import { withDevices } from "./devices.js?v=0.2.0-beta.1";
+import { withActivity } from "./activity.js?v=0.2.0-beta.1";
+import { withIncidents } from "./incidents.js?v=0.2.0-beta.1";
 Object.assign(TEXT.nl, climateText.nl, {openMaintenance:"Bekijk onderhoud"});
 Object.assign(TEXT.en, climateText.en, {openMaintenance:"View maintenance"});
 const mainPages = [
@@ -410,7 +410,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=indoor-1";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0-beta.1";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const brand = el("div", undefined, "brand");

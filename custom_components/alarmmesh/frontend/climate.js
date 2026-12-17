@@ -1,4 +1,4 @@
-import { el, icon, button } from "./ui.js?v=0.1.5";
+import { el, icon, button } from "./ui.js?v=0.2.0-beta.1";
 
 export const climateText = {
   nl: {

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0-beta.1 — 2026-12-17
 
 - Keep the selected alarm type, input and name on wizard errors. Explain why a leak channel was rejected and where to configure supported wet/dry contacts (#6).
 - Indoor climate starts with CO₂ in ppm. Choose a sustained threshold, recovery point, schedule, optional phone notifications and ventilation scripts. Review a rule without sending anything. Climate actions default to off (#5).
