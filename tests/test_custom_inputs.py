@@ -320,7 +320,7 @@ async def test_raw_and_adapter_cannot_both_enroll(hass):
     ("cls", "kind", "unit", "error"),
     [
         ("temperature", "heat", "°C", "not_alarm_input"),
-        ("carbon_dioxide", "co", "ppm", "not_alarm_input"),
+        ("carbon_dioxide", "co", "ppm", "input_climate"),
         ("battery", "level", "%", "not_alarm_input"),
         ("moisture", "smoke", None, "input_type"),
     ],
@@ -396,3 +396,37 @@ async def test_custom_source_honors_provider_exclusions(
         original_device_class=cls,
     )
     assert not can_map_reading(hass, entity, kind, "states")
+
+
+async def test_two_water_contacts_from_setup_through_recovery(hass):
+    kitchen, garage = [
+        raw_input(hass, room + "_water_alert_water_leak", "binary_sensor", "moisture")
+        for room in ("kitchen", "garage")
+    ]
+    for item in (kitchen, garage):
+        hass.states.async_set(item.entity_id, "off", {"device_class": "moisture"})
+    entry = await first_input(hass, kitchen, "water", "on", "off")
+    manager = hass.config_entries.subentries
+    flow = await manager.async_init(
+        (entry.entry_id, SUBENTRY), context={"source": "user"}
+    )
+    await manager.async_configure(
+        flow["flow_id"], {"kind": "water", "entity": garage.entity_id}
+    )
+    result = await manager.async_configure(
+        flow["flow_id"], {"active": "on", "clear": "off", "confirm": True}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    sources = [normalized(hass, entry, item) for item in (kitchen, garage)]
+    await select(hass, entry, {"water_sources": [s.entity_id for s in sources]})
+    panel = entry.runtime_data.panel
+    assert len(panel.water.keys) == 2
+    for item in (kitchen, garage):
+        hass.states.async_set(item.entity_id, "on", {"device_class": "moisture"})
+    await hass.async_block_till_done()
+    assert sum(row["status"] == "active" for row in panel.water.rows) == 2
+    hass.states.async_set(kitchen.entity_id, "off", {"device_class": "moisture"})
+    await hass.async_block_till_done()
+    assert sum(row["status"] == "active" for row in panel.water.rows) == 1
+    assert not panel.linking.active and not panel.runtime.source_statuses

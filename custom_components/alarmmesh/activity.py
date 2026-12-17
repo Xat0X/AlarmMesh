@@ -14,8 +14,11 @@ from homeassistant.util import dt as dt_util
 
 LIMIT = 1000
 PENDING_LIMIT = 128
-CATEGORIES = {"alarm", "maintenance", "selftest", "configuration"}
+CATEGORIES = {"alarm", "maintenance", "selftest", "configuration", "climate"}
 KINDS = {
+    "co2",
+    "co2_phone",
+    "co2_script",
     "sounder_feedback",
     "sounder_command",
     "startup_smoke",
@@ -35,6 +38,7 @@ KINDS = {
     "configuration",
 }
 RESULTS = {
+    "co2_high",
     "user_observed",
     "SMOKE_REPORTED",
     "NO_SMOKE_REPORTED",

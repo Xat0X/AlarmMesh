@@ -303,3 +303,12 @@ For the installation test, run the following from the clean candidate commit, us
 ./dev/release/check-update.ps1 -HaVersion 2026.10.4 -PreviousRevision 0.1.3-beta.25 -CommittedCandidate
 ./dev/release/check-update.ps1 -HaVersion 2026.11.1 -PreviousRevision 0.1.3-beta.25 -CommittedCandidate
 ```
+
+### Indoor climate simulator
+
+Run `tests/test_climate.py` with the Home Assistant test fixtures. For
+browser coverage run `node dev/frontend/check-climate.cjs` in the isolated
+browser simulator with ALARMMESH_PLAYWRIGHT and ALARMMESH_CHROMIUM set as
+for the household layout checks. All requests are intercepted. The test
+includes a climate-only home, a mixed home, overnight hours, confirmation,
+a reading update during editing and silent practice.

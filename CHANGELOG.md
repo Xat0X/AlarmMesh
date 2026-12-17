@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Keep the selected alarm type, input and name on wizard errors. Explain why a leak channel was rejected and where to configure supported wet/dry contacts (#6).
+- Indoor climate starts with CO₂ in ppm. Choose a sustained threshold, recovery point, schedule, optional phone notifications and ventilation scripts. Review a rule without sending anything. Climate actions default to off (#5).
+
 ## 0.1.5 — 2026-12-15
 
 - Silent practice flags unavailable, missing and unknown readings when choosing a detector and on the floor map. Skipped receivers have no active arrow.

@@ -233,6 +233,7 @@ export const withActivity = Base => class extends Base {
   }
   activityResult(row) {
     const t=this.t;
+    if (row.category === "climate" && row.result === "accepted") return t.climateOk;
     if (row.kind === "practice") return row.result === "smoke" ? t.smokeKind : t[row.result + "Title"];
     return t['activity_result_'+row.result] || (row.kind==="selftest" ? t['test_'+row.result] : t['delivery_'+row.result]) || t['test_'+row.result] || t[row.result] || t.guide_unknown; }
   activityDetail(parent,row) {

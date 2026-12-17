@@ -25,7 +25,8 @@
           "phone_dashboard": "Shared dashboard for phone alerts (optional)",
           "urgent_kinds": "Use the phone’s alarm profile for",
           "confirm_level_contact": "On means high water for the selected ESPHome contacts",
-          "add_input": "Set up a detector that isn't listed"
+          "add_input": "Set up a detector that isn't listed",
+          "climate_only": "Start with indoor climate only (CO₂)"
         },
         "data_description": {
           "source_entity_ids": "Choose existing smoke sources. If a detector has two smoke inputs, select both.",
@@ -44,7 +45,8 @@
           "confirm_heat_move": "Remove this detector from your smoke selection. Smoke groups will stop responding to this input.",
           "phone_dashboard": "Phone alerts open the reported incident. Enter a local path for the dashboard link below the incident, for example /dashboard-home/alarms.",
           "urgent_kinds": "Sets the default priority for each alarm type. You can choose a different priority for an individual phone in a group.",
-          "add_input": "Choose the local input and its alarm and recovery readings. After saving, open Configure to select the new AlarmMesh input."
+          "add_input": "Choose the local input and its alarm and recovery readings. After saving, open Configure to select the new AlarmMesh input.",
+          "climate_only": "Leave the detectors empty. Then open AlarmMesh → Settings → Indoor climate to set up a CO₂ rule."
         }
       },
       "input_source": {
@@ -118,7 +120,7 @@
       "followed_smoke": "You already selected this smoke detector under Smoke detectors in the previous step. AlarmMesh follows it once you finish.",
       "supported_co": "This CO detector is already supported. Turn on Back to the detector lists below to select it under Carbon monoxide (CO) detectors.",
       "followed_co": "You already selected this CO detector under Carbon monoxide (CO) detectors in the previous step. AlarmMesh follows it once you finish.",
-      "supported_water": "This water leak detector is already supported. Turn on Back to the detector lists below to select it under Water leak detectors.",
+      "supported_water": "This water leak detector is already supported. Turn on Back to the detector lists below to select it under Water leak detectors. For moisture contacts, confirm that wet means a leak.",
       "followed_water": "You already selected this water leak detector under Water leak detectors in the previous step. AlarmMesh follows it once you finish.",
       "supported_heat": "This heat detector is already supported. Turn on Back to the detector lists below to select it under Heat.",
       "followed_heat": "You already selected this heat detector under Heat in the previous step. AlarmMesh follows it once you finish.",
@@ -133,7 +135,8 @@
       "input_unregistered": "Choose an enabled entity registered in Home Assistant. For a template sensor, set a unique ID first.",
       "input_initial_dry": "This Xiaomi Aqara gateway can show dry before the first measurement. Choose a leak sensor that reports its actual state.",
       "input_water_channel": "AlarmMesh cannot verify this moisture channel as a leak detector. Check Configure → Water leak detectors. If absent, report the model and integration so we can check the channel.",
-      "input_water_class": "Choose the original wet/dry contact. Changing how Home Assistant displays the sensor does not change its original type."
+      "input_water_class": "Choose the original wet/dry contact. Changing how Home Assistant displays the sensor does not change its original type.",
+      "input_climate": "This is a CO₂ reading. Select Indoor climate during setup or open AlarmMesh → Settings → Indoor climate. For CO, select a carbon monoxide detector."
     },
     "abort": {
       "already_configured": "AlarmMesh is already configured.",
@@ -307,7 +310,7 @@
         "followed_smoke": "AlarmMesh already follows this smoke detector under Smoke detectors. You don't need to add it again.",
         "supported_co": "This CO detector is already supported. Open AlarmMesh → Configure and select this detector under Carbon monoxide (CO) detectors.",
         "followed_co": "AlarmMesh already follows this CO detector under Carbon monoxide (CO) detectors. You don't need to add it again.",
-        "supported_water": "This water leak detector is already supported. Open AlarmMesh → Configure and select this detector under Water leak detectors.",
+        "supported_water": "This water leak detector is already supported. Open AlarmMesh → Configure and select this detector under Water leak detectors. For moisture contacts, confirm that wet means a leak.",
         "followed_water": "AlarmMesh already follows this water leak detector under Water leak detectors. You don't need to add it again.",
         "supported_heat": "This heat detector is already supported. Open AlarmMesh → Configure and select this detector under Heat.",
         "followed_heat": "AlarmMesh already follows this heat detector under Heat. You don't need to add it again.",
@@ -322,7 +325,8 @@
         "input_unregistered": "Choose an enabled entity registered in Home Assistant. For a template sensor, set a unique ID first.",
         "input_initial_dry": "This Xiaomi Aqara gateway can show dry before the first measurement. Choose a leak sensor that reports its actual state.",
         "input_water_channel": "AlarmMesh cannot verify this moisture channel as a leak detector. Check Configure → Water leak detectors. If absent, report the model and integration so we can check the channel.",
-        "input_water_class": "Choose the original wet/dry contact. Changing how Home Assistant displays the sensor does not change its original type."
+        "input_water_class": "Choose the original wet/dry contact. Changing how Home Assistant displays the sensor does not change its original type.",
+        "input_climate": "This is a CO₂ reading. Select Indoor climate during setup or open AlarmMesh → Settings → Indoor climate. For CO, select a carbon monoxide detector."
       },
       "abort": {
         "input_missing": "The original source is no longer available for this definition. Check the source in Home Assistant."

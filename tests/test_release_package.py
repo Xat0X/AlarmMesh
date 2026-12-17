@@ -35,6 +35,8 @@ def test_package_rejects_unreviewed_files(files: dict[str, bytes], extra: str) -
         "frontend/phone-incident.js",
         "frontend/phone-incident.css",
         "alert_texts.py",
+        "climate.py",
+        "frontend/climate.js",
     ],
 )
 def test_package_rejects_missing_runtime_file(

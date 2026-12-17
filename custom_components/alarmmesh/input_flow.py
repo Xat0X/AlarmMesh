@@ -6,6 +6,7 @@ from homeassistant.config_entries import ConfigSubentryFlow
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
+from .climate import eligible as climate_sensor
 from .custom_inputs import (
     CLASSES,
     INVALID,
@@ -99,7 +100,9 @@ class InputWizard:
             elif not entity or entity.disabled_by:
                 errors["entity"] = "input_unregistered"
             elif not can_map_reading(self.hass, entity, kind, mode):
-                if self._device_listed(entity):
+                if climate_sensor(entity):
+                    errors["entity"] = "input_climate"
+                elif self._device_listed(entity):
                     step_id, errors["entity"] = "input_supported", "device_supported"
                 elif non_alarm_reading(entity):
                     errors["entity"] = "not_alarm_input"

@@ -76,7 +76,7 @@ PRE_ALERT_TEXT_FILES = PRE_PHONE_INCIDENT_FILES | {
     "frontend/phone-incident.css",
 }
 PRE_REDESIGN_FILES = PRE_ALERT_TEXT_FILES | {"alert_texts.py"}
-REQUIRED_FILES = PRE_REDESIGN_FILES | {
+PRE_CLIMATE_FILES = PRE_REDESIGN_FILES | {
     "frontend/ui.js",
     "frontend/components.css",
     "frontend/home.css",
@@ -89,6 +89,7 @@ REQUIRED_FILES = PRE_REDESIGN_FILES | {
     "frontend/groups.css",
     "frontend/phones.css",
 }
+REQUIRED_FILES = PRE_CLIMATE_FILES | {"climate.py", "frontend/climate.js"}
 CATALOG_FILES = PRE_CO_FILES - {
     "phone_evidence.py",
     "care.py",
@@ -130,6 +131,7 @@ def validate_files(
     pre_phone_incident: bool = False,
     pre_alert_texts: bool = False,
     pre_redesign: bool = False,
+    pre_climate: bool = False,
 ) -> dict:
     """Fail closed on missing/unreviewed files and wrong installation metadata."""
     expected = (
@@ -151,6 +153,8 @@ def validate_files(
         if pre_alert_texts
         else PRE_REDESIGN_FILES
         if pre_redesign
+        else PRE_CLIMATE_FILES
+        if pre_climate
         else REQUIRED_FILES
     )
     if (legacy and catalog) or set(files) != expected:
@@ -196,6 +200,7 @@ def write_zip(
     pre_phone_incident: bool = False,
     pre_alert_texts: bool = False,
     pre_redesign: bool = False,
+    pre_climate: bool = False,
 ) -> str:
     """Use fixed metadata/order and stored bytes for cross-platform repeatability."""
     validate_files(
@@ -209,6 +214,7 @@ def write_zip(
         pre_phone_incident=pre_phone_incident,
         pre_alert_texts=pre_alert_texts,
         pre_redesign=pre_redesign,
+        pre_climate=pre_climate,
     )
     with zipfile.ZipFile(path, "x", compression=zipfile.ZIP_STORED) as archive:
         for name, content in sorted(files.items()):
@@ -396,6 +402,15 @@ def build(repo: Path, output: Path, revision: str | None = None) -> dict:
         ).returncode
         == 0
     )
+    pre_climate = bool(
+        revision
+        and set(files) == PRE_CLIMATE_FILES
+        and subprocess.run(
+            ["git", "-C", str(repo), "merge-base", "--is-ancestor", commit, "0.1.5"],
+            check=False,
+        ).returncode
+        == 0
+    )
     manifest = validate_files(
         files,
         legacy=legacy,
@@ -407,6 +422,7 @@ def build(repo: Path, output: Path, revision: str | None = None) -> dict:
         pre_phone_incident=pre_phone_incident,
         pre_alert_texts=pre_alert_texts,
         pre_redesign=pre_redesign,
+        pre_climate=pre_climate,
     )
     output.mkdir(parents=True, exist_ok=False)
     archive = output / "alarmmesh.zip"
@@ -422,6 +438,7 @@ def build(repo: Path, output: Path, revision: str | None = None) -> dict:
         pre_phone_incident=pre_phone_incident,
         pre_alert_texts=pre_alert_texts,
         pre_redesign=pre_redesign,
+        pre_climate=pre_climate,
     )
     changes = (
         []

@@ -17,6 +17,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
 from . import matter, zwave
+from .climate import eligible as climate_sensor
 from .const import (
     CONF_SOURCE_ENTITY_IDS,
     DOMAIN,
@@ -136,6 +137,8 @@ def _source_schema(
         fields[vol.Optional("confirm_level_contact")] = selector.BooleanSelector()
     if any(is_profile_source(hass, registry.async_get(ref), "heat") for ref in legacy):
         fields[vol.Optional("confirm_heat_move")] = selector.BooleanSelector()
+    if first and any(climate_sensor(e) for e in registry.entities.values()):
+        fields[vol.Optional("climate_only")] = selector.BooleanSelector()
     if offer_custom:
         fields[vol.Optional("add_input")] = selector.BooleanSelector()
     return vol.Schema(fields)
@@ -381,7 +384,7 @@ class AlarmMeshConfigFlow(InputWizard, ConfigFlow, domain=DOMAIN):
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Require at least one valid smoke detector before creating the entry."""
+        """Start with alarm inputs or an explicitly chosen climate-only setup."""
         await self.async_set_unique_id(DOMAIN)
         self._abort_if_unique_id_configured()
 
@@ -399,6 +402,19 @@ class AlarmMeshConfigFlow(InputWizard, ConfigFlow, domain=DOMAIN):
                     self._initial_options, errors = _selection(self.hass, user_input)
                 if not errors:
                     return await self.async_step_input_source()
+            if (
+                user_input.get("climate_only")
+                and not any(
+                    user_input.get(k)
+                    for k in (CONF_SOURCE_ENTITY_IDS, *SOURCES.values())
+                )
+                and any(
+                    climate_sensor(e) for e in er.async_get(self.hass).entities.values()
+                )
+            ):
+                return self.async_create_entry(
+                    title=NAME, data={}, options={CONF_SOURCE_ENTITY_IDS: []}
+                )
             options, errors = _selection(self.hass, user_input)
             if not errors:
                 return self.async_create_entry(

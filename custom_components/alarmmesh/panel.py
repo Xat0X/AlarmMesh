@@ -34,6 +34,7 @@ from .carbon_monoxide import (
 )
 from .care import CareJournal
 from .catalog import CATALOG
+from .climate import IndoorClimate
 from .device_reports import FEATURES, READINGS, RESULTS, SETTINGS, DeviceReports
 from .diagnostics import support_report
 from .effects import IncidentEffects
@@ -269,6 +270,7 @@ class PanelController:
         self.maintenance = Maintenance(hass, entry, self.linking, hub.publish)
         self.effects.record_activity = self.activity.record
         self.device_reports = DeviceReports(hass, entry.entry_id)
+        self.climate = IndoorClimate(self)
         self.alert_texts = AlertTexts(hass, entry.entry_id)
         self.effects.alert_text = lambda kind, ref: self.alert_texts.text(
             self, kind, ref
@@ -300,6 +302,7 @@ class PanelController:
         await self.care.load()
         await self.device_reports.load()
         await self.alert_texts.load()
+        await self.climate.load()
         await self.phone_evidence.load()
         await self.reminders.load()
         self.unsubscribers.append(self.runtime.async_add_observer(self.hub.publish))
@@ -324,7 +327,7 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=0.1.5",
+            module_url=f"{ASSET_URL}/panel.js?v=indoor-1",
             require_admin=True,
         )
         await panel_custom.async_register_panel(
@@ -346,6 +349,7 @@ class PanelController:
         self.linking.start()
         self.maintenance.start()
         self.reminders.start()
+        self.climate.watch()
         self.hub.publish()
 
     @callback
@@ -383,6 +387,7 @@ class PanelController:
             detector.refresh()
         self.linking.refresh_watch()
         self._watch_scripts()
+        self.climate.watch()
         self.selftests.check_identity()
         self.selftests.watch_external(self.activity.record)
         self.reminders.changed()
@@ -428,6 +433,7 @@ class PanelController:
             self.hub.publish()
 
     async def async_pause(self):
+        await self.climate.pause()
         for detector in self.hazards.values():
             await detector.pause()
         await self.reminders.pause()
@@ -676,6 +682,7 @@ class PanelController:
             },
             "revision": self.groups.revision,
             "group_creation_id": True,
+            "climate": self.climate.snapshot(),
             "care_log": deepcopy(self.care.rows),
             "care_error": self.care.damaged,
             "incident": self.linking.snapshot(),
@@ -729,6 +736,7 @@ async def async_prepare(hass: HomeAssistant) -> PanelHub:
         websocket_api.async_register_command(hass, ws_reminder)
         websocket_api.async_register_command(hass, ws_group_copy)
         websocket_api.async_register_command(hass, ws_matter_review)
+        websocket_api.async_register_command(hass, ws_climate)
         websocket_api.async_register_command(hass, ws_alert_text)
         websocket_api.async_register_command(hass, ws_alert_text_preview)
     return hass.data[DATA_HUB]
@@ -1113,6 +1121,32 @@ async def ws_reminder(hass, connection, msg):
         connection.send_error(msg["id"], code, code)
         return
     connection.send_result(msg["id"], {"revision": controller.reminders.revision})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "alarmmesh/climate",
+        vol.Required("source"): vol.All(str, vol.Length(min=1, max=255)),
+        vol.Required("revision"): vol.All(int, vol.Range(min=0)),
+        vol.Required("rule"): vol.Any(None, dict),
+        vol.Required("confirmed"): bool,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_climate(hass, connection, msg):
+    controller = hass.data[DATA_HUB].controller
+    if controller is None:
+        connection.send_error(msg["id"], "not_loaded", "AlarmMesh is not loaded")
+        return
+    try:
+        await controller.climate.save(
+            msg["source"], msg["rule"], msg["revision"], msg["confirmed"]
+        )
+    except AutomationError as err:
+        connection.send_error(msg["id"], str(err), str(err))
+        return
+    connection.send_result(msg["id"], {"revision": controller.climate.revision})
 
 
 ALERT_TEXT_KINDS = ("smoke", *KINDS)

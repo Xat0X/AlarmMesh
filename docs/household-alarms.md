@@ -37,6 +37,39 @@ On the incident screen, select another active alarm to open it. Use Back to retu
 
 The phone route uses a local Home Assistant URL and the card uses the readings Home Assistant supplies to the signed-in user. Keyboard focus follows the current alarm when the display updates. [Companion App notification links](https://companion.home-assistant.io/docs/notifications/notifications-basic/#opening-a-url) · [Home Assistant custom cards](https://contributors.home-assistant.io/frontend/custom-ui/card/) · [W3C focus order](https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html)
 
+## Indoor climate · CO₂
+
+Use **Settings → Indoor climate → View CO₂**. This option appears when
+Home Assistant registers a carbon dioxide sensor in ppm. To start with
+just this sensor, choose **Start with indoor climate only** during setup.
+Carbon monoxide (CO) detectors keep their own alarm route.
+
+1. Choose a room sensor and set your upper threshold, the number of
+   consecutive minutes above it and a lower recovery threshold. The two
+   readings must be different. Both are in ppm.
+2. Select local start and end times. Equal times cover the full day. A
+   schedule such as 22:00–07:00 spans midnight. The timer only counts time
+   within the window. An open event ends at or below your recovery reading,
+   even after the window closes.
+3. Save **Monitor only** for a card on Home and entries in the logbook.
+   **Silent practice** shows the planned targets without sending a command.
+4. Optionally select phones and an existing Home Assistant ventilation
+   script. Choose a separate recovery script if needed. Review what each
+   script does in Home Assistant. Use a coordinating script for equipment
+   shared across rooms. Each room evaluates its own rule independently.
+   Enable and confirm actions explicitly. Ordinary messages respect the
+   phone privacy setting. CO₂ never uses the linked-siren route.
+
+Each sensor has one rule. The timer checks state changes and runs every
+30 seconds. Missing, restored, invalid or 30-minute-old readings reset the
+timer and never clear an open event. A restart restarts a pending wait
+and preserves an open event without sending another start. Missed calls
+are not retried. The recovery script requires an accepted start request.
+Smoke, heat, combustible gas and CO alarms block climate script requests.
+Disabling or removing a rule does not stop equipment or run recovery.
+Check the equipment separately. An accepted command does not confirm
+airflow or phone delivery.
+
 ## What the research establishes
 
 The model matrix below was generated offline from a pinned copy of the Zigbee2MQTT supported-devices index and the linked model documentation. The review selected model pages with candidate alarm properties and checked the documented binary semantics or an explicit level enumeration. Rain-only inputs, pulse counters and ambiguous controller states are excluded. The Sinopé water-heater controller qualifies only through its optional physical leak cable. A marketed variant can share its converter and documentation with another model. The matrix does not count individual physical tests.

@@ -1,4 +1,5 @@
 import { exercise, careView, detectorFloorRoute, practiceChoice } from "./family.js?v=0.1.5";
+import { climateText, renderClimate, climateDialog } from "./climate.js?v=indoor-1";
 import { TEXT } from "./translations.js?v=0.1.5";
 import { deviceReportView } from "./device-reports.js?v=0.1.5";
 import { Drafts } from "./drafts.js?v=0.1.5";
@@ -9,23 +10,23 @@ import { withPhones } from "./phones.js?v=0.1.5";
 
 import { withHome } from "./home.js?v=0.1.5";
 import { withDevices } from "./devices.js?v=0.1.5";
-import { withActivity } from "./activity.js?v=0.1.5";
+import { withActivity } from "./activity.js?v=indoor-1";
 import { withIncidents } from "./incidents.js?v=0.1.5";
-Object.assign(TEXT.nl, {openMaintenance:"Bekijk onderhoud"});
-Object.assign(TEXT.en, {openMaintenance:"View maintenance"});
+Object.assign(TEXT.nl, climateText.nl, {openMaintenance:"Bekijk onderhoud"});
+Object.assign(TEXT.en, climateText.en, {openMaintenance:"View maintenance"});
 const mainPages = [
   ["overview", "home-outline"], ["devices", "scan-helper"],
   ["groups", "vector-polyline"], ["activity", "history"],
 ];
 const pageIcons = {
-  ...Object.fromEntries(mainPages), rooms:"floor-plan", phones:"cellphone", settings:"cog-outline",
+  ...Object.fromEntries(mainPages), climate:"molecule-co2", rooms:"floor-plan", phones:"cellphone", settings:"cog-outline",
   maintenance:"wrench-outline", catalog:"help-circle-outline", matterHelp:"connection",
   diagnostics:"clipboard-text-outline", incidents:"bell-outline",
 };
 const pageLabel = {overview:"homeTab", groups:"groupsTab", activity:"logTab", phones:"phonesTab"};
 // Subviews share their parent's tab; "rooms" and "phones" are reached through a view toggle.
 const toggledViews = {devices:["devices", "rooms"], rooms:["devices", "rooms"], groups:["groups", "phones"], phones:["groups", "phones"]};
-const parentPage = { rooms: "devices", phones: "groups", maintenance: "overview", incidents: "overview",
+const parentPage = { climate:"settings", rooms: "devices", phones: "groups", maintenance: "overview", incidents: "overview",
   matterHelp: "settings", catalog: "settings", diagnostics: "settings" };
 const panelViews = new Set(["settings", ...mainPages.map(([page]) => page), ...Object.keys(parentPage)]);
 
@@ -221,7 +222,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
           this.updateAlarmAccess();
           this.updateDialogAlarms();
         }
-        if (this.detail && !["hazardRouting", "edit", "delete", "settings", "maintenance", "test", "reminder", "copy", "route", "recovery", "alarmsettings", "phoneObservation", "care", "deviceReport"].includes(this.detail.kind)) this.renderDialog();
+        if (this.detail && ((this.detail.kind==="climate" && this.detail.preview) || !["climate", "hazardRouting", "edit", "delete", "settings", "maintenance", "test", "reminder", "copy", "route", "recovery", "alarmsettings", "phoneObservation", "care", "deviceReport"].includes(this.detail.kind))) this.renderDialog();
       }, { type: "alarmmesh/subscribe" }, { resubscribe: false });
       if (generation !== this.generation || !this.isConnected) unsubscribe()?.catch?.(() => {});
       else this.unsubscribe = unsubscribe;
@@ -409,7 +410,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.1.5";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=indoor-1";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const brand = el("div", undefined, "brand");
@@ -509,8 +510,17 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       }
       if (this.page === "overview") {
         const floors = this.hasLiveAlarm(data) ? [] : this.homeFloors();
-        this.renderOverview(main, floors);
-        this.arrangeOverview(main, heading, floors);
+        const climateOnly = !data.sources.length && !otherSources(data).length &&
+          !this.hasLiveAlarm(data) && (data.climate?.sensors.length || data.climate?.rules.length);
+        if (climateOnly) {
+          main.append(el("h2", t.climate));
+          renderClimate(this, main);
+          main.append(button(t.addDetector, () => this.choose()));
+        } else {
+          this.renderOverview(main, floors);
+          this.arrangeOverview(main, heading, floors);
+          renderClimate(this, main, true);
+        }
         const titleRow = el("div", undefined, "home-title");
         const date = el("time");
         const today = new Date();
@@ -523,6 +533,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       }
       if (this.page === "catalog") this.renderCatalog(main);
       if (this.page === "settings") this.renderSettings(main);
+      if (this.page === "climate") renderClimate(this, main);
       if (this.page === "incidents") this.renderIncidents(main);
       if (this.page === "maintenance") this.renderMaintenance(main);
       if (this.page === "diagnostics") this.renderDiagnostics(main);
@@ -538,7 +549,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       const views = collectionTitle?.querySelector(".detector-toolbar");
       if (views) collectionTitle.append(views);
 
-      if (!data.sources.length && !otherSources(data).length && !["overview", "devices", "maintenance", "settings"].includes(this.page)) main.append(el("p", t.empty, "notice"), button(t.choose, () => this.choose(), "button primary"));
+      if (!data.sources.length && !otherSources(data).length && !["overview", "devices", "maintenance", "settings", "climate"].includes(this.page) && !(this.page === "activity" && data.climate?.rules.length)) main.append(el("p", t.empty, "notice"), button(t.choose, () => this.choose(), "button primary"));
     }
     const footer = el("footer");
     const credit = el("a", "Created with ❤️ by Xat0X", "author-credit");
@@ -561,7 +572,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     if (previous?.dataset.view === this.page && this.data) {
       const openCare = new Set([...previous.querySelectorAll("details.maintenance-device[open]")].map(d => d.dataset.source));
       if (openCare.size) for (const card of shell.querySelectorAll("details.maintenance-device")) card.open = openCare.has(card.dataset.source);
-      for (const selector of [".more-filters", ".reading-help", ".maintenance-delivery", ".maintenance-limits", ".activity-limits", ".settings-help", ".phone-settings-summary", ".sounder-history", ".phone-incident-history", ".quiet-sources", ".group-create", ".incident-tools", ".incident-timeline", ".incident-older", ".incident-tools .phone-user-evidence"]) {
+      for (const selector of [".climate-help", ".more-filters", ".reading-help", ".maintenance-delivery", ".maintenance-limits", ".activity-limits", ".settings-help", ".phone-settings-summary", ".sounder-history", ".phone-incident-history", ".quiet-sources", ".group-create", ".incident-tools", ".incident-timeline", ".incident-older", ".incident-tools .phone-user-evidence"]) {
         const before = previous.querySelector(selector), after = shell.querySelector(selector);
         if (before && after) after.open = before.open;
       }
@@ -652,7 +663,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
   suspendEditor() {
     const dialog = this.shadowRoot.querySelector("dialog");
     const editingText = this.detail?.kind === "source" && this.detail.alertText;
-    if (!dialog || (!editingText && !["edit","hazardRouting","settings","alarmsettings","maintenance","alertText"].includes(this.detail?.kind))) return;
+    if (!dialog || (!editingText && !["climate","edit","hazardRouting","settings","alarmsettings","maintenance","alertText"].includes(this.detail?.kind))) return;
     this.suspended?.detail.dispose?.();
     this.suspended = {
       dialog, detail:this.detail, page:this.page, focus:this.shadowRoot.activeElement, top:dialog.scrollTop,
@@ -945,6 +956,8 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       if (!this.hasLiveAlarm(d)) add("map-marker-path",t.silentDrill,t.practiceHint,()=>this.startPractice());
       else add("bell-outline",t.incidents,t.phoneIncident,()=>this.go("incidents"));
       add("wrench-outline",t.maintenance,t.findCare,()=>this.go("maintenance"));
+      if (this.data.climate?.sensors.length || this.data.climate?.rules.length)
+        add("molecule-co2", t.climate, t.climateHint, ()=>this.go("climate"), "co2 ppm ventilation ventilatie");
       add("history",t.logTab,t.findHistory,()=>this.go("activity"));
       if (d.phone_preferences) add("lock-outline",t.phonePrivacy,t.phonePrivacyShort,()=>this.openDialog({kind:"hazardRouting",mode:"preferences"}));
       add("cog-outline",t.settings,t.myAlarmSettings,()=>this.go("settings"));
@@ -1018,7 +1031,9 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       if(first){dialog.showModal();close.focus();}return;
     }
     if(detail.restoredDraft && !detail.fromPhones) dialog.append(el("p",t.draftRestored,"notice"));
-    if (detail.kind === "find") {
+    if (detail.kind === "climate") {
+      climateDialog(this,dialog,detail);
+    } else if (detail.kind === "find") {
       this.taskFinder(dialog, detail);
     } else if (detail.kind === "hazardSource") {
       const src = hazardData(this.data, detail.hazard)?.sources.find(s => s.key === detail.id);
@@ -1309,7 +1324,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const card=(key,title,summary,label,action,primary=false)=>{
       const box=el('section',undefined,'notice settings-task');box.dataset.setting=key;
       const heading = el('h2',title);
-      heading.prepend(icon({support:"help-circle-outline",detectors:"smoke-detector-outline",groups:"select-group",phones:"cellphone", "hazard-phones":"bell-outline",maintenance:"wrench-outline"}[key]));
+      heading.prepend(icon({climate:"molecule-co2",support:"help-circle-outline",detectors:"smoke-detector-outline",groups:"select-group",phones:"cellphone", "hazard-phones":"bell-outline",maintenance:"wrench-outline"}[key]));
       box.append(heading,el('p',summary,'setting-value'),button(label,action,primary?'button primary':'button'));grid.append(box);return box;
     };
     const {total, usable} = this.detectorReadings(d);
@@ -1369,6 +1384,8 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     groupCard.append(el('p',`${actions} ${actions === 1 ? t.groupActionsOn : t.groupsActionsOn}`));
     const maintenance=card('maintenance',t.maintenance,t.maintenanceSetupShort,t.openMaintenance,()=>this.go('maintenance'));
     if(d.maintenance)maintenance.append(el('p',`${t.maintenanceNotifications}: ${t[d.maintenance.settings.enabled?'enabled':'disabled']}`));
+    if (d.climate?.sensors.length || d.climate?.rules.length || d.climate?.error)
+      card("climate", t.climate, d.climate.error ? t.climate_storage : t.climateHint, t.climateOpen, ()=>this.go("climate"));
     const support = card("support", t.discover, t.detectorHelp, t.catalog, () => this.go("catalog"));
     support.append(button(t.matterHelp, () => this.go("matterHelp")));
     const overview = button(t.myAlarmSettings, () => this.openDialog({kind:"alarmsettings"}), "button settings-overview");
@@ -1870,6 +1887,10 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     if (this.detail?.kind === "group") this.renderDialog();
   }
   sourceName(id, omitMissingRoom = false) {
+    if (id?.startsWith?.("sensor.")) {
+      const reading = this.data.climate?.sensors.find(s=>s.entity===id);
+      if (reading) return reading.name;
+    }
     const source = this.data.sources.find(s => s.entity_id === id);
     if (!source) {
       const hazard = otherSources(this.data).find(s => s.key === id || s.entity_id === id);
