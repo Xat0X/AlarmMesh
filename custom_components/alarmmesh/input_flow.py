@@ -96,11 +96,23 @@ class InputWizard:
                 not fault or kind != "level" or mode != "threshold"
             ):
                 errors["entity"] = "level_fault_required"
+            elif not entity or entity.disabled_by:
+                errors["entity"] = "input_unregistered"
             elif not can_map_reading(self.hass, entity, kind, mode):
                 if self._device_listed(entity):
                     step_id, errors["entity"] = "input_supported", "device_supported"
-                elif entity and non_alarm_reading(entity):
+                elif non_alarm_reading(entity):
                     errors["entity"] = "not_alarm_input"
+                elif kind == "water" and entity.domain == "binary_sensor":
+                    if (
+                        entity.platform == "xiaomi_aqara"
+                        and entity.original_device_class == "moisture"
+                    ):
+                        errors["entity"] = "input_initial_dry"
+                    elif entity.original_device_class == "moisture":
+                        errors["entity"] = "input_water_channel"
+                    else:
+                        errors["entity"] = "input_water_class"
                 else:
                     errors["entity"] = "input_type"
             elif self._existing_rule(entity.id, fault):
@@ -114,13 +126,22 @@ class InputWizard:
                     state.name if state else entity.original_name or entity.entity_id
                 )
                 return await self.async_step_input_values()
+
+        # HA clients can rebuild the form on errors and select the first
+        # option (smoke) if they ignore suggested values. Supply defaults
+        # for the returned form as well. Never default a confirmation.
+        def choice(key, field=vol.Required):
+            if user_input and key in user_input:
+                return field(key, default=user_input[key])
+            return field(key)
+
         schema = {
-            vol.Required("kind"): selector.SelectSelector(
+            choice("kind"): selector.SelectSelector(
                 selector.SelectSelectorConfig(
                     options=list(CLASSES), translation_key="input_kind"
                 )
             ),
-            vol.Required("entity"): selector.EntitySelector(
+            choice("entity"): selector.EntitySelector(
                 selector.EntitySelectorConfig(
                     filter=selector.EntityFilterSelectorConfig(
                         domain=["sensor", "binary_sensor"]
@@ -132,7 +153,7 @@ class InputWizard:
                     ],
                 )
             ),
-            vol.Optional("name"): selector.TextSelector(),
+            choice("name", vol.Optional): selector.TextSelector(),
         }
         if step_id == "input_supported":
             schema.update(self._supported_fields())
@@ -219,7 +240,7 @@ class InputWizard:
             defaults = {}
         schema = {}
         for key in ("active", "clear"):
-            suggested = rule.get(key, defaults.get(key))
+            suggested = (user_input or {}).get(key, rule.get(key, defaults.get(key)))
             schema[
                 vol.Required(
                     key,

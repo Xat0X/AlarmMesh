@@ -409,7 +409,9 @@ class AlarmMeshConfigFlow(InputWizard, ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="user",
-            data_schema=_source_schema(self.hass, first=True),
+            data_schema=self.add_suggested_values_to_schema(
+                _source_schema(self.hass, first=True), user_input or {}
+            ),
             errors=errors,
         )
 
@@ -452,6 +454,12 @@ class AlarmMeshOptionsFlow(OptionsFlowWithReload):
                         ]
                         for kind in KINDS
                     },
+                    **(
+                        user_input
+                        if errors.get("water_sources") == "confirm_water"
+                        or errors.get("level_sources") == "confirm_level_contact"
+                        else {}
+                    ),
                 },
             ),
             errors=errors,

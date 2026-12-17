@@ -49,7 +49,7 @@
       },
       "input_source": {
         "title": "Eigen alarmingang instellen",
-        "description": "Kies de entiteit die de toestand van de lokale melder doorgeeft. Kies een aparte ingang per alarmsoort. Een melder die AlarmMesh al onder Configureren toont, heeft geen eigen ingang nodig.",
+        "description": "Kies de entiteit die de toestand van de lokale melder doorgeeft. Kies een aparte ingang per alarmsoort. Een melder die AlarmMesh al onder Configureren toont, heeft geen eigen ingang nodig. Kies bij een lek de nat/droogmelding. Controleer eerst de lijst met waterlekmelders.",
         "data": {
           "kind": "Alarmsoort",
           "entity": "Bron voor de melding",
@@ -129,7 +129,11 @@
       "supported_manual": "Deze handmelder wordt al ondersteund. Zet hieronder Terug naar de melderlijsten aan om hem te selecteren onder Handmelders.",
       "followed_manual": "Je hebt deze handmelder in de vorige stap al geselecteerd onder Handmelders. AlarmMesh volgt hem zodra je de installatie afrondt.",
       "device_supported": "Deze entiteit is een batterij-, test- of meetwaarde, niet de alarmingang. AlarmMesh ondersteunt de alarmingang van dit toestel al: zet hieronder Terug naar de melderlijsten aan en selecteer de melder daar.",
-      "not_alarm_input": "Deze entiteit geeft een meting, batterijstand of diagnose door, geen alarm. Kies de entiteit die zowel alarm als herstel meldt."
+      "not_alarm_input": "Deze entiteit geeft een meting, batterijstand of diagnose door, geen alarm. Kies de entiteit die zowel alarm als herstel meldt.",
+      "input_unregistered": "Kies een ingeschakelde entiteit die in Home Assistant geregistreerd is. Geef een templatesensor eerst een unieke ID.",
+      "input_initial_dry": "Deze Xiaomi Aqara-gateway kan al vóór de eerste meting droog melden. Kies een lekdetector die de gemeten toestand doorgeeft.",
+      "input_water_channel": "AlarmMesh kan deze vochtmelding niet als leksignaal herkennen. Kijk bij Configureren → Waterlekmelders. Ontbreekt de melder daar? Geef het model en de integratie door zodat we de ingang kunnen nakijken.",
+      "input_water_class": "Kies het oorspronkelijke nat/droogcontact. Een ander weergavetype in Home Assistant verandert het oorspronkelijke type niet."
     },
     "abort": {
       "already_configured": "AlarmMesh is al geconfigureerd.",
@@ -256,7 +260,7 @@
       "step": {
         "input_source": {
           "title": "Eigen alarmingang instellen",
-          "description": "Kies de entiteit die de toestand van de lokale melder doorgeeft. Kies een aparte ingang per alarmsoort. Een melder die AlarmMesh al onder Configureren toont, heeft geen eigen ingang nodig.",
+          "description": "Kies de entiteit die de toestand van de lokale melder doorgeeft. Kies een aparte ingang per alarmsoort. Een melder die AlarmMesh al onder Configureren toont, heeft geen eigen ingang nodig. Kies bij een lek de nat/droogmelding. Controleer eerst de lijst met waterlekmelders.",
           "data": {
             "kind": "Alarmsoort",
             "entity": "Bron voor de melding",
@@ -314,7 +318,11 @@
         "supported_manual": "Deze handmelder wordt al ondersteund. Open AlarmMesh → Configureren en selecteer deze melder onder Handmelders.",
         "followed_manual": "AlarmMesh volgt deze handmelder al onder Handmelders. Je hoeft hem niet opnieuw toe te voegen.",
         "device_supported": "Deze entiteit is een batterij-, test- of meetwaarde, niet de alarmingang. AlarmMesh ondersteunt de alarmingang van dit toestel al: open AlarmMesh → Configureren en selecteer de melder in de gewone melderlijst.",
-        "not_alarm_input": "Deze entiteit geeft een meting, batterijstand of diagnose door, geen alarm. Kies de entiteit die zowel alarm als herstel meldt."
+        "not_alarm_input": "Deze entiteit geeft een meting, batterijstand of diagnose door, geen alarm. Kies de entiteit die zowel alarm als herstel meldt.",
+        "input_unregistered": "Kies een ingeschakelde entiteit die in Home Assistant geregistreerd is. Geef een templatesensor eerst een unieke ID.",
+        "input_initial_dry": "Deze Xiaomi Aqara-gateway kan al vóór de eerste meting droog melden. Kies een lekdetector die de gemeten toestand doorgeeft.",
+        "input_water_channel": "AlarmMesh kan deze vochtmelding niet als leksignaal herkennen. Kijk bij Configureren → Waterlekmelders. Ontbreekt de melder daar? Geef het model en de integratie door zodat we de ingang kunnen nakijken.",
+        "input_water_class": "Kies het oorspronkelijke nat/droogcontact. Een ander weergavetype in Home Assistant verandert het oorspronkelijke type niet."
       },
       "abort": {
         "input_missing": "De oorspronkelijke bron is niet meer beschikbaar voor deze definitie. Controleer de bron in Home Assistant."

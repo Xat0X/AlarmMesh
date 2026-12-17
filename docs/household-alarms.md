@@ -270,3 +270,14 @@ Water 97 | CO 23 | Gas 33 | Heat 6 | Level 5 | Manual 1
 | Zorro Alert | JT-ZL2010Z | gas (`gas`) | MQTT discovery, incident and phone simulation | [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/JT-ZL2010Z.html) |
 
 Each signed-in household member can open the incident from its notification if they have permission to read the detector. To set the destination of **Open dashboard** underneath the incident, enter a local path under **AlarmMesh → Settings → Phone alert preferences**, for example `/dashboard-home/alarms`.
+
+### Adding two wet/dry contacts
+
+Check **Configure → Water leak detectors** first. Select both contacts and
+confirm that wet means a leak. For an unlisted, registered wet/dry contact
+use **Add custom alarm input → Water leak** once per contact. Check the
+on/off meanings, then select the resulting inputs under **Configure**.
+If a channel is rejected, check the device integration and original class.
+Some gateways initially report dry before measuring, and some devices
+expose a buzzer or soil moisture as a moisture contact. Do not change
+the displayed class to bypass this check.

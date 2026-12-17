@@ -49,7 +49,7 @@
       },
       "input_source": {
         "title": "Set up a custom alarm input",
-        "description": "Choose the entity that reports the local detector reading. Use a separate input for each alarm type. A detector that AlarmMesh already lists under Configure doesn't need a custom input.",
+        "description": "Choose the entity that reports the local detector reading. Use a separate input for each alarm type. A detector that AlarmMesh already lists under Configure doesn't need a custom input. For leaks, check Water leak detectors first. Use the wet/dry reading.",
         "data": {
           "kind": "Alarm type",
           "entity": "Source reading",
@@ -129,7 +129,11 @@
       "supported_manual": "This manual call point is already supported. Turn on Back to the detector lists below to select it under Manual alarm.",
       "followed_manual": "You already selected this manual call point under Manual alarm in the previous step. AlarmMesh follows it once you finish.",
       "device_supported": "This entity is a battery, test or measurement value, not the alarm input. AlarmMesh already supports this device's alarm input: turn on Back to the detector lists below and select the detector there.",
-      "not_alarm_input": "This entity reports a measurement, battery level or diagnostic value, not an alarm. Choose the entity that reports both alarm and recovery."
+      "not_alarm_input": "This entity reports a measurement, battery level or diagnostic value, not an alarm. Choose the entity that reports both alarm and recovery.",
+      "input_unregistered": "Choose an enabled entity registered in Home Assistant. For a template sensor, set a unique ID first.",
+      "input_initial_dry": "This Xiaomi Aqara gateway can show dry before the first measurement. Choose a leak sensor that reports its actual state.",
+      "input_water_channel": "AlarmMesh cannot verify this moisture channel as a leak detector. Check Configure → Water leak detectors. If absent, report the model and integration so we can check the channel.",
+      "input_water_class": "Choose the original wet/dry contact. Changing how Home Assistant displays the sensor does not change its original type."
     },
     "abort": {
       "already_configured": "AlarmMesh is already configured.",
@@ -256,7 +260,7 @@
       "step": {
         "input_source": {
           "title": "Set up a custom alarm input",
-          "description": "Choose the entity that reports the local detector reading. Use a separate input for each alarm type. A detector that AlarmMesh already lists under Configure doesn't need a custom input.",
+          "description": "Choose the entity that reports the local detector reading. Use a separate input for each alarm type. A detector that AlarmMesh already lists under Configure doesn't need a custom input. For leaks, check Water leak detectors first. Use the wet/dry reading.",
           "data": {
             "kind": "Alarm type",
             "entity": "Source reading",
@@ -314,7 +318,11 @@
         "supported_manual": "This manual call point is already supported. Open AlarmMesh → Configure and select this detector under Manual alarm.",
         "followed_manual": "AlarmMesh already follows this manual call point under Manual alarm. You don't need to add it again.",
         "device_supported": "This entity is a battery, test or measurement value, not the alarm input. AlarmMesh already supports this device's alarm input: open AlarmMesh → Configure and select the detector in its regular list.",
-        "not_alarm_input": "This entity reports a measurement, battery level or diagnostic value, not an alarm. Choose the entity that reports both alarm and recovery."
+        "not_alarm_input": "This entity reports a measurement, battery level or diagnostic value, not an alarm. Choose the entity that reports both alarm and recovery.",
+        "input_unregistered": "Choose an enabled entity registered in Home Assistant. For a template sensor, set a unique ID first.",
+        "input_initial_dry": "This Xiaomi Aqara gateway can show dry before the first measurement. Choose a leak sensor that reports its actual state.",
+        "input_water_channel": "AlarmMesh cannot verify this moisture channel as a leak detector. Check Configure → Water leak detectors. If absent, report the model and integration so we can check the channel.",
+        "input_water_class": "Choose the original wet/dry contact. Changing how Home Assistant displays the sensor does not change its original type."
       },
       "abort": {
         "input_missing": "The original source is no longer available for this definition. Check the source in Home Assistant."

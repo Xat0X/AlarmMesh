@@ -209,3 +209,57 @@ async def test_custom_input_still_accepts_a_real_candidate(hass):
     (sub,) = entry.subentries.values()
     assert sub.data["source"] == float_switch.id
     assert sub.data["kind"] == "water"
+
+
+async def test_issue_6_water_form_and_retry(hass):
+    entry = alarmmesh_entry(hass)
+    registry = er.async_get(hass)
+
+    def contact(platform, name):
+        owner = MockConfigEntry(domain=platform)
+        owner.add_to_hass(hass)
+        device = dr.async_get(hass).async_get_or_create(
+            config_entry_id=owner.entry_id, identifiers={(platform, name)}
+        )
+        item = registry.async_get_or_create(
+            "binary_sensor",
+            platform,
+            name,
+            config_entry=owner,
+            device_id=device.id,
+            original_device_class="moisture",
+            suggested_object_id=name,
+        )
+        hass.states.async_set(item.entity_id, "off", {"device_class": "moisture"})
+        return item
+
+    kitchen = contact("xiaomi_aqara", "kitchen_water_alert_water_leak")
+    manager = hass.config_entries.subentries
+    flow = await manager.async_init(
+        (entry.entry_id, SUBENTRY), context={"source": "user"}
+    )
+    values = {"kind": "water", "entity": kitchen.entity_id, "name": "Kitchen"}
+    error = await manager.async_configure(flow["flow_id"], values)
+    assert error["errors"] == {"entity": "input_initial_dry"}
+    assert suggested(error) == values
+    assert {str(k): k.default() for k in error["data_schema"].schema} == values
+    assert not entry.subentries
+    for name in ("kitchen", "garage"):
+        raw = contact("simulated_bridge", name)
+        data = {"kind": "water", "entity": raw.entity_id}
+        next_step = (
+            await manager.async_configure(flow["flow_id"], data)
+            if name == "kitchen"
+            else await custom_input(hass, entry, raw, "water")
+        )
+        assert next_step["step_id"] == "input_values"
+        assert suggested(next_step) == {"active": "on", "clear": "off"}
+        await manager.async_configure(
+            next_step["flow_id"], {"active": "on", "clear": "off", "confirm": True}
+        )
+    assert [sub.data["kind"] for sub in entry.subentries.values()] == ["water"] * 2
+    zha = contact("zha", "laundry")
+    result = await custom_input(hass, entry, zha, "water")
+    assert result["errors"] == {"entity": "supported_water"}
+    assert suggested(result)["entity"] == zha.entity_id
+    assert suggested(result)["kind"] == "water"
