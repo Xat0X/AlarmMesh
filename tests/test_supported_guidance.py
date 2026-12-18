@@ -145,6 +145,7 @@ async def test_e12_through_configure_selects_the_co_detector(hass):
         flow["flow_id"], {"co_sources": [e12["alarm"].entity_id]}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
     assert entry.options["co_sources"] == [e12["alarm"].id]
 
 
@@ -167,6 +168,7 @@ async def test_first_setup_returns_to_list_with_e12_selected(hass):
         flow["flow_id"], {"co_sources": [e12["alarm"].entity_id]}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
     assert result["result"].options["co_sources"] == [e12["alarm"].id]
     assert not result["result"].subentries
 
