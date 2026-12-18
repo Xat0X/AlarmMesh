@@ -1,4 +1,4 @@
-import { hazardKeys, hazardIcons, stateRank, kindIcons, stateIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.1";
+import { hazardKeys, hazardIcons, stateRank, kindIcons, stateIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.2";
 
 export const withDevices = Base => class extends Base {
   readingLabel(source) {
@@ -215,6 +215,27 @@ export const withDevices = Base => class extends Base {
       directory.append(section);
     }
     parent.append(directory);
+    const climateRooms=new Map();
+    for(const s of this.data.climate?.sensors || []) {
+      const room=s.area_id || "none";
+      if(!climateRooms.has(room)) climateRooms.set(room,[]);
+      climateRooms.get(room).push(s);
+    }
+    if(climateRooms.size) {
+      parent.append(el("h2",t.climate));
+      const rooms=el("div",undefined,"climate-choices");
+      for(const [room,sensors] of climateRooms) {
+        const first=sensors[0],label=[first.floor?.name,first.area || t.noRoom].filter(Boolean).join(" · ");
+        const row=button("",()=>{this.climateFilters={room};this.go("climate");},"climate-choice");
+        const copy=el("span");
+        const values=sensors.slice(0,3).map(s=>s.name+" · "+(s.value==null?t.climateMissing:s.value+" "+s.unit));
+        if(sensors.length>3) values.push("+"+(sensors.length-3));
+        copy.append(el("strong",label),el("small",values.join("  /  ")));
+        row.append(icon("home-thermometer-outline"),copy,icon("chevron-right"));
+        rooms.append(row);
+      }
+      parent.append(rooms);
+    }
   }
   renderDevices(parent) {
     const t=this.t, data=this.data, f=this.deviceFilters;

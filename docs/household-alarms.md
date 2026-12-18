@@ -37,38 +37,66 @@ On the incident screen, select another active alarm to open it. Use Back to retu
 
 The phone route uses a local Home Assistant URL and the card uses the readings Home Assistant supplies to the signed-in user. Keyboard focus follows the current alarm when the display updates. [Companion App notification links](https://companion.home-assistant.io/docs/notifications/notifications-basic/#opening-a-url) · [Home Assistant custom cards](https://contributors.home-assistant.io/frontend/custom-ui/card/) · [W3C focus order](https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html)
 
-## Indoor climate · CO₂
+## Indoor climate
 
-Use **Settings → Indoor climate → View CO₂**. This option appears when
-Home Assistant registers a carbon dioxide sensor in ppm. To start with
-just this sensor, choose **Start with indoor climate only** during setup.
-Carbon monoxide (CO) detectors keep their own alarm route.
+In **Detectors → Climate**, find a reading by room, floor or name. Open
+**More filters** to narrow the list by measurement, room or status.
+**Detectors → Add detector** explains when to use the normal safety lists
+and when to choose indoor climate. To start with climate alone, leave
+the safety lists empty and select **Start with indoor climate only**.
 
-1. Choose a room sensor and set your upper threshold, the number of
-   consecutive minutes above it and a lower recovery threshold. The two
-   readings must be different. Both are in ppm.
-2. Select local start and end times. Equal times cover the full day. A
-   schedule such as 22:00–07:00 spans midnight. The timer only counts time
-   within the window. An open event ends at or below your recovery reading,
-   even after the window closes.
-3. Save **Monitor only** for a card on Home and entries in the logbook.
-   **Silent practice** shows the planned targets without sending a command.
-4. Optionally select phones and an existing Home Assistant ventilation
-   script. Choose a separate recovery script if needed. Review what each
-   script does in Home Assistant. Use a coordinating script for equipment
-   shared across rooms. Each room evaluates its own rule independently.
-   Enable and confirm actions explicitly. Ordinary messages respect the
-   phone privacy setting. CO₂ never uses the linked-siren route.
+Compatible readings are discovered from the Home Assistant registry.
+Discovery never creates a rule or enables any actions. Each reading can
+have one rule, up to 64 per installation. A room card shows the current
+value, unit and status. A battery percentage appears only when a single
+matching battery level from the same device was reported in the past day.
 
-Each sensor has one rule. The timer checks state changes and runs every
-30 seconds. Missing, restored, invalid or 30-minute-old readings reset the
-timer and never clear an open event. A restart restarts a pending wait
-and preserves an open event without sending another start. Missed calls
-are not retried. The recovery script requires an accepted start request.
-Smoke, heat, combustible gas and CO alarms block climate script requests.
-Disabling or removing a rule does not stop equipment or run recovery.
-Check the equipment separately. An accepted command does not confirm
-airflow or phone delivery.
+| Reading | Accepted units |
+| --- | --- |
+| Carbon dioxide (CO₂) | ppm |
+| Temperature | °C or °F |
+| Relative humidity | % |
+| Particles (PM1, PM2.5, PM10) | µg/m³ |
+| VOC / TVOC | µg/m³, mg/m³, ppb or ppm, matching the original device class |
+| VOC and NOx indices | A dedicated index unit or an ESPHome sensor with an explicit original VOC Index or NOx Index name. Indices run from 1 to 500. |
+
+The [Home Assistant sensor classes](https://developers.home-assistant.io/docs/core/entity/sensor/)
+distinguish mass concentrations and ratios. [ESPHome SEN5x gas indices](https://esphome.io/components/sensor/sen5x/)
+have their own scale. A generic air quality score or nitrogen dioxide
+reading is not a NOx index. Carbon monoxide (CO) keeps its separate
+safety alarm route. Indoor climate never triggers linked sirens.
+
+### Try a rule without running anything
+
+1. Choose a reading and **Set up rule**. Select **Above** or **Below**.
+   For example, to track high humidity, choose above 65% for 10 minutes
+   and recovery at or below 60%. For low temperature, choose below 15 °C
+   and recovery at or above 17 °C. These are examples, not defaults.
+2. Select local start and end times. Equal times cover the full day.
+   A window such as 22:00–07:00 spans midnight. The timer only counts time
+   within the window. An open event can recover outside the window.
+3. Leave actions off. Save the rule to monitor the reading on Home and
+   record changes in the logbook. **Silent practice** shows the current
+   state, wait, planned actions, unavailable targets and recovery. Opening
+   a preview sends nothing and does not pause an existing automation.
+4. Optionally select phones and an existing Home Assistant script for
+   start and recovery. Review the scripts before enabling and confirming
+   actions. Use a coordinating script for equipment shared across rooms.
+   Each reading evaluates its rule independently. Ordinary messages respect
+   phone privacy settings.
+
+The timer checks state changes and runs every 30 seconds. Missing,
+restored, invalid or 30-minute-old readings reset the timer and never
+clear an open event. A restart restarts a pending wait and preserves an
+open event without sending another start. A changed unit or measurement
+blocks the old rule. Review the new unit and recreate the rule. Existing
+beta 1 CO₂ rules continue to trigger above their upper threshold.
+
+Missed calls are not retried. The recovery script requires an accepted
+start request. Smoke, heat, combustible gas and CO alarms block climate
+script requests. Disabling or removing a rule does not stop equipment or
+run recovery. Check equipment separately. An accepted command does not
+confirm equipment operation or phone delivery.
 
 ## What the research establishes
 
@@ -310,6 +338,11 @@ Check **Configure → Water leak detectors** first. Select both contacts and
 confirm that wet means a leak. For an unlisted, registered wet/dry contact
 use **Add custom alarm input → Water leak** once per contact. Check the
 on/off meanings, then select the resulting inputs under **Configure**.
+If the wizard recognizes an unselected water leak detector, it opens the
+regular list during initial setup. For an existing installation, confirm
+the detector directly to append it to the regular list. This preserves
+your previous selection and creates no duplicate custom input. Check any
+existing default water actions before adding a contact.
 If a channel is rejected, check the device integration and original class.
 Some gateways initially report dry before measuring, and some devices
 expose a buzzer or soil moisture as a moisture contact. Do not change

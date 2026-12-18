@@ -319,7 +319,7 @@ async def test_raw_and_adapter_cannot_both_enroll(hass):
 @pytest.mark.parametrize(
     ("cls", "kind", "unit", "error"),
     [
-        ("temperature", "heat", "°C", "not_alarm_input"),
+        ("temperature", "heat", "°C", "input_climate"),
         ("carbon_dioxide", "co", "ppm", "input_climate"),
         ("battery", "level", "%", "not_alarm_input"),
         ("moisture", "smoke", None, "input_type"),

@@ -26,7 +26,7 @@
           "urgent_kinds": "Gebruik het alarmprofiel van de telefoon voor",
           "confirm_level_contact": "Bij de gekozen ESPHome-contacten betekent aan dat het water te hoog staat",
           "add_input": "Een melder instellen die niet in de lijst staat",
-          "climate_only": "Starten met alleen Binnenklimaat (CO₂)"
+          "climate_only": "Alleen met Binnenklimaat beginnen"
         },
         "data_description": {
           "source_entity_ids": "Kies de bestaande rookbronnen. Heeft een melder twee rookingangen, kies ze dan beide.",
@@ -46,7 +46,7 @@
           "phone_dashboard": "Telefoonmeldingen openen het gemelde incident. Vul een lokaal pad in voor de dashboardlink onder het incident, bijvoorbeeld /dashboard-home/alarmen.",
           "urgent_kinds": "Stelt de standaardprioriteit per alarmsoort in. Je kunt in een groep per telefoon een andere prioriteit kiezen.",
           "add_input": "Kies de lokale ingang en de waarden voor alarm en herstel. Open na het opslaan Configureren en selecteer de nieuwe AlarmMesh-ingang.",
-          "climate_only": "Laat de melders leeg. Open vervolgens AlarmMesh → Instellingen → Binnenklimaat om een CO₂-regel te kiezen."
+          "climate_only": "Laat de melders leeg. Open vervolgens AlarmMesh → Melders → Binnenklimaat en kies een meting."
         }
       },
       "input_source": {
@@ -136,7 +136,7 @@
       "input_initial_dry": "Deze Xiaomi Aqara-gateway kan al vóór de eerste meting droog melden. Kies een lekdetector die de gemeten toestand doorgeeft.",
       "input_water_channel": "AlarmMesh kan deze vochtmelding niet als leksignaal herkennen. Kijk bij Configureren → Waterlekmelders. Ontbreekt de melder daar? Geef het model en de integratie door zodat we de ingang kunnen nakijken.",
       "input_water_class": "Kies het oorspronkelijke nat/droogcontact. Een ander weergavetype in Home Assistant verandert het oorspronkelijke type niet.",
-      "input_climate": "Dit is een CO₂-meting. Kies Binnenklimaat bij de eerste installatie of open AlarmMesh → Instellingen → Binnenklimaat. Gebruik voor CO een koolmonoxidemelder."
+      "input_climate": "Dit is een klimaatmeting. Kies AlarmMesh → Melders → Binnenklimaat. Voor koolmonoxide (CO) kies je een CO-melder."
     },
     "abort": {
       "already_configured": "AlarmMesh is al geconfigureerd.",
@@ -296,6 +296,13 @@
             "clear": "Meetwaarde bij gezakt peil",
             "confirm": "Ik heb de eenheid, meetrichting en beide grenzen van deze peilsensor gecontroleerd."
           }
+        },
+        "water_list": {
+          "title": "Watermelder toevoegen",
+          "description": "**{name}** (`{entity}`) wordt al ondersteund. Voeg deze melder direct toe aan **Configureren → Waterlekmelders**. Je hoeft geen eigen ingang te maken. Controleer of nat een waterlek betekent. Bestaande standaardacties voor water kunnen van toepassing zijn.",
+          "data": {
+            "confirm_water": "Nat betekent een lek. Voeg deze melder toe."
+          }
         }
       },
       "error": {
@@ -326,10 +333,13 @@
         "input_initial_dry": "Deze Xiaomi Aqara-gateway kan al vóór de eerste meting droog melden. Kies een lekdetector die de gemeten toestand doorgeeft.",
         "input_water_channel": "AlarmMesh kan deze vochtmelding niet als leksignaal herkennen. Kijk bij Configureren → Waterlekmelders. Ontbreekt de melder daar? Geef het model en de integratie door zodat we de ingang kunnen nakijken.",
         "input_water_class": "Kies het oorspronkelijke nat/droogcontact. Een ander weergavetype in Home Assistant verandert het oorspronkelijke type niet.",
-        "input_climate": "Dit is een CO₂-meting. Kies Binnenklimaat bij de eerste installatie of open AlarmMesh → Instellingen → Binnenklimaat. Gebruik voor CO een koolmonoxidemelder."
+        "input_climate": "Dit is een klimaatmeting. Kies AlarmMesh → Melders → Binnenklimaat. Voor koolmonoxide (CO) kies je een CO-melder.",
+        "confirm_water": "Bevestig de betekenis van deze melder of annuleer."
       },
       "abort": {
-        "input_missing": "De oorspronkelijke bron is niet meer beschikbaar voor deze definitie. Controleer de bron in Home Assistant."
+        "input_missing": "De oorspronkelijke bron is niet meer beschikbaar voor deze definitie. Controleer de bron in Home Assistant.",
+        "water_added": "Watermelder toegevoegd. Controleer de status onder AlarmMesh → Melders.",
+        "water_changed": "Controleer je huidige selectie via AlarmMesh → Configureren → Waterlekmelders. Er is niets gewijzigd."
       }
     }
   }

@@ -1,4 +1,4 @@
-import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.1";
+import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.2";
 
 export const withHome = Base => class extends Base {
   renderSmokeOverview(main) {
@@ -215,7 +215,7 @@ export const withHome = Base => class extends Base {
   startPractice() {
     // With one detector there is nothing to choose: show its route straight away.
     const choices = this.practiceChoices();
-    this.openDialog(choices.length === 1 ? choices[0] : {kind:"drill"});
+    this.openDialog(choices.length === 1 && !this.data.climate?.rules.length ? choices[0] : {kind:"drill"});
   }
   homeFloors() {
     const t = this.t, data = this.data, floors = new Map();

@@ -26,7 +26,7 @@
           "urgent_kinds": "Use the phone’s alarm profile for",
           "confirm_level_contact": "On means high water for the selected ESPHome contacts",
           "add_input": "Set up a detector that isn't listed",
-          "climate_only": "Start with indoor climate only (CO₂)"
+          "climate_only": "Start with indoor climate only"
         },
         "data_description": {
           "source_entity_ids": "Choose existing smoke sources. If a detector has two smoke inputs, select both.",
@@ -46,7 +46,7 @@
           "phone_dashboard": "Phone alerts open the reported incident. Enter a local path for the dashboard link below the incident, for example /dashboard-home/alarms.",
           "urgent_kinds": "Sets the default priority for each alarm type. You can choose a different priority for an individual phone in a group.",
           "add_input": "Choose the local input and its alarm and recovery readings. After saving, open Configure to select the new AlarmMesh input.",
-          "climate_only": "Leave the detectors empty. Then open AlarmMesh → Settings → Indoor climate to set up a CO₂ rule."
+          "climate_only": "Leave the alarm lists empty. Then open AlarmMesh → Detectors → Indoor climate and choose a reading."
         }
       },
       "input_source": {
@@ -136,7 +136,7 @@
       "input_initial_dry": "This Xiaomi Aqara gateway can show dry before the first measurement. Choose a leak sensor that reports its actual state.",
       "input_water_channel": "AlarmMesh cannot verify this moisture channel as a leak detector. Check Configure → Water leak detectors. If absent, report the model and integration so we can check the channel.",
       "input_water_class": "Choose the original wet/dry contact. Changing how Home Assistant displays the sensor does not change its original type.",
-      "input_climate": "This is a CO₂ reading. Select Indoor climate during setup or open AlarmMesh → Settings → Indoor climate. For CO, select a carbon monoxide detector."
+      "input_climate": "This is an indoor climate reading. Open AlarmMesh → Detectors → Indoor climate. For carbon monoxide (CO), choose a CO detector."
     },
     "abort": {
       "already_configured": "AlarmMesh is already configured.",
@@ -296,6 +296,13 @@
             "clear": "Reading when the water has receded",
             "confirm": "I checked the unit, direction and both marks for this water sensor."
           }
+        },
+        "water_list": {
+          "title": "Add a water leak detector",
+          "description": "**{name}** (`{entity}`) is supported. Add it directly to **Configure → Water leak detectors**. No custom input is needed. Check that wet means a leak. Existing default actions for water may apply.",
+          "data": {
+            "confirm_water": "Wet means a leak. Add this detector."
+          }
         }
       },
       "error": {
@@ -326,10 +333,13 @@
         "input_initial_dry": "This Xiaomi Aqara gateway can show dry before the first measurement. Choose a leak sensor that reports its actual state.",
         "input_water_channel": "AlarmMesh cannot verify this moisture channel as a leak detector. Check Configure → Water leak detectors. If absent, report the model and integration so we can check the channel.",
         "input_water_class": "Choose the original wet/dry contact. Changing how Home Assistant displays the sensor does not change its original type.",
-        "input_climate": "This is a CO₂ reading. Select Indoor climate during setup or open AlarmMesh → Settings → Indoor climate. For CO, select a carbon monoxide detector."
+        "input_climate": "This is an indoor climate reading. Open AlarmMesh → Detectors → Indoor climate. For carbon monoxide (CO), choose a CO detector.",
+        "confirm_water": "Confirm what this detector reports or cancel."
       },
       "abort": {
-        "input_missing": "The original source is no longer available for this definition. Check the source in Home Assistant."
+        "input_missing": "The original source is no longer available for this definition. Check the source in Home Assistant.",
+        "water_added": "Water leak detector added. Check its status in AlarmMesh → Detectors.",
+        "water_changed": "Review your selection in AlarmMesh → Configure → Water leak detectors. Nothing was changed."
       }
     }
   }

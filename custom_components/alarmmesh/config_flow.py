@@ -172,6 +172,37 @@ def listed_kinds(hass, entity, options):
     return found
 
 
+def add_water_source(hass, previous, entity):
+    """Reuse options validation without dropping unavailable or changed inputs."""
+    registry = er.async_get(hass)
+    data = {
+        CONF_SOURCE_ENTITY_IDS: list(previous.get(CONF_SOURCE_ENTITY_IDS, ())),
+        "confirm_water": True,
+    }
+    for field in SOURCES.values():
+        data[field] = []
+        for key in previous.get(field, ()):
+            if key.startswith("pair:"):
+                data[field].append(key)
+            elif item := registry.async_get(key):
+                data[field].append(item.entity_id)
+            else:
+                return None
+    data[SOURCES["water"]].append(entity.entity_id)
+    options, errors = _selection(hass, data, previous)
+    if errors:
+        return None
+    for field in SOURCES.values():
+        before = list(previous.get(field, ()))
+        after = options.get(field, [])
+        if field == SOURCES["water"]:
+            if len(after) != len(before) + 1 or after[:-1] != before:
+                return None
+        elif after != before:
+            return None
+    return options
+
+
 def _selection(hass, data, previous=None):
     previous = previous or {}
     legacy = previous.get(CONF_SOURCE_ENTITY_IDS, ())

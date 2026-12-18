@@ -9,6 +9,7 @@ from copy import deepcopy
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
+from homeassistant.util import slugify
 
 from .notification_profiles import (
     ProfileError,
@@ -52,8 +53,14 @@ def notification_plan(old, phase, active, origins, explicitly_clear):
 
 def recipients(hass: HomeAssistant) -> list[dict]:
     """Companion's documented legacy notify services, actually registered now."""
+    names = {}
+    for entry in hass.config_entries.async_entries("mobile_app"):
+        device = entry.data.get("device_name")
+        if isinstance(device, str) and device.strip():
+            key = "mobile_app_" + slugify(device)
+            names[key] = device if key not in names else None
     return [
-        {"service": name, "name": name.removeprefix("mobile_app_")}
+        {"service": name, "name": names.get(name) or name.removeprefix("mobile_app_")}
         for name in sorted(hass.services.async_services().get("notify", {}))
         if re.fullmatch(r"mobile_app_[a-z0-9_]+", name)
     ]

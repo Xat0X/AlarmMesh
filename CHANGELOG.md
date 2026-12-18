@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0-beta.2 — 2026-12-18
+
+- Find indoor climate readings by room, floor, name and status under Detectors. Add detector now guides you to the right setup path.
+- Monitor temperature, humidity, PM1, PM2.5, PM10, VOC / TVOC and supported VOC and NOx indices alongside CO₂. Choose above or below, a hold time, schedule and separate recovery threshold.
+- Silent practice shows the current reading, timer, restrictions and recovery without running actions. Detector linking and climate actions remain off by default.
+- Confirm a recognized water leak detector directly from the custom input wizard without creating a duplicate input.
+- [Setup and compatibility guide](docs/household-alarms.md#indoor-climate)
+
 ## 0.2.0-beta.1 — 2026-12-17
 
 - Keep the selected alarm type, input and name on wizard errors. Explain why a leak channel was rejected and where to configure supported wet/dry contacts (#6).

@@ -1,17 +1,17 @@
-import { exercise, careView, detectorFloorRoute, practiceChoice } from "./family.js?v=0.2.0-beta.1";
-import { climateText, renderClimate, climateDialog } from "./climate.js?v=0.2.0-beta.1";
-import { TEXT } from "./translations.js?v=0.2.0-beta.1";
-import { deviceReportView } from "./device-reports.js?v=0.2.0-beta.1";
-import { Drafts } from "./drafts.js?v=0.2.0-beta.1";
+import { exercise, careView, detectorFloorRoute, practiceChoice } from "./family.js?v=0.2.0-beta.2";
+import { climateText, renderClimate, climateDialog, addDetectorDialog, climateChoices } from "./climate.js?v=0.2.0-beta.2";
+import { TEXT } from "./translations.js?v=0.2.0-beta.2";
+import { deviceReportView } from "./device-reports.js?v=0.2.0-beta.2";
+import { Drafts } from "./drafts.js?v=0.2.0-beta.2";
 
-import { elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.1";
-import { withGroups } from "./groups.js?v=0.2.0-beta.1";
-import { withPhones } from "./phones.js?v=0.2.0-beta.1";
+import { elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.2";
+import { withGroups } from "./groups.js?v=0.2.0-beta.2";
+import { withPhones } from "./phones.js?v=0.2.0-beta.2";
 
-import { withHome } from "./home.js?v=0.2.0-beta.1";
-import { withDevices } from "./devices.js?v=0.2.0-beta.1";
-import { withActivity } from "./activity.js?v=0.2.0-beta.1";
-import { withIncidents } from "./incidents.js?v=0.2.0-beta.1";
+import { withHome } from "./home.js?v=0.2.0-beta.2";
+import { withDevices } from "./devices.js?v=0.2.0-beta.2";
+import { withActivity } from "./activity.js?v=0.2.0-beta.2";
+import { withIncidents } from "./incidents.js?v=0.2.0-beta.2";
 Object.assign(TEXT.nl, climateText.nl, {openMaintenance:"Bekijk onderhoud"});
 Object.assign(TEXT.en, climateText.en, {openMaintenance:"View maintenance"});
 const mainPages = [
@@ -19,14 +19,14 @@ const mainPages = [
   ["groups", "vector-polyline"], ["activity", "history"],
 ];
 const pageIcons = {
-  ...Object.fromEntries(mainPages), climate:"molecule-co2", rooms:"floor-plan", phones:"cellphone", settings:"cog-outline",
+  ...Object.fromEntries(mainPages), climate:"home-thermometer-outline", rooms:"floor-plan", phones:"cellphone", settings:"cog-outline",
   maintenance:"wrench-outline", catalog:"help-circle-outline", matterHelp:"connection",
   diagnostics:"clipboard-text-outline", incidents:"bell-outline",
 };
 const pageLabel = {overview:"homeTab", groups:"groupsTab", activity:"logTab", phones:"phonesTab"};
 // Subviews share their parent's tab; "rooms" and "phones" are reached through a view toggle.
 const toggledViews = {devices:["devices", "rooms"], rooms:["devices", "rooms"], groups:["groups", "phones"], phones:["groups", "phones"]};
-const parentPage = { climate:"settings", rooms: "devices", phones: "groups", maintenance: "overview", incidents: "overview",
+const parentPage = { climate:"devices", rooms: "devices", phones: "groups", maintenance: "overview", incidents: "overview",
   matterHelp: "settings", catalog: "settings", diagnostics: "settings" };
 const panelViews = new Set(["settings", ...mainPages.map(([page]) => page), ...Object.keys(parentPage)]);
 
@@ -410,7 +410,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0-beta.1";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0-beta.2";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const brand = el("div", undefined, "brand");
@@ -463,7 +463,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     heading.prepend(mark);
     heading.dataset.sticky = "heading-" + this.page;
     heading.tabIndex = -1;
-    if (parentPage[this.page] && !toggledViews[this.page]) {
+    if (parentPage[this.page] && !toggledViews[this.page] && this.page!=="climate") {
       const back = button(readingAlert ? t.incidents : t[pageLabel[parentPage[this.page]] || parentPage[this.page]], () => {
         if (readingAlert) { this.linkedIncident = null; this.go("incidents"); }
         else this.go(parentPage[this.page]);
@@ -472,7 +472,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     }
     main.append(heading);
     let collectionTitle;
-    if (["devices","rooms","groups","phones","activity"].includes(this.page)) {
+    if (["devices","rooms","groups","phones","activity","climate"].includes(this.page)) {
       collectionTitle = el("div", undefined, "home-title collection-title");
       heading.before(collectionTitle); collectionTitle.append(heading);
     }
@@ -487,12 +487,14 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       const data = this.data;
       this.updatePageSmoke(main);
       for (const kind of Object.keys(hazardKeys).reverse()) this.renderHazard(main, kind);
-      if (toggledViews[this.page]) {
-        const detectors = this.page === "devices" || this.page === "rooms";
+      const detectors = ["devices","rooms","climate"].includes(this.page);
+      const pages = detectors && (data.climate?.sensors.length || data.climate?.rules.length || this.page==="climate")
+        ? ["devices","rooms","climate"] : toggledViews[this.page];
+      if (pages) {
         const views = el("div", undefined, "detector-views");
         views.setAttribute("role", "group"); views.setAttribute("aria-label", detectors ? t.detectorView : t.groupView);
-        const labels = {devices:t.allDetectors, rooms:t.byRoom, groups:t.groupList, phones:t.phonesTab};
-        for (const page of toggledViews[this.page]) {
+        const labels = {climate:t.climateShort,devices:pages.includes("climate")?t.devices:t.allDetectors, rooms:t.byRoom, groups:t.groupList, phones:t.phonesTab};
+        for (const page of pages) {
           const item = button(labels[page], () => this.go(page));
           item.prepend(icon(pageIcons[page]));
           item.dataset.page = page; item.dataset.sticky = "view-" + page;
@@ -502,7 +504,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
         const toolbar = el("div", undefined, "detector-toolbar");
         toolbar.append(views);
         if (detectors) {
-          const add = button(t.addDetector, () => this.choose(), "button primary add-detector");
+          const add = button(t.addDetector, () => this.openDialog({kind:'addDetector'}), "button primary add-detector");
           add.prepend(icon("plus")); add.title = t.setupHelp;
           collectionTitle.append(add);
         }
@@ -515,7 +517,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
         if (climateOnly) {
           main.append(el("h2", t.climate));
           renderClimate(this, main);
-          main.append(button(t.addDetector, () => this.choose()));
+          main.append(button(t.addDetector, () => this.openDialog({kind:'addDetector'})));
         } else {
           this.renderOverview(main, floors);
           this.arrangeOverview(main, heading, floors);
@@ -540,7 +542,15 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       if (this.page === "activity") this.renderActivity(main);
       if (this.page === "matterHelp") this.renderMatterHelp(main);
       if (this.page === "devices") {
-        this.renderDevices(main);
+        if(data.climate?.sensors.length || data.climate?.rules.length) {
+          const sensors=data.climate.sensors, rules=data.climate.rules;
+          const link=button("",()=>{this.climateFilters={};this.go("climate");},"climate-link");
+          const stale=sensors.filter(s=>s.value==null).length + rules.filter(r=>!sensors.some(s=>s.source===r.rule.source)).length;
+          link.append(icon(pageIcons.climate),el("strong",t.climate),el("span",t.climateReadings+" · "+sensors.length+"   ·   "+t.climateWatchCount+" "+rules.length+(stale?"   ·   "+t.climateAsleep+" "+stale:"")),icon("chevron-right"));
+          main.append(link);
+          if(data.sources.length || otherSources(data).length) main.append(el("h2",t.climateSafety));
+        }
+        if(data.sources.length || otherSources(data).length || !data.climate?.sensors.length) this.renderDevices(main);
       }
       if (this.page === "rooms") this.roomCards(main, this.detectorRooms());
       if (this.page === "phones") this.renderPhones(main);
@@ -655,6 +665,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     this.suspended = this.nameSource = this.nameCounts = null;
     this.phoneFilter = this.phoneView = this.groupQuery = null;
     this.practices = [];
+    this.climateFilters = {};
     for (const filters of [this.deviceFilters, this.activityFilters]) {
       for (const name of Object.keys(filters)) filters[name] = "";
     }
@@ -957,12 +968,12 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       else add("bell-outline",t.incidents,t.phoneIncident,()=>this.go("incidents"));
       add("wrench-outline",t.maintenance,t.findCare,()=>this.go("maintenance"));
       if (this.data.climate?.sensors.length || this.data.climate?.rules.length)
-        add("molecule-co2", t.climate, t.climateHint, ()=>this.go("climate"), "co2 ppm ventilation ventilatie");
+        add(pageIcons.climate, t.climate, t.climateHint, ()=>this.go("climate"), "co2 ppm ventilation ventilatie temperatuur temperature humidity luchtvochtigheid pm1 pm2.5 pm10 voc tvoc nox");
       add("history",t.logTab,t.findHistory,()=>this.go("activity"));
       if (d.phone_preferences) add("lock-outline",t.phonePrivacy,t.phonePrivacyShort,()=>this.openDialog({kind:"hazardRouting",mode:"preferences"}));
       add("cog-outline",t.settings,t.myAlarmSettings,()=>this.go("settings"));
       if (words.length) {
-        add("plus",t.addDetector,t.choose,()=>this.choose(),"Configureren configure");
+        add("plus",t.addDetector,t.choose,()=>this.openDialog({kind:"addDetector"}),"Configureren configure");
         add("help-circle-outline",t.catalog,t.discover,()=>this.go("catalog"));
         add("wrench-outline",t.diagnostics,t.installationAndHelp,()=>this.go("diagnostics"));
         if (d.automation) add("bell-outline",t.myAlarmSettings,t.groupsTab + " · " + t.phonesTab,()=>this.openDialog({kind:"alarmsettings"}));
@@ -1031,7 +1042,9 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       if(first){dialog.showModal();close.focus();}return;
     }
     if(detail.restoredDraft && !detail.fromPhones) dialog.append(el("p",t.draftRestored,"notice"));
-    if (detail.kind === "climate") {
+    if (detail.kind === "addDetector") {
+      addDetectorDialog(this,dialog);
+    } else if (detail.kind === "climate") {
       climateDialog(this,dialog,detail);
     } else if (detail.kind === "find") {
       this.taskFinder(dialog, detail);
@@ -1129,7 +1142,8 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       const smoke = !group ? this.data.sources : detail.smoke ? this.data.sources.filter(s => group.members.includes(s.entity_id)) : [];
       const other = otherSources(this.data).filter(s => !group || (!detail.smoke && group.kind === s.kind && group.members.includes(s.key)));
       dialog.append(el("h2",group ? t.silentDrill + " · " + group.name : t.silentDrill),el("p", other.length ? (this._hass.language?.startsWith("nl") ? "Met welke melder wil je oefenen?" : "Which detector would you like to practise with?") : t.chooseDrillSource));
-      if (!smoke.length && !other.length) dialog.append(el("p",t.noSources || t.NOT_CONFIGURED));
+      const practices=group?[]:climateChoices(this);
+      if (!smoke.length && !other.length && !practices.length) dialog.append(el("p",t.noSources || t.NOT_CONFIGURED));
       const choices=el("div",undefined,"exercise-choices");
       for(const source of smoke)choices.append(practiceChoice(this,source,this.sourceName(source.entity_id),()=>this.openDialog({kind:"route",id:source.entity_id})));
       for (const src of other) {
@@ -1137,6 +1151,10 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
         choices.append(practiceChoice(this,src,label, () => this.openDialog({kind:"coDrill",hazard:src.kind,id:src.key})));
       }
       dialog.append(choices);
+      if (practices.length) {
+        dialog.append(el("h3",t.climate));
+        for(const choice of practices) dialog.append(button(choice.name,()=>this.openDialog(choice)));
+      }
     } else if (detail.kind === "alertText") {
       const kind = detail.hazard, src = hazardData(this.data, kind)?.sources.find(s => s.key === detail.id);
       if (!src) { this.closeDialog(); return; }
@@ -1324,7 +1342,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const card=(key,title,summary,label,action,primary=false)=>{
       const box=el('section',undefined,'notice settings-task');box.dataset.setting=key;
       const heading = el('h2',title);
-      heading.prepend(icon({climate:"molecule-co2",support:"help-circle-outline",detectors:"smoke-detector-outline",groups:"select-group",phones:"cellphone", "hazard-phones":"bell-outline",maintenance:"wrench-outline"}[key]));
+      heading.prepend(icon({climate:pageIcons.climate,support:"help-circle-outline",detectors:"smoke-detector-outline",groups:"select-group",phones:"cellphone", "hazard-phones":"bell-outline",maintenance:"wrench-outline"}[key]));
       box.append(heading,el('p',summary,'setting-value'),button(label,action,primary?'button primary':'button'));grid.append(box);return box;
     };
     const {total, usable} = this.detectorReadings(d);

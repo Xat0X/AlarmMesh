@@ -1,4 +1,4 @@
-"""CO2 runs only against simulated entities, scripts and notify services."""
+"""Indoor climate runs only against simulated entities, scripts and notify services."""
 
 from datetime import datetime, timedelta
 from unittest.mock import patch
@@ -9,10 +9,17 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import floor_registry as fr
 from homeassistant.util import dt as dt_util
 
-from custom_components.alarmmesh.automation import AutomationError, script_target
+from custom_components.alarmmesh.automation import (
+    AutomationError,
+    recipients,
+    script_target,
+)
 from custom_components.alarmmesh.climate import in_window, reading
 from custom_components.alarmmesh.const import DOMAIN
 from custom_components.alarmmesh.notification_profiles import receiver_metadata
@@ -234,7 +241,7 @@ async def test_admin_write_only(hass, indoor, hass_ws_client):
     admin = await hass_ws_client(hass)
     await admin.send_json(message)
     assert (await admin.receive_json())["success"]
-    assert climate.rules[sensor.id] == rule
+    assert climate.rules[sensor.id] == {**rule, "direction": "above"}
     assert not calls
 
 
@@ -252,6 +259,10 @@ async def test_real_timer_and_data_loss(hass, indoor, freezer):
     async_fire_time_changed(hass, dt_util.utcnow())
     await hass.async_block_till_done()
     assert climate.snapshot()["sensors"][0]["value"] is None
+    assert climate.snapshot()["sensors"][0]["status"] == "stale"
+    hass.states.async_set(sensor.entity_id, "unavailable", ATTR)
+    await hass.async_block_till_done()
+    assert climate.snapshot()["sensors"][0]["status"] == "unavailable"
     assert sensor.id in climate.active and len(calls) == 2
 
 
@@ -266,3 +277,216 @@ async def test_combustion_blocks_scripts(hass, indoor):
     hass.states.async_set(sensor.entity_id, "850", ATTR)
     await hass.async_block_till_done()
     assert len(calls) == 1
+
+
+def simulated_reading(hass, key, kind, unit, name="Workshop", device_id=None):
+    item = er.async_get(hass).async_get_or_create(
+        "sensor",
+        "esphome",
+        key,
+        suggested_object_id=key,
+        original_device_class=kind,
+        unit_of_measurement=unit,
+        original_name=name,
+        device_id=device_id,
+    )
+    attributes = {"friendly_name": name}
+    if kind:
+        attributes["device_class"] = kind
+    if unit:
+        attributes["unit_of_measurement"] = unit
+    hass.states.async_set(item.entity_id, "20", attributes)
+    return item, attributes
+
+
+@pytest.mark.parametrize(
+    ("key", "kind", "unit", "name"),
+    [
+        ("temperature", "temperature", "°C", "Room"),
+        ("temperature_f", "temperature", "°F", "Room"),
+        ("humidity", "humidity", "%", "Room"),
+        ("pm1", "pm1", "µg/m³", "PM1"),
+        ("pm25", "pm25", "μg/m³", "PM2.5"),
+        ("pm10", "pm10", "µg/m³", "PM10"),
+        ("voc", "volatile_organic_compounds", "µg/m³", "TVOC"),
+        ("voc_mg", "volatile_organic_compounds", "mg/m³", "TVOC"),
+        ("voc_ppb", "volatile_organic_compounds_parts", "ppb", "VOC"),
+        ("voc_ppm", "volatile_organic_compounds_parts", "ppm", "VOC"),
+        ("voc_index", None, None, "SEN55 VOC Index"),
+        ("nox_index", None, None, "SEN55 NOx Index"),
+    ],
+)
+async def test_metric_cycle(hass, indoor, key, kind, unit, name):
+    climate, rule, calls, _ = indoor
+    sensor, attributes = simulated_reading(hass, key, kind, unit, name)
+    await hass.async_block_till_done()
+    updated = {**rule, "source": sensor.id, "metric": key, "high": 25.5, "low": 18.5}
+    with pytest.raises(AutomationError, match="unavailable"):
+        await climate.save(
+            sensor.id, {**updated, "metric": "co2", "low": 500, "high": 900}, 0, True
+        )
+    await climate.save(sensor.id, updated, 0, True)
+    await hass.async_block_till_done()
+    snapshot = next(
+        s for s in climate.snapshot()["sensors"] if s["source"] == sensor.id
+    )
+    assert snapshot["metric"] == key
+    assert snapshot["value"] == 20
+    assert not calls
+    hass.states.async_set(sensor.entity_id, "25.6", attributes)
+    await hass.async_block_till_done()
+    climate.pending[sensor.id] -= timedelta(minutes=6)
+    climate.changed()
+    await hass.async_block_till_done()
+    assert [c.domain for c in calls] == ["script", "notify"]
+    assert "CO₂" not in calls[1].data["message"]
+    assert " · " not in calls[1].data["message"]
+    assert "critical" not in str(calls[1].data)
+    for value in ("24", "unknown", "19"):
+        hass.states.async_set(sensor.entity_id, value, attributes)
+        await hass.async_block_till_done()
+        assert len(calls) == 2
+    hass.states.async_set(sensor.entity_id, "18.5", attributes)
+    await hass.async_block_till_done()
+    assert len(calls) == 3 and calls[-1].data["entity_id"] == "script.restore"
+    assert not climate.active
+
+
+async def test_low_rule_negative_temperatures_and_unit_lock(hass, indoor):
+    climate, rule, calls, _ = indoor
+    sensor, attrs = simulated_reading(hass, "cold", "temperature", "°C")
+    await hass.async_block_till_done()
+    r = {
+        **rule,
+        "source": sensor.id,
+        "metric": "temperature",
+        "direction": "below",
+        "low": -1.5,
+        "high": 0,
+    }
+    await climate.save(sensor.id, r, 0, True)
+    for v, pending in [
+        ("-1.5", False),
+        ("-2", True),
+        ("unavailable", False),
+        ("-3", True),
+    ]:
+        hass.states.async_set(sensor.entity_id, v, attrs)
+        await hass.async_block_till_done()
+        assert (sensor.id in climate.pending) == pending
+    climate.pending[sensor.id] -= timedelta(minutes=6)
+    hass.states.async_set(
+        sensor.entity_id, "-4", {**attrs, "unit_of_measurement": "°F"}
+    )
+    await hass.async_block_till_done()
+    assert not climate.pending and not calls
+    hass.states.async_set(sensor.entity_id, "-4", attrs)
+    await hass.async_block_till_done()
+    climate.pending[sensor.id] -= timedelta(minutes=6)
+    climate.changed()
+    await hass.async_block_till_done()
+    assert len(calls) == 2
+    hass.states.async_set(sensor.entity_id, "0", {**attrs, "unit_of_measurement": "°F"})
+    await hass.async_block_till_done()
+    assert sensor.id in climate.active and len(calls) == 2
+    hass.states.async_set(sensor.entity_id, "0", attrs)
+    await hass.async_block_till_done()
+    assert not climate.active and len(calls) == 3
+
+
+async def test_unrelated_or_invalid_measurements(hass, indoor):
+    climate, rule, calls, _ = indoor
+    for i, (kind, unit, name) in enumerate(
+        [
+            ("carbon_monoxide", "ppm", "CO₂"),
+            ("nitrogen_dioxide", "ppb", "NOx index"),
+            (None, None, "NOx"),
+            (None, None, "AQI"),
+            (None, "ppm", "VOC Index"),
+            ("battery", "%", "Humidity"),
+            ("humidity", "°C", "Room"),
+            ("temperature", "K", "Room"),
+            ("volatile_organic_compounds", "ppb", "VOC"),
+        ]
+    ):
+        s, _ = simulated_reading(hass, str(i), kind, unit, name)
+        assert reading(hass, s, dt_util.utcnow(), "nox_index") is None
+    h, attrs = simulated_reading(hass, "h", "humidity", "%")
+    await hass.async_block_till_done()
+    climate.watch()
+    assert {s["metric"] for s in climate.snapshot()["sensors"]} == {"humidity", "co2"}
+    for value in ("101", "NaN", "-1", "inf"):
+        hass.states.async_set(h.entity_id, value, attrs)
+        assert reading(hass, h, dt_util.utcnow(), "humidity") is None
+    hass.states.async_set(h.entity_id, "0", attrs)
+    assert reading(hass, h, dt_util.utcnow(), "humidity") == 0
+    for patch_data in (
+        {"low": False},
+        {"high": 101},
+        {"low": float("nan")},
+        {"direction": "wrong"},
+        {"high": 20},
+        {"low": -1},
+    ):
+        with pytest.raises(AutomationError, match="invalid"):
+            await climate.save(
+                h.id,
+                {
+                    **rule,
+                    "source": h.id,
+                    "metric": "humidity",
+                    "low": 20,
+                    "high": 75,
+                    **patch_data,
+                },
+                0,
+                True,
+            )
+    assert not calls
+
+
+async def test_climate_location_battery_and_friendly_names(hass, indoor):
+    climate, _, calls, _ = indoor
+    floor = fr.async_get(hass).async_create("Upstairs", level=1)
+    room = ar.async_get(hass).async_create("Office", floor_id=floor.floor_id)
+    owner = MockConfigEntry(domain="esphome")
+    owner.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=owner.entry_id,
+        identifiers={("esphome", "environment")},
+        name="SEN55",
+    )
+    dr.async_get(hass).async_update_device(
+        device.id, area_id=room.id, name_by_user="Workshop monitor"
+    )
+    s, _ = simulated_reading(hass, "office", "temperature", "°C", device_id=device.id)
+    simulated_reading(hass, "power", "battery", "%", device_id=device.id)
+    await hass.async_block_till_done()
+    climate.watch()
+    snapshot = next(i for i in climate.snapshot()["sensors"] if i["source"] == s.id)
+    assert (
+        snapshot["name"],
+        snapshot["area"],
+        snapshot["floor"]["name"],
+        snapshot["battery"],
+    ) == ("Workshop monitor", "Office", "Upstairs", 20)
+    MockConfigEntry(domain="mobile_app", data={"device_name": "Simulated"}).add_to_hass(
+        hass
+    )
+    assert {"service": PHONE, "name": "Simulated"} in recipients(hass)
+    assert not calls
+
+
+async def test_read_legacy_beta1_without_activating_actions(hass, indoor):
+    climate, rule, calls, sensor = indoor
+    old = {**rule, "enabled": False}
+    await climate.store.async_save(
+        {"revision": 3, "rules": {sensor.id: old}, "active": {}}
+    )
+    entry = climate.panel.entry
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    climate = entry.runtime_data.panel.climate
+    assert not climate.error and climate.rules[sensor.id]["direction"] == "above"
+    await rise(hass, climate, sensor)
+    assert not calls and not climate.panel.groups.groups

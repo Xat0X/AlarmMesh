@@ -260,6 +260,30 @@ async def test_issue_6_water_form_and_retry(hass):
     assert [sub.data["kind"] for sub in entry.subentries.values()] == ["water"] * 2
     zha = contact("zha", "laundry")
     result = await custom_input(hass, entry, zha, "water")
-    assert result["errors"] == {"entity": "supported_water"}
-    assert suggested(result)["entity"] == zha.entity_id
+    assert result["step_id"] == "water_list"
+    assert result["description_placeholders"]["entity"] == zha.entity_id
+    retry = await manager.async_configure(result["flow_id"], {"confirm_water": False})
+    assert retry["errors"] == {"confirm_water": "confirm_water"}
+    assert "water_sources" not in entry.options
+    saved = await manager.async_configure(result["flow_id"], {"confirm_water": True})
+    assert saved["reason"] == "water_added"
+    await hass.async_block_till_done()
+    assert entry.options["water_sources"] == [zha.id]
+    assert len(entry.subentries) == 2
+    result = await custom_input(hass, entry, zha, "water")
+    assert result["errors"] == {"entity": "followed_water"}
     assert suggested(result)["kind"] == "water"
+
+    second = contact("zha", "basement")
+    step = await custom_input(hass, entry, second, "water")
+    assert step["step_id"] == "water_list"
+    await manager.async_configure(step["flow_id"], {"confirm_water": True})
+    await hass.async_block_till_done()
+    assert entry.options["water_sources"] == [zha.id, second.id]
+    assert len(entry.subentries) == 2
+    third = contact("zha", "wetroom")
+    step = await custom_input(hass, entry, third, "water")
+    registry.async_remove(third.entity_id)
+    aborted = await manager.async_configure(step["flow_id"], {"confirm_water": True})
+    assert aborted["reason"] == "water_changed"
+    assert entry.options["water_sources"] == [zha.id, second.id]

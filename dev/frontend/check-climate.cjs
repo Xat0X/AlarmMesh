@@ -97,10 +97,10 @@ const assert = require("node:assert/strict");
       });
       await panel.locator(".climate-link").click();
       const capture=async name=>{
-        if(!process.env.ALARMMESH_SCREENS || language!=="nl" || width!==390) return;
+        if(!process.env.ALARMMESH_SCREENS || language!=="nl" || ![390,1440].includes(width)) return;
         const out=path.resolve(process.env.ALARMMESH_SCREENS);
         fs.mkdirSync(out,{recursive:true});
-        await page.screenshot({path:path.join(out,name+"-"+(darkMode?"dark":"light")+".png"),animations:"disabled"});
+        await page.screenshot({path:path.join(out,name+"-"+width+"-"+(darkMode?"dark":"light")+".png"),animations:"disabled"});
       };
       await capture("co2");
       await panel.locator(".climate-card button").last().click();
@@ -108,6 +108,82 @@ const assert = require("node:assert/strict");
       assert.match(await panel.locator("dialog").innerText(),/Ventilati/);
       assert.equal(await page.evaluate(()=>window.calls.length),1);
       assert.ok(await panel.locator("main").evaluate(m=>m.scrollWidth<=m.clientWidth+1));
+      // Mixed safety and indoor climate installation with room and status filters.
+      await page.evaluate(async nl=>{
+        const f=window.fixture;
+        const area=nl?"Werkplaats":"Workshop";
+        const floor={id:"base",name:nl?"Kelder":"Basement",level:-1};
+        const measures=[
+          ["temperature","°C",19.8],["humidity","%",0],["pm1","µg/m³",14],
+          ["pm25","µg/m³",null],["pm10","µg/m³",20],["voc_index","index",112],
+          ["nox_index","index",12],["voc_ppb","ppb",67],
+        ];
+        Object.assign(f.climate.sensors[0],{metric:"co2",unit:"ppm",battery:89,area_id:"bed",area:nl?"Slaapkamer":"Bedroom",floor:{id:"up",name:nl?"Boven":"Upstairs",level:1}});
+        f.climate.sensors.push(...measures.map(([metric,unit,value],i)=>({
+          metric,unit,value,source:metric,name:i<2?"Air Mini":"SEN55",entity:"sensor."+metric,
+          area,area_id:"work",floor,minimum:i===0?-273.15:0,maximum:1000,
+        })));
+        window.push(f);
+        await document.querySelector("alarmmesh-panel").go("devices");
+      },language==="nl");
+      const fits=async()=>assert.ok(await panel.locator("main").evaluate(m=>m.scrollWidth<=m.clientWidth+1));
+      await fits();
+      await panel.locator(".add-detector").click();
+      assert.equal(await panel.locator("dialog .climate-choice").count(),2);
+      await capture("add");
+      await panel.locator("dialog .climate-choice").last().click();
+      await fits();
+      assert.equal(await panel.locator(".climate-card").count(),9);
+      assert.equal(await panel.locator(".climate-room").count(),2);
+      assert.match(await panel.locator(".climate-results").innerText(),/89%/);
+      assert.match(await panel.locator(".climate-results").innerText(),/0 %/);
+      await capture("all");
+      await panel.locator(".climate-filters summary").click();
+      await panel.locator('[name="climate-state"]').selectOption("issue");
+      assert.equal(await panel.locator(".climate-card").count(),1);
+      await panel.locator(".climate-filters button").click();
+      assert.equal(await panel.locator(".climate-card").count(),9);
+      await panel.locator('[name="climate-query"]').fill("SEN55");
+      assert.equal(await panel.locator(".climate-card").count(),6);
+      await page.evaluate(()=>document.querySelector("alarmmesh-panel").go("rooms"));
+      await panel.locator(".climate-choices button").last().click();
+      assert.equal(await panel.locator(".climate-card").count(),8);
+      await fits();await capture("workshop");
+      await panel.locator('[data-sticky="climate-edit-temperature"]').click();
+      assert.equal(await form.locator("[name=enabled]").isChecked(),false);
+      await form.locator("[name=direction]").selectOption("below");
+      await form.locator("[name=high]").fill("-1.5");
+      await form.locator("[name=low]").fill("-2");
+      await form.locator("button.primary").click();
+      assert.equal(await page.evaluate(()=>window.calls.length),1);
+      await form.locator("[name=low]").fill("0");
+      await capture("low");
+      await form.locator("button.primary").click();
+      const last=await page.evaluate(()=>window.calls.at(-1));
+      assert.equal(last.rule.enabled,false);
+      assert.equal(last.rule.metric,"temperature");
+      assert.equal(last.rule.direction,"below");
+      assert.equal(last.rule.low,-1.5);
+      assert.equal(last.rule.high,0);
+      await page.evaluate(rule=>{
+        const f=window.fixture;
+        f.climate.rules.push({rule,active:false,pending:true,elapsed:2,inside:true,unit:"°C",missing:[]});
+        f.climate.sensors[1].value=-2;
+        window.push(f);
+      },last.rule);
+      await panel.locator('[data-sticky="climate-practice-temperature"]').click();
+      const steps=panel.locator(".climate-flow");
+      assert.match(await steps.innerText(),/2 \/ 5 min/);
+      assert.match(await steps.innerText(),/Logbook only|Alleen een vermelding/);
+      await capture("practice");
+      await page.evaluate(()=>{
+        window.fixture.climate.sensors[1].unit="°F";
+        window.fixture.climate.sensors[1].metric="temperature_f";
+        window.push(window.fixture);
+      });
+      assert.match(await steps.innerText(),/unit changed|eenheid is veranderd/);
+      assert.equal(await page.evaluate(()=>window.calls.length),2);
+      assert.ok(await steps.evaluate(s=>s.closest("dialog").scrollWidth<=s.closest("dialog").clientWidth+1));
       assert.deepEqual(errors,[]);
       checks++;
       await page.close();

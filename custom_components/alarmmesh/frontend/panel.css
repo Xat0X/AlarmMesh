@@ -1,7 +1,7 @@
-@import url("./components.css?v=0.2.0-beta.1");
-@import url("./home.css?v=0.2.0-beta.1");
-@import url("./groups.css?v=0.2.0-beta.1");
-@import url("./phones.css?v=0.2.0-beta.1");
+@import url("./components.css?v=0.2.0-beta.2");
+@import url("./home.css?v=0.2.0-beta.2");
+@import url("./groups.css?v=0.2.0-beta.2");
+@import url("./phones.css?v=0.2.0-beta.2");
 
 /* The panel gets its own width from HA. Native modal dialogs live in the viewport. */
 :host {
@@ -627,7 +627,7 @@ dialog :is(label,legend) { line-height:1.45; }
 /* Indoor climate uses the panel palette and stays separate from incident banners. */
 .climate-grid,.climate-bounds{display:grid;gap:var(--gap);grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr))}
 .climate-card{margin:0;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
-.climate-card :is(h2,p),.climate-review p{margin:0}
+.climate-card :is(h3,p),.climate-review p{margin:0}
 .climate-card small,.climate-editor small{color:var(--muted)}
 .climate-card[data-active=true]{border-inline-start:4px solid var(--warn)}
 .climate-value{font-size:1.75rem;color:var(--accent);font-variant-numeric:tabular-nums}
@@ -646,11 +646,65 @@ dialog :is(label,legend) { line-height:1.45; }
 .climate-editor .warning-text:empty{display:none}
 
 .climate-grid{margin-block:var(--gap)}
-.climate-card h2,.climate-summary span,.climate-reading{display:flex;align-items:center;gap:10px}
-.climate-card h2 ha-icon{color:var(--accent)}
+.climate-card h3,.climate-summary span,.climate-reading{display:flex;align-items:center;gap:10px}
+.climate-card h3 ha-icon{color:var(--accent)}
 .climate-reading{flex-wrap:wrap;gap:4px 12px;color:var(--muted)}
 .climate-card[data-active=true] .climate-reading{color:var(--warn)}
 .climate-summary{display:grid;gap:6px;border-block:1px solid var(--line);padding-block:12px;width:100%}
 .climate-summary ha-icon{--mdc-icon-size:18px;color:var(--muted);flex-shrink:0}
 .climate-help{margin-block:var(--gap);color:var(--muted);max-width:65ch}
 .climate-help summary{min-height:var(--tap);color:var(--accent);cursor:pointer}
+
+.climate-room h2,.climate-card h3,.climate-choice {display:flex;align-items:center;gap:10px}
+.climate-room h2 {margin:24px 0 0;font-size:1.05rem;color:var(--muted)}
+.climate-card h3 {font-size:1.05rem;overflow-wrap:anywhere}
+.climate-card ha-icon,.climate-choice ha-icon {flex:none;color:var(--accent)}
+.climate-card,.climate-choice,.climate-flow li,.climate-editor {overflow-wrap:anywhere}
+.climate-choices {display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.climate-choice {background:var(--surface);border:1px solid var(--line-strong);color:var(--ink);border-radius:var(--radius);text-align:start;padding:16px;cursor:pointer;font:inherit;width:100%}
+.climate-choice:hover {border-color:var(--accent);background:var(--accent-soft)}
+.climate-choice span {display:grid;gap:4px;flex:1;min-width:0}
+.climate-choice small {color:var(--muted);font-size:.92rem}
+.climate-flow {list-style:none;padding:0;counter-reset:phase}
+.climate-flow li {position:relative;padding-inline-start:44px;padding-bottom:18px;counter-increment:phase}
+.climate-flow li::before {content:counter(phase);position:absolute;inset-inline-start:0;top:-3px;background:var(--accent-soft);color:var(--accent);width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:700}
+.climate-flow li:not(:last-child)::after {content:"";position:absolute;inset-inline-start:15px;top:31px;bottom:5px;border-inline-start:2px solid var(--line-strong)}
+.climate-flow li p {margin:4px 0}
+.climate-flow .climate-summary {border:0;padding:6px 0}
+.shell main .climate-filters {display:grid;align-items:end;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-top:12px}
+.shell .climate-filters .more-filters {padding:0 12px;border:1px solid var(--line-strong);border-radius:var(--small-radius);margin:0;min-width:0}
+.shell .climate-filters summary {display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--accent);min-height:44px;font-weight:600}
+.shell .climate-filters summary::after {content:"";height:7px;width:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-top:-4px}
+.shell .climate-filters [open] summary::after {transform:rotate(225deg);margin-top:4px}
+.shell main .climate-filters:has([open]) {grid-template-columns:1fr}
+.shell .climate-filters .climate-extra {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));margin:0 0 8px;gap:10px}
+.shell .climate-filters .button {margin:0 0 12px}
+.shell .climate-results .climate-grid {grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr))}
+.shell .climate-results .climate-card {padding:var(--gap);margin:0}
+.shell .climate-results .climate-card:only-child {grid-column:1/-1}
+@container alarmmesh (min-width:800px) {
+  .shell .climate-grid .climate-card:only-child {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-content:center;align-items:center;column-gap:24px}
+  .shell .climate-grid .climate-card:only-child > :is(h3,small,.climate-reading,p) {grid-column:1}
+  .shell .climate-grid .climate-card:only-child .climate-summary {grid-column:2;grid-row:1/3;border:0;padding:0}
+  .shell .climate-grid .climate-card:only-child > strong {grid-column:2;grid-row:3}
+  .shell .climate-grid .climate-card:only-child .climate-buttons {grid-column:3;grid-row:1/4;max-width:15rem;align-self:center;margin:0;padding:0}
+}
+@container alarmmesh (max-width:460px) {
+  .shell main .climate-filters {gap:6px}
+  .shell .climate-filters .more-filters {padding-inline:8px}
+  .shell .climate-filters summary {font-size:.875rem}
+}
+.climate-summary span,.climate-link,.climate-buttons button {overflow-wrap:anywhere;min-width:0}
+.shell .collection-title .detector-views:has([data-page="climate"]) .button {white-space:normal;overflow-wrap:anywhere;min-width:0}
+@container alarmmesh (max-width:480px) {
+  .shell .collection-title .detector-views:has([data-page="climate"]) .button {font-size:.9rem;padding-inline:3px}
+  .climate-buttons {width:100%}
+  .climate-buttons .button {flex:1 1 auto}
+}
+.shell main .climate-filters .search-label {position:relative;display:flex;align-items:center;margin:0}
+.shell main .climate-filters .search-label ha-icon {position:absolute;inset-inline-start:11px;top:50%;transform:translateY(-50%);pointer-events:none}
+.shell main .climate-filters .search-label input {padding-inline-start:36px;width:100%;min-width:0}
+@container alarmmesh (max-width:369px) {
+  .shell main .climate-filters .search-label ha-icon {display:none}
+  .shell main .climate-filters .search-label input {padding-inline-start:8px}
+}

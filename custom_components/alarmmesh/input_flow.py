@@ -64,6 +64,9 @@ class InputWizard:
             for sibling in er.async_entries_for_device(registry, entity.device_id)
         )
 
+    async def _offer_water(self, entity):
+        return await self._return_to_list(entity, "water")
+
     def _supported_fields(self):
         return {}
 
@@ -89,6 +92,8 @@ class InputWizard:
                 )
                 if result is not None:
                     return result
+            if guidance and guidance[0] == "supported_water" and kind == "water":
+                return await self._offer_water(entity)
             if guidance:
                 step_id, errors["entity"] = "input_supported", guidance[0]
             elif any(paired_input(self.hass, entity, k) for k in ("water", "co")):
@@ -99,10 +104,10 @@ class InputWizard:
                 errors["entity"] = "level_fault_required"
             elif not entity or entity.disabled_by:
                 errors["entity"] = "input_unregistered"
+            elif climate_sensor(entity):
+                errors["entity"] = "input_climate"
             elif not can_map_reading(self.hass, entity, kind, mode):
-                if climate_sensor(entity):
-                    errors["entity"] = "input_climate"
-                elif self._device_listed(entity):
+                if self._device_listed(entity):
                     step_id, errors["entity"] = "input_supported", "device_supported"
                 elif non_alarm_reading(entity):
                     errors["entity"] = "not_alarm_input"
@@ -274,6 +279,49 @@ class AlarmInputFlow(InputWizard, ConfigSubentryFlow):
 
     def _listed_options(self):
         return self._get_entry().options
+
+    async def _offer_water(self, entity):
+        self._water_id = entity.id
+        self._water_entity = entity.entity_id
+        self._water_pair = paired_input(self.hass, entity, "water")
+        return await self.async_step_water_list()
+
+    async def async_step_water_list(self, user_input=None):
+        """Append to the regular list only after reviewing the exact source."""
+        from .config_flow import add_water_source
+
+        entry = self._get_entry()
+        entity = er.async_get(self.hass).async_get(self._water_entity)
+        if (
+            not entity
+            or entity.id != self._water_id
+            or self._guidance(entity, "water") != ("supported_water", "water")
+            or paired_input(self.hass, entity, "water") != self._water_pair
+        ):
+            return self.async_abort(reason="water_changed")
+        if user_input and user_input.get("confirm_water"):
+            options = add_water_source(self.hass, entry.options, entity)
+            if options is None:
+                return self.async_abort(reason="water_changed")
+            self.hass.config_entries.async_update_entry(entry, options=options)
+            self.hass.config_entries.async_schedule_reload(entry.entry_id)
+            return self.async_abort(reason="water_added")
+        state = self.hass.states.get(entity.entity_id)
+        return self.async_show_form(
+            step_id="water_list",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        "confirm_water", default=False
+                    ): selector.BooleanSelector()
+                }
+            ),
+            description_placeholders={
+                "name": state.name if state else entity.entity_id,
+                "entity": entity.entity_id,
+            },
+            errors={"confirm_water": "confirm_water"} if user_input is not None else {},
+        )
 
     async def async_step_reconfigure(self, user_input=None):
         sub = self._get_reconfigure_subentry()

@@ -12,13 +12,13 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .climate import METRICS
+
 LIMIT = 1000
 PENDING_LIMIT = 128
 CATEGORIES = {"alarm", "maintenance", "selftest", "configuration", "climate"}
 KINDS = {
-    "co2",
-    "co2_phone",
-    "co2_script",
+    *(key + suffix for key in METRICS for suffix in ("", "_phone", "_script")),
     "sounder_feedback",
     "sounder_command",
     "startup_smoke",
@@ -39,6 +39,8 @@ KINDS = {
 }
 RESULTS = {
     "co2_high",
+    "climate_high",
+    "climate_low",
     "user_observed",
     "SMOKE_REPORTED",
     "NO_SMOKE_REPORTED",

@@ -2,13 +2,18 @@
 
 import asyncio
 import math
+import re
+from collections import defaultdict
 from copy import deepcopy
 from datetime import timedelta
 
 import voluptuous as vol
 
 from homeassistant.core import callback
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import floor_registry as fr
 from homeassistant.helpers.event import (
     async_track_state_change_event,
     async_track_time_interval,
@@ -20,8 +25,22 @@ from .automation import AutomationError, recipients, script_target, send_notific
 from .const import DOMAIN
 from .notification_profiles import build_plan, inherited_profile, receiver_metadata
 
-# A new metric needs its own units, validation and meaning of recovery.
-METRICS = {"co2": ("carbon_dioxide", "ppm")}
+# Bind each rule to a class AND a unit. Never reinterpret a saved threshold.
+METRICS = {
+    "co2": ("carbon_dioxide", "ppm", 1, 1000000, "CO₂"),
+    "temperature": ("temperature", "°C", -273.15, 1000, "Temperature"),
+    "temperature_f": ("temperature", "°F", -459.67, 1832, "Temperature"),
+    "humidity": ("humidity", "%", 0, 100, "Humidity"),
+    "pm1": ("pm1", "µg/m³", 0, 1000000, "PM1"),
+    "pm25": ("pm25", "µg/m³", 0, 1000000, "PM2.5"),
+    "pm10": ("pm10", "µg/m³", 0, 1000000, "PM10"),
+    "voc": ("volatile_organic_compounds", "µg/m³", 0, 1000000, "VOC / TVOC"),
+    "voc_mg": ("volatile_organic_compounds", "mg/m³", 0, 1000, "VOC / TVOC"),
+    "voc_ppb": ("volatile_organic_compounds_parts", "ppb", 0, 1000000000, "VOC / TVOC"),
+    "voc_ppm": ("volatile_organic_compounds_parts", "ppm", 0, 1000000, "VOC / TVOC"),
+    "voc_index": (None, "index", 1, 500, "VOC"),
+    "nox_index": (None, "index", 1, 500, "NOx"),
+}
 MAX_AGE = timedelta(minutes=30)
 CLOCK = vol.All(str, vol.Match(r"^(?:[01]\d|2[0-3]):[0-5]\d\Z"))
 IDENTITY = vol.All(str, vol.Length(min=1, max=255))
@@ -34,9 +53,18 @@ def integer(value):
     return value
 
 
+def number(value):
+    if type(value) not in (int, float) or not -1000 <= value <= 1000000000:
+        raise vol.Invalid("finite number required")
+    return value
+
+
 def validate(rule):
     if (
-        rule["low"] >= rule["high"]
+        not METRICS[rule["metric"]][2]
+        <= rule["low"]
+        < rule["high"]
+        <= METRICS[rule["metric"]][3]
         or (rule["recovery"] and not rule["start"])
         or (rule["start"] and rule["start"] == rule["recovery"])
         or len({p["id"] for p in rule["phones"]}) != len(rule["phones"])
@@ -51,8 +79,9 @@ RULE = vol.All(
         {
             "metric": vol.In(METRICS),
             "source": IDENTITY,
-            "high": vol.All(integer, vol.Range(min=2, max=1000000)),
-            "low": vol.All(integer, vol.Range(min=1, max=999999)),
+            vol.Optional("direction", default="above"): vol.In(("above", "below")),
+            "high": number,
+            "low": number,
             "minutes": vol.All(integer, vol.Range(min=1, max=1440)),
             "from": CLOCK,
             "until": CLOCK,
@@ -77,35 +106,177 @@ def in_window(rule, local):
     return now >= start or now < end
 
 
-def eligible(entity, metric="co2"):
-    return bool(
-        entity
-        and entity.domain == "sensor"
-        and entity.platform != DOMAIN
-        and not entity.disabled_by
-        and entity.entity_category is None
-        and entity.original_device_class == METRICS[metric][0]
-        and entity.device_class in (None, METRICS[metric][0])
-        and entity.unit_of_measurement in (None, METRICS[metric][1])
-    )
+def unit_name(unit):
+    return str(unit or "").strip().replace("μ", "µ").replace("m3", "m³")
+
+
+def metric_for(entity, state=None):
+    if (
+        not entity
+        or entity.domain != "sensor"
+        or entity.platform == DOMAIN
+        or entity.disabled_by
+        or entity.entity_category is not None
+        or entity.device_class not in (None, entity.original_device_class)
+    ):
+        return None
+    kind = entity.original_device_class
+    unit = unit_name(entity.unit_of_measurement)
+    if not kind:
+        # SEN5x gas indices are dimensionless. Never infer them from a
+        # user-edited display name, an AQI, NO₂ or a gas concentration.
+        if unit.lower() not in ("", "index", "voc index", "nox index", "tvoc index"):
+            return None
+        name = (entity.original_name or "").casefold()
+        for gas in ("voc", "nox"):
+            pattern = r"\b" + ("t?voc" if gas == "voc" else gas) + r"[\s_-]+index\b"
+            if re.fullmatch(pattern, unit.lower()) or (
+                entity.platform == "esphome"
+                and re.search(pattern, name)
+                and unit.lower() in ("", "index")
+            ):
+                return gas + "_index"
+        return None
+    # HA may convert a temperature or concentration into a user-selected unit.
+    if (
+        state is not None
+        and state.state not in ("unknown", "unavailable")
+        and not state.attributes.get("restored")
+    ):
+        reported = unit_name(state.attributes.get("unit_of_measurement"))
+        if (
+            kind
+            in (
+                "temperature",
+                "volatile_organic_compounds",
+                "volatile_organic_compounds_parts",
+            )
+            or not unit
+        ):
+            unit = reported or unit
+    for key, (cls, symbol, *_) in METRICS.items():
+        if kind == cls and (unit == symbol or (not unit and key == "co2")):
+            return key
+    return None
+
+
+def eligible(entity, metric=None):
+    found = metric_for(entity)
+    return found is not None and (metric is None or found == metric)
 
 
 def reading(hass, entity, now, metric="co2"):
-    if not eligible(entity, metric):
+    if not entity or metric not in METRICS:
         return None
     state = hass.states.get(entity.entity_id)
-    if not state or state.attributes.get("restored"):
+    if (
+        not state
+        or state.attributes.get("restored")
+        or metric_for(entity, state) != metric
+    ):
         return None
     attrs = state.attributes
-    if (attrs.get("device_class"), attrs.get("unit_of_measurement")) != METRICS[
-        metric
-    ] or not timedelta(0) <= now - state.last_reported < MAX_AGE:
+    kind, unit, low, high, _ = METRICS[metric]
+    actual = unit_name(attrs.get("unit_of_measurement"))
+    if kind is None:
+        if actual.lower() not in (
+            "",
+            "index",
+            metric.split("_")[0] + " index",
+            "tvoc index" if metric == "voc_index" else "",
+        ):
+            return None
+    elif actual != unit:
+        return None
+    if (
+        attrs.get("device_class") != kind
+        or not timedelta(0) <= now - state.last_reported < MAX_AGE
+    ):
         return None
     try:
         value = float(state.state)
     except ValueError, TypeError:
         return None
-    return value if math.isfinite(value) and 0 < value <= 1000000 else None
+    return value if math.isfinite(value) and low <= value <= high else None
+
+
+def crossed(rule, value):
+    return value < rule["low"] if rule["direction"] == "below" else value > rule["high"]
+
+
+def recovered(rule, value):
+    return (
+        value >= rule["high"] if rule["direction"] == "below" else value <= rule["low"]
+    )
+
+
+def sensor_details(hass, entity, state, metric, batteries):
+    device = (
+        dr.async_get(hass).async_get(entity.device_id) if entity.device_id else None
+    )
+    area_id = entity.area_id or (device.area_id if device else None)
+    area = ar.async_get(hass).async_get_area(area_id) if area_id else None
+    floor = (
+        fr.async_get(hass).async_get_floor(area.floor_id)
+        if area and area.floor_id
+        else None
+    )
+    label = (
+        entity.name
+        or (device.name_by_user if device else None)
+        or (state.attributes.get("friendly_name") if state else None)
+        or (device.name if device else None)
+        or entity.original_name
+        or entity.entity_id.partition(".")[2].replace("_", " ")
+    )
+    _, unit, minimum, maximum, _ = METRICS[metric]
+    battery = batteries.get(entity.device_id, [])
+    return dict(
+        name=label,
+        area=area.name if area else None,
+        area_id=area_id,
+        floor={"id": floor.floor_id, "name": floor.name, "level": floor.level}
+        if floor
+        else None,
+        battery=battery[0] if len(battery) == 1 else None,
+        metric=metric,
+        unit=unit,
+        minimum=minimum,
+        maximum=maximum,
+    )
+
+
+def battery_levels(hass, now, devices):
+    levels = defaultdict(list)
+    registry = er.async_get(hass)
+    for e in (
+        item
+        for device in devices
+        if device
+        for item in er.async_entries_for_device(registry, device)
+    ):
+        if (
+            not e.device_id
+            or e.domain != "sensor"
+            or e.disabled_by
+            or e.original_device_class != "battery"
+        ):
+            continue
+        state = hass.states.get(e.entity_id)
+        if (
+            not state
+            or state.attributes.get("restored")
+            or state.attributes.get("unit_of_measurement") != "%"
+            or not timedelta(0) <= now - state.last_reported < timedelta(days=1)
+        ):
+            continue
+        try:
+            value = float(state.state)
+        except ValueError, TypeError:
+            continue
+        if 0 <= value <= 100:
+            levels[e.device_id].append(value)
+    return levels
 
 
 class IndoorClimate:
@@ -131,6 +302,7 @@ class IndoorClimate:
         self.task = None
         self.dirty = False
         self.candidates = ()
+        self._watched_ids = {}
         self.last_view = None
 
     async def load(self):
@@ -211,11 +383,16 @@ class IndoorClimate:
                 if not disabling:
                     entity = self._entity(key)
                     if (
-                        not eligible(entity)
+                        not entity
+                        or metric_for(entity, self.hass.states.get(entity.entity_id))
+                        != rule["metric"]
                         or self._missing(rule)
                         or (
                             rule["enabled"]
-                            and reading(self.hass, entity, dt_util.utcnow()) is None
+                            and reading(
+                                self.hass, entity, dt_util.utcnow(), rule["metric"]
+                            )
+                            is None
                         )
                     ):
                         raise AutomationError("climate_unavailable")
@@ -240,11 +417,17 @@ class IndoorClimate:
             return
         self.last_view = None
         self.candidates = tuple(
-            e.id for e in er.async_get(self.hass).entities.values() if eligible(e)
+            e.id
+            for e in er.async_get(self.hass).entities.values()
+            if e.domain == "sensor"
+            and (eligible(e) or metric_for(e, self.hass.states.get(e.entity_id)))
         )
         if self.error or not (self.rules or self.candidates):
             return
         ids = [e.entity_id for k in self.candidates if (e := self._entity(k))]
+        self._watched_ids = {
+            e.entity_id: e.id for k in self.rules if (e := self._entity(k))
+        }
         if ids:
             self.listeners.append(
                 async_track_state_change_event(self.hass, ids, self.changed)
@@ -264,12 +447,15 @@ class IndoorClimate:
             return
         # Even a brief loss of data interrupts the continuous hold period.
         if hasattr(event, "data"):
-            for key, rule in self.rules.items():
-                entity = self._entity(key)
-                if entity and entity.entity_id == event.data["entity_id"]:
-                    value = reading(self.hass, entity, dt_util.utcnow())
-                    if value is None or value <= rule["high"]:
-                        self.pending.pop(key, None)
+            key = self._watched_ids.get(event.data["entity_id"])
+            if key is not None and (rule := self.rules.get(key)):
+                value = reading(
+                    self.hass, self._entity(key), dt_util.utcnow(), rule["metric"]
+                )
+                if value is None or not crossed(rule, value):
+                    self.pending.pop(key, None)
+            elif not self.panel.hub.listeners:
+                return
         self.dirty = True
         if not self.task or self.task.done():
             self.task = self.hass.async_create_task(self._run())
@@ -296,15 +482,15 @@ class IndoorClimate:
         now = dt_util.utcnow()
         key = rule["source"]
         entity = self._entity(key)
-        value = reading(self.hass, entity, now)
+        value = reading(self.hass, entity, now, rule["metric"])
         if value is None:
             self.pending.pop(key, None)
             return
         recovery = key in self.active
         if recovery:
-            if value > rule["low"]:
+            if not recovered(rule, value):
                 return
-        elif not in_window(rule, dt_util.as_local(now)) or value <= rule["high"]:
+        elif not in_window(rule, dt_util.as_local(now)) or not crossed(rule, value):
             self.pending.pop(key, None)
             return
         elif now - self.pending.setdefault(key, now) < timedelta(
@@ -322,7 +508,18 @@ class IndoorClimate:
         self.active = active
         source = entity.entity_id
         self.panel.activity.record(
-            "climate", "co2", "recovered" if recovery else "co2_high", source=source
+            "climate",
+            rule["metric"],
+            "recovered"
+            if recovery
+            else (
+                "climate_low"
+                if rule["direction"] == "below"
+                else "co2_high"
+                if rule["metric"] == "co2"
+                else "climate_high"
+            ),
+            source=source,
         )
         if not rule["enabled"] or self.closed:
             return
@@ -361,15 +558,15 @@ class IndoorClimate:
         result = "blocked"
         now = dt_util.utcnow()
         entity = self._entity(rule["source"])
-        value = reading(self.hass, entity, now)
+        value = reading(self.hass, entity, now, rule["metric"])
         if (
             not self.closed
             and value is not None
             and entity.entity_id == source
             and (
-                value <= rule["low"]
+                recovered(rule, value)
                 if recovery
-                else value > rule["high"] and in_window(rule, dt_util.as_local(now))
+                else crossed(rule, value) and in_window(rule, dt_util.as_local(now))
             )
             and (phone or not self._alarm_active())
             and self._valid_target(target, phone)
@@ -378,7 +575,9 @@ class IndoorClimate:
                 async with asyncio.timeout(10):
                     if phone:
                         await send_notification(
-                            self.hass, service, self.message(service, entity, value)
+                            self.hass,
+                            service,
+                            self.message(service, entity, value, rule),
                         )
                     else:
                         await self.hass.services.async_call(
@@ -391,25 +590,38 @@ class IndoorClimate:
                 result = "failed"
         self.panel.activity.record(
             "climate",
-            "co2_phone" if phone else "co2_script",
+            rule["metric"] + ("_phone" if phone else "_script"),
             result,
             source=source,
             target=service,
         )
         return result == "accepted"
 
-    def message(self, target, entity, value):
+    def message(self, target, entity, value, rule):
         nl = self.hass.config.language.startswith("nl")
         options = self.panel.entry.options
         profile = inherited_profile(
             options,
-            "co2",
+            rule["metric"],
             self.panel.effects.phone_profile(target),
             receiver_metadata(self.hass, target),
         )
-        text = "CO₂ boven je grens" if nl else "CO₂ above your threshold"
+        _, unit, _, _, label = METRICS[rule["metric"]]
+        if nl:
+            label = {"Temperature": "Temperatuur", "Humidity": "Luchtvochtigheid"}.get(
+                label, label
+            )
+        below = rule["direction"] == "below"
+        direction = (
+            ("onder je grens" if below else "boven je grens")
+            if nl
+            else ("below your threshold" if below else "above your threshold")
+        )
+        text = f"{label} {direction}"
         if not options.get("private_alerts"):
-            text += f" · {self.hass.states.get(entity.entity_id).name} · {value:g} ppm"
+            text += (
+                f" · {self.hass.states.get(entity.entity_id).name} · {value:g} {unit}"
+            )
         return build_plan(
             self.hass,
             target,
@@ -424,18 +636,43 @@ class IndoorClimate:
     def snapshot(self):
         now = dt_util.utcnow()
         sensors = []
+        batteries = battery_levels(
+            self.hass,
+            now,
+            {
+                entity.device_id
+                for key in self.candidates
+                if (entity := self._entity(key))
+            },
+        )
         for key in self.candidates:
             entity = self._entity(key)
-            if eligible(entity):
-                state = self.hass.states.get(entity.entity_id)
-                sensors.append(
-                    {
-                        "source": entity.id,
-                        "entity": entity.entity_id,
-                        "name": state.name if state else entity.entity_id,
-                        "value": reading(self.hass, entity, now),
-                    }
-                )
+            if not entity:
+                continue
+            state = self.hass.states.get(entity.entity_id)
+            metric = metric_for(entity, state) or metric_for(entity)
+            if not metric:
+                continue
+            value = reading(self.hass, entity, now, metric)
+            if value is not None:
+                status = "current"
+            elif not state or state.state == "unavailable":
+                status = "unavailable"
+            elif state.state == "unknown" or state.attributes.get("restored"):
+                status = "unknown"
+            elif now - state.last_reported >= MAX_AGE:
+                status = "stale"
+            else:
+                status = "invalid"
+            sensors.append(
+                {
+                    "source": entity.id,
+                    "status": status,
+                    "entity": entity.entity_id,
+                    **sensor_details(self.hass, entity, state, metric, batteries),
+                    "value": value,
+                }
+            )
         return {
             "revision": self.revision,
             "error": self.error,
@@ -448,6 +685,12 @@ class IndoorClimate:
                     "missing": self._missing(r),
                     "scripts_paused": self._alarm_active(),
                     "pending": k in self.pending,
+                    "elapsed": max(
+                        0, int((now - self.pending[k]).total_seconds() // 60)
+                    )
+                    if k in self.pending
+                    else 0,
+                    "unit": METRICS[r["metric"]][1],
                     "inside": in_window(r, dt_util.as_local(now)),
                 }
                 for k, r in self.rules.items()
