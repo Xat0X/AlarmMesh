@@ -18,7 +18,11 @@ LIMIT = 1000
 PENDING_LIMIT = 128
 CATEGORIES = {"alarm", "maintenance", "selftest", "configuration", "climate"}
 KINDS = {
-    *(key + suffix for key in METRICS for suffix in ("", "_phone", "_script")),
+    *(
+        key + suffix
+        for key in METRICS
+        for suffix in ("", "_phone", "_script", "_device", "_restore")
+    ),
     "sounder_feedback",
     "sounder_command",
     "startup_smoke",
@@ -41,6 +45,16 @@ RESULTS = {
     "co2_high",
     "climate_high",
     "climate_low",
+    "climate_sent",
+    "climate_confirmed",
+    "climate_failed",
+    "climate_unconfirmed",
+    "climate_skipped",
+    "climate_paused",
+    "climate_missing",
+    "climate_unowned",
+    "climate_already",
+    "climate_override",
     "user_observed",
     "SMOKE_REPORTED",
     "NO_SMOKE_REPORTED",

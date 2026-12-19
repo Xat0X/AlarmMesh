@@ -68,7 +68,9 @@ safety alarm route. Indoor climate never triggers linked sirens.
 
 ### Try a rule without running anything
 
-1. Choose a reading and **Set up rule**. Select **Above** or **Below**.
+1. Choose a reading and **Set up rule**. Start with an editable example
+   or choose **Custom**. Only examples for the selected measurement appear.
+   Choose **Above** or **Below**. Check both values and the unit before saving.
    For example, to track high humidity, choose above 65% for 10 minutes
    and recovery at or below 60%. For low temperature, choose below 15 °C
    and recovery at or above 17 °C. These are examples, not defaults.
@@ -79,11 +81,48 @@ safety alarm route. Indoor climate never triggers linked sirens.
    record changes in the logbook. **Silent practice** shows the current
    state, wait, planned actions, unavailable targets and recovery. Opening
    a preview sends nothing and does not pause an existing automation.
-4. Optionally select phones and an existing Home Assistant script for
-   start and recovery. Review the scripts before enabling and confirming
-   actions. Use a coordinating script for equipment shared across rooms.
-   Each reading evaluates its rule independently. Ordinary messages respect
-   phone privacy settings.
+4. Under **Silent practice → What if…**, try a fictitious reading, duration
+   and local start time. A bedroom rule above 1200 ppm for ten minutes
+   from 22:00 to 07:00 would qualify at 00:05 if a continuous 1500 ppm
+   reading began at 23:55. A start at 06:50 would miss the closing time.
+   The example assumes a new event, continuous reports and an ordinary
+   24-hour day. It changes neither sensor states nor the saved rule.
+5. Optionally select phones and either a direct device or existing Home
+   Assistant scripts for start and recovery. Ordinary messages respect
+   phone privacy settings. Review the summary, enable actions and confirm.
+   Editing the selections clears the confirmation.
+
+### Direct device control
+
+Choose **Detectors → Climate → Set up rule → Control → Control a device**.
+The list shows available, registered Home Assistant entities. Pick one
+device per rule and choose whether to restore it or leave it unchanged.
+
+| Device in Home Assistant | At the threshold | On optional recovery |
+| --- | --- | --- |
+| [Fan](https://www.home-assistant.io/integrations/fan/) or air purifier exposed as a fan with on/off support | Turn on | Turn back off |
+| [Dehumidifier](https://www.home-assistant.io/integrations/humidifier/) identified as a dehumidifier | Turn on | Turn back off |
+| [Air conditioner](https://www.home-assistant.io/integrations/climate/) supporting cool and off | Select cooling at the existing setpoint | Restore the previous HVAC mode |
+
+The measurement threshold never becomes the AC setpoint. Review the
+equipment's own settings. Generic switches and sockets are excluded.
+Only one enabled direct rule can claim the same registered device.
+For shared equipment use a coordinating script. AlarmMesh cannot
+inspect commands inside third-party scripts or other automations.
+
+**Sent** means Home Assistant accepted the request. **Confirmed** means
+Home Assistant reported the expected state with the same request context
+within 20 seconds. Physical operation is unverified. A timeout or missing
+context means **Unconfirmed**. A rejected request is **Failed**. An
+unavailable device, a safety alarm or an already active mode can cause a
+request to be **Skipped**. The logbook records these steps separately.
+
+If a control such as fan speed or target temperature changes, connectivity
+is lost, or AlarmMesh restarts, the rule relinquishes restoration. Check
+the equipment manually. An already-running device is left alone. Direct
+control never sends a recovery command without evidence of its own start.
+The latest device response appears on the card during this session.
+The logbook retains the history within its normal limits.
 
 The timer checks state changes and runs every 30 seconds. Missing,
 restored, invalid or 30-minute-old readings reset the timer and never
@@ -94,7 +133,7 @@ beta 1 CO₂ rules continue to trigger above their upper threshold.
 
 Missed calls are not retried. The recovery script requires an accepted
 start request. Smoke, heat, combustible gas and CO alarms block climate
-script requests. Disabling or removing a rule does not stop equipment or
+script and device requests. Disabling or removing a rule does not stop equipment or
 run recovery. Check equipment separately. An accepted command does not
 confirm equipment operation or phone delivery.
 

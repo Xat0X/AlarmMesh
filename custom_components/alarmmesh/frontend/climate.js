@@ -1,4 +1,6 @@
-import { el, icon, button } from "./ui.js?v=0.2.0-beta.2";
+import { el, icon, button } from "./ui.js?v=0.2.0-beta.3";
+
+import { installTools, examples, equipmentEditor, deviceLines, feedback, interactive } from "./climate-tools.js?v=0.2.0-beta.3";
 
 export const climateText = {
   nl: {
@@ -60,10 +62,10 @@ export const climateText = {
     climateRemove:"Ja, regel verwijderen", climateUnused:"Nog geen regel", climateTargets:"Controleer deze doelen",
     climateNoSensor:"Er zijn nog geen geschikte metingen. Voeg een klimaatsensor met de juiste eenheid toe in Home Assistant.", climateSaveDisabled:"Acties uitzetten",
     climateAge:"Na 30 minuten zonder nieuwe gegevens vervalt de wachttijd. Een open gebeurtenis blijft staan tot een herstelmeting.",
-    climate_invalid:"Controleer de grenzen, wachttijd en acties. Kies twee verschillende grenzen en bij acties een telefoon of startscript.",
+    climate_invalid:"Controleer de grenzen, wachttijd en acties. Kies twee verschillende grenzen en bij acties een telefoon, apparaat of startscript.",
     climate_confirm:"Bevestig de acties vóór het bewaren.", climate_changed:"De instellingen zijn veranderd. Open de regel opnieuw.",
     climate_active:"Deze gebeurtenis loopt nog. Wacht op herstel of zet de acties uit.",
-    climate_unavailable:"Controleer de meting en de gekozen telefoons en scripts.",
+    climate_unavailable:"Controleer de meting, telefoons en gekozen bediening.",
     climate_storage:"Opslagfout. Automatische klimaatacties zijn onderbroken.", climateOk:"Home Assistant heeft de opdracht aanvaard. Uitvoering is niet bevestigd.",
   },
   en: {
@@ -125,10 +127,10 @@ export const climateText = {
     climateRemove:"Yes, delete rule", climateUnused:"No rule yet", climateTargets:"Review these targets",
     climateNoSensor:"No compatible readings yet. Add a climate sensor with a supported unit in Home Assistant.", climateSaveDisabled:"Turn off actions",
     climateAge:"After 30 minutes without a report the timer resets. An open event stays open until a recovery reading.",
-    climate_invalid:"Check the thresholds, duration and actions. Use two different thresholds and select a phone or start script for automatic actions.",
+    climate_invalid:"Check the thresholds, duration and actions. Use two different thresholds and select a phone, device or start script for automatic actions.",
     climate_confirm:"Confirm the actions before saving.", climate_changed:"Settings changed. Reopen this rule.",
     climate_active:"This event is still open. Wait for recovery or turn off actions.",
-    climate_unavailable:"Check the reading and the selected phones and scripts.",
+    climate_unavailable:"Check the reading, phones and selected controls.",
     climate_storage:"Storage failed. Automatic climate actions are paused.", climateOk:"Home Assistant accepted the request. Execution is unconfirmed.",
   },
 };
@@ -140,6 +142,7 @@ const types = {
 };
 for (const key of ["voc_mg","voc_ppb","voc_ppm"]) types[key]=types.voc;
 types.temperature_f=types.temperature;
+for(const [lang,t] of Object.entries(climateText)) installTools(t,lang);
 function metric(t,key="co2") {
   const [label,symbol]=types[key] || ["climate","home-thermometer-outline"];
   return {label:t[label] || label,symbol};
@@ -149,6 +152,8 @@ for (const t of Object.values(climateText)) for(const key of Object.keys(types))
   t["activity_"+key]=label;
   t["activity_"+key+"_phone"]=label+" · "+t.climatePhones;
   t["activity_"+key+"_script"]=label+" · Script";
+  t["activity_"+key+"_device"]=label+" · "+t.ct_device;
+  t["activity_"+key+"_restore"]=label+" · "+t.climateEnd;
 }
 function phoneLabel(p) {
   return (p.name || p.service).replace(/^mobile_app_/,"").replaceAll("_"," ");
@@ -194,13 +199,17 @@ function status(t, row, sensor) {
     row.inside ? t.climateWatch : t.climateOutside;
 }
 
-function targets(t, r, automation) {
+function targets(t, r, automation, climate) {
   const names = r.phones.map(p => phoneLabel(automation.recipients.find(a=>a.service===p.id) || {service:p.id}));
   const items = [r.enabled ? t.climateEnabled : t.climateOff];
   if (names.length) items.push(t.climatePhones + " · " + names.join(", "));
   for (const [field,label] of [["start",t.climateStart],["recovery",t.climateRecovery]]) {
     const id = r[field]?.id;
     if (id) items.push(label + " · " + scriptLabel(automation.scripts.find(s=>s.entity_id===id) || {entity_id:id}));
+  }
+  if(r.device) {
+    const [start,end]=deviceLines(t,climate,r.device);
+    items.push(start,t.climateEnd+" · "+end);
   }
   return items;
 }
@@ -297,7 +306,13 @@ export function renderClimate(panel, main, compact=false) {
         if(row?.active && sensor?.value==null) card.append(el("p",t.climateAbove,"warning-text"));
         if(row) {
           card.append(summary(t,row.rule,row.unit || unitOf(sensor)),el("strong",row.rule.enabled?t.climateEnabled:t.climateMode));
-          if(row.scripts_paused && row.rule.start) card.append(el("p",t.climatePaused,"warning-text"));
+          if(row.rule.device) {
+            card.append(el("small",deviceLines(t,climate,row.rule.device)[0]));
+            const last=feedback(t,row);
+            if(last) card.append(last);
+            if(row.active && row.rule.enabled && row.rule.device.after==="restore" && !row.device_owned && row.feedback?.result!=="sent") card.append(el("small",t.ct_noRestore,"warning-text"));
+          }
+          if(row.scripts_paused && (row.rule.start || row.rule.device)) card.append(el("p",t.climatePaused,"warning-text"));
           if(row.missing.length) card.append(el("p",t.climateTargets+" · "+row.missing.join(", "),"warning-text"));
         }
         const actions=el("div",undefined,"climate-buttons");
@@ -343,7 +358,7 @@ export function renderClimate(panel, main, compact=false) {
   main.append(count,results,help);draw();
 }
 
-function practice(t,detail,sensor,a) {
+function practice(t,detail,sensor,a,climate,simulated=false) {
   const row=detail.row,r=row.rule,unit=row.unit || unitOf(sensor);
   const flow=el("ol",undefined,"climate-flow");
   function step(label,lines,warn=false) {
@@ -359,7 +374,7 @@ function practice(t,detail,sensor,a) {
     if(row.pending || crossed) now.push((row.elapsed || 0)+" / "+r.minutes+" min · "+t.climateWait);
     else now.push(t.climateInRange);
   }
-  step(t.climateNow,now,blocked);
+  if(!simulated) step(t.climateNow,now,blocked);
   const conditions=summary(t,r,unit);
   step(t.climateWhen,[]);flow.lastElementChild.append(conditions);
   const missing=id=>row.missing.includes(id);
@@ -376,11 +391,25 @@ function practice(t,detail,sensor,a) {
       then.push(t.climatePhones+" · "+name+(missing(phone.id)?" · "+t.climateAsleep:""));
     }
     if(r.start) then.push(target(r.start,t.climateStart));
+    if(r.device) {
+      const equipment=climate.equipment?.find(i=>i.id===r.device.id);
+      then.push(deviceLines(t,climate,r.device)[0]);
+      if(missing(r.device.id)||!equipment) then.push(t.climateAsleep);
+      else if(row.scripts_paused) then.push(t.climatePaused);
+      else if(equipment.state===equipment.action && !row.active) then.push(t.ct_already);
+    }
   }
   step(t.climateTrigger,then);
   const end=[t.climateLogEnd];
   if(r.enabled && r.recovery) end.push(row.active && !row.started?t.climateNoStart:target(r.recovery,t.climateRecovery),t.climateHelp);
-  step(t.climateEnd,end);
+  if(r.enabled && r.device) {
+    const dev=climate.equipment?.find(i=>i.id===r.device.id);
+    const skip=missing(r.device.id)||!dev||row.scripts_paused||(row.active?!row.device_owned:dev.state===dev.action);
+    if(r.device.after==="leave") end.push(t.ct_leave);
+    else if(skip) end.push(t.ct_noRestore);
+    else end.push(deviceLines(t,climate,r.device)[1],t.ct_restoreHint);
+  }
+  step(simulated?t.ct_ifClear:t.climateEnd,end);
   return flow;
 }
 
@@ -395,7 +424,11 @@ export function climateDialog(panel,dialog,detail) {
   const unit=detail.row?.unit || unitOf(sensor);
   dialog.append(el("h2",detail.name));
   if (detail.preview) {
-    dialog.append(el("h3",t.climatePreview),el("p",t.climateQuiet,"notice"),practice(t,detail,sensor,a));
+    const live=practice(t,detail,sensor,a,data.climate);
+    const plan=value=>practice(t,{row:{...detail.row,active:false,pending:false,inside:true,started:false}},
+      {...sensor,value},a,data.climate,true);
+    dialog.append(el("h3",t.climatePreview),el("p",t.climateQuiet,"notice"),
+      mismatched(sensor,detail.row)||!sensor?live:interactive(t,detail,sensor,live,plan));
     return;
   }
   dialog.append(el("p",[sensor?.area,valueText(t,sensor)].filter(Boolean).join(" · "),"muted"));
@@ -439,8 +472,9 @@ export function climateDialog(panel,dialog,detail) {
   }
   if(!selected.length) phones.append(el("small",t.climateNoPhone));
   form.append(phones);
+  const control=equipmentEditor(t,data.climate,form,field,current,detail.id);
   for(const [key,label] of [["start",t.climateStart],["recovery",t.climateRecovery]]) {
-    const list=field(form,key,label,"select");
+    const list=field(control.scripts,key,label,"select");
     const none=el("option",t.climateNone);none.value="";list.append(none);
     for(const script of a.scripts) {
       const o=el("option",scriptLabel(script));o.value=script.entity_id;
@@ -449,30 +483,35 @@ export function climateDialog(panel,dialog,detail) {
     }
   }
   if(detail.row?.missing.length) form.append(el("p",t.climateTargets+" · "+detail.row.missing.join(", "),"warning-text"));
-  form.append(el("small",t.climateHelp),el("small",t.climatePaused));
+  control.scripts.append(el("small",t.climateHelp));
+  const pauseNotice=el("small",t.climatePaused);
+  form.append(pauseNotice);
   const enabled=field(form,"enabled",t.climateOn,"checkbox",current?.enabled);
   const preview=el("div",undefined,"notice climate-review");
   form.append(preview);
   const confirm=field(form,"confirm",t.climateConfirm,"checkbox",false);
   const error=el("p",undefined,"warning-text");error.setAttribute("role","alert");
+  if(!current) examples(t,form,fields,sensor?.metric || "co2");
   const script=key=>{
+    if(control.route.value!=="script") return null;
     const s=a.scripts.find(item=>item.entity_id===fields[key].value);
     return s ? {id:s.entity_id,identity:s.identity} : null;
   };
   const draft=()=>({metric:current?.metric || sensor?.metric || "co2",source:detail.id,direction:direction.value,
     high:Number(direction.value==="below"?recovery.value:trigger.value),low:Number(direction.value==="below"?trigger.value:recovery.value),
     minutes:Number(fields.minutes.value),from:fields.from.value,until:fields.until.value,enabled:!!enabled.checked,
-    phones:selected.filter(([input])=>input.checked).map(([,p])=>p),start:script("start"),recovery:script("recovery")});
+    ...(control.choice()?{device:control.choice()}:{}),phones:selected.filter(([input])=>input.checked).map(([,p])=>p),start:script("start"),recovery:script("recovery")});
   const update=event=>{
     if (event?.target===confirm) return;
     confirm.checked=false;confirm.parentElement.hidden=!enabled.checked;
     const r=draft();
+    pauseNotice.hidden=control.route.value==="none";
     preview.replaceChildren(el("strong",t.climatePreview),el("p",t.climateQuiet));
     if(trigger.value!=="" && recovery.value!=="") {
       if(r.low<r.high) preview.append(summary(t,r,unit));
       else preview.append(el("p",r.direction==="below"?t.climateBelowError:t.climateAboveError,"warning-text"));
     }
-    for(const line of targets(t,r,a)) preview.append(el("p",line));
+    for(const line of targets(t,r,a,data.climate)) preview.append(el("p",line));
     error.textContent="";
   };
   form.addEventListener("input",update); form.addEventListener("change",update); update();
@@ -491,9 +530,11 @@ export function climateDialog(panel,dialog,detail) {
     event.preventDefault();
     const r=draft();
     if(r.high<=r.low){error.textContent=r.direction==="below"?t.climateBelowError:t.climateAboveError;return;}
-    if(r.minutes<1 || (r.enabled && !r.phones.length && !r.start) ||
+    if(control.route.value==="device" && !r.device) {error.textContent=t.climate_unavailable;return;}
+    if(r.minutes<1 || (r.enabled && !r.phones.length && !r.start && !r.device) ||
+       (control.route.value==="script" && !r.start) ||
        (r.recovery && (!r.start || r.start.id===r.recovery.id))) {error.textContent=t.climate_invalid;return;}
-    if(r.enabled && !confirm.checked) {error.textContent=t.climate_confirm;return;}
+    if(r.enabled && !confirm.checked) {error.textContent=t.climate_confirm;confirm.focus();return;}
     if(!submit.disabled) send(r,!!confirm.checked);
   });
   if(mismatched(sensor,detail.row) || !sensor) {

@@ -1,7 +1,7 @@
-@import url("./components.css?v=0.2.0-beta.2");
-@import url("./home.css?v=0.2.0-beta.2");
-@import url("./groups.css?v=0.2.0-beta.2");
-@import url("./phones.css?v=0.2.0-beta.2");
+@import url("./components.css?v=0.2.0-beta.3");
+@import url("./home.css?v=0.2.0-beta.3");
+@import url("./groups.css?v=0.2.0-beta.3");
+@import url("./phones.css?v=0.2.0-beta.3");
 
 /* The panel gets its own width from HA. Native modal dialogs live in the viewport. */
 :host {
@@ -707,4 +707,39 @@ dialog :is(label,legend) { line-height:1.45; }
 @container alarmmesh (max-width:369px) {
   .shell main .climate-filters .search-label ha-icon {display:none}
   .shell main .climate-filters .search-label input {padding-inline-start:8px}
+}
+
+/* Rule examples, direct control and local rehearsal */
+.ct-examples,.ct-test,.ct-sample,.ct-equipment,.ct-outcome,.ct-receipt {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;overflow-wrap:anywhere;
+}
+.ct-examples,.ct-outcome,.ct-receipt {
+  padding:14px;border:1px solid var(--line);border-radius:var(--small-radius);background:var(--accent-soft);
+}
+.ct-receipt {gap:4px;padding:10px 12px;font-size:.94rem}
+.ct-receipt:not([data-state="confirmed"]):not([data-state="sent"]) {background:var(--surface);border-inline-start:3px solid var(--warn)}
+.ct-receipt small,.ct-examples small,.ct-equipment small,.ct-sample > small {color:var(--muted);font-size:.92rem;line-height:1.45}
+.ct-actions {display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+.ct-actions .button {justify-content:center;text-align:center;min-height:44px;min-width:0;flex:1 1 9rem;white-space:normal;line-height:1.3;padding:10px;overflow-wrap:anywhere}
+.ct-actions .button[aria-pressed=true] {border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);color:var(--accent)}
+.ct-actions .button ha-icon {flex:none;--mdc-icon-size:20px}
+.ct-sample .climate-bounds {display:grid;gap:10px}
+.ct-sample input {background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:var(--small-radius);padding:10px;min-height:44px}
+.ct-sample > .button {justify-self:start}
+.ct-outcome .climate-flow,.ct-outcome p,.ct-test .climate-flow {margin-block:0}
+.ct-outcome .climate-flow li:last-child {padding-bottom:0}
+.ct-verdict {font-weight:700;color:var(--accent)}
+.ct-test :is(.climate-flow,.ct-sample)[hidden],.climate-editor .ct-equipment[hidden] {display:none}
+.ct-equipment {border-inline-start:3px solid var(--accent);padding-inline-start:12px}
+.climate-editor .climate-field select {text-overflow:ellipsis}
+@media(min-width:1000px){
+  .shell .climate-grid .climate-card:only-child .ct-receipt {grid-column:2;grid-row:4/span 2}
+}
+
+.climate-card .ct-receipt {align-self:stretch;width:100%;box-sizing:border-box}
+.climate-field :is(input,select) {scroll-margin-block:100px 40px}
+@media(min-width:370px) and (max-width:620px) {
+  .climate-editor .climate-bounds,.ct-test .climate-bounds {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .ct-test .climate-bounds .climate-field:first-child {grid-column:1/-1}
+  .climate-editor .climate-bounds .climate-field:is(:first-child,:nth-child(4)) {grid-column:1/-1}
 }

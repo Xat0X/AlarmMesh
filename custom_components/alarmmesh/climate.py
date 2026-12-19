@@ -22,6 +22,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .automation import AutomationError, recipients, script_target, send_notification
+from .climate_devices import DOMAINS, DirectDevices, describe, resolve
 from .const import DOMAIN
 from .notification_profiles import build_plan, inherited_profile, receiver_metadata
 
@@ -59,6 +60,33 @@ def number(value):
     return value
 
 
+DIRECT = vol.Schema(
+    {
+        "id": IDENTITY,
+        "identity": IDENTITY,
+        "device": IDENTITY,
+        "action": vol.In(("on", "cool")),
+        "after": vol.In(("restore", "leave")),
+    },
+    required=True,
+)
+
+
+def conflict(rules, key, rule):
+    target = rule.get("device")
+    return bool(
+        target
+        and rule["enabled"]
+        and any(
+            k != key
+            and other["enabled"]
+            and other.get("device")
+            and other["device"]["device"] == target["device"]
+            for k, other in rules.items()
+        )
+    )
+
+
 def validate(rule):
     if (
         not METRICS[rule["metric"]][2]
@@ -68,7 +96,11 @@ def validate(rule):
         or (rule["recovery"] and not rule["start"])
         or (rule["start"] and rule["start"] == rule["recovery"])
         or len({p["id"] for p in rule["phones"]}) != len(rule["phones"])
-        or (rule["enabled"] and not (rule["phones"] or rule["start"]))
+        or (rule.get("device") and rule["start"])
+        or (
+            rule["enabled"]
+            and not (rule["phones"] or rule["start"] or rule.get("device"))
+        )
     ):
         raise vol.Invalid("invalid indoor climate rule")
     return rule
@@ -88,6 +120,7 @@ RULE = vol.All(
             "enabled": bool,
             "phones": vol.All([TARGET], vol.Length(max=20)),
             "start": vol.Any(None, TARGET),
+            vol.Optional("device"): DIRECT,
             "recovery": vol.Any(None, TARGET),
         },
         required=True,
@@ -302,6 +335,8 @@ class IndoorClimate:
         self.task = None
         self.dirty = False
         self.candidates = ()
+        self.devices = DirectDevices(self)
+        self.equipment = ()
         self._watched_ids = {}
         self.last_view = None
 
@@ -319,6 +354,7 @@ class IndoorClimate:
                 )
                 or not active.keys() <= rules.keys()
                 or len(rules) > 64
+                or any(conflict(rules, k, r) for k, r in rules.items())
                 or any(k != v["source"] for k, v in rules.items())
                 or type(data["revision"]) is not int
                 or data["revision"] < 0
@@ -353,11 +389,17 @@ class IndoorClimate:
         return bool(script and script["identity"] == target["identity"])
 
     def _missing(self, rule):
-        return [t["id"] for t in rule["phones"] if not self._valid_target(t, True)] + [
-            t["id"]
-            for t in (rule["start"], rule["recovery"])
-            if t and not self._valid_target(t)
-        ]
+        device = rule.get("device")
+        missing = [device["id"]] if device and not resolve(self.hass, device) else []
+        return (
+            missing
+            + [t["id"] for t in rule["phones"] if not self._valid_target(t, True)]
+            + [
+                t["id"]
+                for t in (rule["start"], rule["recovery"])
+                if t and not self._valid_target(t)
+            ]
+        )
 
     async def save(self, key, rule, revision, confirmed):
         async with self.lock:
@@ -380,6 +422,8 @@ class IndoorClimate:
                 disabling = original and rule == {**original, "enabled": False}
                 if rule["enabled"] and not confirmed:
                     raise AutomationError("climate_confirm")
+                if conflict(rules, key, rule):
+                    raise AutomationError("climate_busy")
                 if not disabling:
                     entity = self._entity(key)
                     if (
@@ -404,6 +448,8 @@ class IndoorClimate:
             await self._store(rules, active, revision + 1)
             self.rules, self.active, self.revision = rules, active, revision + 1
             self.pending.pop(key, None)
+            self.devices.reset(key)
+            self.devices.last.pop(key, None)
             self.watch()
             self.last_view = None
             self.panel.hub.publish()
@@ -422,12 +468,18 @@ class IndoorClimate:
             if e.domain == "sensor"
             and (eligible(e) or metric_for(e, self.hass.states.get(e.entity_id)))
         )
+        self.equipment = tuple(
+            e.id
+            for e in er.async_get(self.hass).entities.values()
+            if e.domain in DOMAINS and not e.disabled_by
+        )
         if self.error or not (self.rules or self.candidates):
             return
         ids = [e.entity_id for k in self.candidates if (e := self._entity(k))]
         self._watched_ids = {
             e.entity_id: e.id for k in self.rules if (e := self._entity(k))
         }
+        ids.extend(e.entity_id for k in self.equipment if (e := self._entity(k)))
         if ids:
             self.listeners.append(
                 async_track_state_change_event(self.hass, ids, self.changed)
@@ -523,6 +575,24 @@ class IndoorClimate:
         )
         if not rule["enabled"] or self.closed:
             return
+        if device := rule.get("device"):
+            if not recovery or device["after"] == "restore":
+                latest = self._entity(key)
+                check = dt_util.utcnow()
+                actual = reading(self.hass, latest, check, rule["metric"])
+                allowed = (
+                    actual is not None
+                    and latest.entity_id == source
+                    and not self._alarm_active()
+                    and (
+                        recovered(rule, actual)
+                        if recovery
+                        else crossed(rule, actual)
+                        and in_window(rule, dt_util.as_local(check))
+                        and key in self.active
+                    )
+                )
+                await self.devices.dispatch(rule, source, recovery, allowed)
         target = rule["start"]
         if recovery:
             target = rule["recovery"] if started else None
@@ -677,11 +747,18 @@ class IndoorClimate:
             "revision": self.revision,
             "error": self.error,
             "sensors": sensors,
+            "equipment": [
+                item
+                for key in self.equipment
+                if (item := describe(self.hass, self._entity(key)))
+            ],
             "rules": [
                 {
                     "rule": deepcopy(r),
                     "active": k in self.active,
                     "started": self.active.get(k, False),
+                    "device_owned": self.devices.owns(k),
+                    "feedback": self.devices.last.get(k),
                     "missing": self._missing(r),
                     "scripts_paused": self._alarm_active(),
                     "pending": k in self.pending,
@@ -699,6 +776,7 @@ class IndoorClimate:
 
     async def pause(self):
         self.closed = True
+        self.devices.close()
         self.watch()
         if self.task and not self.task.done():
             self.task.cancel()

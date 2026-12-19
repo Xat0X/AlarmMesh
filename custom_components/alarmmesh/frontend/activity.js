@@ -1,4 +1,4 @@
-import { hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.2";
+import { hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.3";
 
 const PAGE_SIZE = 100;
 
@@ -183,7 +183,7 @@ export const withActivity = Base => class extends Base {
         (!f.group || row.groups.includes(f.group)) && (!f.kind || row.kind === f.kind) &&
         (!f.result || row.result === f.result) && (!f.category || row.category === f.category));
       if (!rows.length) list.append(el("p", t.noFilterResults));
-      const symbols = {practice:"map-marker-path", alarm:"bell-outline", maintenance:"wrench-outline", selftest:"check-circle-outline", configuration:"cog-outline"};
+      const symbols = {climate:"home-thermometer-outline",practice:"map-marker-path", alarm:"bell-outline", maintenance:"wrench-outline", selftest:"check-circle-outline", configuration:"cog-outline"};
       let lastDay;
       for (const row of pages.page(rows, offset, draw, events.length)) {
         const date = new Date(row.observed_at);
@@ -207,6 +207,12 @@ export const withActivity = Base => class extends Base {
         const location = row.hazard || row.kind === "practice" ? [...new Set([row.name, row.area, row.target].filter(Boolean))].join(" · ") || this.sourceName(row.source)
           : row.source ? this.sourceName(row.source) : row.groups.map(id => groups.get(id) || id).join(", ");
         if (location) copy.append(el("small", location));
+        if(row.category==="climate" && row.target) {
+          const label=this.data.climate?.equipment?.find(d=>d.id===row.target)?.name
+            || this.data.automation?.scripts?.find(s=>s.entity_id===row.target)?.name
+            || this.data.automation?.recipients?.find(p=>p.service===row.target)?.name;
+          copy.append(el("small",label || row.target));
+        }
         if (row.kind.startsWith("sounder_") && row.origins?.length)
           copy.append(el("small", this.sirenOrigins(row)));
         const symbol = row.hazard ? hazardIcons[row.hazard] : fault ? "alert-outline" : recovered ? "restore" :
@@ -233,7 +239,11 @@ export const withActivity = Base => class extends Base {
   }
   activityResult(row) {
     const t=this.t;
-    if (row.category === "climate" && row.result === "accepted") return t.climateOk;
+    if (row.category === "climate") {
+      const result=({accepted:t.ct_logAccepted,failed:t.ct_logFailed,blocked:t.ct_logSkipped,
+        outcome_unknown:t.ct_logUnknown,climate_sent:t.ct_logSent})[row.result];
+      if(result) return result;
+    }
     if (row.kind === "practice") return row.result === "smoke" ? t.smokeKind : t[row.result + "Title"];
     return t['activity_result_'+row.result] || (row.kind==="selftest" ? t['test_'+row.result] : t['delivery_'+row.result]) || t['test_'+row.result] || t[row.result] || t.guide_unknown; }
   activityDetail(parent,row) {

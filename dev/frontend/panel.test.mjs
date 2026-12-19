@@ -4233,3 +4233,35 @@ test("room directory separates hazard readings and puts unassigned rooms last", 
     panel.remove();
   }
 });
+
+
+const {outcome: practiceClimate}=await import("../../custom_components/alarmmesh/frontend/climate-tools.js");
+const overnightClimate={direction:"above",from:"22:00",until:"07:00",high:1200,low:900,minutes:10};
+
+test("indoor practice maintains strict thresholds and resets when a schedule closes",()=>{
+  const r=overnightClimate;
+  assert.equal(practiceClimate(r,1200,"23:59",15).state,"idle");
+  assert.deepEqual(practiceClimate(r,1500,"23:59",5),{state:"wait",left:5});
+  assert.deepEqual(practiceClimate(r,1500,"23:59",10),{state:"fires",at:"00:09"});
+  assert.equal(practiceClimate(r,1500,"06:50",20).state,"tooShort");
+  assert.equal(practiceClimate(r,1500,"07:00",20).state,"outside");
+  assert.deepEqual(practiceClimate(r,1500,"21:59",11),{state:"fires",at:"22:10"});
+  assert.deepEqual(practiceClimate(r,1500,"06:55",960),{state:"fires",at:"22:10"});
+});
+
+test("indoor practice handles freezing temperatures, decimals and whole-day monitoring",()=>{
+  const r={...overnightClimate,direction:"below",from:"00:00",until:"00:00",low:-1.5,high:0};
+  assert.equal(practiceClimate(r,-1.5,"00:00",15).state,"idle");
+  assert.deepEqual(practiceClimate(r,-2,"23:50",10),{state:"fires",at:"00:00"});
+});
+
+test("climate device status text distinguishes pending feedback from an historical request",()=>{
+  for(const lang of ["nl","en"]){
+    const {panel}=setup(lang);
+    const event=result=>panel.activityResult({category:"climate",kind:"temperature_device",result:"climate_"+result});
+    const statuses=["sent","confirmed","unconfirmed","failed","paused","missing","unowned","override","already","skipped"].map(event);
+    assert.ok(statuses.every(s=>s && s.length>4));
+    assert.equal(new Set(statuses).size,statuses.length);
+    assert.notEqual(panel.t.activity_result_climate_sent,statuses[0]);
+  }
+});

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0-beta.3 — local candidate
+
+- Start a climate rule with editable examples for ventilation, humidity, temperature, frost or air quality. New rules start with automatic actions off.
+- Select a supported fan, air purifier, dehumidifier or AC directly. Keep existing scripts or use phone alerts alone. One enabled direct rule per device prevents competing commands.
+- Use **Silent practice → What if…** to vary the reading, time and duration without sending a command. See the waiting period, intended actions and recovery.
+- Check command feedback on the climate card and in the logbook. Automatic restoration requires a matching Home Assistant state report and unchanged controls in the current session.
+- [Setup and recovery guide](docs/household-alarms.md#direct-device-control)
+
+
 ## 0.2.0-beta.2 — 2026-12-18
 
 - Find indoor climate readings by room, floor, name and status under Detectors. Add detector now guides you to the right setup path.

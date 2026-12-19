@@ -9,6 +9,7 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
+from homeassistant.components.fan import FanEntityFeature
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -490,3 +491,250 @@ async def test_read_legacy_beta1_without_activating_actions(hass, indoor):
     assert not climate.error and climate.rules[sensor.id]["direction"] == "above"
     await rise(hass, climate, sensor)
     assert not calls and not climate.panel.groups.groups
+
+
+def equipment(hass, rule, calls, domain="fan", behavior="echo", initial="off"):
+    reg = er.async_get(hass)
+    kind = "dehumidifier" if domain == "humidifier" else None
+    e = reg.async_get_or_create(domain, "simulated", "air", original_device_class=kind)
+    attrs = {"friendly_name": "Studio"}
+    if domain == "fan":
+        attrs["supported_features"] = int(
+            FanEntityFeature.TURN_ON | FanEntityFeature.TURN_OFF
+        )
+    if kind:
+        attrs["device_class"] = kind
+    if domain == "climate":
+        attrs["hvac_modes"] = ["off", "cool", "fan_only"]
+    hass.states.async_set(e.entity_id, initial, attrs)
+
+    async def control(call):
+        calls.append(call)
+        if behavior == "fail":
+            raise ValueError
+        if behavior == "timeout":
+            raise TimeoutError
+        if behavior == "silent":
+            return
+        value = call.data.get("hvac_mode") or call.service.removeprefix("turn_")
+        hass.states.async_set(
+            e.entity_id,
+            value,
+            attrs,
+            context=call.context if behavior == "echo" else None,
+        )
+
+    for service in (
+        ("set_hvac_mode",) if domain == "climate" else ("turn_on", "turn_off")
+    ):
+        hass.services.async_register(domain, service, control)
+    target = dict(
+        id=e.entity_id,
+        identity=e.id,
+        device=e.id,
+        action="cool" if domain == "climate" else "on",
+        after="restore",
+    )
+    rule.update(start=None, recovery=None, phones=[], device=target)
+    return e, attrs
+
+
+async def clear_reading(hass, sensor):
+    hass.states.async_set(sensor.entity_id, "900", ATTR)
+    await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize(
+    ("domain", "initial"),
+    [("fan", "off"), ("humidifier", "off"), ("climate", "fan_only")],
+)
+async def test_direct_cycle(hass, indoor, domain, initial):
+    c, r, calls, s = indoor
+    device, _ = equipment(hass, r, calls, domain, initial=initial)
+    c.watch()
+    assert c.snapshot()["equipment"][0]["id"] == device.entity_id
+    with pytest.raises(AutomationError, match="climate_confirm"):
+        await c.save(s.id, r, 0, False)
+    await c.save(s.id, r, 0, True)
+    await rise(hass, c, s)
+    assert c.devices.owns(s.id)
+    assert c.devices.last[s.id]["result"] == "confirmed"
+    assert hass.states.get(device.entity_id).state == r["device"]["action"]
+    await clear_reading(hass, s)
+    assert hass.states.get(device.entity_id).state == initial
+    assert len(calls) == 2 and not c.devices.requests
+    assert [
+        row["result"]
+        for row in c.panel.activity.rows
+        if row["target"] == device.entity_id
+    ] == ["climate_sent", "climate_confirmed"] * 2
+    assert c.devices.last[s.id]["recovery"]
+
+
+@pytest.mark.parametrize(
+    ("behavior", "result"),
+    [
+        ("fail", "failed"),
+        ("timeout", "unconfirmed"),
+        ("silent", "sent"),
+        ("foreign", "unconfirmed"),
+    ],
+)
+async def test_no_blind_restore(hass, indoor, behavior, result):
+    c, r, calls, s = indoor
+    equipment(hass, r, calls, behavior=behavior)
+    await c.save(s.id, r, 0, True)
+    await rise(hass, c, s)
+    assert c.devices.last[s.id]["result"] == result
+    assert not c.devices.owns(s.id)
+    await clear_reading(hass, s)
+    assert len(calls) == 1 and not c.devices.requests
+
+
+async def test_direct_expiry(hass, indoor, freezer):
+    c, r, calls, s = indoor
+    e, attrs = equipment(hass, r, calls, behavior="silent")
+    await c.save(s.id, r, 0, True)
+    await rise(hass, c, s)
+    freezer.tick(timedelta(seconds=21))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert c.devices.last[s.id]["result"] == "unconfirmed"
+    hass.states.async_set(e.entity_id, "on", attrs, context=calls[0].context)
+    await clear_reading(hass, s)
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "manual",
+        "gap",
+        "already",
+        "disable",
+        "restart",
+        "alarm",
+        "leave",
+        "delayed",
+        "delete",
+    ],
+)
+async def test_direct_preserves_interventions(hass, indoor, reason):
+    c, r, calls, s = indoor
+    e, attrs = equipment(
+        hass,
+        r,
+        calls,
+        initial="on" if reason == "already" else "off",
+        behavior="silent" if reason == "delayed" else "echo",
+    )
+    if reason == "leave":
+        r["device"]["after"] = "leave"
+    await c.save(s.id, r, 0, True)
+    await rise(hass, c, s)
+    if reason == "delayed":
+        hass.states.async_set(e.entity_id, "on", attrs, context=calls[0].context)
+        await hass.async_block_till_done()
+        assert c.devices.owns(s.id)
+    if reason in ("manual", "gap", "delayed"):
+        if reason == "gap":
+            hass.states.async_set(e.entity_id, "unavailable")
+        else:
+            hass.states.async_set(e.entity_id, "on", {**attrs, "percentage": 55})
+        hass.states.async_set(e.entity_id, "on", attrs)
+        await hass.async_block_till_done()
+        assert c.devices.last[s.id]["result"] == "override"
+    if reason == "disable":
+        await c.save(s.id, {**r, "enabled": False}, 1, False)
+    if reason == "delete":
+        await c.save(s.id, None, 1, True)
+    if reason == "restart":
+        entry = c.panel.entry
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        c = entry.runtime_data.panel.climate
+        assert not c.error and not c.devices.owns(s.id)
+    with patch.object(c, "_alarm_active", return_value=reason == "alarm"):
+        await clear_reading(hass, s)
+    assert len(calls) == (0 if reason == "already" else 1)
+    assert not c.devices.requests
+
+
+async def test_direct_guards(hass, indoor):
+    c, r, calls, s = indoor
+    e, attrs = equipment(hass, r, calls)
+    for diff in (
+        {"action": "turn_on"},
+        {"device": "other"},
+        {"id": "switch.kettle"},
+        {"identity": "forged"},
+        {"after": "toggle"},
+        {"service": "lock.unlock"},
+    ):
+        with pytest.raises(AutomationError):
+            await c.save(s.id, {**r, "device": {**r["device"], **diff}}, 0, True)
+    with pytest.raises(AutomationError):
+        await c.save(
+            s.id, {**r, "start": {"id": "script.vent", "identity": "bad"}}, 0, True
+        )
+    await c.save(s.id, r, 0, True)
+    other = er.async_get(hass).async_get_or_create(
+        "sensor",
+        "simulated",
+        "other",
+        original_device_class="carbon_dioxide",
+        unit_of_measurement="ppm",
+    )
+    hass.states.async_set(other.entity_id, "710", ATTR)
+    with pytest.raises(AutomationError, match="climate_busy"):
+        await c.save(other.id, {**r, "source": other.id}, 1, True)
+    await c.save(other.id, {**r, "source": other.id, "enabled": False}, 1, False)
+    with patch.object(c, "_alarm_active", return_value=True):
+        await rise(hass, c, s)
+    assert not calls
+    assert c.devices.last[s.id]["result"] == "paused"
+    await clear_reading(hass, s)
+    hass.states.async_set(e.entity_id, "unavailable", attrs)
+    await rise(hass, c, s)
+    assert not calls and c._missing(r) == [e.entity_id]
+
+
+@pytest.mark.parametrize("domain", ["fan", "climate", "humidifier", "switch"])
+async def test_no_unknown_load_or_missing_features(hass, indoor, domain):
+    c, r, calls, s = indoor
+    e, attrs = equipment(hass, r, calls, domain)
+    attrs.update(
+        supported_features=int(FanEntityFeature.TURN_OFF),
+        hvac_modes=["heat", "off"],
+        device_class="humidifier",
+    )
+    hass.states.async_set(e.entity_id, "off", attrs)
+    c.watch()
+    assert c.snapshot()["equipment"] == []
+    with pytest.raises(AutomationError, match="climate_unavailable"):
+        await c.save(s.id, r, 0, True)
+    await hass.async_block_till_done()
+    assert not calls
+
+
+async def test_direct_monitor_only_and_draft_preservation(hass, indoor):
+    c, r, calls, s = indoor
+    equipment(hass, r, calls)
+    await c.save(s.id, {**r, "enabled": False}, 0, False)
+    await rise(hass, c, s)
+    await clear_reading(hass, s)
+    assert c.rules[s.id]["device"] == r["device"]
+    assert not c.devices.requests and not calls
+    assert not c.panel.groups.groups
+
+
+async def test_direct_preserves_phone_notifications(hass, indoor):
+    c, r, calls, s = indoor
+    phone = r["phones"]
+    equipment(hass, r, calls, behavior="fail")
+    r["phones"] = phone
+    await c.save(s.id, r, 0, True)
+    await rise(hass, c, s)
+    assert [call.domain for call in calls] == ["fan", "notify"]
+    await clear_reading(hass, s)
+    assert len(calls) == 2

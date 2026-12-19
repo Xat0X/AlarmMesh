@@ -1,5 +1,5 @@
-import { hazardKeys, hazardIcons, kindIcons, worstState, hazardData, el, icon, button } from "./ui.js?v=0.2.0-beta.2";
-import { TEXT } from "./translations.js?v=0.2.0-beta.2";
+import { hazardKeys, hazardIcons, kindIcons, worstState, hazardData, el, icon, button } from "./ui.js?v=0.2.0-beta.3";
+import { TEXT } from "./translations.js?v=0.2.0-beta.3";
 
 Object.assign(TEXT.nl, {
   groupSearch: "Zoek groep", groupAllKinds: "Alle soorten",
