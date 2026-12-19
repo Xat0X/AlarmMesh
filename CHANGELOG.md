@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.5 — Local candidate
+## 0.2.0-beta.5 — 2026-12-20
 
 - Find readings by room, measurement or sensor in quick search. Open a chart directly from a matching log entry, refresh it or move to the rule and silent practice.
 - Spot missing readings and action problems with **Attention**. See where to add water leak detectors and when a compatible device can be controlled without a script.
