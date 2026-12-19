@@ -1,11 +1,33 @@
-import { el, icon, button } from "./ui.js?v=0.2.0-beta.4";
+import { normalSearch, searchTerms, el, icon, button } from "./ui.js?v=0.2.0-beta.5";
 
-import { installTools, examples, equipmentEditor, deviceLines, feedback, interactive } from "./climate-tools.js?v=0.2.0-beta.4";
+import { installTools, examples, equipmentEditor, deviceLines, feedback, interactive } from "./climate-tools.js?v=0.2.0-beta.5";
 
-import { trendButton } from "./climate-history.js?v=0.2.0-beta.4";
+import { trendButton } from "./climate-history.js?v=0.2.0-beta.5";
 
 export const climateText = {
   nl: {
+    cxAll:"Alle", cxClear:"Toon alles",
+    cxRule:"Met regel",
+    cxAttention:"Aandacht",
+    cxNew:"Zonder regel",
+    cxLive:"Actief of in wachttijd",
+    cxNext:"Volgende",
+    cxPrev:"Vorige",
+    cxShowing:"Metingen",
+    cxOffline:"Controleer de voeding en verbinding van de sensor in Home Assistant. De regel blijft bewaard.",
+    cxDisabled:"Deze meting ontbreekt. Controleer de sensor in Home Assistant.",
+    cxIntro:"Begin met een meting. Kies een voorbeeld of stel zelf grenzen in. Voor een geschikt apparaat heb je geen script nodig.",
+    cxTip:"Bekijk met Stille oefening wat je regel zou doen. Er wordt niets verstuurd.",
+    cxReload:"Vernieuwen",
+    cxWater:"Waterlekmelder toevoegen",
+    cxWaterRoute:"Open in Home Assistant Configureren → Waterlekmelders. Kies de lekdetector en bevestig dat nat een lek betekent.",
+    cxWaterCheck:"Al gekozen? Bekijk eerst de watermelders die AlarmMesh volgt. Je hoeft ze niet opnieuw toe te voegen.",
+    cxFindWater:"Mijn watermelders",
+    cxAdd:"Naar AlarmMesh in Home Assistant",
+    cxAttentionHint:"Niet beschikbaar, verouderd, verkeerde eenheid of een actie die aandacht vraagt.",
+    cxDirect:"Je kunt een geschikt apparaat rechtstreeks bedienen. Een script is optioneel.",
+    cxAction:"Actie controleren",
+    cxSearch:"Zoek op ruimte, sensor of meting",
     climateStatus:"Status", climateInvalidReading:"Controleer de meting en de eenheid", climateStale:"Geen nieuwe meting in 30 minuten", climateUnknown:"Nog geen geldige meting",
     activity_result_climate_low:"Onder de ingestelde grens",
     activity_result_climate_high:"Boven de ingestelde grens",
@@ -37,7 +59,7 @@ export const climateText = {
     climateUnder:"Onder",
     climateOver:"Boven",
     climateDirection:"Start bij",
-    climateAddSafety:"Kies Configureren voor ondersteunde melders, ook bij waterlekkage. Gebruik Eigen alarmingang alleen voor een ontbrekende melder.",
+    climateAddSafety:"Kies Configureren voor ondersteunde melders. Gebruik Eigen alarmingang alleen als de melder ontbreekt.",
     climateAdd:"Kies een meting om te volgen. Je kunt later acties inschakelen.",
     climateShort:"Klimaat",
     climateSafety:"Veiligheidsmelders",
@@ -71,6 +93,28 @@ export const climateText = {
     climate_storage:"Opslagfout. Automatische klimaatacties zijn onderbroken.", climateOk:"Home Assistant heeft de opdracht aanvaard. Uitvoering is niet bevestigd.",
   },
   en: {
+    cxAll:"All", cxClear:"Show all",
+    cxRule:"With rule",
+    cxAttention:"Attention",
+    cxNew:"No rule",
+    cxLive:"Active or pending",
+    cxNext:"Next",
+    cxPrev:"Previous",
+    cxShowing:"Readings",
+    cxOffline:"Check the sensor’s power and connection in Home Assistant. The rule is still saved.",
+    cxDisabled:"This reading is missing. Check the sensor in Home Assistant.",
+    cxIntro:"Start with a reading. Choose a preset or set your own limits. You can control a compatible device without a script.",
+    cxTip:"Use Silent practice to see what your rule would do. Nothing will be sent.",
+    cxReload:"Refresh",
+    cxWater:"Add a water leak detector",
+    cxWaterRoute:"In Home Assistant, open Configure → Water leak detectors. Select the detector and confirm that wet means a leak.",
+    cxWaterCheck:"Already selected? Check your monitored water detectors first. No need to add them again.",
+    cxFindWater:"My water detectors",
+    cxAdd:"Open AlarmMesh in Home Assistant",
+    cxAttentionHint:"Unavailable, stale, incompatible units or an action that needs attention.",
+    cxDirect:"Control a compatible device directly. Scripts are optional.",
+    cxAction:"Check action",
+    cxSearch:"Find a room, sensor or reading",
     climateStatus:"Status", climateInvalidReading:"Check reading and unit", climateStale:"No new reading for 30 minutes", climateUnknown:"No valid reading yet",
     activity_result_climate_low:"Below the threshold",
     activity_result_climate_high:"Above the threshold",
@@ -102,7 +146,7 @@ export const climateText = {
     climateUnder:"Below",
     climateOver:"Above",
     climateDirection:"Trigger when",
-    climateAddSafety:"Choose Configure for supported detectors, including water leaks. Use Add custom alarm input only for an unlisted detector.",
+    climateAddSafety:"Choose Configure for supported detectors. Use Add custom alarm input only for an unlisted detector.",
     climateAdd:"Choose a reading to monitor. You can enable actions later.",
     climateShort:"Climate",
     climateSafety:"Safety detectors",
@@ -224,12 +268,55 @@ export function climateChoices(panel) {
   });
 }
 
+function issueFor(sensor,row) {
+  return !sensor || sensor.value==null || mismatched(sensor,row) || Boolean(row?.missing?.length)
+    || ["failed","unconfirmed","skipped","override"].includes(row?.feedback?.result);
+}
+
+export function climateIndex(t,climate) {
+  const sensors=new Map(climate.sensors.map(s=>[s.source,s]));
+  const rules=new Map(climate.rules.map(row=>[row.rule.source,row]));
+  return [...new Set([...rules.keys(),...sensors.keys()])].map(key=>{
+    const sensor=sensors.get(key), row=rules.get(key);
+    const kind=metric(t,sensor?.metric || row?.rule.metric);
+    const title=titleFor(t,sensor,row);
+    const room=sensor?.area_id || "none";
+    const place=[sensor?.floor?.name,sensor?.area || t.noRoom].filter(Boolean).join(" · ");
+    const text=normalSearch([title,sensor?.entity,place,unitOf(sensor),kind.label].join(" "));
+    return {key,sensor,row,title,room,place,text,kind,issue:issueFor(sensor,row),live:Boolean(row?.active || row?.pending)};
+  });
+}
+
+export function openReading(panel,key,preview=false) {
+  const {t,data:{climate}}=panel;
+  const sensor=climate.sensors.find(s=>s.source===key);
+  const row=climate.rules.find(r=>r.rule.source===key);
+  if(!sensor && !row || preview && !row) return;
+  panel.openDialog({kind:"climate",id:key,name:titleFor(t,sensor,row),row,preview,revision:climate.revision});
+}
+
+export function waterGuide(panel,dialog) {
+  const {t}=panel;
+  dialog.append(el("h2",t.cxWater));
+  const options=el("div",undefined,"water-guide");
+  if(panel.data.water_leak?.sources?.length) {
+    options.append(el("p",t.cxWaterCheck));
+    options.append(button(t.cxFindWater,()=>{
+      for(const field of Object.keys(panel.deviceFilters)) panel.deviceFilters[field]="";
+      panel.deviceFilters.kind="water";panel.go("devices");
+    },"button water-followed"));
+  }
+  options.append(el("p",t.cxWaterRoute),button(t.cxAdd,()=>{panel.closeDialog();panel.choose();},"button primary"));
+  dialog.append(options);
+}
+
 export function addDetectorDialog(panel,dialog) {
   const {t,data}=panel;
   dialog.append(el("h2",t.addDetector));
   const options=el("div",undefined,"climate-choices");
   for(const [symbol,title,description,open] of [
     ["shield-home-outline",t.climateSafety,t.climateAddSafety,()=>{panel.closeDialog();panel.choose();}],
+    ["water-outline",t.cxWater,t.cxWaterRoute,()=>panel.openDialog({kind:"waterGuide"})],
     ["home-thermometer-outline",t.climate,data.climate?.sensors.length?t.climateAdd:t.climateNoSensor,()=>{
       panel.climateFilters={}; panel.go("climate");
     }],
@@ -264,47 +351,100 @@ export function renderClimate(panel, main, compact=false) {
   help.append(el("summary",t.climateExplain),el("p",t.climateAbout),el("p",t.climateAge));
   if (!keys.length) { main.append(el("p",t.climateNoSensor,"notice"),help); return; }
   const filters=panel.climateFilters ||= {};
+  const records=climateIndex(t,climate);
   const results=el("div",undefined,"climate-results");
   const count=el("p",undefined,"collection-count");count.setAttribute("role","status");
-  const metricId=k=>sensors.get(k)?.metric || rules.get(k)?.rule.metric || "co2";
-  const location=s=>[s?.floor?.name,s?.area || t.noRoom].filter(Boolean).join(" · ");
-  const draw=()=>{
+  const stateBar=el("div",undefined,"climate-states");
+  stateBar.setAttribute("role","group");stateBar.setAttribute("aria-label",t.climateStatus);
+  const stateTests={
+    "":()=>true,watch:r=>Boolean(r.row),live:r=>r.live,issue:r=>r.issue,new:r=>!r.row,
+  };
+  const labels={"":t.cxAll,watch:t.cxRule,live:t.cxLive,issue:t.cxAttention,new:t.cxNew};
+  const picker=el("select",undefined,"climate-state-picker");
+  picker.name="climate-state";picker.dataset.sticky="climate-state";
+  picker.setAttribute("aria-label",t.climateStatus);
+  picker.onchange=()=>{filters.state=picker.value;draw(0);};
+  const pageSize=24;
+  let reset,more,search,toggle;
+  const pageKey=()=>JSON.stringify([filters.query,filters.room,filters.kind,filters.state]);
+  const draw=(offset=panel.climatePage?.key===pageKey()?panel.climatePage.offset:0)=>{
     results.replaceChildren();
-    const groups=new Map();
-    const matches=keys.filter(k=>{
-      const s=sensors.get(k),row=rules.get(k);
-      const text=[titleFor(t,s,row),s?.entity,location(s),unitOf(s)].join(" ").toLocaleLowerCase();
-      return (!filters.kind || metric(t,metricId(k)).label===filters.kind)
-        && (!filters.query || text.includes(filters.query.trim().toLocaleLowerCase()))
-        && (!filters.room || (s?.area_id || "none")===filters.room)
-        && (!filters.state || (filters.state==="watch"?row:filters.state==="new"?!row:!s || s.value==null || mismatched(s,row) || row?.missing.length));
-    });
-    count.textContent=t.climateReadings+" · "+matches.length+" / "+keys.length+"    ·    "+t.climateWatchCount+" "+rules.size;
-    if(!matches.length) results.append(el("p",t.noFilterResults,"notice"));
-    for(const key of matches) {
-      const s=sensors.get(key),room=s?.area_id || "none";
-      if(!groups.has(room)) groups.set(room,{s,items:[]});
-      groups.get(room).items.push(key);
+    const words=searchTerms(filters.query);
+    const filtered=records.filter(r=>(!filters.kind || r.kind.label===filters.kind)
+      && (!filters.room || r.room===filters.room) && words.every(word=>r.text.includes(word)));
+    for(const control of stateBar.querySelectorAll(".climate-toggle")) {
+      const mode=control.dataset.mode;
+      const total=filtered.filter(stateTests[mode]).length;
+      control.textContent=labels[mode]+" · "+total;
+      control.setAttribute("aria-pressed",String(mode===(filters.state || "")));
+      control.hidden=!total && mode!=="" && mode!==filters.state;
+      const option=picker.options[control.dataset.index];
+      option.textContent=control.textContent;option.disabled=control.hidden;
+      option.selected=mode===(filters.state || "");
+      if(mode==="issue" && filters.state===mode) {
+        const clear=el("span",t.cxClear,"compact-clear");
+        const selected=el("span",control.textContent,"wide-attention");
+        control.replaceChildren(clear,selected);
+      }
     }
-    const sorted=[...groups.values()].sort((a,b)=>(b.s?.floor?.level??-Infinity)-(a.s?.floor?.level??-Infinity)||location(a.s).localeCompare(location(b.s)));
-    for(const {s,items} of sorted) {
+    const matches=filtered.filter(stateTests[filters.state] || stateTests[""]);
+    if(reset) {
+      reset.hidden=!(filters.room || filters.kind || filters.query);
+      const n=[filters.room,filters.kind].filter(Boolean).length;
+      toggle.textContent=t.moreFilters+(n?" ("+n+")":"");
+    }
+    const groups=new Map();
+    for(const record of matches) {
+      if(!groups.has(record.room)) groups.set(record.room,{items:[],titles:new Map(),s:record.sensor});
+      const group=groups.get(record.room);
+      group.items.push(record);
+      group.titles.set(record.title,(group.titles.get(record.title)||0)+1);
+    }
+    const sorted=[...groups.values()].sort((a,b)=>(b.s?.floor?.level??-Infinity)-(a.s?.floor?.level??-Infinity)||a.items[0].place.localeCompare(b.items[0].place));
+    offset=Math.min(offset,Math.max(0,Math.floor((matches.length-1)/pageSize)*pageSize));
+    panel.climatePage={key:pageKey(),offset};
+    const end=Math.min(matches.length,offset+pageSize);
+    count.textContent=t.cxShowing+" · "+(matches.length>pageSize?(offset+1)+"–"+end+" / ":"")+matches.length;
+    if(!matches.length) results.append(el("p",t.noFilterResults,"notice"));
+    cue.querySelector("span").textContent=filters.state==="issue"?t.cxAttentionHint:rules.size?t.cxTip:t.cxIntro;
+    const turn=next=>{
+      draw(next);
+      count.tabIndex=-1;count.focus({preventScroll:true});count.scrollIntoView({block:"center"});
+    };
+    const pages=()=>{
+      const nav=el("div",undefined,"climate-pages");
+      for(const [text,next] of [[t.cxPrev,offset-pageSize],[t.cxNext,end]]) {
+        const action=button(text,()=>turn(next));
+        action.disabled=next<0 || next>=matches.length;
+        action.dataset.sticky="climate-page-"+next;
+        nav.append(action);
+      }
+      return nav;
+    };
+    if(matches.length>pageSize) results.append(pages());
+    let index=0;
+    for(const {items,titles} of sorted) {
+      const part=items.slice(Math.max(0,offset-index),Math.max(0,end-index));
+      index+=items.length;
+      if(!part.length) continue;
       const section=el("section",undefined,"climate-room");
-      const heading=el("h2",location(s));
+      const heading=el("h2",items[0].place);
       heading.prepend(icon("floor-plan"));
       const grid=el("div",undefined,"climate-grid");
-      for(const key of items) {
-        const sensor=sensors.get(key), row=rules.get(key);
+      for(const {key,sensor,row,kind,title:name,issue} of part) {
         const card=el("article",undefined,"notice climate-card");
         card.dataset.active=String(Boolean(row?.active));
-        const name=titleFor(t,sensor,row);
-        const title=el("h3",name);title.prepend(icon(metric(t,metricId(key)).symbol));
-        if (sensor) title.title=sensor.entity;
+        card.dataset.issue=String(issue);
+        const title=el("h3",name);title.prepend(icon(kind.symbol));
+        if(sensor) title.title=sensor.entity;
         card.append(title);
-        if(!sensor || items.some(k=>k!==key && titleFor(t,sensors.get(k),rules.get(k))===name)) card.append(el("small",sensor?.entity || key));
+        if(!sensor || titles.get(name)>1) card.append(el("small",sensor?.entity || key));
         const reading=el("div",undefined,"climate-reading");
         if(sensor?.value!=null) reading.append(el("strong",valueText(t,sensor),"climate-value"));
         reading.append(el("span",status(t,row,sensor),sensor?.value==null?"warning-text":""));
         card.append(reading);
+        if(sensor?.value==null && !mismatched(sensor,row)) card.append(el("small",row && sensor?t.cxOffline:t.cxDisabled));
+        if(row && row.feedback && issue && sensor?.value!=null) card.append(el("small",t.cxAction,"warning-text"));
         if(sensor?.battery!=null) card.append(el("small",t.climateBattery+" · "+sensor.battery+"%"));
         if(row?.active && sensor?.value==null) card.append(el("p",t.climateAbove,"warning-text"));
         if(row) {
@@ -319,7 +459,7 @@ export function renderClimate(panel, main, compact=false) {
           if(row.missing.length) card.append(el("p",t.climateTargets+" · "+row.missing.join(", "),"warning-text"));
         }
         const actions=el("div",undefined,"climate-buttons");
-        const open=preview=>panel.openDialog({kind:"climate",id:key,name,row,preview,revision:climate.revision});
+        const open=preview=>openReading(panel,key,preview);
         const edit=button(row?t.climateEdit:t.climateSetup,()=>open(false),row?"button":"button primary");
         edit.dataset.sticky="climate-edit-"+key;
         actions.append(edit);
@@ -333,33 +473,44 @@ export function renderClimate(panel, main, compact=false) {
       }
       section.append(heading,grid);results.append(section);
     }
+    if(matches.length>pageSize) results.append(pages());
   };
   if(keys.length>3 || Object.values(filters).some(Boolean)) {
     const bar=el("div",undefined,"filter-bar climate-filters");
-    const field=(label,key,items)=>panel.filterField(bar,label,"climate-"+key,filters[key] || "",items,value=>{filters[key]=value;draw();});
-    const search=field(t.climateSearch,"query");
-    const more=el("details",undefined,"more-filters");
-    const toggle=el("summary",t.moreFilters);
+    const field=(label,key,items)=>panel.filterField(bar,label,"climate-"+key,filters[key] || "",items,value=>{filters[key]=value;draw(0);});
+    search=field(t.cxSearch,"query");
+    more=el("details",undefined,"more-filters");
+    toggle=el("summary",t.moreFilters);
+    toggle.dataset.sticky="climate-filters";
     more.append(toggle);
-    field(t.climateMetric,"kind",[...new Set(keys.map(k=>metric(t,metricId(k)).label))].map(l=>[l,l]));
-    field(t.room,"room",[...new Map(keys.map(k=>[sensors.get(k)?.area_id || "none",location(sensors.get(k))]))]);
-    field(t.climateStatus,"state",[["watch",t.climateWatchCount],["new",t.climateUnused],["issue",t.needsAttention]]);
+    field(t.climateMetric,"kind",[...new Set(records.map(r=>r.kind.label))].map(l=>[l,l]));
+    field(t.room,"room",[...new Map(records.map(r=>[r.room,r.place]))]);
     const extra=el("div",undefined,"filter-bar climate-extra");
     extra.append(...[...bar.children].slice(1));
-    const reset=button(t.clearFilters,()=>{
+    reset=button(t.clearFilters,()=>{
       for(const field of bar.querySelectorAll("input,select")) field.value="";
       for(const key of Object.keys(filters)) filters[key]="";
-      draw();more.open=false;search.focus();
-    });
-    more.append(extra,reset);
-    const refresh=()=>{
-      const active=[filters.room,filters.kind,filters.state].filter(Boolean).length;
-      toggle.textContent=t.moreFilters+(active?" ("+active+")":"");
-    };
-    bar.addEventListener("change",refresh);reset.addEventListener("click",refresh);refresh();
-    bar.append(more);main.append(bar);
+      draw(0);more.open=false;search.focus();
+    },"button reset-filters");
+    reset.dataset.sticky="climate-clear";
+    more.append(extra);
+    bar.append(more,reset);main.append(bar);
   }
-  main.append(count,results,help);draw();
+  if(keys.length>3 || Object.values(filters).some(Boolean)) {
+    for(const mode of Object.keys(labels)) {
+      const action=button("",()=>{filters.state=filters.state===mode?"":mode;draw(0);},"button climate-toggle");
+      const option=el("option");
+      option.value=mode;
+      action.dataset.index=String(picker.options.length);
+      picker.append(option);
+      action.dataset.mode=mode;action.dataset.sticky="climate-mode-"+mode;
+      stateBar.append(action);
+    }
+    stateBar.prepend(picker);main.append(stateBar);
+  }
+  const cue=el("div",undefined,"climate-cue");
+  cue.append(icon("information-outline"),el("span"));
+  main.append(cue,count,results,help);draw();
 }
 
 function practice(t,detail,sensor,a,climate,simulated=false) {
@@ -383,7 +534,7 @@ function practice(t,detail,sensor,a,climate,simulated=false) {
   step(t.climateWhen,[]);flow.lastElementChild.append(conditions);
   const missing=id=>row.missing.includes(id);
   const target=(item,label)=>{
-    const text=label+" · "+scriptLabel(a.scripts.find(s=>s.entity_id===item.id) || {entity_id:item.id});
+    const text=label+" · "+scriptLabel((a.scripts || []).find(s=>s.entity_id===item.id) || {entity_id:item.id});
     return text+(missing(item.id)?" · "+t.climateAsleep:row.scripts_paused?" · "+t.climatePaused:"");
   };
   const then=[];
@@ -464,7 +615,7 @@ export function climateDialog(panel,dialog,detail) {
   field(bounds,"minutes",t.climateDuration,"number",current?.minutes ?? 5,{min:1,max:1440});
   field(bounds,"from",t.climateFrom,"time",current?.from || "00:00");
   field(bounds,"until",t.climateTo,"time",current?.until || "00:00");
-  form.append(bounds,el("small",t.climateTime),el("h3",t.climateThen));
+  form.append(bounds,el("small",t.climateTime),el("h3",t.climateThen),el("small",t.cxDirect));
   const phones=el("fieldset");
   phones.append(el("legend",t.climatePhones));
   const selected=[];
@@ -480,7 +631,7 @@ export function climateDialog(panel,dialog,detail) {
   for(const [key,label] of [["start",t.climateStart],["recovery",t.climateRecovery]]) {
     const list=field(control.scripts,key,label,"select");
     const none=el("option",t.climateNone);none.value="";list.append(none);
-    for(const script of a.scripts) {
+    for(const script of a.scripts || []) {
       const o=el("option",scriptLabel(script));o.value=script.entity_id;
       if(current?.[key]?.identity===script.identity && current[key].id===script.entity_id) o.selected=true;
       list.append(o);
@@ -498,7 +649,7 @@ export function climateDialog(panel,dialog,detail) {
   if(!current) examples(t,form,fields,sensor?.metric || "co2");
   const script=key=>{
     if(control.route.value!=="script") return null;
-    const s=a.scripts.find(item=>item.entity_id===fields[key].value);
+    const s=(a.scripts || []).find(item=>item.entity_id===fields[key].value);
     return s ? {id:s.entity_id,identity:s.identity} : null;
   };
   const draft=()=>({metric:current?.metric || sensor?.metric || "co2",source:detail.id,direction:direction.value,

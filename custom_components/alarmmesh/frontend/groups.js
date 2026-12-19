@@ -1,5 +1,5 @@
-import { hazardKeys, hazardIcons, kindIcons, worstState, hazardData, el, icon, button } from "./ui.js?v=0.2.0-beta.4";
-import { TEXT } from "./translations.js?v=0.2.0-beta.4";
+import { normalSearch as searchable, searchTerms, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, el, icon, button } from "./ui.js?v=0.2.0-beta.5";
+import { TEXT } from "./translations.js?v=0.2.0-beta.5";
 
 Object.assign(TEXT.nl, {
   groupSearch: "Zoek groep", groupAllKinds: "Alle soorten",
@@ -44,7 +44,7 @@ Object.assign(TEXT.en, {
   groupAlertType: "Alarm type", groupChanged: "The target has changed or is unavailable. Go back and review the selection.",
 });
 
-const searchable = text => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase().trim();
+
 const sameTarget = (a, b) => a.target === b.target && a.identity === b.identity &&
   a.profile === b.profile && a.source === b.source;
 
@@ -465,11 +465,11 @@ export const withGroups = Base => class extends Base {
       choices.filter(c => !c.row.hidden)[8]?.input.focus();
     }, "button group-picker-more");
     const refresh = () => {
-      const query = searchable(search.value);
+      const query = searchTerms(search.value);
       const live = choices.filter(choice => choice.row.parentNode === box);
       let found = 0;
       for (const {row, input, text} of live) {
-        const match = text.includes(query) && (only.getAttribute("aria-pressed") !== "true" || input.checked);
+        const match = query.every(word=>text.includes(word)) && (only.getAttribute("aria-pressed") !== "true" || input.checked);
         if (match) found++;
         row.hidden = !match || (many && !expanded && found > 8);
         if (row.hidden && row.contains(this.shadowRoot.activeElement)) only.focus();
@@ -513,11 +513,11 @@ export const withGroups = Base => class extends Base {
     const update = () => {
       const current = rows.filter(row => !row.hidden);
       tools.hidden = current.length < 6 && !search.value;
-      const word = searchable(search.value);
+      const words = searchTerms(search.value);
       for (const row of current) {
-        row.toggleAttribute("data-filtered", Boolean(word) && !searchable(row.querySelector("label")?.textContent || row.textContent).includes(word));
+        row.toggleAttribute("data-filtered", !words.every(word=>searchable(row.querySelector("label")?.textContent || row.textContent).includes(word)));
       }
-      empty.hidden = !word || current.some(row => !row.hasAttribute("data-filtered"));
+      empty.hidden = !words.length || current.some(row => !row.hasAttribute("data-filtered"));
     };
     search.addEventListener("keydown", event => { if (event.key === "Enter") event.preventDefault(); });
     search.addEventListener("input", update);

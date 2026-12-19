@@ -1,4 +1,4 @@
-import { el, button, icon } from "./ui.js?v=0.2.0-beta.4";
+import { el, button, icon } from "./ui.js?v=0.2.0-beta.5";
 
 export const historyText = {
   nl: {
@@ -33,12 +33,14 @@ const unitOf = s => s.unit ?? "ppm";
 const locale = panel => panel._hass.language==="nl" ? "nl-BE" : "en-GB";
 const number = (panel,n) => n.toLocaleString(locale(panel),{maximumSignificantDigits:6,useGrouping:false});
 
+export function openTrend(panel,s) {
+  panel.openDialog({kind:"trend",id:s.source,entity:s.entity,metric:typeOf(s),hours:24,cache:new Map()});
+}
+
 export function trendButton(panel,s,compact=false,row=null,duplicate=false) {
   const {t}=panel;
   const title=compact && typeOf(s)==="humidity"?t.shortHumidity:labelOf(t,s);
-  const control=button(compact?"":t.trend,()=>panel.openDialog({
-    kind:"trend",id:s.source,entity:s.entity,metric:typeOf(s),hours:24,cache:new Map()
-  }),compact?"room-metric":"button open-chart");
+  const control=button(compact?"":t.trend,()=>openTrend(panel,s),compact?"room-metric":"button open-chart");
   control.dataset.sticky=(compact?"trend-":"card-trend-")+s.source;
   control.title=[s.name,s.entity].filter(Boolean).join(" · ");
   if(compact) {
@@ -63,11 +65,15 @@ export function roomMetrics(panel,room,rules) {
   const list=el("div",undefined,"room-metrics");
   const counts=new Map();
   for(const s of sorted) counts.set(labelOf(t,s),(counts.get(labelOf(t,s))||0)+1);
-  sorted.forEach((s,i)=>(i<shown?wrap:list).append(trendButton(panel,s,true,rules.get(s.source),counts.get(labelOf(t,s))>1)));
+  const metricButton=s=>trendButton(panel,s,true,rules.get(s.source),counts.get(labelOf(t,s))>1);
+  wrap.append(...sorted.slice(0,shown).map(metricButton));
   if(sorted.length>shown){
     const summary=el("summary",t.historyMore+" (+"+(sorted.length-shown)+")");
     extra.dataset.area=room.id || "";
     summary.dataset.sticky="more-metrics-"+extra.dataset.area;
+    extra.ontoggle=()=>{
+      if(extra.open && !list.childElementCount) list.append(...sorted.slice(shown).map(metricButton));
+    };
     extra.append(summary,list);
     wrap.append(extra);
   }
@@ -157,18 +163,38 @@ function drawTrend(panel,parent,s,data,detail,stamp) {
   parent.append(info);
 }
 
-export function trendDialog(panel,dialog,detail) {
+export function trendDialog(panel,dialog,detail,openReading) {
   const {t}=panel;
   const s=panel.data?.climate?.sensors.find(s=>s.source===detail.id && typeOf(s)===detail.metric && s.entity===detail.entity);
   if(!s){dialog.append(el("p",t.historyUnavailable));return;}
+  const signature=()=>{
+    const climate=panel.data?.climate;
+    const sensor=climate?.sensors.find(item=>item.source===detail.id);
+    const rule=climate?.rules.find(item=>item.rule.source===detail.id);
+    return JSON.stringify([sensor?.area,sensor?.floor?.name,sensor?.name,sensor?.entity,sensor?.unit,sensor?.metric,rule?.rule,rule?.unit]);
+  };
+  const initial=signature();
+  detail.stillCurrent=()=>initial===signature();
   const heading=el("div",undefined,"trend-heading");
   heading.append(el("small",[...new Set([s.floor?.name,s.area,s.name].filter(Boolean))].join(" · ")),el("h2",labelOf(t,s)+" · "+t.historyTitle));
   const periods=el("div",undefined,"trend-period");
   const body=el("div",undefined,"trend-body");
   body.setAttribute("aria-live","polite");
-  dialog.append(heading,periods,body);
+  const tools=el("div",undefined,"trend-actions");
+  const rule=panel.data.climate.rules.find(item=>item.rule.source===s.source);
+  const edit=button(rule?t.climateEdit:t.climateSetup,()=>openReading(panel,s.source));
+  edit.classList.add("trend-rule");
+  tools.append(edit);
+  if(rule) tools.append(button(t.climatePreview,()=>openReading(panel,s.source,true),"button trend-practice"));
+  const reload=button(t.cxReload,()=>{
+    detail.cache.clear();delete detail.index;load(detail.hours);
+  },"button trend-reload");
+  reload.prepend(icon("refresh"));
+  tools.append(reload);
+  dialog.append(heading,periods,tools,body);
   const zone=panel._hass.config?.time_zone;
   function show(data) {
+    reload.disabled=false;
     body.replaceChildren();
     const stamp=(at,short=false)=>new Date(at).toLocaleString(locale(panel),{
       timeZone:zone,...(!short || detail.hours===168?{day:"numeric",month:"short"}:{}),
@@ -198,6 +224,7 @@ export function trendDialog(panel,dialog,detail) {
     for(const b of periods.children) b.setAttribute("aria-pressed",String(Number(b.value)===hours));
     const cached=detail.cache.get(hours);
     if(cached?.data){show(cached.data);return;}
+    reload.disabled=true;
     body.replaceChildren(el("p",t.historyWaiting,"muted"));
     const request=cached || {promise:panel._hass.callWS({type:"alarmmesh/climate_history",source:s.source,hours}).catch(()=>({status:"error"}))};
     detail.cache.set(hours,request);

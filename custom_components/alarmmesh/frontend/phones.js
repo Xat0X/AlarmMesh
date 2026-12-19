@@ -1,5 +1,5 @@
-import { hazardKeys, kindIcons, hazardData, soundEntry, soundGroups, el, icon, button } from "./ui.js?v=0.2.0-beta.4";
-import { TEXT } from "./translations.js?v=0.2.0-beta.4";
+import { normalSearch, searchTerms, hazardKeys, kindIcons, hazardData, soundEntry, soundGroups, el, icon, button } from "./ui.js?v=0.2.0-beta.5";
+import { TEXT } from "./translations.js?v=0.2.0-beta.5";
 
 Object.assign(TEXT.nl, {
   findTask: "Snel zoeken", taskHint: "Taak of naam zoeken", noTasks: "Geen resultaat. Probeer een kortere naam of een alarmsoort.",
@@ -394,17 +394,17 @@ export const withPhones = Base => class extends Base {
     };
     const draw = () => {
       list.replaceChildren();
-      const byPhone = this.phoneView === "device", query = search.value.trim().toLocaleLowerCase();
+      const byPhone = this.phoneView === "device", query = searchTerms(search.value);
       for (const tab of tabs.children) tab.setAttribute("aria-pressed", String((tab.dataset.mode === "device") === byPhone));
       hint.textContent = routes.length && ids.size ? t[byPhone ? "phoneDeviceGuide" : "phoneGuide"] : "";
-      const matches = text => text.toLocaleLowerCase().includes(query);
-      const matchesPhone = id => matches(names.get(id) + " " + id);
-      const matchesRoute = r => matches([labelFor(r), r.title, r.note].join(" "));
+      const phoneWords=new Map([...ids].map(id=>[id,normalSearch(names.get(id)+" "+id)]));
+      const routeWords=new Map(routes.map(r=>[r,normalSearch([labelFor(r),r.title,r.note].join(" "))]));
+      const matches=(id,route)=>query.every(word=>phoneWords.get(id)?.includes(word) || routeWords.get(route)?.includes(word));
       if (byPhone) {
         for (const id of ids) {
           const canChoose = availableIds.has(id);
-          const shown = routes.filter(r => (canChoose || r.targets.includes(id)) && (matchesPhone(id) || matchesRoute(r)));
-          if (!shown.length && (routes.length || !matchesPhone(id))) continue;
+          const shown = routes.filter(r => (canChoose || r.targets.includes(id)) && matches(id,r));
+          if (!shown.length && (routes.length || !matches(id))) continue;
           const box = section("device", names.get(id));
           if (!canChoose) box.append(el("p", t.recipient_unavailable, "phone-unused"));
           else if (!routes.some(r => r.targets.includes(id))) box.append(el("p", t.phoneRoutesEmpty, "phone-unused"));
@@ -416,8 +416,8 @@ export const withPhones = Base => class extends Base {
         const sections = new Map();
         for (const route of routes) {
           const targets = new Set([...route.targets, ...availableIds]);
-          const matched = matchesRoute(route);
-          const shown = [...targets].filter(id => matched || matchesPhone(id));
+          const matched = matches(null,route);
+          const shown = [...targets].filter(id => matched || matches(id,route));
           if (!matched && !shown.length) continue;
           if (!sections.has(route.kind)) sections.set(route.kind, section(route.kind));
           const box = sections.get(route.kind), grid = el("div", undefined, "phone-grid");
@@ -426,7 +426,7 @@ export const withPhones = Base => class extends Base {
           if (grid.children.length) box.append(grid);
         }
       }
-      empty.textContent = list.children.length ? "" : query ? t.phoneNoRouteMatch
+      empty.textContent = list.children.length ? "" : query.length ? t.phoneNoRouteMatch
         : byPhone && !ids.size ? "" : t.noPhoneRoutes;
     };
     draw();

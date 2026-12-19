@@ -1,8 +1,8 @@
-@import url("./components.css?v=0.2.0-beta.4");
-@import url("./home.css?v=0.2.0-beta.4");
-@import url("./climate-history.css?v=0.2.0-beta.4");
-@import url("./groups.css?v=0.2.0-beta.4");
-@import url("./phones.css?v=0.2.0-beta.4");
+@import url("./components.css?v=0.2.0-beta.5");
+@import url("./home.css?v=0.2.0-beta.5");
+@import url("./climate-history.css?v=0.2.0-beta.5");
+@import url("./groups.css?v=0.2.0-beta.5");
+@import url("./phones.css?v=0.2.0-beta.5");
 
 /* The panel gets its own width from HA. Native modal dialogs live in the viewport. */
 :host {
@@ -743,4 +743,54 @@ dialog :is(label,legend) { line-height:1.45; }
   .climate-editor .climate-bounds,.ct-test .climate-bounds {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .ct-test .climate-bounds .climate-field:first-child {grid-column:1/-1}
   .climate-editor .climate-bounds .climate-field:is(:first-child,:nth-child(4)) {grid-column:1/-1}
+}
+
+/* Climate navigation shares the same controls on Home and Detectors. */
+.shell .climate-states,.climate-pages,.trend-actions {
+  display:flex; flex-wrap:wrap; gap:6px; align-items:center;
+}
+.shell .climate-states { margin-block:12px; }
+.shell .climate-states .climate-toggle {
+  border-radius:var(--small-radius); min-height:44px; padding:8px 12px;
+  font-size:.9rem; font-variant-numeric:tabular-nums; background:var(--surface);
+}
+.shell .climate-states .climate-toggle[aria-pressed=true] {
+  color:var(--accent); background:var(--accent-soft); border-color:currentColor;
+}
+.shell .climate-states .climate-toggle[data-mode=issue]:not([aria-pressed=true]) { color:var(--warn); }
+.shell .climate-toggle[hidden],.shell .climate-filters .reset-filters[hidden] {display:none;}
+.shell .climate-filters .reset-filters { grid-column:1/-1; justify-self:start; margin:0; color:var(--accent); }
+.shell .climate-cue { display:flex; gap:10px; align-items:center; font-size:.9rem; color:var(--muted); line-height:1.45; margin:12px 0; }
+.climate-cue ha-icon { color:var(--accent); flex:none; }
+.shell .climate-results .climate-card[data-issue=true] {border-inline-start:4px solid var(--warn);}
+.climate-pages {justify-content:space-between;margin-block:12px;}
+.climate-pages button {min-width:7rem;}
+.trend-actions {margin-top:10px;}
+.trend-actions .button { min-height:44px; flex:1 1 auto; padding:8px 10px; font-size:.875rem; }
+.trend-actions .trend-rule { background:var(--accent-soft); color:var(--accent); }
+.trend-actions .trend-reload ha-icon {--mdc-icon-size:18px;}
+.water-guide {display:grid;gap:12px;margin-block:12px;}
+.water-guide p {margin:0;line-height:1.5;}
+.water-guide .button {justify-self:start;}
+.water-guide .water-followed + p {padding-top:16px;border-top:1px solid var(--line);}
+.shell .climate-states :is(.climate-state-picker,.compact-clear) {display:none;}
+.shell .climate-results .open-chart {gap:6px;}
+.shell .climate-cue + .collection-count {margin:4px 0;}
+.shell .climate-cue + .collection-count + .climate-results .climate-room:first-child h2 {margin-top:12px;}
+@container alarmmesh (max-width:620px) {
+  .shell .climate-states :is(.climate-toggle:not([data-mode=issue]),.wide-attention) {display:none;}
+  .shell .climate-states .compact-clear {display:inline;}
+  .shell .climate-states .climate-state-picker {
+    display:block; min-height:44px; min-width:0; flex:1 1 8rem; padding:8px;
+    background:var(--field); color:var(--ink); font-size:1rem;
+    border:1px solid var(--field-line); border-radius:var(--small-radius);
+  }
+  .shell .climate-states {margin-block:8px;}
+  .shell .climate-states .climate-toggle {padding-inline:8px;}
+  .shell main .climate-filters {grid-template-columns:minmax(0,1fr); gap:6px;}
+  .shell .climate-filters .reset-filters {justify-self:stretch;}
+  .shell .climate-cue {margin-block:8px;}
+  .shell .climate-cue + .collection-count:not(:focus) {
+    position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden;
+  }
 }

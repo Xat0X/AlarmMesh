@@ -1,4 +1,4 @@
-import { hazardKeys, hazardIcons, stateRank, kindIcons, stateIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.4";
+import { matchesTerms, searchTerms, hazardKeys, hazardIcons, stateRank, kindIcons, stateIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.5";
 
 export const withDevices = Base => class extends Base {
   readingLabel(source) {
@@ -281,14 +281,14 @@ export const withDevices = Base => class extends Base {
       this.render();
       this.shadowRoot.querySelector('[name="device-name"]')?.focus();
     };
-    const draw=()=> { summary.update(); results.replaceChildren(); const term = f.name.trim().toLocaleLowerCase(); const rows=f.kind && f.kind !== "smoke" ? [] : data.sources.filter(s=>{
+    const draw=()=> { summary.update(); results.replaceChildren(); const term = searchTerms(f.name); const rows=f.kind && f.kind !== "smoke" ? [] : data.sources.filter(s=>{
       const h=s.capability?.details?.maintenance, attention=this.needsCare(s);
-      return (!f.floor || (s.floor?.id || "none") === f.floor) && (!term || [s.name, s.area_name, s.floor?.name, s.entity_id, s.model, s.manufacturer].some(label => label?.toLocaleLowerCase().includes(term))) && (!f.room || (s.area_id || "none")===f.room) && (!f.group || s.groups.includes(f.group)) && (!f.provider || (s.capability?.origin === "zigbee2mqtt" ? "mqtt" : s.capability?.origin || "unknown_origin")===f.provider) && (!f.status || (f.status==="unusable" ? ["UNREACHABLE","MISSING"].includes(s.status) : s.status===f.status)) && (!f.maintenance || (f.maintenance==="attention" ? attention : h?.fault==null && h?.battery_low==null && h?.battery_percent==null));
+      return (!f.floor || (s.floor?.id || "none") === f.floor) && matchesTerms(term,s.name,s.area_name,s.floor?.name,s.entity_id,s.model,s.manufacturer,t.smokeKind) && (!f.room || (s.area_id || "none")===f.room) && (!f.group || s.groups.includes(f.group)) && (!f.provider || (s.capability?.origin === "zigbee2mqtt" ? "mqtt" : s.capability?.origin || "unknown_origin")===f.provider) && (!f.status || (f.status==="unusable" ? ["UNREACHABLE","MISSING"].includes(s.status) : s.status===f.status)) && (!f.maintenance || (f.maintenance==="attention" ? attention : h?.fault==null && h?.battery_low==null && h?.battery_percent==null));
     });
       const filtered = other.filter(s => {
         if ((f.kind && f.kind !== s.kind) || (f.group && !s.groups?.includes(f.group)) || f.maintenance) return false;
         const status = {on:s.kind + "_on", off:s.kind + "_off", unavailable:"unusable", missing:"unusable", unknown:"UNKNOWN"}[s.state];
-        return (!f.floor || (s.floor?.id || "none") === f.floor) && (!term || [s.name, s.area, s.floor?.name, s.key, s.model, s.manufacturer].some(label => label?.toLocaleLowerCase().includes(term)))
+        return (!f.floor || (s.floor?.id || "none") === f.floor) && matchesTerms(term,s.name,s.area,s.floor?.name,s.key,s.entity_id,s.model,s.manufacturer,t[s.kind+"Title"])
           && (!f.room || (s.area_id || "none") === f.room)
           && (!f.provider || (s.provider || "unknown_origin") === f.provider)
           && (!f.status || status === f.status);

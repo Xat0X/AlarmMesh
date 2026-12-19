@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0-beta.5 — Local candidate
+
+- Find readings by room, measurement or sensor in quick search. Open a chart directly from a matching log entry, refresh it or move to the rule and silent practice.
+- Spot missing readings and action problems with **Attention**. See where to add water leak detectors and when a compatible device can be controlled without a script.
+- Browse large climate installations in pages of 24. Search covers all pages. Live updates preserve your place in the chart.
+- Reuse the same admin panel data during a single update. Linking and automatic climate actions remain off by default.
+- [User guide](docs/household-alarms.md#indoor-climate) · [Simulator checks](docs/usability-beta5.md)
+
 ## 0.2.0-beta.4 — 2026-12-19
 
 - See safety and indoor climate readings together by floor and room on Home. Active safety incidents take priority.

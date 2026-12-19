@@ -1,4 +1,6 @@
-import { hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.4";
+import { normalSearch, searchTerms, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.5";
+
+import { trendButton } from "./climate-history.js?v=0.2.0-beta.5";
 
 const PAGE_SIZE = 100;
 
@@ -172,13 +174,23 @@ export const withActivity = Base => class extends Base {
     const clockFormat = new Intl.DateTimeFormat(this._hass.language, {timeStyle:"medium", timeZone});
     const pages = logPages(this, "activity-pager");
     const groups = new Map([...this.data.groups, ...(this.data.hazard_groups || [])].map(g => [g.id,g.name]));
+    const searchIndex=new Map();
+    const readings=new Map((this.data.climate?.sensors || []).map(s=>[s.entity,s]));
     const draw = (offset = 0) => {
       summary.update();
       list.replaceChildren();
-      const query = f.q.trim().toLocaleLowerCase();
-      const matches = row => !query || [this.activityKind(row.kind), this.activityResult(row), row.name, row.area, row.target,
-        row.source && this.sourceName(row.source), ...(row.groups || []).map(id => groups.get(id) || id)]
-        .filter(Boolean).join(" ").toLocaleLowerCase().includes(query);
+      const query = searchTerms(f.q);
+      const matches = row => {
+        if(!query.length) return true;
+        if(!searchIndex.has(row)){
+          const reading=readings.get(row.source);
+          searchIndex.set(row,normalSearch([this.activityKind(row.kind),this.activityResult(row),
+            row.name,row.area,row.target,reading?.area,reading?.floor?.name,row.source,
+            reading?.name || (row.source && this.sourceName(row.source)),
+            ...(row.groups || []).map(id=>groups.get(id) || id)].filter(Boolean).join(" ")));
+        }
+        return query.every(word=>searchIndex.get(row).includes(word));
+      };
       const rows = events.filter(row => matches(row) && (!f.source || row.source === f.source) &&
         (!f.group || row.groups.includes(f.group)) && (!f.kind || row.kind === f.kind) &&
         (!f.result || row.result === f.result) && (!f.category || row.category === f.category));
@@ -260,6 +272,11 @@ export const withActivity = Base => class extends Base {
     const props=el("dl"); for(const [label,value] of [[t.observedAt,observed],[t.detector,row.source ? this.sourceName(row.source) : t.guide_unknown],[t.groups,row.groups.map(id=>groups.find(g=>g.id===id)?.name || id).join(", ") || t.noGroups],[t.target,row.target || t.guide_unknown],[t.requestContext,row.correlation || t.guide_unknown]]) props.append(el("dt",label),el("dd",value)); parent.append(props,el("p",t.activityLimit));
     if(this.data.sources.some(s=>s.entity_id===row.source)) parent.append(button(t.inspectDetector,()=>this.openDialog({kind:"source",id:row.source})));
     for(const group of this.data.groups.filter(g=>row.groups.includes(g.id))) parent.append(button(group.name,()=>this.openDialog({kind:"group",id:group.id})));
+    if(row.category==="climate" && !this.hasLiveAlarm(this.data)) {
+      const reading=this.data.climate?.sensors.find(s=>s.entity===row.source &&
+        (row.kind===s.metric || ["device","restore","phone","script"].some(suffix=>row.kind===s.metric+"_"+suffix)));
+      if(reading) parent.append(trendButton(this,reading));
+    }
     if(row.category==="alarm") parent.append(button(t.viewIncidents,()=>this.go("incidents")));
     if(row.kind==="phone_observation")this.phoneEvidenceList(parent,row.target);
     if(row.kind==="notification") parent.append(el("p",row.category==="configuration" ? t.explicitTest : t.phoneRequest),el("p",t.phoneDeliveryUnconfirmed),button(t.configureNotifications,()=>this.openDialog({kind:"settings"})));

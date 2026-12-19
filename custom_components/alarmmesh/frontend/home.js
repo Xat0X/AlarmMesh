@@ -1,6 +1,6 @@
-import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.4";
+import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.5";
 
-import { roomMetrics } from "./climate-history.js?v=0.2.0-beta.4";
+import { roomMetrics } from "./climate-history.js?v=0.2.0-beta.5";
 
 export const withHome = Base => class extends Base {
   renderSmokeOverview(main) {

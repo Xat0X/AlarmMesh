@@ -70,3 +70,17 @@ export function refreshElapsed(host) {
   host.elapsedTimer = setTimeout(() => refreshElapsed(host), 30000);
   host.elapsedTimer?.unref?.();
 }
+
+// Match CO2 / CO₂, PM2.5 / PM25 and accented area names consistently.
+export const normalSearch = value => String(value ?? "").normalize("NFKD")
+  .replace(/\p{M}/gu,"").toLowerCase().replace(/pm2[.,]5/g,"pm25").trim();
+
+// Match in any order, including across fields, without changing stored names.
+export function searchTerms(value) {
+  return normalSearch(value).split(/\s+/).filter(Boolean);
+}
+export function matchesTerms(words,...fields) {
+  if(!words.length) return true;
+  const text=normalSearch(fields.join(" "));
+  return words.every(word=>text.includes(word));
+}

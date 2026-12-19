@@ -4265,3 +4265,32 @@ test("climate device status text distinguishes pending feedback from an historic
     assert.notEqual(panel.t.activity_result_climate_sent,statuses[0]);
   }
 });
+
+test("search combines fields, folds accents and keeps CO2 and fine dust notation searchable", async () => {
+  const {searchTerms, matchesTerms} = await import("../../custom_components/alarmmesh/frontend/ui.js");
+  for (const q of ["co2 café", "cafe CO₂", "  CAFÉ   co2 "]) {
+    assert.ok(matchesTerms(searchTerms(q), "Café", "CO₂"));
+  }
+  for (const q of ["PM25", "pm2,5", "pm2.5"]) {
+    assert.ok(matchesTerms(searchTerms(q), "PM2.5"));
+  }
+  assert.equal(matchesTerms(searchTerms("co2 attic"), "CO₂", "Café"), false);
+  assert.equal(matchesTerms(searchTerms("co2"), "CO"), false);
+});
+
+test("water guide opens the monitored leak list even after filtering other detectors", () => {
+  const {panel,root,transport,calls} = setup();
+  const data = normal();
+  data.water_leak = {sources:[{key:"water",name:"Leak under sink",state:"off",provider:"mqtt"}],incidents:[]};
+  transport.callbacks.at(-1)(data);
+  panel.deviceFilters.query = "attic";
+  panel.deviceFilters.kind = "smoke";
+  panel.openDialog({kind:"waterGuide"});
+  const before = calls.length;
+  root.querySelector(".water-followed").click();
+  assert.equal(panel.page,"devices");
+  assert.equal(panel.deviceFilters.kind,"water");
+  assert.match(root.querySelector(".filtered-devices").textContent,/Leak under sink/);
+  assert.equal(calls.length,before);
+  panel.remove();
+});

@@ -286,6 +286,29 @@ async def test_stale_groups_after_selection_change(hass, panel_entry):
     assert data["groups"][0]["members"] == [A]
 
 
+async def test_admin_tabs_share_only_one_live_snapshot(
+    hass, panel_entry, hass_ws_client
+):
+    hub = hass.data[DATA_HUB]
+    clients = [await hass_ws_client(hass) for _ in range(3)]
+    with patch.object(hub, "snapshot", wraps=hub.snapshot) as snapshot:
+        for client in clients:
+            await client.send_json({"id": 1, "type": "alarmmesh/subscribe"})
+            assert (await client.receive_json())["success"]
+            assert (await client.receive_json())["event"]["available"]
+        snapshot.reset_mock()
+        hub.publish()
+        assert snapshot.call_count == 1
+        for client in clients:
+            assert (await client.receive_json())["event"]["available"]
+        snapshot.reset_mock()
+        hub.publish()
+        assert snapshot.call_count == 1
+        assert hub._admin_view is None
+        hub.admin_view()
+        assert snapshot.call_count == 2
+
+
 async def test_websocket_subscription_mutation_and_unsubscribe(
     hass, panel_entry, hass_ws_client
 ):

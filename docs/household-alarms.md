@@ -51,7 +51,10 @@ The trigger and recovery lines use your current rule, including when
 automatic actions are off. They do not reconstruct past settings.
 
 AlarmMesh requests one sensor from Home Assistant Recorder only when the chart
-is opened. Reopening refreshes the data. A sensor excluded from Recorder may
+is opened. Live updates preserve your selected point. Choose **Refresh**
+to request fresh data or reopen the chart. A matching climate log entry
+also links to the chart when the sensor is still available and no safety
+alarm is active. A sensor excluded from Recorder may
 have no history. Missing history does not affect live monitoring. The chart
 leaves gaps for unusable states and intervals longer than two hours. It keeps
 the first, last, lowest and highest reading per ten minutes or per hour for
@@ -65,8 +68,28 @@ delivery or a physical change. Viewing history never runs an action.
 
 ## Indoor climate
 
-In **Detectors → Climate**, find a reading by room, floor or name. Open
-**More filters** to narrow the list by measurement, room or status.
+In **Detectors → Climate**, use **Attention** to review missing readings,
+mismatched units, missing targets and actions that need checking. If a
+sensor is unplugged, check its power and connection in Home Assistant.
+An existing rule stays in place. A missing reading is not a normal value.
+
+With more than three readings, use search or select **With rule**,
+**Active or pending** or **No rule** to narrow the list. On a phone,
+choose the status from the list. **More filters** includes measurement
+and room. Search covers all pages, even with more than 24 readings.
+Try `co2 bedroom` or `bedroom CO₂`. The top search button also finds a
+reading and opens its chart directly.
+
+From the chart, create or edit a rule. If one already exists, use
+**Silent practice** to check it without sending commands or notifications.
+A compatible device can be controlled directly. A script is optional.
+Automatic climate actions require an explicit choice.
+
+For leaks, use **Detectors → Add detector → Add a water leak detector**.
+If you have already chosen leak detectors, you can review that list first.
+To add one, open **Configure → Water leak detectors** on the AlarmMesh
+integration in Home Assistant. Check that the wet state means a leak.
+
 **Detectors → Add detector** explains when to use the normal safety lists
 and when to choose indoor climate. To start with climate alone, leave
 the safety lists empty and select **Start with indoor climate only**.

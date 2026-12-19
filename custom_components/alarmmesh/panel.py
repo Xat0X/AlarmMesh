@@ -223,13 +223,31 @@ class PanelHub:
     def __init__(self) -> None:
         self.controller: PanelController | None = None
         self.listeners: set[Callable] = set()
+        self._publishing = False
+        self._admin_view: dict | None = None
 
     @callback
     def publish(self, *_args) -> None:
         if self.controller is not None:
             self.controller.activity.capture(self.controller)
-        for listener in tuple(self.listeners):
-            listener()
+        # Multiple tabs share one read during this synchronous broadcast only.
+        # Phone incident listeners still compute their own permission-filtered view.
+        previous = self._publishing
+        self._publishing = True
+        self._admin_view = None
+        try:
+            for listener in tuple(self.listeners):
+                listener()
+        finally:
+            self._admin_view = None
+            self._publishing = previous
+
+    def admin_view(self) -> dict:
+        if not self._publishing:
+            return self.snapshot()
+        if self._admin_view is None:
+            self._admin_view = self.snapshot()
+        return self._admin_view
 
     def snapshot(self) -> dict:
         if self.controller is None:
@@ -328,14 +346,14 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=0.2.0-beta.4",
+            module_url=f"{ASSET_URL}/panel.js?v=0.2.0-beta.5",
             require_admin=True,
         )
         await panel_custom.async_register_panel(
             self.hass,
             "alarmmesh-incident",
             "alarmmesh-phone-incident",
-            module_url=f"{ASSET_URL}/phone-incident.js?v=0.2.0-beta.4",
+            module_url=f"{ASSET_URL}/phone-incident.js?v=0.2.0-beta.5",
             require_admin=False,
         )
         self.hub.controller = self
@@ -784,7 +802,7 @@ def ws_subscribe(hass, connection, msg):
     @callback
     def send():
         if connection.user is not None and connection.user.is_admin:
-            connection.send_event(msg["id"], hub.snapshot())
+            connection.send_event(msg["id"], hub.admin_view())
         else:
             connection.send_event(msg["id"], {"available": False})
 
