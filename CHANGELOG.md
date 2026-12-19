@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.4 — Local candidate
+## 0.2.0-beta.4 — 2026-12-19
 
 - See safety and indoor climate readings together by floor and room on Home. Active safety incidents take priority.
 - Open a reading for a 24-hour or 7-day chart with minimum, average, maximum, current thresholds and logged action requests.
