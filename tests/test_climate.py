@@ -104,10 +104,13 @@ async def rise(hass, climate, sensor):
     await hass.async_block_till_done()
 
 
-async def test_cycle(hass, indoor):
+@pytest.mark.parametrize("visible", [True, False])
+async def test_cycle(hass, indoor, visible):
     climate, rule, calls, sensor = indoor
     assert climate.snapshot()["sensors"][0]["value"] == 800
     await climate.save(sensor.id, rule, 0, True)
+    await climate.set_home_visibility(sensor.id, visible)
+    assert not calls
     await rise(hass, climate, sensor)
     assert [c.domain for c in calls] == ["script", "notify"]
     assert calls[0].data["entity_id"] == "script.vent"
@@ -856,3 +859,74 @@ def test_history_preserves_extrema_and_rejects_bad_units():
         599,
         549.5,
     )
+
+
+async def test_visibility_only_changes_alarmmesh_display(hass, indoor, hass_ws_client):
+    climate, rule, calls, sensor = indoor
+    await climate.save(sensor.id, rule, 0, True)
+    await hass.async_block_till_done()
+    original = climate.snapshot()
+    assert original["sensors"][0]["home_visible"] is True
+    reading = hass.states.get(sensor.entity_id)
+    admin = await hass_ws_client(hass)
+    message = {
+        "type": "alarmmesh/climate_visibility",
+        "source": sensor.id,
+        "visible": False,
+    }
+    await admin.send_json(dict(message, id=1))
+    assert (await admin.receive_json())["success"]
+    await hass.async_block_till_done()
+    original["sensors"][0]["home_visible"] = False
+    assert climate.snapshot() == original
+    assert hass.states.get(sensor.entity_id) is reading
+    assert er.async_get(hass).async_get(sensor.entity_id) == sensor
+    assert not calls
+    entry = climate.panel.entry
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    fresh = entry.runtime_data.panel.climate
+    assert fresh.snapshot()["sensors"][0]["home_visible"] is False
+    assert fresh.rules == climate.rules
+    await admin.send_json(dict(message, id=2, visible=True))
+    assert (await admin.receive_json())["success"]
+    assert fresh.snapshot()["sensors"][0]["home_visible"] is True
+    assert not calls
+
+
+async def test_visibility_rejects_non_admin_invalid_and_failed_writes(
+    hass, indoor, hass_ws_client
+):
+    climate, _, calls, sensor = indoor
+    user = await hass.auth.async_create_user("Observer", group_ids=["system-users"])
+    refresh = await hass.auth.async_create_refresh_token(
+        user, client_id="https://example.com"
+    )
+    reader = await hass_ws_client(hass, hass.auth.async_create_access_token(refresh))
+    admin = await hass_ws_client(hass)
+    msg = {
+        "type": "alarmmesh/climate_visibility",
+        "source": sensor.id,
+        "visible": False,
+    }
+    for i, (client, overrides) in enumerate(
+        [
+            (reader, {}),
+            (admin, {"source": sensor.entity_id}),
+            (admin, {"visible": "false"}),
+        ],
+        1,
+    ):
+        await client.send_json(dict(msg, id=i, **overrides))
+        assert not (await client.receive_json())["success"]
+    with patch.object(climate.visibility_store, "async_save", side_effect=OSError):
+        with pytest.raises(AutomationError, match="climate_visibility_storage"):
+            await climate.set_home_visibility(sensor.id, False)
+    assert not climate.hidden_on_home and not climate.error and not calls
+    assert climate.snapshot()["sensors"][0]["home_visible"] is True
+    with patch.object(
+        climate.visibility_store, "async_load", return_value={"bad": "invalid"}
+    ):
+        await climate.load_visibility()
+    assert climate.visibility_error and not climate.error
+    assert climate.snapshot()["sensors"][0]["value"] == 800

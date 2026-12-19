@@ -140,5 +140,6 @@ async def async_remove_entry(hass: HomeAssistant, entry: AlarmMeshConfigEntry) -
         "device_reports",
         "alert_texts",
         "climate",
+        "climate_visibility",
     ):
         await Store(hass, 1, f"alarmmesh.{purpose}.{entry.entry_id}").async_remove()

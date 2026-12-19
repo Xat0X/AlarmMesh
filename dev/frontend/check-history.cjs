@@ -89,6 +89,14 @@ const assert = require("node:assert/strict");
         assert(await panel.locator(selector).evaluateAll(els=>els.length>0&&els.every(el=>el.scrollWidth<=el.clientWidth+1)),selector+" "+width);
       };
       const calls=()=>page.evaluate(()=>window.calls);
+      if(process.env.ALARMMESH_VISIBILITY) {
+        await require("./check-visibility.cjs")(page,panel,capture,fits,width,language);
+        assert.deepEqual(errors,[]);
+        await page.close();
+        checks++;
+        console.log(language,darkMode,width,"visibility passed");
+        continue;
+      }
       const chart=panel.locator('[data-sticky="trend-co2"]').first();
       await chart.waitFor();
       await fits(".room-summary");
@@ -174,6 +182,8 @@ const assert = require("node:assert/strict");
       });
       assert.equal(await panel.locator(".room-metric").count(),2);
       assert.equal(await panel.locator(".floor-link").count(),0);
+      assert.equal(await panel.locator(".climate-card").count(),0);
+      await panel.locator(".choose-readings").click();
       assert.equal(await panel.locator(".open-chart").count(),2);
       await panel.locator(".open-chart").first().click();
       await graph.locator(".dialog-close").click();

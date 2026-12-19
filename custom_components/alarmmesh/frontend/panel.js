@@ -1,18 +1,18 @@
-import { exercise, careView, detectorFloorRoute, practiceChoice } from "./family.js?v=0.2.0-beta.5";
-import { trendDialog, historyText, openTrend } from "./climate-history.js?v=0.2.0-beta.5";
-import { climateText, renderClimate, climateDialog, addDetectorDialog, climateChoices, waterGuide, climateIndex, openReading } from "./climate.js?v=0.2.0-beta.5";
-import { TEXT } from "./translations.js?v=0.2.0-beta.5";
-import { deviceReportView } from "./device-reports.js?v=0.2.0-beta.5";
-import { Drafts } from "./drafts.js?v=0.2.0-beta.5";
+import { exercise, careView, detectorFloorRoute, practiceChoice } from "./family.js?v=0.2.0-beta.6";
+import { trendDialog, historyText, openTrend } from "./climate-history.js?v=0.2.0-beta.6";
+import { climateText, renderClimate, climateDialog, addDetectorDialog, climateChoices, waterGuide, climateIndex, openReading } from "./climate.js?v=0.2.0-beta.6";
+import { TEXT } from "./translations.js?v=0.2.0-beta.6";
+import { deviceReportView } from "./device-reports.js?v=0.2.0-beta.6";
+import { Drafts } from "./drafts.js?v=0.2.0-beta.6";
 
-import { normalSearch, searchTerms, elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.5";
-import { withGroups } from "./groups.js?v=0.2.0-beta.5";
-import { withPhones } from "./phones.js?v=0.2.0-beta.5";
+import { normalSearch, searchTerms, elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.6";
+import { withGroups } from "./groups.js?v=0.2.0-beta.6";
+import { withPhones } from "./phones.js?v=0.2.0-beta.6";
 
-import { withHome } from "./home.js?v=0.2.0-beta.5";
-import { withDevices } from "./devices.js?v=0.2.0-beta.5";
-import { withActivity } from "./activity.js?v=0.2.0-beta.5";
-import { withIncidents } from "./incidents.js?v=0.2.0-beta.5";
+import { withHome } from "./home.js?v=0.2.0-beta.6";
+import { withDevices } from "./devices.js?v=0.2.0-beta.6";
+import { withActivity } from "./activity.js?v=0.2.0-beta.6";
+import { withIncidents } from "./incidents.js?v=0.2.0-beta.6";
 Object.assign(TEXT.nl, climateText.nl, historyText.nl, {openMaintenance:"Bekijk onderhoud"});
 Object.assign(TEXT.en, climateText.en, historyText.en, {openMaintenance:"View maintenance"});
 const mainPages = [
@@ -414,7 +414,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0-beta.5";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0-beta.6";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const brand = el("div", undefined, "brand");
@@ -520,8 +520,8 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
           !this.hasLiveAlarm(data) && (data.climate?.sensors.length || data.climate?.rules.length);
         if (climateOnly) {
           if (floors.length) this.floorOverview(main,floors);
-          main.append(el("h2", t.climate));
-          renderClimate(this, main);
+          if(!floors.length && data.climate.sensors.length) main.append(el("p",t.homeNone,"notice"));
+          renderClimate(this, main, true);
           main.append(button(t.addDetector, () => this.openDialog({kind:'addDetector'})));
         } else {
           this.renderOverview(main, floors);
@@ -587,6 +587,8 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     }
     if (previous?.dataset.view === this.page && this.data) {
       const openCare = new Set([...previous.querySelectorAll("details.maintenance-device[open]")].map(d => d.dataset.source));
+      const openSources=new Set([...previous.querySelectorAll("details.reading-source[open]")].map(node=>node.dataset.source));
+      if(openSources.size) for(const node of shell.querySelectorAll("details.reading-source")) node.open=openSources.has(node.dataset.source);
       const openMetrics=new Set([...previous.querySelectorAll("details.extra-metrics[open]")].map(node=>node.dataset.area));
       if(openMetrics.size) for(const node of shell.querySelectorAll("details.extra-metrics")) node.open=openMetrics.has(node.dataset.area);
       if (openCare.size) for (const card of shell.querySelectorAll("details.maintenance-device")) card.open = openCare.has(card.dataset.source);

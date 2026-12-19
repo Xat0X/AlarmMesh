@@ -346,14 +346,14 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=0.2.0-beta.5",
+            module_url=f"{ASSET_URL}/panel.js?v=0.2.0-beta.6",
             require_admin=True,
         )
         await panel_custom.async_register_panel(
             self.hass,
             "alarmmesh-incident",
             "alarmmesh-phone-incident",
-            module_url=f"{ASSET_URL}/phone-incident.js?v=0.2.0-beta.5",
+            module_url=f"{ASSET_URL}/phone-incident.js?v=0.2.0-beta.6",
             require_admin=False,
         )
         self.hub.controller = self
@@ -756,6 +756,7 @@ async def async_prepare(hass: HomeAssistant) -> PanelHub:
         websocket_api.async_register_command(hass, ws_group_copy)
         websocket_api.async_register_command(hass, ws_matter_review)
         websocket_api.async_register_command(hass, ws_climate)
+        websocket_api.async_register_command(hass, ws_climate_visibility)
         websocket_api.async_register_command(hass, ws_climate_history)
         websocket_api.async_register_command(hass, ws_alert_text)
         websocket_api.async_register_command(hass, ws_alert_text_preview)
@@ -1167,6 +1168,28 @@ async def ws_climate(hass, connection, msg):
         connection.send_error(msg["id"], str(err), str(err))
         return
     connection.send_result(msg["id"], {"revision": controller.climate.revision})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "alarmmesh/climate_visibility",
+        vol.Required("source"): vol.All(str, vol.Length(min=1, max=255)),
+        vol.Required("visible"): bool,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_climate_visibility(hass, connection, msg):
+    controller = hass.data[DATA_HUB].controller
+    if controller is None:
+        connection.send_error(msg["id"], "not_loaded", "AlarmMesh is not loaded")
+        return
+    try:
+        await controller.climate.set_home_visibility(msg["source"], msg["visible"])
+    except AutomationError as err:
+        connection.send_error(msg["id"], str(err), str(err))
+        return
+    connection.send_result(msg["id"])
 
 
 @websocket_api.websocket_command(

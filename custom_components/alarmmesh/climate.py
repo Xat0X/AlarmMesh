@@ -324,6 +324,15 @@ class IndoorClimate:
     def __init__(self, panel):
         self.panel = panel
         self.hass = panel.hass
+        self.visibility_store = Store(
+            self.hass,
+            1,
+            f"alarmmesh.climate_visibility.{panel.entry.entry_id}",
+            atomic_writes=True,
+        )
+        self.hidden_on_home: set[str] = set()
+        self.visibility_lock = asyncio.Lock()
+        self.visibility_error = False
         self.store = Store(
             self.hass,
             1,
@@ -346,7 +355,39 @@ class IndoorClimate:
         self._watched_ids = {}
         self.last_view = None
 
+    async def load_visibility(self):
+        """Read presentation preferences independently of automation storage."""
+        try:
+            stored = await self.visibility_store.async_load()
+            if stored is not None:
+                self.hidden_on_home = set(vol.Schema([IDENTITY])(stored))
+        except Exception:
+            # Show all readings and protect an unreadable preference file.
+            self.visibility_error = True
+
+    async def set_home_visibility(self, key: str, visible: bool):
+        """Change one card only, without reconfiguring monitoring or the entity."""
+        async with self.visibility_lock:
+            if self.closed or key not in self.candidates or not self._entity(key):
+                raise AutomationError("climate_missing")
+            if self.visibility_error:
+                raise AutomationError("climate_visibility_storage")
+            hidden = self.hidden_on_home.copy()
+            if visible:
+                hidden.discard(key)
+            else:
+                hidden.add(key)
+            if hidden == self.hidden_on_home:
+                return
+            try:
+                await self.visibility_store.async_save(sorted(hidden))
+            except Exception as exc:
+                raise AutomationError("climate_visibility_storage") from exc
+            self.hidden_on_home = hidden
+            self.panel.hub.publish()
+
     async def load(self):
+        await self.load_visibility()
         try:
             data = await self.store.async_load()
             if data is None:
@@ -743,6 +784,7 @@ class IndoorClimate:
             sensors.append(
                 {
                     "source": entity.id,
+                    "home_visible": entity.id not in self.hidden_on_home,
                     "status": status,
                     "entity": entity.entity_id,
                     **sensor_details(self.hass, entity, state, metric, batteries),
@@ -752,6 +794,7 @@ class IndoorClimate:
         return {
             "revision": self.revision,
             "error": self.error,
+            "visibility_error": self.visibility_error,
             "sensors": sensors,
             "equipment": [
                 item
@@ -787,5 +830,7 @@ class IndoorClimate:
         if self.task and not self.task.done():
             self.task.cancel()
             await asyncio.gather(self.task, return_exceptions=True)
+        async with self.visibility_lock:
+            pass
         async with self.lock:
             self.pending.clear()

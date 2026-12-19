@@ -1,6 +1,6 @@
-import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.5";
+import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.6";
 
-import { roomMetrics } from "./climate-history.js?v=0.2.0-beta.5";
+import { roomMetrics } from "./climate-history.js?v=0.2.0-beta.6";
 
 export const withHome = Base => class extends Base {
   renderSmokeOverview(main) {
@@ -230,11 +230,16 @@ export const withHome = Base => class extends Base {
       if (!rooms.has(roomId)) rooms.set(roomId, {id:roomId, name:source.area_name || source.area || t.noRoom, sources:[]});
       rooms.get(roomId).sources.push(source);
     }
+    const roomSensors=new Map();
     for (const sensor of data.climate?.sensors || []) {
       const floor=sensor.floor, id=sensor.area_id || null;
+      if(!roomSensors.has(id)) roomSensors.set(id,[]);
+      roomSensors.get(id).push(sensor);
+      if(sensor.home_visible===false) continue;
       if(!floors.has(floor?.id)) floors.set(floor?.id,{floor,rooms:new Map()});
       const rooms=floors.get(floor?.id).rooms;
       if(!rooms.has(id)) rooms.set(id,{id,name:sensor.area || t.noRoom,sources:[]});
+      rooms.get(id).allMetrics=roomSensors.get(id);
       (rooms.get(id).metrics ||= []).push(sensor);
     }
     return [...floors.values()].sort((a,b) => Number(!a.floor) - Number(!b.floor) ||
@@ -281,8 +286,14 @@ export const withHome = Base => class extends Base {
     const rules=new Map((this.data.climate?.rules || []).map(row=>[row.rule.source,row]));
     const onlyClimate=ordered.every(group=>[...group.rooms.values()].every(room=>!room.sources.length));
     const heading = onlyClimate ? t.readingsHere : onlyRoom ? t.devices : single && !single.floor ? t.byRoom : t.byFloor;
-    if(onlyClimate) section.append(el("h2",heading));
-    else section.append(this.section(heading, button(t.allRooms, () => this.go("rooms"), "all-rooms-link")));
+    const links=el("div",undefined,"floor-links");
+    if(this.data.climate?.sensors.length) {
+      const manage=button(t.homeChoose,()=>{this.climateFilters={};this.go("climate");},"all-rooms-link choose-readings");
+      manage.prepend(icon("tune-variant"));
+      links.append(manage);
+    }
+    if(!onlyClimate) links.append(button(t.allRooms, () => this.go("rooms"), "all-rooms-link"));
+    section.append(this.section(heading,links));
     const grid = el("div", undefined, "floor-grid");
     for (const {floor, rooms} of ordered) {
       const card = el("section", undefined, "floor-card"), title = el("h3", floor?.name || t.unassignedFloor);
@@ -354,7 +365,8 @@ export const withHome = Base => class extends Base {
         if(!room.sources.length) {
           const label=el("div",undefined,"climate-only");
           const names=el("div");
-          names.append(el("strong",room.name),el("small",t.noProtection));
+          names.append(el("strong",room.name));
+          if(devices.size) names.append(el("small",t.noProtection));
           label.append(icon("floor-plan"),names);
           addRoom(label);continue;
         }

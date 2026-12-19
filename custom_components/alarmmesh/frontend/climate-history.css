@@ -8,19 +8,20 @@
 .climate-only strong,.climate-only small { display:block; }
 .climate-only small,.room-metric small { color:var(--muted); font-size:.8rem; }
 .climate-only ha-icon { color:var(--accent); }
-.room-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,5.5rem),1fr)); gap:6px; min-width:0; padding:0 12px 12px; }
+.room-metrics { min-width:0; padding:0 12px 12px; }
+.metric-strip { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,6rem),1fr)); gap:6px; min-width:0; }
 .room-metrics .room-metric {
-  display:flex; flex-direction:column; justify-content:center; align-items:flex-start;
-  min-height:54px; text-align:start; min-width:0; padding:8px; gap:3px; border:1px solid transparent;
+  display:flex; flex-direction:column; justify-content:space-between; align-items:flex-start;
+  min-height:60px; text-align:start; min-width:0; padding:9px 10px; gap:5px; border:1px solid transparent;
   background:var(--raised); border-radius:12px; color:var(--accent); overflow-wrap:anywhere; font-variant-numeric:tabular-nums;
 }
+.room-metric small {line-height:1.3}
+.room-metric strong {font-size:1.06rem;line-height:1.25}
 .room-metric[data-attention=true] :is(strong,small) { color:var(--warn); }
 .room-metric:hover { border-color:currentColor; background:var(--accent-soft); }
-.extra-metrics { grid-column:1/-1; }
 .extra-metrics summary { padding:10px 4px; font-size:.9rem; color:var(--accent); }
-.extra-metrics .room-metrics { padding:0; }
-@container (min-width: 39rem) {
-  .room-summary-inner:has(.room-metrics) { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); align-items:center; }
+@container (min-width: 46rem) {
+  .room-summary-inner:has(.room-metrics) { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.35fr); align-items:center; }
   .room-summary-inner > .room-metrics { padding:10px 14px 10px 0; }
 }
 dialog[data-view=trend] { width:min(42rem,94vw); }

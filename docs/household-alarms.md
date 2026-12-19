@@ -37,6 +37,24 @@ On the incident screen, select another active alarm to open it. Use Back to retu
 
 The phone route uses a local Home Assistant URL and the card uses the readings Home Assistant supplies to the signed-in user. Keyboard focus follows the current alarm when the display updates. [Companion App notification links](https://companion.home-assistant.io/docs/notifications/notifications-basic/#opening-a-url) · [Home Assistant custom cards](https://contributors.home-assistant.io/frontend/custom-ui/card/) · [W3C focus order](https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html)
 
+## Choosing readings for Home
+
+Select **Choose readings** above the floor list or open **Detectors → Climate**.
+Use the **On Home** switch on a reading to hide or restore it. For example,
+hide the outdoor temperature while keeping the same device's indoor temperature
+and humidity. Select a card title to inspect the full name and entity ID.
+
+A grey **Hidden** card still shows its reading. Use the **Hidden** filter
+to find it again. A room or floor disappears from Home when it has no
+visible readings and no safety detectors. If everything is hidden, the
+indoor climate link on Home still opens the full list.
+
+All readings are visible initially. AlarmMesh saves the choice for the
+installation, shared across devices, using the Home Assistant registry ID.
+Hiding a reading leaves its sensor, history, alerts and existing rules intact.
+An enabled rule can still run. To stop automatic actions, edit the rule.
+This switch cannot hide a safety detector.
+
 ## Room readings and history
 
 **Home** groups safety detectors and indoor readings by their Home Assistant

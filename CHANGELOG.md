@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-beta.6 — Local candidate
+
+- Choose which climate readings appear on Home and its floor cards. The **On Home** switch is available for each reading under **Detectors → Climate**.
+- Hidden cards stay available in grey under **Hidden**. The preference is shared across devices and survives a restart. Changing it leaves the Home Assistant sensor, history, rules and actions untouched.
+- Room cards use shorter labels and fill the available space. Select a climate card title to inspect its original sensor name and entity ID.
+- [Choosing readings for Home](docs/household-alarms.md#choosing-readings-for-home)
+
 ## 0.2.0-beta.5 — 2026-12-20
 
 - Find readings by room, measurement or sensor in quick search. Open a chart directly from a matching log entry, refresh it or move to the rule and silent practice.

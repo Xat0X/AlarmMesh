@@ -1,4 +1,4 @@
-import { el, button, icon } from "./ui.js?v=0.2.0-beta.5";
+import { el, button, icon } from "./ui.js?v=0.2.0-beta.6";
 
 export const historyText = {
   nl: {
@@ -37,7 +37,48 @@ export function openTrend(panel,s) {
   panel.openDialog({kind:"trend",id:s.source,entity:s.entity,metric:typeOf(s),hours:24,cache:new Map()});
 }
 
-export function trendButton(panel,s,compact=false,row=null,duplicate=false) {
+// Remove repeated area/measurement words only in room-scoped headings.
+// Keep the original name and entity ID available for search and inspection.
+export function roomLabels(t, sensors, compact=false) {
+  const labels=new Map(), buckets=new Map();
+  for(const s of sensors) {
+    const key=typeOf(s), area=s.area?.trim() || "";
+    const metric=key==="humidity"?t.shortHumidity:labelOf(t,s);
+    let name=(s.name || "").trim();
+    if(area && name.toLowerCase().startsWith(area.toLowerCase()) &&
+      !/^[\p{L}\d]/u.test(name.slice(area.length))) name=name.slice(area.length);
+    name=name.replace(/^[\s·:_-]+|[\s·:_-]+$/g,"").replace(/_/g," ");
+    let label=metric;
+    if(key==="temperature" || key==="temperature_f") {
+      const stem=name.replace(/(?:temperatuur|temperature|temp\.?)$/i,"").trim();
+      label=/^ruimte$/i.test(stem)?t.homeInside:stem || metric;
+    } else if(key==="humidity") {
+      const stem=name.replace(/(?:lucht|ruimte|relative\s*)?(?:vochtigheid|humidity|vocht)$/i,"").trim();
+      label=stem?stem+" · "+metric:metric;
+    } else if(name && !compact) {
+      label=name.toLowerCase().includes(metric.toLowerCase())?name:name+" · "+metric;
+    }
+    const group=label.toLowerCase();
+    if(!buckets.has(group)) buckets.set(group,[]);
+    buckets.get(group).push(s);
+    labels.set(s.source,label);
+  }
+  for(const duplicates of buckets.values()) {
+    if(duplicates.length<2) continue;
+    // Identical friendly names are common on multi-channel HVAC devices.
+    const options=duplicates.map(s=>{
+      const id=(s.entity || "").toLowerCase().split(/[._-]/);
+      if(id.some(x=>["buiten","outdoor","outside"].includes(x))) return t.homeOutside;
+      if(id.some(x=>["ruimte","binnen","room","indoor","inside"].includes(x))) return t.homeInside;
+      return "";
+    });
+    const distinct=options.every(Boolean) && new Set(options).size===options.length;
+    duplicates.forEach((s,i)=>labels.set(s.source,labels.get(s.source)+(distinct?" · "+options[i]:" "+(i+1))));
+  }
+  return labels;
+}
+
+export function trendButton(panel,s,compact=false,row=null,caption=null) {
   const {t}=panel;
   const title=compact && typeOf(s)==="humidity"?t.shortHumidity:labelOf(t,s);
   const control=button(compact?"":t.trend,()=>openTrend(panel,s),compact?"room-metric":"button open-chart");
@@ -45,12 +86,12 @@ export function trendButton(panel,s,compact=false,row=null,duplicate=false) {
   control.title=[s.name,s.entity].filter(Boolean).join(" · ");
   if(compact) {
     const unavailable=({stale:t.climateStale,unknown:t.climateUnknown,invalid:t.climateInvalidReading,unavailable:t.climateAsleep})[s.status] || t.climateMissing;
-    control.append(el("small",duplicate?s.name+" · "+title:title),
+    control.append(el("small",caption || title),
       el("strong",s.value==null?unavailable:number(panel,s.value)+" "+unitOf(s)));
     const changed=row && (row.rule.metric!==typeOf(s) || row.unit && row.unit!==unitOf(s));
     if(changed || row?.active) control.append(el("small",changed?t.climateNewUnit:t.climateAbove));
     control.dataset.attention=String(Boolean(changed || row?.active || s.value==null));
-    control.setAttribute("aria-label",[...Array.from(control.children,n=>n.textContent),s.name,t.trendPoint,t.trend].join(" · "));
+    control.setAttribute("aria-label",[...Array.from(control.children,n=>n.textContent),s.name,s.entity,title,t.trendPoint,t.trend].join(" · "));
   } else control.prepend(icon("chart-line"));
   return control;
 }
@@ -62,11 +103,12 @@ export function roomMetrics(panel,room,rules) {
   const sorted=room.metrics.toSorted((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));
   const shown=Math.max(3,sorted.filter(s=>rules.get(s.source)?.active).length);
   const extra=el("details",undefined,"extra-metrics");
-  const list=el("div",undefined,"room-metrics");
-  const counts=new Map();
-  for(const s of sorted) counts.set(labelOf(t,s),(counts.get(labelOf(t,s))||0)+1);
-  const metricButton=s=>trendButton(panel,s,true,rules.get(s.source),counts.get(labelOf(t,s))>1);
-  wrap.append(...sorted.slice(0,shown).map(metricButton));
+  const list=el("div",undefined,"metric-strip");
+  const labels=roomLabels(t,room.allMetrics || sorted,true);
+  const metricButton=s=>trendButton(panel,s,true,rules.get(s.source),labels.get(s.source));
+  const primary=el("div",undefined,"metric-strip");
+  primary.append(...sorted.slice(0,shown).map(metricButton));
+  wrap.append(primary);
   if(sorted.length>shown){
     const summary=el("summary",t.historyMore+" (+"+(sorted.length-shown)+")");
     extra.dataset.area=room.id || "";

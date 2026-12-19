@@ -1,11 +1,18 @@
-import { normalSearch, searchTerms, el, icon, button } from "./ui.js?v=0.2.0-beta.5";
+import { normalSearch, searchTerms, el, icon, button } from "./ui.js?v=0.2.0-beta.6";
 
-import { installTools, examples, equipmentEditor, deviceLines, feedback, interactive } from "./climate-tools.js?v=0.2.0-beta.5";
+import { installTools, examples, equipmentEditor, deviceLines, feedback, interactive } from "./climate-tools.js?v=0.2.0-beta.6";
 
-import { trendButton } from "./climate-history.js?v=0.2.0-beta.5";
+import { trendButton, roomLabels } from "./climate-history.js?v=0.2.0-beta.6";
 
 export const climateText = {
   nl: {
+    homeShown:"Op Woning", homeHidden:"Verborgen", homeToggle:"Toon op Woning",
+    homeInside:"Binnen", homeOutside:"Buiten", homeChoose:"Kies metingen",
+    homeNone:"Alle metingen zijn verborgen op Woning. Kies Binnenklimaat om ze weer te tonen.",
+    homeHint:"Kies welke metingen op Woning staan. Sensoren en regels blijven werken.",
+    homeSaveError:"Weergave niet opgeslagen. Probeer het opnieuw.",
+    homeReadError:"Weergavekeuzes niet beschikbaar. Alle metingen worden getoond.",
+    homeCount:"Op Woning", homeSource:"Sensorinformatie",
     cxAll:"Alle", cxClear:"Toon alles",
     cxRule:"Met regel",
     cxAttention:"Aandacht",
@@ -93,6 +100,13 @@ export const climateText = {
     climate_storage:"Opslagfout. Automatische klimaatacties zijn onderbroken.", climateOk:"Home Assistant heeft de opdracht aanvaard. Uitvoering is niet bevestigd.",
   },
   en: {
+    homeShown:"On Home", homeHidden:"Hidden", homeToggle:"Show on Home",
+    homeInside:"Indoor", homeOutside:"Outdoor", homeChoose:"Choose readings",
+    homeNone:"All readings are hidden on Home. Open Indoor climate to show them again.",
+    homeHint:"Choose which readings appear on Home. Sensors and rules keep working.",
+    homeSaveError:"Could not save visibility. Please try again.",
+    homeReadError:"Visibility settings unavailable. Showing all readings.",
+    homeCount:"On Home", homeSource:"Sensor details",
     cxAll:"All", cxClear:"Show all",
     cxRule:"With rule",
     cxAttention:"Attention",
@@ -328,6 +342,47 @@ export function addDetectorDialog(panel,dialog) {
   dialog.append(options);
 }
 
+function visibilityToggle(panel,card,sensor,title) {
+  const {t}=panel;
+  const key=sensor.source, visible=sensor.home_visible!==false;
+  const pending=panel.visibilityPending ||= new Set();
+  const control=button(visible?t.homeShown:t.homeHidden,async()=>{
+    if(pending.has(key) || panel.data?.climate?.visibility_error) return;
+    pending.add(key);
+    control.setAttribute("aria-busy","true");
+    panel.visibilityFailed=null;
+    try {
+      await panel._hass.callWS({type:"alarmmesh/climate_visibility",source:key,visible:!visible});
+    } catch {
+      panel.visibilityFailed=key;
+    } finally {
+      pending.delete(key);
+      // The subscription supplies the authoritative preference, including changes
+      // made on another client. Never overwrite the measurement or its rule here.
+      if(panel.isConnected && panel.page==="climate" && panel.data) {
+        if(panel.visibilityFailed===key) panel.render();
+        else for(const item of panel.shadowRoot.querySelectorAll(".home-visibility")) {
+          if(item.dataset.sticky===control.dataset.sticky) item.setAttribute("aria-busy","false");
+        }
+      }
+    }
+  },"home-visibility");
+  control.dataset.sticky="visibility-"+key;
+  control.setAttribute("role","switch");
+  control.setAttribute("aria-checked",String(visible));
+  control.setAttribute("aria-label",[t.homeToggle,sensor.area,title].filter(Boolean).join(" · "));
+  control.setAttribute("aria-busy",String(pending.has(key)));
+  control.disabled=Boolean(panel.data.climate.visibility_error);
+  control.title=t.homeHint;
+  control.append(el("span",undefined,"visibility-track"));
+  card.dataset.hiddenHome=String(!visible);
+  if(panel.visibilityFailed===key) {
+    const error=el("small",t.homeSaveError,"warning-text");
+    error.setAttribute("role","alert");card.append(error);
+  }
+  return control;
+}
+
 export function renderClimate(panel, main, compact=false) {
   const {t,data}=panel, climate=data.climate;
   if (!climate || (compact && !climate.rules.length && !climate.sensors.length && !climate.error)) return;
@@ -338,12 +393,14 @@ export function renderClimate(panel, main, compact=false) {
   if(compact) {
     const jump=button("",()=>{panel.climateFilters={};panel.go("climate");},"climate-link");
     jump.append(icon("home-thermometer-outline"),el("strong",t.climate));
-    const readings=[...rules].sort((a,b)=>Number(b[1].active)-Number(a[1].active)).slice(0,3).map(([key,row])=>{
+    const visibleRules=[...rules].filter(([key])=>sensors.get(key)?.home_visible!==false);
+    const readings=visibleRules.sort((a,b)=>Number(b[1].active)-Number(a[1].active)).slice(0,3).map(([key,row])=>{
       const s=sensors.get(key);
       return titleFor(t,s,row)+" · "+(mismatched(s,row)?t.climateTargets:valueText(t,s))+(row.active?" · "+t.climateAbove:"");
     });
-    if(rules.size>3) readings.push("+"+(rules.size-3));
-    if(!rules.size) readings.push(t.climateReadings+" · "+sensors.size);
+    const visible=climate.sensors.filter(s=>s.home_visible!==false).length;
+    if(visibleRules.length>3) readings.push("+"+(visibleRules.length-3));
+    if(!visibleRules.length || visible!==sensors.size) readings.push(t.homeCount+" · "+visible+" / "+sensors.size);
     jump.append(el("span",readings.join("  /  ")), icon("chevron-right"));
     main.append(jump); return;
   }
@@ -352,14 +409,24 @@ export function renderClimate(panel, main, compact=false) {
   if (!keys.length) { main.append(el("p",t.climateNoSensor,"notice"),help); return; }
   const filters=panel.climateFilters ||= {};
   const records=climateIndex(t,climate);
+  const hidden=r=>r.sensor?.home_visible===false;
+  const showTools=keys.length>3 || records.some(hidden) || Object.values(filters).some(Boolean);
+  if(climate.visibility_error) main.append(el("p",t.homeReadError,"notice warning-text"));
+  const byRoom=new Map();
+  for(const record of records) if(record.sensor) {
+    if(!byRoom.has(record.room)) byRoom.set(record.room,[]);
+    byRoom.get(record.room).push(record.sensor);
+  }
+  const captions=new Map();
+  for(const list of byRoom.values()) for(const [key,label] of roomLabels(t,list)) captions.set(key,label);
   const results=el("div",undefined,"climate-results");
   const count=el("p",undefined,"collection-count");count.setAttribute("role","status");
   const stateBar=el("div",undefined,"climate-states");
   stateBar.setAttribute("role","group");stateBar.setAttribute("aria-label",t.climateStatus);
   const stateTests={
-    "":()=>true,watch:r=>Boolean(r.row),live:r=>r.live,issue:r=>r.issue,new:r=>!r.row,
+    "":()=>true,watch:r=>Boolean(r.row),live:r=>r.live,issue:r=>r.issue,new:r=>!r.row,hidden,
   };
-  const labels={"":t.cxAll,watch:t.cxRule,live:t.cxLive,issue:t.cxAttention,new:t.cxNew};
+  const labels={"":t.cxAll,watch:t.cxRule,live:t.cxLive,issue:t.cxAttention,new:t.cxNew,hidden:t.homeHidden};
   const picker=el("select",undefined,"climate-state-picker");
   picker.name="climate-state";picker.dataset.sticky="climate-state";
   picker.setAttribute("aria-label",t.climateStatus);
@@ -395,10 +462,9 @@ export function renderClimate(panel, main, compact=false) {
     }
     const groups=new Map();
     for(const record of matches) {
-      if(!groups.has(record.room)) groups.set(record.room,{items:[],titles:new Map(),s:record.sensor});
+      if(!groups.has(record.room)) groups.set(record.room,{items:[],s:record.sensor});
       const group=groups.get(record.room);
       group.items.push(record);
-      group.titles.set(record.title,(group.titles.get(record.title)||0)+1);
     }
     const sorted=[...groups.values()].sort((a,b)=>(b.s?.floor?.level??-Infinity)-(a.s?.floor?.level??-Infinity)||a.items[0].place.localeCompare(b.items[0].place));
     offset=Math.min(offset,Math.max(0,Math.floor((matches.length-1)/pageSize)*pageSize));
@@ -406,7 +472,7 @@ export function renderClimate(panel, main, compact=false) {
     const end=Math.min(matches.length,offset+pageSize);
     count.textContent=t.cxShowing+" · "+(matches.length>pageSize?(offset+1)+"–"+end+" / ":"")+matches.length;
     if(!matches.length) results.append(el("p",t.noFilterResults,"notice"));
-    cue.querySelector("span").textContent=filters.state==="issue"?t.cxAttentionHint:rules.size?t.cxTip:t.cxIntro;
+    cue.querySelector("span").textContent=filters.state==="issue"?t.cxAttentionHint:t.homeHint;
     const turn=next=>{
       draw(next);
       count.tabIndex=-1;count.focus({preventScroll:true});count.scrollIntoView({block:"center"});
@@ -423,7 +489,7 @@ export function renderClimate(panel, main, compact=false) {
     };
     if(matches.length>pageSize) results.append(pages());
     let index=0;
-    for(const {items,titles} of sorted) {
+    for(const {items} of sorted) {
       const part=items.slice(Math.max(0,offset-index),Math.max(0,end-index));
       index+=items.length;
       if(!part.length) continue;
@@ -435,10 +501,22 @@ export function renderClimate(panel, main, compact=false) {
         const card=el("article",undefined,"notice climate-card");
         card.dataset.active=String(Boolean(row?.active));
         card.dataset.issue=String(issue);
-        const title=el("h3",name);title.prepend(icon(kind.symbol));
-        if(sensor) title.title=sensor.entity;
-        card.append(title);
-        if(!sensor || titles.get(name)>1) card.append(el("small",sensor?.entity || key));
+        const top=el("div",undefined,"reading-head");
+        const caption=captions.get(key) || name;
+        const title=el("h3",caption);title.prepend(icon(kind.symbol));
+        if(sensor) {
+          const info=el("details",undefined,"reading-source");
+          info.dataset.source=key;
+          const link=el("summary");
+          link.title=t.homeSource;
+          link.setAttribute("aria-label",caption+" · "+t.homeSource);
+          link.dataset.sticky="reading-source-"+key;
+          link.append(title);
+          info.append(link,el("small",[sensor.name,sensor.entity].filter(Boolean).join(" · ")));
+          top.append(info,visibilityToggle(panel,card,sensor,caption));
+        } else top.append(title);
+        card.append(top);
+        if(!sensor) card.append(el("small",key));
         const reading=el("div",undefined,"climate-reading");
         if(sensor?.value!=null) reading.append(el("strong",valueText(t,sensor),"climate-value"));
         reading.append(el("span",status(t,row,sensor),sensor?.value==null?"warning-text":""));
@@ -475,7 +553,7 @@ export function renderClimate(panel, main, compact=false) {
     }
     if(matches.length>pageSize) results.append(pages());
   };
-  if(keys.length>3 || Object.values(filters).some(Boolean)) {
+  if(showTools) {
     const bar=el("div",undefined,"filter-bar climate-filters");
     const field=(label,key,items)=>panel.filterField(bar,label,"climate-"+key,filters[key] || "",items,value=>{filters[key]=value;draw(0);});
     search=field(t.cxSearch,"query");
@@ -496,7 +574,7 @@ export function renderClimate(panel, main, compact=false) {
     more.append(extra);
     bar.append(more,reset);main.append(bar);
   }
-  if(keys.length>3 || Object.values(filters).some(Boolean)) {
+  if(showTools) {
     for(const mode of Object.keys(labels)) {
       const action=button("",()=>{filters.state=filters.state===mode?"":mode;draw(0);},"button climate-toggle");
       const option=el("option");
@@ -510,6 +588,7 @@ export function renderClimate(panel, main, compact=false) {
   }
   const cue=el("div",undefined,"climate-cue");
   cue.append(icon("information-outline"),el("span"));
+  help.append(el("p",rules.size?t.cxTip:t.cxIntro));
   main.append(cue,count,results,help);draw();
 }
 
