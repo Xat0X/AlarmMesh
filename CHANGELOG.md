@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-beta.4 — Local candidate
+
+- See safety and indoor climate readings together by floor and room on Home. Active safety incidents take priority.
+- Open a reading for a 24-hour or 7-day chart with minimum, average, maximum, current thresholds and logged action requests.
+- Load only the selected sensor on demand. Live monitoring works without Recorder. Linking and automatic climate actions remain off by default.
+- [Room readings and chart guide](docs/household-alarms.md#room-readings-and-history)
+
 ## 0.2.0-beta.3 — 2026-12-19
 
 - Start a climate rule with editable examples for ventilation, humidity, temperature, frost or air quality. New rules start with automatic actions off.

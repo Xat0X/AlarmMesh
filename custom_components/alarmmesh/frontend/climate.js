@@ -1,6 +1,8 @@
-import { el, icon, button } from "./ui.js?v=0.2.0-beta.3";
+import { el, icon, button } from "./ui.js?v=0.2.0-beta.4";
 
-import { installTools, examples, equipmentEditor, deviceLines, feedback, interactive } from "./climate-tools.js?v=0.2.0-beta.3";
+import { installTools, examples, equipmentEditor, deviceLines, feedback, interactive } from "./climate-tools.js?v=0.2.0-beta.4";
+
+import { trendButton } from "./climate-history.js?v=0.2.0-beta.4";
 
 export const climateText = {
   nl: {
@@ -241,7 +243,7 @@ export function addDetectorDialog(panel,dialog) {
 
 export function renderClimate(panel, main, compact=false) {
   const {t,data}=panel, climate=data.climate;
-  if (!climate || (compact && !climate.rules.length && !climate.error)) return;
+  if (!climate || (compact && !climate.rules.length && !climate.sensors.length && !climate.error)) return;
   if (climate.error) { main.append(el("p",t.climate_storage,"notice warning-text")); return; }
   const sensors=new Map(climate.sensors.map(s=>[s.source,s]));
   const rules=new Map(climate.rules.map(row=>[row.rule.source,row]));
@@ -254,6 +256,7 @@ export function renderClimate(panel, main, compact=false) {
       return titleFor(t,s,row)+" · "+(mismatched(s,row)?t.climateTargets:valueText(t,s))+(row.active?" · "+t.climateAbove:"");
     });
     if(rules.size>3) readings.push("+"+(rules.size-3));
+    if(!rules.size) readings.push(t.climateReadings+" · "+sensors.size);
     jump.append(el("span",readings.join("  /  ")), icon("chevron-right"));
     main.append(jump); return;
   }
@@ -320,6 +323,7 @@ export function renderClimate(panel, main, compact=false) {
         const edit=button(row?t.climateEdit:t.climateSetup,()=>open(false),row?"button":"button primary");
         edit.dataset.sticky="climate-edit-"+key;
         actions.append(edit);
+        if(sensor) actions.append(trendButton(panel,sensor));
         if(row) {
           const preview=button(t.climatePreview,()=>open(true));
           preview.dataset.sticky="climate-practice-"+key;

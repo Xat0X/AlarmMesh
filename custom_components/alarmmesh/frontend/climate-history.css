@@ -1,0 +1,72 @@
+/* Keep readings separate from the safety button. Both are keyboard accessible. */
+.shell .floor-card.with-climate .floor-rooms { display:block; }
+.with-climate .floor-head { min-height:48px; }
+.with-climate .floor-head h3 { display:flex; align-items:center; gap:8px; }
+.room-summary { container-type:inline-size; border-top:1px solid var(--line); }
+.shell .room-summary .floor-room { border:none; border-radius:0; }
+.room-summary .climate-only { display:flex; align-items:center; gap:12px; padding:12px 16px; }
+.climate-only strong,.climate-only small { display:block; }
+.climate-only small,.room-metric small { color:var(--muted); font-size:.8rem; }
+.climate-only ha-icon { color:var(--accent); }
+.room-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,5.5rem),1fr)); gap:6px; min-width:0; padding:0 12px 12px; }
+.room-metrics .room-metric {
+  display:flex; flex-direction:column; justify-content:center; align-items:flex-start;
+  min-height:54px; text-align:start; min-width:0; padding:8px; gap:3px; border:1px solid transparent;
+  background:var(--raised); border-radius:12px; color:var(--accent); overflow-wrap:anywhere; font-variant-numeric:tabular-nums;
+}
+.room-metric[data-attention=true] :is(strong,small) { color:var(--warn); }
+.room-metric:hover { border-color:currentColor; background:var(--accent-soft); }
+.extra-metrics { grid-column:1/-1; }
+.extra-metrics summary { padding:10px 4px; font-size:.9rem; color:var(--accent); }
+.extra-metrics .room-metrics { padding:0; }
+@container (min-width: 39rem) {
+  .room-summary-inner:has(.room-metrics) { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); align-items:center; }
+  .room-summary-inner > .room-metrics { padding:10px 14px 10px 0; }
+}
+dialog[data-view=trend] { width:min(42rem,94vw); }
+.trend-heading h2 { margin:4px 0 14px; font-size:1.32rem; }
+.trend-heading small,.trend-body small,.trend-axis { color:var(--muted); }
+.trend-period { display:grid; grid-template-columns:1fr 1fr; gap:4px; border-radius:14px; background:var(--soft); padding:4px; }
+.trend-period .button { border:0; background:transparent; min-height:44px; }
+.trend-period .button[aria-pressed=true] { background:var(--surface); color:var(--accent); box-shadow:var(--shadow); }
+.trend-body { font-variant-numeric:tabular-nums; margin-top:14px; }
+.trend-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }
+.trend-stats div { padding:8px 4px; display:grid; gap:4px; text-align:center; border-radius:10px; background:var(--raised); overflow-wrap:anywhere; }
+.trend-stats small { font-size:.78rem; }
+.trend-stats strong { font-size:clamp(.88rem,3vw,1.1rem); }
+.trend-selection { display:block; margin:16px 0 6px; font-weight:650; color:var(--accent); }
+.trend-plot { height:clamp(140px,26vh,220px); position:relative; touch-action:pan-y; cursor:crosshair; }
+.trend-plot svg { width:100%; height:100%; overflow:visible; }
+.trend-plot :is(line,path) { vector-effect:non-scaling-stroke; }
+.trend-plot .series { fill:none; stroke:var(--accent); stroke-width:2.5; stroke-linejoin:round; }
+.trend-plot .sample { fill:var(--accent); }
+.trend-plot .grid { stroke:var(--line); }
+.trend-plot .cursor { stroke:var(--muted); }
+.trend-body .trigger { color:var(--warn); }
+.trend-body .recover { color:var(--muted); }
+.trend-plot :is(.trigger,.recover) { stroke:currentColor; stroke-width:1.6; stroke-dasharray:6 4; }
+.trend-plot .recover { stroke-dasharray:2 4; }
+.trend-plot .request { fill:var(--ink); }
+.trend-slider[type=range] { position:absolute; inset:0; height:100%; width:100%; pointer-events:none; opacity:0; }
+.trend-plot:focus-within { outline:2px solid var(--focus); outline-offset:3px; }
+.trend-axis,.trend-legend { display:flex; flex-wrap:wrap; gap:4px 12px; font-size:.83rem; }
+.trend-axis { justify-content:space-between; margin-block:8px 14px; }
+.trend-legend { margin-bottom:10px; }
+.trend-legend span::before { content:""; display:inline-block; margin-inline-end:6px; vertical-align:middle; }
+.trend-legend .trigger::before { width:20px; border-top:2px dashed; }
+.trend-legend .recover::before { width:20px; border-top:2px dotted; }
+.trend-legend .request::before { width:7px; height:7px; background:currentColor; transform:rotate(45deg); }
+.trend-area { display:grid; grid-template-columns:auto 1fr; gap:10px; }
+.trend-scale { font-size:.75rem; color:var(--muted); display:flex; flex-direction:column; justify-content:space-between; text-align:end; padding:calc(clamp(140px,26vh,220px)*.105 - .45rem) 0 calc(clamp(140px,26vh,220px)*.152 - .45rem); }
+.trend-scale:has(:only-child) { justify-content:center; }
+.trend-plot { min-width:0; }
+.shell .room-metrics details.extra-metrics { border:none; margin:0; padding:0; }
+.shell .room-metrics details.extra-metrics summary { padding:8px 26px 8px 6px; min-height:44px; }
+@media(max-width:480px) {
+  dialog[data-view=trend] { width:100%; margin-inline:auto; max-width:100%; padding-inline:16px; }
+  .trend-heading h2 { font-size:1.15rem; }
+}
+.trend-events { border-top:1px solid var(--line); margin-top:14px; }
+.trend-events summary { padding:14px 0; color:var(--accent); font-weight:650; }
+.trend-events div { display:grid; gap:4px; font-size:.9rem; padding:10px 0; border-top:1px solid var(--line); }
+.trend-events small { display:block; margin-bottom:12px; }

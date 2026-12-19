@@ -1,19 +1,20 @@
-import { exercise, careView, detectorFloorRoute, practiceChoice } from "./family.js?v=0.2.0-beta.3";
-import { climateText, renderClimate, climateDialog, addDetectorDialog, climateChoices } from "./climate.js?v=0.2.0-beta.3";
-import { TEXT } from "./translations.js?v=0.2.0-beta.3";
-import { deviceReportView } from "./device-reports.js?v=0.2.0-beta.3";
-import { Drafts } from "./drafts.js?v=0.2.0-beta.3";
+import { exercise, careView, detectorFloorRoute, practiceChoice } from "./family.js?v=0.2.0-beta.4";
+import { trendDialog, historyText } from "./climate-history.js?v=0.2.0-beta.4";
+import { climateText, renderClimate, climateDialog, addDetectorDialog, climateChoices } from "./climate.js?v=0.2.0-beta.4";
+import { TEXT } from "./translations.js?v=0.2.0-beta.4";
+import { deviceReportView } from "./device-reports.js?v=0.2.0-beta.4";
+import { Drafts } from "./drafts.js?v=0.2.0-beta.4";
 
-import { elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.3";
-import { withGroups } from "./groups.js?v=0.2.0-beta.3";
-import { withPhones } from "./phones.js?v=0.2.0-beta.3";
+import { elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.4";
+import { withGroups } from "./groups.js?v=0.2.0-beta.4";
+import { withPhones } from "./phones.js?v=0.2.0-beta.4";
 
-import { withHome } from "./home.js?v=0.2.0-beta.3";
-import { withDevices } from "./devices.js?v=0.2.0-beta.3";
-import { withActivity } from "./activity.js?v=0.2.0-beta.3";
-import { withIncidents } from "./incidents.js?v=0.2.0-beta.3";
-Object.assign(TEXT.nl, climateText.nl, {openMaintenance:"Bekijk onderhoud"});
-Object.assign(TEXT.en, climateText.en, {openMaintenance:"View maintenance"});
+import { withHome } from "./home.js?v=0.2.0-beta.4";
+import { withDevices } from "./devices.js?v=0.2.0-beta.4";
+import { withActivity } from "./activity.js?v=0.2.0-beta.4";
+import { withIncidents } from "./incidents.js?v=0.2.0-beta.4";
+Object.assign(TEXT.nl, climateText.nl, historyText.nl, {openMaintenance:"Bekijk onderhoud"});
+Object.assign(TEXT.en, climateText.en, historyText.en, {openMaintenance:"View maintenance"});
 const mainPages = [
   ["overview", "home-outline"], ["devices", "scan-helper"],
   ["groups", "vector-polyline"], ["activity", "history"],
@@ -185,7 +186,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
         this.data = data.available ? data : null;
         this.transport = data.available ? "ready" : "notLoaded";
         if (firstReading) this.loadPageData(this.page);
-        if (data.available && ["route","drill","coDrill"].includes(this.detail?.kind) && this.hasLiveAlarm(data)) {
+        if (data.available && ["route","drill","coDrill","trend"].includes(this.detail?.kind) && this.hasLiveAlarm(data)) {
           this.linkedIncident=null; this.go("incidents");
         }
         if (data.available && this.detail?.kind === "deviceReport") {
@@ -410,7 +411,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0-beta.3";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0-beta.4";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const brand = el("div", undefined, "brand");
@@ -515,6 +516,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
         const climateOnly = !data.sources.length && !otherSources(data).length &&
           !this.hasLiveAlarm(data) && (data.climate?.sensors.length || data.climate?.rules.length);
         if (climateOnly) {
+          if (floors.length) this.floorOverview(main,floors);
           main.append(el("h2", t.climate));
           renderClimate(this, main);
           main.append(button(t.addDetector, () => this.openDialog({kind:'addDetector'})));
@@ -581,6 +583,8 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     }
     if (previous?.dataset.view === this.page && this.data) {
       const openCare = new Set([...previous.querySelectorAll("details.maintenance-device[open]")].map(d => d.dataset.source));
+      const openMetrics=new Set([...previous.querySelectorAll("details.extra-metrics[open]")].map(node=>node.dataset.area));
+      if(openMetrics.size) for(const node of shell.querySelectorAll("details.extra-metrics")) node.open=openMetrics.has(node.dataset.area);
       if (openCare.size) for (const card of shell.querySelectorAll("details.maintenance-device")) card.open = openCare.has(card.dataset.source);
       for (const selector of [".climate-help", ".more-filters", ".reading-help", ".maintenance-delivery", ".maintenance-limits", ".activity-limits", ".settings-help", ".phone-settings-summary", ".sounder-history", ".phone-incident-history", ".quiet-sources", ".group-create", ".incident-tools", ".incident-timeline", ".incident-older", ".incident-tools .phone-user-evidence"]) {
         const before = previous.querySelector(selector), after = shell.querySelector(selector);
@@ -1042,7 +1046,9 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       if(first){dialog.showModal();close.focus();}return;
     }
     if(detail.restoredDraft && !detail.fromPhones) dialog.append(el("p",t.draftRestored,"notice"));
-    if (detail.kind === "addDetector") {
+    if (detail.kind === "trend") {
+      trendDialog(this,dialog,detail);
+    } else if (detail.kind === "addDetector") {
       addDetectorDialog(this,dialog);
     } else if (detail.kind === "climate") {
       climateDialog(this,dialog,detail);

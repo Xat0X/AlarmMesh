@@ -1,4 +1,6 @@
-import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.3";
+import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.4";
+
+import { roomMetrics } from "./climate-history.js?v=0.2.0-beta.4";
 
 export const withHome = Base => class extends Base {
   renderSmokeOverview(main) {
@@ -86,7 +88,7 @@ export const withHome = Base => class extends Base {
     }
     lead.append(copy);
     if (!active) {
-      const drawing = this.houseDiagram(floorGroups.filter(group => group.floor), true);
+      const drawing = this.houseDiagram(floorGroups.filter(group => group.floor && [...group.rooms.values()].some(room=>room.sources.length)), true);
       if (drawing) lead.append(drawing);
     }
     board.append(lead);
@@ -228,6 +230,13 @@ export const withHome = Base => class extends Base {
       if (!rooms.has(roomId)) rooms.set(roomId, {id:roomId, name:source.area_name || source.area || t.noRoom, sources:[]});
       rooms.get(roomId).sources.push(source);
     }
+    for (const sensor of data.climate?.sensors || []) {
+      const floor=sensor.floor, id=sensor.area_id || null;
+      if(!floors.has(floor?.id)) floors.set(floor?.id,{floor,rooms:new Map()});
+      const rooms=floors.get(floor?.id).rooms;
+      if(!rooms.has(id)) rooms.set(id,{id,name:sensor.area || t.noRoom,sources:[]});
+      (rooms.get(id).metrics ||= []).push(sensor);
+    }
     return [...floors.values()].sort((a,b) => Number(!a.floor) - Number(!b.floor) ||
       (b.floor?.level ?? -Infinity) - (a.floor?.level ?? -Infinity) || (a.floor?.name || "").localeCompare(b.floor?.name || ""));
   }
@@ -269,8 +278,11 @@ export const withHome = Base => class extends Base {
     const section = el("section", undefined, "floor-overview");
     const single = ordered.length === 1 ? ordered[0] : null;
     const onlyRoom = single?.rooms.size === 1 ? single.rooms.values().next().value : null;
-    const heading = onlyRoom ? t.devices : single && !single.floor ? t.byRoom : t.byFloor;
-    section.append(this.section(heading, button(t.allRooms, () => this.go("rooms"), "all-rooms-link")));
+    const rules=new Map((this.data.climate?.rules || []).map(row=>[row.rule.source,row]));
+    const onlyClimate=ordered.every(group=>[...group.rooms.values()].every(room=>!room.sources.length));
+    const heading = onlyClimate ? t.readingsHere : onlyRoom ? t.devices : single && !single.floor ? t.byRoom : t.byFloor;
+    if(onlyClimate) section.append(el("h2",heading));
+    else section.append(this.section(heading, button(t.allRooms, () => this.go("rooms"), "all-rooms-link")));
     const grid = el("div", undefined, "floor-grid");
     for (const {floor, rooms} of ordered) {
       const card = el("section", undefined, "floor-card"), title = el("h3", floor?.name || t.unassignedFloor);
@@ -279,20 +291,26 @@ export const withHome = Base => class extends Base {
       const states = [...rooms.values()].flatMap(room => room.sources.map(s => this.sourceState(s)));
       const issues = states.filter(state => state !== "ok").length, floorState = worstState(states);
       card.dataset.state = floorState;
-      const chooseFloor = button(title.textContent, () => {
-        for (const key of Object.keys(this.deviceFilters)) this.deviceFilters[key] = "";
-        this.deviceFilters.floor = floor?.id || "none";
-        this.go("devices");
-      }, "floor-link");
-      chooseFloor.dataset.sticky = "floor-" + (floor?.id || "none");
-      chooseFloor.prepend(icon("layers-outline"));
-      chooseFloor.append(icon("chevron-right"));
-      title.replaceChildren(chooseFloor);
-      head.append(title, el("small", this.detectorCount(devices.size)),
-        this.stateChip(floorState, floorState === "ok" ? t.floorAllOk : issues === 1 ? t.floorIssue : t.floorIssues.replace("{count}", issues)));
+      if([...rooms.values()].some(room=>room.metrics)) card.classList.add("with-climate");
+      if(!devices.size) {
+        title.prepend(icon("layers-outline"));
+        head.append(title,el("small",t.trendOnly));
+      } else {
+        const chooseFloor = button(title.textContent, () => {
+          for (const key of Object.keys(this.deviceFilters)) this.deviceFilters[key] = "";
+          this.deviceFilters.floor = floor?.id || "none";
+          this.go("devices");
+        }, "floor-link");
+        chooseFloor.dataset.sticky = "floor-" + (floor?.id || "none");
+        chooseFloor.prepend(icon("layers-outline"));
+        chooseFloor.append(icon("chevron-right"));
+        title.replaceChildren(chooseFloor);
+        head.append(title, el("small", this.detectorCount(devices.size)),
+          this.stateChip(floorState, floorState === "ok" ? t.floorAllOk : issues === 1 ? t.floorIssue : t.floorIssues.replace("{count}", issues)));
+      }
       card.append(head);
       const list = el("div", undefined, "floor-rooms");
-      if (onlyRoom) {
+      if (onlyRoom && onlyRoom.sources.length) {
         // A single room needs a useful list, even if HA has no floor or area metadata.
         const open = () => this.openDialog({kind:"room", id:onlyRoom.id});
         const roomLink = button(onlyRoom.name, open, "only-room-link");
@@ -325,7 +343,21 @@ export const withHome = Base => class extends Base {
           more.dataset.sticky = "all-room-readings";
           list.append(more);
         }
-      } else for (const room of [...rooms.values()].sort((a,b) => a.name.localeCompare(b.name))) {
+        if(onlyRoom.metrics) list.append(roomMetrics(this,onlyRoom,rules));
+      } else for (const room of [...rooms.values()].sort((a,b) => Number(!a.sources.length)-Number(!b.sources.length) || a.name.localeCompare(b.name))) {
+        const addRoom=row=>{
+          if(!room.metrics){list.append(row);return;}
+          const group=el("div",undefined,"room-summary");
+          const inner=el("div",undefined,"room-summary-inner");
+          inner.append(row,roomMetrics(this,room,rules));group.append(inner);list.append(group);
+        };
+        if(!room.sources.length) {
+          const label=el("div",undefined,"climate-only");
+          const names=el("div");
+          names.append(el("strong",room.name),el("small",t.noProtection));
+          label.append(icon("floor-plan"),names);
+          addRoom(label);continue;
+        }
         const row = button("", () => this.openDialog({kind:"room", id:room.id || null}), "floor-room");
         row.dataset.sticky = "floor-room-" + (room.id || "unassigned");
         row.dataset.state = worstState(room.sources.map(s => this.sourceState(s)));
@@ -351,7 +383,7 @@ export const withHome = Base => class extends Base {
         }
         if (readings.length > visible) contents.append(el("small", "+" + this.detectorCount(readings.length - visible)));
         row.append(contents, icon("chevron-right"));
-        list.append(row);
+        addRoom(row);
       }
       card.append(list);
       grid.append(card);

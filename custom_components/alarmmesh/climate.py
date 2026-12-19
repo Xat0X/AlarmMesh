@@ -208,6 +208,15 @@ def reading(hass, entity, now, metric="co2"):
         or metric_for(entity, state) != metric
     ):
         return None
+    if not timedelta(0) <= now - state.last_reported < MAX_AGE:
+        return None
+    return sample_value(state, metric)
+
+
+def sample_value(state, metric):
+    """Validate recorded values with the same class, unit and limits as live data."""
+    if state.attributes.get("restored"):
+        return None
     attrs = state.attributes
     kind, unit, low, high, _ = METRICS[metric]
     actual = unit_name(attrs.get("unit_of_measurement"))
@@ -221,10 +230,7 @@ def reading(hass, entity, now, metric="co2"):
             return None
     elif actual != unit:
         return None
-    if (
-        attrs.get("device_class") != kind
-        or not timedelta(0) <= now - state.last_reported < MAX_AGE
-    ):
+    if attrs.get("device_class") != kind:
         return None
     try:
         value = float(state.state)

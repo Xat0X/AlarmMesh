@@ -35,6 +35,7 @@ from .carbon_monoxide import (
 from .care import CareJournal
 from .catalog import CATALOG
 from .climate import IndoorClimate
+from .climate_history import PERIODS, history_for
 from .device_reports import FEATURES, READINGS, RESULTS, SETTINGS, DeviceReports
 from .diagnostics import support_report
 from .effects import IncidentEffects
@@ -327,14 +328,14 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=0.2.0-beta.3",
+            module_url=f"{ASSET_URL}/panel.js?v=0.2.0-beta.4",
             require_admin=True,
         )
         await panel_custom.async_register_panel(
             self.hass,
             "alarmmesh-incident",
             "alarmmesh-phone-incident",
-            module_url=f"{ASSET_URL}/phone-incident.js?v=0.2.0-beta.3",
+            module_url=f"{ASSET_URL}/phone-incident.js?v=0.2.0-beta.4",
             require_admin=False,
         )
         self.hub.controller = self
@@ -737,6 +738,7 @@ async def async_prepare(hass: HomeAssistant) -> PanelHub:
         websocket_api.async_register_command(hass, ws_group_copy)
         websocket_api.async_register_command(hass, ws_matter_review)
         websocket_api.async_register_command(hass, ws_climate)
+        websocket_api.async_register_command(hass, ws_climate_history)
         websocket_api.async_register_command(hass, ws_alert_text)
         websocket_api.async_register_command(hass, ws_alert_text_preview)
     return hass.data[DATA_HUB]
@@ -1147,6 +1149,29 @@ async def ws_climate(hass, connection, msg):
         connection.send_error(msg["id"], str(err), str(err))
         return
     connection.send_result(msg["id"], {"revision": controller.climate.revision})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "alarmmesh/climate_history",
+        vol.Required("source"): vol.All(str, vol.Length(min=1, max=255)),
+        vol.Required("hours"): vol.In(PERIODS),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_climate_history(hass, connection, msg):
+    controller = hass.data[DATA_HUB].controller
+    if controller is not None:
+        try:
+            result = await history_for(controller.climate, msg["source"], msg["hours"])
+        except ValueError:
+            pass
+        else:
+            if hass.data.get(DATA_HUB) and hass.data[DATA_HUB].controller is controller:
+                connection.send_result(msg["id"], result)
+                return
+    connection.send_error(msg["id"], "not_loaded", "Climate sensor unavailable")
 
 
 ALERT_TEXT_KINDS = ("smoke", *KINDS)

@@ -37,6 +37,32 @@ On the incident screen, select another active alarm to open it. Use Back to retu
 
 The phone route uses a local Home Assistant URL and the card uses the readings Home Assistant supplies to the signed-in user. Keyboard focus follows the current alarm when the display updates. [Companion App notification links](https://companion.home-assistant.io/docs/notifications/notifications-basic/#opening-a-url) · [Home Assistant custom cards](https://contributors.home-assistant.io/frontend/custom-ui/card/) · [W3C focus order](https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html)
 
+## Room readings and history
+
+**Home** groups safety detectors and indoor readings by their Home Assistant
+floor and area. An active safety alarm takes priority. A climate-only room
+does not count as a monitored safety zone. Open **More readings** for extra
+measurements. Separate sensors keep their own values, even in the same room.
+
+Select a reading on **Home** or choose **Chart** on a climate card. Switch
+between **24 hours** and **7 days**. Drag across the chart or use the arrow
+keys for individual points. The clock follows Home Assistant's time zone.
+The trigger and recovery lines use your current rule, including when
+automatic actions are off. They do not reconstruct past settings.
+
+AlarmMesh requests one sensor from Home Assistant Recorder only when the chart
+is opened. Reopening refreshes the data. A sensor excluded from Recorder may
+have no history. Missing history does not affect live monitoring. The chart
+leaves gaps for unusable states and intervals longer than two hours. It keeps
+the first, last, lowest and highest reading per ten minutes or per hour for
+the weekly view. Statistics use all valid recorded values with the matching
+unit and device class. The average gives each record equal weight.
+
+Diamonds mark action requests from the retained AlarmMesh log. Open **Action
+requests** for their times and outcomes. This shows up to 100 recent requests
+for the same entity and metric. An accepted request alone cannot confirm
+delivery or a physical change. Viewing history never runs an action.
+
 ## Indoor climate
 
 In **Detectors → Climate**, find a reading by room, floor or name. Open

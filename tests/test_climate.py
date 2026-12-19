@@ -738,3 +738,121 @@ async def test_direct_preserves_phone_notifications(hass, indoor):
     assert [call.domain for call in calls] == ["fan", "notify"]
     await clear_reading(hass, s)
     assert len(calls) == 2
+
+
+class TestRecorder:
+    @pytest.fixture(autouse=True)
+    def auto_enable_custom_integrations(
+        self, recorder_mock, enable_custom_integrations
+    ):
+        """Configure the in-memory database before creating the HA fixture."""
+
+    async def test_history_in_memory_recorder(self, hass, indoor, hass_ws_client):
+        from homeassistant.components.recorder import get_instance
+
+        climate, _, calls, sensor = indoor
+        for value in ("1000", "unavailable", "1200"):
+            hass.states.async_set(sensor.entity_id, value, ATTR)
+            await hass.async_block_till_done()
+        await get_instance(hass).async_block_till_done()
+        client = await hass_ws_client(hass)
+        for i, hours in enumerate((24, 168), 1):
+            await client.send_json(
+                dict(
+                    id=i,
+                    type="alarmmesh/climate_history",
+                    source=sensor.id,
+                    hours=hours,
+                )
+            )
+            response = await client.receive_json()
+            assert response["success"], response
+            result = response["result"]
+            assert result["status"] == "ok", result
+            assert result["maximum"] == 1200
+            assert result["points"][-1][2]
+            assert result["end"] - result["start"] == hours * 3600000
+        assert not calls and not climate.rules
+
+
+async def test_history_access(hass, indoor, hass_ws_client):
+    _, _, calls, sensor = indoor
+    user = await hass.auth.async_create_user("Reader", group_ids=["system-users"])
+    refresh = await hass.auth.async_create_refresh_token(
+        user, client_id="https://example.com"
+    )
+    reader = await hass_ws_client(hass, hass.auth.async_create_access_token(refresh))
+    admin = await hass_ws_client(hass)
+    for i, (client, key, hours) in enumerate(
+        (
+            (reader, sensor.id, 24),
+            (admin, sensor.entity_id, 24),
+            (admin, sensor.id, 365),
+        ),
+        1,
+    ):
+        await client.send_json(
+            dict(id=i, type="alarmmesh/climate_history", source=key, hours=hours)
+        )
+        assert not (await client.receive_json())["success"]
+    assert not calls
+
+
+async def test_history_requests_without_recorder(hass, indoor):
+    from custom_components.alarmmesh.climate_history import history_for
+
+    climate, _, calls, sensor = indoor
+    record = climate.panel.activity.record
+    for result in ("climate_sent", "climate_confirmed", "climate_skipped"):
+        record("climate", "co2_device", result, source=sensor.entity_id)
+    record("climate", "co2_phone", "accepted", source="sensor.other")
+    record(
+        "climate",
+        "co2_phone",
+        "accepted",
+        source=sensor.entity_id,
+        observed_at=(dt_util.utcnow() - timedelta(days=2)).isoformat(),
+    )
+    day = await history_for(climate, sensor.id, 24)
+    assert day["status"] == "disabled"
+    assert [r["result"] for r in day["events"]] == ["climate_sent"]
+    week = await history_for(climate, sensor.id, 168)
+    assert len(week["events"]) == 2 and not calls
+    for _ in range(110):
+        record("climate", "co2_phone", "accepted", source=sensor.entity_id)
+    limited = await history_for(climate, sensor.id, 24)
+    assert limited["limited"] and len(limited["events"]) == 100
+    assert all(event["kind"] == "co2_phone" for event in limited["events"])
+
+
+def test_history_preserves_extrema_and_rejects_bad_units():
+    from homeassistant.core import State
+
+    from custom_components.alarmmesh.climate_history import _series
+
+    start = dt_util.utcnow() - timedelta(days=1)
+    key = "sensor.sim"
+    data = [
+        State(key, str(500 + i % 100), ATTR, last_updated=start + timedelta(seconds=i))
+        for i in range(6000)
+    ]
+    data.extend(
+        State(key, "4000", attrs, last_updated=start + timedelta(hours=3))
+        for attrs in (
+            {**ATTR, "restored": True},
+            {**ATTR, "unit_of_measurement": "ppb"},
+            {**ATTR, "device_class": "temperature"},
+        )
+    )
+    with patch(
+        "homeassistant.components.recorder.history.get_significant_states",
+        return_value={key: data},
+    ):
+        result = _series(None, key, "co2", start, start + timedelta(days=1))
+    assert result["count"] == 6000
+    assert len(result["points"]) <= 40
+    assert (result["minimum"], result["maximum"], result["average"]) == (
+        500,
+        599,
+        549.5,
+    )
