@@ -186,3 +186,6 @@ dialog .phone-example .phone-route-off { color:var(--warn); }
 @media(min-width:801px) {
   dialog:has(.phone-form) { width:min(820px,calc(100vw - 32px)); }
 }
+
+.shell .unused-defaults {padding:0 12px 8px;color:var(--muted);font-size:.91rem}
+.shell .unused-defaults summary {min-height:44px;padding-block:10px;overflow-wrap:anywhere;cursor:pointer}

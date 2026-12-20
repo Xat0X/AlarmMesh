@@ -39,7 +39,16 @@ The phone route uses a local Home Assistant URL and the card uses the readings H
 
 ## Choosing readings for Home
 
-Select **Choose readings** above the floor list or open **Detectors → Climate**.
+Select **Choose readings** above the floor list, under **Detectors** or in
+**Settings → Indoor climate**. You can also open **Detectors → Climate**.
+Use **Compact list** to scan many readings at once. Switch back to **Full cards**
+for charts, rules and practice. The counter shows how many readings appear
+on Home across all rooms, even when you filter the list.
+
+If you cannot see these controls after an update, restart Home Assistant,
+reload its browser tab or reopen the app, and check the AlarmMesh version in
+the footer. A panel that detects a different integration version offers a
+manual reload. Save any edits first.
 Use the **On Home** switch on a reading to hide or restore it. For example,
 hide the outdoor temperature while keeping the same device's indoor temperature
 and humidity. Select a card title to inspect the full name and entity ID.
@@ -148,6 +157,9 @@ safety alarm route. Indoor climate never triggers linked sirens.
    record changes in the logbook. **Silent practice** shows the current
    state, wait, planned actions, unavailable targets and recovery. Opening
    a preview sends nothing and does not pause an existing automation.
+   In monitor-only mode, saved phones and equipment appear under
+   **Selected, but automatic actions are off**. Only the logbook changes
+   when a real threshold event occurs in that mode.
 4. Under **Silent practice → What if…**, try a fictitious reading, duration
    and local start time. A bedroom rule above 1200 ppm for ten minutes
    from 22:00 to 07:00 would qualify at 00:05 if a continuous 1500 ppm
@@ -170,6 +182,17 @@ device per rule and choose whether to restore it or leave it unchanged.
 | [Fan](https://www.home-assistant.io/integrations/fan/) or air purifier exposed as a fan with on/off support | Turn on | Turn back off |
 | [Dehumidifier](https://www.home-assistant.io/integrations/humidifier/) identified as a dehumidifier | Turn on | Turn back off |
 | [Air conditioner](https://www.home-assistant.io/integrations/climate/) supporting cool and off | Select cooling at the existing setpoint | Restore the previous HVAC mode |
+| Fan with percentage support | Set a speed from 1 to 100%, starting if off | Restore the previous percentage or turn back off |
+| AC with fan modes | Select an advertised fan speed in the current mode | Restore the previous speed or turn back off |
+
+For example, to increase airflow at night, select **Change fan speed only**.
+Pick a speed such as **high** for an AC that is running. This sets an absolute
+speed and leaves the HVAC mode alone. Under **If the AC is off**, the default
+is **Keep off**. If the device supports **Fan only**, you may instead choose
+a separate start speed such as **low**. AlarmMesh waits up to three seconds for
+matching fan-only feedback before requesting that speed. An unconfirmed start
+may leave the AC running. Check the device manually. If recovery is requested
+but the original speed of a running device is unavailable, the start is skipped.
 
 The measurement threshold never becomes the AC setpoint. Review the
 equipment's own settings. Generic switches and sockets are excluded.
@@ -186,7 +209,7 @@ request to be **Skipped**. The logbook records these steps separately.
 
 If a control such as fan speed or target temperature changes, connectivity
 is lost, or AlarmMesh restarts, the rule relinquishes restoration. Check
-the equipment manually. An already-running device is left alone. Direct
+the equipment manually. If the requested setting is already active there is no command. Direct
 control never sends a recovery command without evidence of its own start.
 The latest device response appears on the card during this session.
 The logbook retains the history within its normal limits.
@@ -243,6 +266,17 @@ These checks exercise the software. A household usability review should separate
 In **AlarmMesh → Groups**, choose a new group for an alarm type you monitor. Choose from water leak, carbon monoxide, heat, combustible gas, high water or help buttons. Give the group a name, select its detectors and choose its phones.
 
 The preview shows the phone route for each detector affected by your edit. For example, a basement leak might alert both a household member and a caretaker. If the same phone belongs to two of that detector’s groups, it appears once. Removing the detector from its last group restores that alarm type’s default phones for future incidents. Leaving all of its groups without phones gives it an empty phone route. The incident still appears in AlarmMesh.
+
+Use **Alarm groups → Delete group** on the group card and check the name
+before confirming. The detectors stay in Home Assistant. For non-smoke
+groups, check the default phones shown before deleting the group. A detector
+that still belongs to another group keeps that route.
+
+In **Phones**, the group and the default list are separate routes. When
+every detector of that type is grouped, expand the unused default list to
+inspect saved phones. Open its recipient settings and select **Clear default
+selection**, then save. Cancel leaves everything intact. Group recipients
+stay selected, but check inherited sounds after clearing a default profile.
 
 Detectors outside any group use the default phones for their alarm type, including phones saved in earlier versions. Taking a detector out of monitoring pauses its route. Selecting the same registered detector again restores its group membership.
 
@@ -439,6 +473,10 @@ Water 97 | CO 23 | Gas 33 | Heat 6 | Level 5 | Manual 1
 Each signed-in household member can open the incident from its notification if they have permission to read the detector. To set the destination of **Open dashboard** underneath the incident, enter a local path under **AlarmMesh → Settings → Phone alert preferences**, for example `/dashboard-home/alarms`.
 
 ### Adding two wet/dry contacts
+
+The wet-means-leak box confirms newly added generic contacts only. It starts
+unchecked when you reopen Configure. Your previous selections are still
+shown in the water detector list.
 
 Check **Configure → Water leak detectors** first. Select both contacts and
 confirm that wet means a leak. For an unlisted, registered wet/dry contact

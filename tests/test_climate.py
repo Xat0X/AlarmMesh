@@ -930,3 +930,132 @@ async def test_visibility_rejects_non_admin_invalid_and_failed_writes(
         await climate.load_visibility()
     assert climate.visibility_error and not climate.error
     assert climate.snapshot()["sensors"][0]["value"] == 800
+
+
+@pytest.mark.parametrize("initial", ["off", "cool", "heat", "fan_only"])
+@pytest.mark.parametrize(
+    "scenario", ["cycle", "manual", "alarm", "silent", "stay_off", "delayed"]
+)
+async def test_ac_fan_modes(hass, indoor, initial, scenario):
+    from homeassistant.components.climate import ClimateEntityFeature
+
+    c, r, calls, s = indoor
+    e, attrs = equipment(hass, r, calls, "climate", initial=initial)
+    attrs.update(
+        hvac_modes=["cool", "heat", "fan_only", "off"],
+        fan_modes=["low", "medium", "high"],
+        fan_mode="medium",
+        supported_features=int(ClimateEntityFeature.FAN_MODE),
+    )
+    hass.states.async_set(e.entity_id, initial, attrs)
+
+    async def ac(call):
+        calls.append(call)
+        if scenario == "silent":
+            return
+        state = hass.states.get(e.entity_id)
+        if scenario == "delayed" and call.data.get("hvac_mode") == "fan_only":
+            hass.loop.call_later(
+                0.05,
+                lambda: hass.states.async_set(
+                    e.entity_id, "fan_only", attrs, context=call.context
+                ),
+            )
+            return
+        if call.service == "set_fan_mode":
+            attrs.update(fan_mode=call.data["fan_mode"])
+        hass.states.async_set(
+            e.entity_id,
+            call.data.get("hvac_mode", state.state),
+            attrs,
+            context=call.context,
+        )
+        if scenario == "alarm":
+            c.panel.co.status["simulated"] = "on"
+
+    for service in ("set_hvac_mode", "set_fan_mode"):
+        hass.services.async_register("climate", service, ac)
+    c.watch()
+    assert c.snapshot()["equipment"][0]["fan_only"]
+    target = r["device"]
+    target.update(action="fan_mode", speed="high")
+    if scenario != "stay_off":
+        target.update(start_speed="low")
+    for bad in [
+        {"speed": "turbo"},
+        {"start_speed": "invalid"},
+        {"action": "cool"},
+        {"speed": 20},
+    ]:
+        with pytest.raises(AutomationError):
+            await c.save(s.id, {**r, "device": {**target, **bad}}, 0, True)
+    await c.save(s.id, r, 0, True)
+    await rise(hass, c, s)
+    if initial == "off" and scenario == "stay_off":
+        assert not calls
+        return
+    if scenario in ("silent", "alarm"):
+        assert len(calls) == 1
+        await clear_reading(hass, s)
+        assert len(calls) == 1
+        return
+    assert [call.service for call in calls] == (
+        ["set_hvac_mode", "set_fan_mode"] if initial == "off" else ["set_fan_mode"]
+    )
+    assert hass.states.get(e.entity_id).state == (
+        "fan_only" if initial == "off" else initial
+    )
+    assert attrs["fan_mode"] == ("low" if initial == "off" else "high")
+    assert c.devices.owns(s.id)
+    before = len(calls)
+    if scenario == "manual":
+        hass.states.async_set(
+            e.entity_id,
+            hass.states.get(e.entity_id).state,
+            {**attrs, "temperature": 26},
+        )
+        await hass.async_block_till_done()
+    await clear_reading(hass, s)
+    if scenario == "manual":
+        assert len(calls) == before
+    else:
+        assert len(calls) == before + 1
+        assert hass.states.get(e.entity_id).state == initial
+        if initial != "off":
+            assert attrs["fan_mode"] == "medium"
+
+
+@pytest.mark.parametrize("initial", ["off", "on"])
+async def test_fan_speed_percentage(hass, indoor, initial):
+    c, r, calls, s = indoor
+    e, attrs = equipment(hass, r, calls, initial=initial)
+    attrs.update(percentage=25 if initial == "on" else 0)
+    attrs["supported_features"] |= int(FanEntityFeature.SET_SPEED)
+    hass.states.async_set(e.entity_id, initial, attrs)
+
+    async def fan(call):
+        calls.append(call)
+        attrs["percentage"] = call.data.get("percentage", 0)
+        hass.states.async_set(
+            e.entity_id,
+            "off" if call.service == "turn_off" else "on",
+            attrs,
+            context=call.context,
+        )
+
+    for service in ("turn_off", "turn_on", "set_percentage"):
+        hass.services.async_register("fan", service, fan)
+    r["device"].update(action="percentage", speed=75)
+    for value in (0, 101, "75", True):
+        with pytest.raises(AutomationError):
+            await c.save(
+                s.id, {**r, "device": {**r["device"], "speed": value}}, 0, True
+            )
+    await c.save(s.id, r, 0, True)
+    await rise(hass, c, s)
+    assert c.devices.owns(s.id)
+    assert attrs["percentage"] == 75
+    await clear_reading(hass, s)
+    assert hass.states.get(e.entity_id).state == initial
+    assert attrs["percentage"] == (25 if initial == "on" else 0)
+    assert len(calls) == 2

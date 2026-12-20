@@ -4294,3 +4294,57 @@ test("water guide opens the monitored leak list even after filtering other detec
   assert.equal(calls.length,before);
   panel.remove();
 });
+
+
+test("deleting a water group names it and requires a separate confirmation with the captured revision", async()=>{
+  const {panel,root,transport,calls}=setup("en");
+  const {data,target}=soundData("water","water_leak");
+  data.water_leak.configured_phones=[target];
+  transport.callbacks.at(-1)(data);
+  panel.go("groups");
+  const open=()=>root.querySelector('[data-sticky="remove-group-water-attic"]').click();
+  open();
+  assert.match(root.querySelector("dialog").textContent,/Zolder/);
+  assert.match(root.querySelector("dialog").textContent,/Default phones/);
+  panel.closeDialog();
+  assert.deepEqual(calls,[]);
+  open();
+  transport.callbacks.at(-1)({...data,routing_revision:5});
+  const confirm=root.querySelector("dialog .destructive");
+  confirm.click();confirm.click();
+  await tick();
+  assert.deepEqual(calls,[{type:"alarmmesh/hazard_routing",revision:4,operation:"delete",kind:"water",group_id:"attic"}]);
+  panel.remove();
+});
+
+test("clearing defaults is an editable draft and leaves the water group intact",async()=>{
+  const {panel,root,transport,calls}=setup("nl");
+  const {data,group,target}=soundData("water","water_leak");
+  data.water_leak.configured_phones=[target];
+  transport.callbacks.at(-1)(data); panel.go("phones");
+  assert.ok(root.querySelector(".unused-defaults"));
+  const open=()=>root.querySelector('[data-sticky="phones-defaults-water"]').click();
+  open();
+  root.querySelector(".clear-defaults").click();
+  assert.equal(root.querySelector('[name="group-phone"]').checked,false);
+  panel.closeDialog();open();
+  assert.equal(root.querySelector('[name="group-phone"]').checked,true);
+  root.querySelector(".clear-defaults").click();
+  assert.deepEqual(calls,[]);
+  root.querySelector("dialog form").dispatchEvent(new Event("submit",{cancelable:true}));
+  await tick();
+  assert.deepEqual(calls,[{type:"alarmmesh/hazard_routing",kind:"water",revision:4,operation:"defaults",phones:[]}]);
+  assert.deepEqual(group.phones,[target]);
+  panel.remove();
+});
+
+test("version mismatch offers a manual reload without changing the saved configuration",()=>{
+  const {panel,root,transport,calls}=setup("en"),data=normal();
+  transport.callbacks.at(-1)({...data,panel_version:"old"});
+  assert.match(root.querySelector(".panel-update").textContent,/Restart Home Assistant/);
+  const version=root.querySelector("footer small").textContent.split(" ")[1];
+  transport.callbacks.at(-1)({...data,panel_version:version});
+  assert.equal(root.querySelector(".panel-update"),null);
+  assert.deepEqual(calls,[]);
+  panel.remove();
+});

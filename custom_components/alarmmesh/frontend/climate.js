@@ -1,8 +1,8 @@
-import { normalSearch, searchTerms, el, icon, button } from "./ui.js?v=0.2.0-beta.6";
+import { normalSearch, searchTerms, el, icon, button } from "./ui.js?v=0.2.0-beta.7";
 
-import { installTools, examples, equipmentEditor, deviceLines, feedback, interactive } from "./climate-tools.js?v=0.2.0-beta.6";
+import { installTools, examples, equipmentEditor, deviceLines, deviceState, feedback, interactive } from "./climate-tools.js?v=0.2.0-beta.7";
 
-import { trendButton, roomLabels } from "./climate-history.js?v=0.2.0-beta.6";
+import { trendButton, roomLabels } from "./climate-history.js?v=0.2.0-beta.7";
 
 export const climateText = {
   nl: {
@@ -408,6 +408,24 @@ export function renderClimate(panel, main, compact=false) {
   help.append(el("summary",t.climateExplain),el("p",t.climateAbout),el("p",t.climateAge));
   if (!keys.length) { main.append(el("p",t.climateNoSensor,"notice"),help); return; }
   const filters=panel.climateFilters ||= {};
+  const chooser=el("section",undefined,"reading-chooser");
+  if(sensors.size) {
+    const text=el("div");
+    const visible=climate.sensors.filter(s=>s.home_visible!==false).length;
+    text.append(el("strong",t.homeChoose+" · "+visible+" / "+sensors.size),el("small",t.ct_chooseHint));
+    const mode=button("",()=>{
+      panel.compactReadings=!panel.compactReadings;
+      syncMode();
+    },"button");
+    mode.dataset.sticky="compact-readings";
+    const syncMode=()=>{
+      mode.replaceChildren(icon(panel.compactReadings?"view-grid-outline":"format-list-bulleted"),el("span",panel.compactReadings?t.ct_full:t.ct_compact));
+      main.classList.toggle("compact-readings",!!panel.compactReadings);
+    };
+    syncMode();
+    chooser.append(text,mode);
+    main.append(chooser);
+  }
   const records=climateIndex(t,climate);
   const hidden=r=>r.sensor?.home_visible===false;
   const showTools=keys.length>3 || records.some(hidden) || Object.values(filters).some(Boolean);
@@ -472,7 +490,8 @@ export function renderClimate(panel, main, compact=false) {
     const end=Math.min(matches.length,offset+pageSize);
     count.textContent=t.cxShowing+" · "+(matches.length>pageSize?(offset+1)+"–"+end+" / ":"")+matches.length;
     if(!matches.length) results.append(el("p",t.noFilterResults,"notice"));
-    cue.querySelector("span").textContent=filters.state==="issue"?t.cxAttentionHint:t.homeHint;
+    cue.hidden=filters.state!=="issue";
+    cue.querySelector("span").textContent=t.cxAttentionHint;
     const turn=next=>{
       draw(next);
       count.tabIndex=-1;count.focus({preventScroll:true});count.scrollIntoView({block:"center"});
@@ -617,7 +636,13 @@ function practice(t,detail,sensor,a,climate,simulated=false) {
     return text+(missing(item.id)?" · "+t.climateAsleep:row.scripts_paused?" · "+t.climatePaused:"");
   };
   const then=[];
-  if(!r.enabled) then.push(t.climateNoAction);
+  if(!r.enabled) {
+    then.push(t.climateNoAction);
+    if(r.phones.length || r.start || r.device) {
+      const configured=targets(t,r,a,climate).slice(1);
+      then.push(t.ct_selectedOff,...configured,t.ct_selectedHelp);
+    }
+  }
   else {
     if(blocked) then.push(t.climateNothing);
     for(const phone of r.phones) {
@@ -630,15 +655,19 @@ function practice(t,detail,sensor,a,climate,simulated=false) {
       then.push(deviceLines(t,climate,r.device)[0]);
       if(missing(r.device.id)||!equipment) then.push(t.climateAsleep);
       else if(row.scripts_paused) then.push(t.climatePaused);
-      else if(equipment.state===equipment.action && !row.active) then.push(t.ct_already);
+      else if(!row.active && deviceState(t,equipment,r.device)) then.push(deviceState(t,equipment,r.device));
     }
   }
   step(t.climateTrigger,then);
+  if(!r.enabled && then.length>1) {
+    flow.lastElementChild.classList.add("ct-configured-off");
+    if(row.missing.length) flow.lastElementChild.append(el("small",t.climateTargets+" · "+row.missing.join(", "),"warning-text"));
+  }
   const end=[t.climateLogEnd];
   if(r.enabled && r.recovery) end.push(row.active && !row.started?t.climateNoStart:target(r.recovery,t.climateRecovery),t.climateHelp);
   if(r.enabled && r.device) {
     const dev=climate.equipment?.find(i=>i.id===r.device.id);
-    const skip=missing(r.device.id)||!dev||row.scripts_paused||(row.active?!row.device_owned:dev.state===dev.action);
+    const skip=missing(r.device.id)||!dev||row.scripts_paused||(row.active?!row.device_owned:Boolean(deviceState(t,dev,r.device)));
     if(r.device.after==="leave") end.push(t.ct_leave);
     else if(skip) end.push(t.ct_noRestore);
     else end.push(deviceLines(t,climate,r.device)[1],t.ct_restoreHint);
@@ -746,6 +775,7 @@ export function climateDialog(panel,dialog,detail) {
       else preview.append(el("p",r.direction==="below"?t.climateBelowError:t.climateAboveError,"warning-text"));
     }
     for(const line of targets(t,r,a,data.climate)) preview.append(el("p",line));
+    if(!r.enabled && (r.phones.length || r.device || r.start)) preview.append(el("strong",t.climateNoAction));
     error.textContent="";
   };
   form.addEventListener("input",update); form.addEventListener("change",update); update();

@@ -104,9 +104,11 @@ const assert = require("node:assert/strict");
       assert.equal(await panel.locator(".room-summary").count(),3);
       await capture("home",true);
       await panel.locator(".extra-metrics summary").click();
-      assert(await panel.locator('[data-sticky="trend-dust"]').isVisible());
+      // The native details toggle populates extra readings on the next event.
+      await panel.locator('[data-sticky="trend-dust"]').waitFor({state:"visible"});
       await page.evaluate(()=>{window.fixture.revision++;window.push(window.fixture);});
-      assert(await panel.locator('[data-sticky="trend-dust"]').isVisible());
+      // The native details toggle populates extra readings on the next event.
+      await panel.locator('[data-sticky="trend-dust"]').waitFor({state:"visible"});
       await chart.click();
       assert.deepEqual(await calls(),[{type:"alarmmesh/climate_history",hours:24,source:"co2"}]);
       await page.evaluate(()=>{window.fixture.revision++;window.push(window.fixture);});

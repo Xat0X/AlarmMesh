@@ -1,8 +1,8 @@
-@import url("./components.css?v=0.2.0-beta.6");
-@import url("./home.css?v=0.2.0-beta.6");
-@import url("./climate-history.css?v=0.2.0-beta.6");
-@import url("./groups.css?v=0.2.0-beta.6");
-@import url("./phones.css?v=0.2.0-beta.6");
+@import url("./components.css?v=0.2.0-beta.7");
+@import url("./home.css?v=0.2.0-beta.7");
+@import url("./climate-history.css?v=0.2.0-beta.7");
+@import url("./groups.css?v=0.2.0-beta.7");
+@import url("./phones.css?v=0.2.0-beta.7");
 
 /* The panel gets its own width from HA. Native modal dialogs live in the viewport. */
 :host {
@@ -847,3 +847,21 @@ dialog :is(label,legend) { line-height:1.45; }
 .shell .climate-room h2 ha-icon {color:var(--accent)}
 .shell .climate-room h2::after {content:"";flex:1;height:1px;background:var(--line)}
 .shell .climate-results .climate-card:only-child .reading-head {grid-column:1}
+
+.shell .reading-chooser,.shell .panel-update {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:8px 16px;padding:12px 16px;margin-block:12px;background:var(--soft);border-radius:14px;
+}
+.shell .reading-chooser > div {flex:1 1 17rem;min-width:0}
+.shell .reading-chooser small {display:block;color:var(--muted);line-height:1.45;margin-top:3px}
+.shell .reading-chooser .button,.shell .choose-readings {min-height:44px;background:var(--surface);color:var(--accent);border:1px solid currentColor}
+.shell .choose-readings:hover,.shell .reading-chooser .button:hover {background:var(--soft)}
+.shell .climate-cue[hidden],dialog .ct-equipment .climate-field[hidden] {display:none}
+.shell .compact-readings .climate-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:8px}
+.shell .compact-readings .climate-card {padding:8px 14px;gap:4px;justify-content:start}
+.shell .compact-readings .climate-card > :not(.reading-head,.climate-reading,.warning-text,[role=alert]) {display:none}
+.shell .compact-readings .climate-reading {font-size:.87rem;gap:6px;min-height:0}
+.shell .compact-readings .climate-value {font-size:1rem}
+dialog .ct-configured-off p:nth-of-type(2) {color:var(--warn);font-weight:650;margin-top:12px}
+dialog .ct-configured-off p:last-child {color:var(--muted);font-size:.92em}
+dialog .ct-equipment select {min-width:0;max-width:100%}

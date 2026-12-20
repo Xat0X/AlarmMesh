@@ -98,7 +98,7 @@
 .shell .group-list li small.warning-text { color:var(--warn); }
 .shell .group-card[data-expanded] .group-glance { display:none; }
 .shell .group-card .group-list > .group-glance { color:var(--muted); margin:-4px 0 6px; font-size:13px; line-height:1.35; }
-.shell .group-card .group-glance span + span::before { content:" · "; }
+.shell .group-card .group-glance span + span::before { content:" \00b7  "; }
 .shell .group-card .group-list.group-effects {
   display:grid; align-content:start; grid-template-columns:minmax(0,1fr); gap:0 12px;
   grid-column:1/-1;
@@ -110,7 +110,7 @@
   font-size:14px; text-align:start; line-height:1.4; white-space:normal;
 }
 .shell .group-effect strong { font-weight:560; }
-.shell .group-effect strong::after { content:" · "; color:var(--muted); }
+.shell .group-effect strong::after { content:" \00b7  "; color:var(--muted); }
 .shell .group-effect span span { color:var(--ink); font-weight:630; }
 .shell .group-effect span strong { color:var(--muted); }
 .shell .group-effect[data-stale=true] span span { color:var(--warn); }
@@ -347,3 +347,10 @@ dialog .group-editor .actions .form-error { flex:1 1 270px; margin:0; font-size:
 @media (max-width:620px) {
   dialog:has(.group-editor) { width:100vw; }
 }
+
+.shell .group-footer .remove-group {
+  color:var(--muted);background:transparent;gap:6px;min-height:44px;
+}
+.shell .group-footer .remove-group:is(:hover,:focus-visible) {color:var(--warn);background:var(--soft)}
+dialog .clear-defaults {justify-self:start;margin-block:6px}
+dialog .clear-defaults + small {display:block;color:var(--muted);margin-bottom:12px;line-height:1.45}

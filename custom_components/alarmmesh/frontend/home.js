@@ -1,6 +1,6 @@
-import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.6";
+import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.7";
 
-import { roomMetrics } from "./climate-history.js?v=0.2.0-beta.6";
+import { roomMetrics } from "./climate-history.js?v=0.2.0-beta.7";
 
 export const withHome = Base => class extends Base {
   renderSmokeOverview(main) {
@@ -288,9 +288,7 @@ export const withHome = Base => class extends Base {
     const heading = onlyClimate ? t.readingsHere : onlyRoom ? t.devices : single && !single.floor ? t.byRoom : t.byFloor;
     const links=el("div",undefined,"floor-links");
     if(this.data.climate?.sensors.length) {
-      const manage=button(t.homeChoose,()=>{this.climateFilters={};this.go("climate");},"all-rooms-link choose-readings");
-      manage.prepend(icon("tune-variant"));
-      links.append(manage);
+      links.append(this.readingPicker());
     }
     if(!onlyClimate) links.append(button(t.allRooms, () => this.go("rooms"), "all-rooms-link"));
     section.append(this.section(heading,links));

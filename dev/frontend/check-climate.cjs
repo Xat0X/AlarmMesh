@@ -195,8 +195,8 @@ const assert = require("node:assert/strict");
       await page.evaluate(()=>{
         const f=window.fixture;
         f.climate.equipment=[
-          {id:"fan.studio",identity:"fan-1",device:"fan-physical",action:"on",state:"off",name:"Studio"},
-          {id:"climate.ac",identity:"ac-1",device:"ac-physical",action:"cool",state:"off",name:"Airco"}
+          {id:"fan.studio",identity:"fan-1",device:"fan-physical",action:"on",state:"off",name:"Studio",percentage:0},
+          {id:"climate.ac",identity:"ac-1",device:"ac-physical",action:"cool",state:"off",name:"Airco",fan_modes:["low","high"],fan_only:true}
         ];
         f.climate.sensors[1].unit="°C";f.climate.sensors[1].metric="temperature";
         f.climate.rules.pop();
@@ -217,6 +217,13 @@ const assert = require("node:assert/strict");
       await form.locator('[name="control"]').selectOption("device");
       await form.locator('[name="equipment"]').selectOption("climate.ac");
       assert.match(await form.locator(".climate-review").innerText(),/Airco/);
+      await form.locator('[name="device_action"]').selectOption("fan_mode");
+      await form.locator('[name="fan_mode"]').selectOption("high");
+      assert.equal(await form.locator('[name="start_speed"]').inputValue(),"");
+      await form.locator('[name="start_speed"]').selectOption("low");
+      await form.locator('[name="mobile_app_sim"]').check();
+      assert.match(await form.locator(".climate-review").innerText(),/high.*low/);
+      assert.equal(await form.locator('[name="enabled"]').isChecked(),false);
       await form.locator('[name="after"]').selectOption("leave");
       await form.locator('[name="enabled"]').check();
       await form.locator('[name="confirm"]').check();
@@ -224,7 +231,29 @@ const assert = require("node:assert/strict");
       assert.equal(await form.locator('[name="confirm"]').isChecked(),false);
       await fitsDialog();
       await form.locator('[name="control"]').evaluate(e=>{e.scrollIntoView({block:"start"});e.closest("dialog").scrollTop-=115;});
+      await form.locator('[name="device_action"]').evaluate(e=>e.scrollIntoView({block:"center"}));
       await capture("control");
+      await form.locator('[name="enabled"]').uncheck();
+      await form.locator("button.primary").click();
+      const quiet=await page.evaluate(()=>window.calls.at(-1));
+      assert.equal(quiet.rule.enabled,false);
+      assert.deepEqual(quiet.rule.device,{id:"climate.ac",identity:"ac-1",device:"ac-physical",action:"fan_mode",speed:"high",start_speed:"low",after:"restore"});
+      await page.evaluate(rule=>{
+        const f=window.fixture;
+        f.climate.rules.push({rule,active:false,missing:[],inside:true,unit:"°C"});
+        window.push(f);
+      },quiet.rule);
+      await panel.locator('[data-sticky="climate-practice-temperature"]').click();
+      const selectedOff=panel.locator(".ct-configured-off");
+      assert.match(await selectedOff.innerText(),/Telefoon|Mobile/);
+      assert.match(await selectedOff.innerText(),/Airco.*high.*low/);
+      assert.match(await selectedOff.innerText(),/Logbook only|Alleen een vermelding/);
+      await fitsDialog();
+      await capture("off-practice");
+      await closeDialog();
+      await openRule("temperature");
+      assert.equal(await form.locator('[name="fan_mode"]').inputValue(),"high");
+      assert.equal(await form.locator('[name="start_speed"]').inputValue(),"low");
       await closeDialog();
       for(const [key,preset] of [["humidity","moisture"],["voc_index","air"]]){
         await openRule(key);
@@ -240,6 +269,10 @@ const assert = require("node:assert/strict");
       assert.equal(await form.locator('[name="from"]').inputValue(),"22:00");
       await form.locator('[name="control"]').selectOption("device");
       await form.locator('[name="equipment"]').selectOption("fan.studio");
+      await form.locator('[name="device_action"]').selectOption("percentage");
+      await form.locator('[name="percentage"]').fill("75");
+      assert.match(await form.locator(".climate-review").innerText(),/75%/);
+      await form.locator('[name="device_action"]').selectOption("on");
       await form.locator('[name="mobile_app_sim"]').check();
       await form.locator('[name="enabled"]').check();
       await form.locator('[name="confirm"]').check();
@@ -294,7 +327,7 @@ const assert = require("node:assert/strict");
       assert.match(await outcome.innerText(),/geldige|valid/);
       await hypothetical.locator(":scope > button").click();
       assert.match(await outcome.innerText(),/22:10/);
-      assert.equal(await page.evaluate(()=>window.calls.length),3);
+      assert.equal(await page.evaluate(()=>window.calls.length),4);
       await fitsDialog();
       assert.deepEqual(errors,[]);
       checks++;

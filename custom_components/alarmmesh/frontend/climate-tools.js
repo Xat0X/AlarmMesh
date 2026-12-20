@@ -1,4 +1,4 @@
-import { el, icon, button } from "./ui.js?v=0.2.0-beta.6";
+import { el, icon, button } from "./ui.js?v=0.2.0-beta.7";
 
 // All examples are editable drafts. They never select an output or enable actions.
 const labels = {
@@ -11,6 +11,31 @@ const labels = {
   frost:["Vorst bewaken","Watch for frost"],
   air:["Luchtkwaliteit bewaken","Watch air quality"],
   device:["Apparaat","Device"],
+  command:["Bij overschrijding","When triggered"],
+  speed:["Ventilatorstand bij ingeschakelde airco","Fan speed while AC is running"],
+  fanMode:["Alleen ventilatorsnelheid aanpassen","Change fan speed only"],
+  percentage:["Ventilatorsnelheid (%)","Fan speed (%)"],
+  startSpeed:["Als de airco uitstaat","If the AC is off"],
+  stayOff:["Uit laten","Keep off"],
+  wake:["Alleen ventileren","Fan only"],
+  unknownSpeed:["Huidige snelheid onbekend. Herstellen kan niet, dus de opdracht wordt overgeslagen.","Current speed unknown. The command will be skipped because restoration is unavailable."],
+  offHint:["De airco blijft uit. Kies een startstand om alleen te ventileren.","AC stays off. Choose a start speed to run in fan-only mode."],
+  noWake:["Geen aparte ventilatiestand. De airco blijft uit.","Fan-only mode unavailable. The AC stays off."],
+  currentMode:["Huidige stand behouden","Keep current mode"],
+  ifOff:["Indien uit","If off"],
+  fanSpeed:["Ventilatorsnelheid","Fan speed"],
+  selectedOff:["Gekozen, maar automatische acties staan uit","Selected, but automatic actions are off"],
+  selectedHelp:["Wil je dit echt uitvoeren? Open de regel, zet automatische acties aan en bevestig je keuze.","To run these actions, edit the rule, turn on automatic actions and confirm."],
+  otherList:["Standaardtelefoons gelden alleen voor melders zonder groep. Een telefoon in beide lijsten krijgt voor hetzelfde incident één melding.","Default phones only apply to ungrouped detectors. A phone on both lists gets one notification for the same incident."],
+  clearDefaults:["Standaardkeuze wissen","Clear default selection"],
+  clearHelp:["Controleer de keuze en bewaar om te wissen. Groepsleden blijven geselecteerd. Overgenomen geluidsprofielen kunnen wijzigen.","Review and save to clear. Group recipients stay selected. Inherited sound profiles may change."],
+  noDefaults:["Geen standaardtelefoons gekozen","No default phones selected"],
+  groupOnly:["Alleen de groep en de bijbehorende instellingen worden verwijderd. De melders blijven in Home Assistant.","Only the group and its settings will be removed. Detectors stay in Home Assistant."],
+  compact:["Compacte lijst","Compact list"],
+  full:["Volledige kaarten","Full cards"],
+  chooseHint:["Gebruik de schakelaar op elke kaart. Verborgen metingen blijven actief voor je regels.","Use the switch on each card. Hidden readings still work in your rules."],
+  versions:["Paneel en integratie hebben verschillende versies. Herstart Home Assistant na een update en herlaad dit venster.","Panel and integration versions differ. Restart Home Assistant after updating, then reload this window."],
+  reload:["Paneel herladen","Reload panel"],
   direct:["Apparaat bedienen","Control a device"],
   choose:["Kies een apparaat","Choose a device"],
   unavailable:["Niet beschikbaar","Unavailable"],
@@ -126,12 +151,18 @@ export function equipmentEditor(t,climate,form,field,current,source) {
   const body=el("section",undefined,"ct-equipment");
   const select=field(body,"equipment",t.ct_device,"select");
   const hint=el("small");
+  const action=field(body,"device_action",t.ct_command,"select");
+  const speed=field(body,"fan_mode",t.ct_speed,"select");
+  const wake=field(body,"start_speed",t.ct_startSpeed,"select");
+  const percent=field(body,"percentage",t.ct_percentage,"number","",{min:1,max:100,step:1});
   const after=field(body,"after",t.climateEnd,"select");
   const explanation=el("small",t.ct_restoreHint);
   body.append(hint,explanation);
   form.append(body);
   const prev=current?.device;
-  const match=items.find(i=>prev && ["id","identity","device","action"].every(k=>prev[k]===i[k]));
+  const match=items.find(i=>prev && ["id","identity","device"].every(k=>prev[k]===i[k]) &&
+    (prev.action==="fan_mode" ? i.fan_modes?.includes(prev.speed) && (!prev.start_speed || i.fan_only && i.fan_modes.includes(prev.start_speed)) :
+      prev.action==="percentage" ? "percentage" in i : prev.action===i.action));
   option(select,"",prev&&!match?prev.id+" · "+t.ct_unavailable:t.ct_choose,!match);
   const busy=i=>climate.rules.some(({rule:r})=>r.source!==source && r.enabled && r.device?.device===i.device);
   for(const item of items) {
@@ -142,32 +173,89 @@ export function equipmentEditor(t,climate,form,field,current,source) {
   option(after,"leave",t.ct_leave,prev?.after==="leave");
   const scripts=el("div",undefined,"ct-equipment");
   form.append(scripts);
+  let last;
+  const show=(input,visible,required=visible)=>{
+    input.parentElement.hidden=!visible;
+    input.disabled=!visible;
+    input.required=required;
+  };
+  const choice=()=>{
+    const item=items.find(i=>i.id===select.value);
+    if(route.value!=="device" || !item || busy(item)) return null;
+    const {id,identity,device}=item;
+    const target={id,identity,device,action:action.value,after:after.value};
+    if(target.action==="fan_mode") {
+      if(!speed.value) return null;
+      target.speed=speed.value;
+      if(item.fan_only && wake.value) target.start_speed=wake.value;
+    } else if(target.action==="percentage") {
+      if(!percent.value || !percent.validity.valid) return null;
+      target.speed=Number(percent.value);
+    }
+    return target;
+  };
   const refresh=()=>{
     const active=route.value==="device";
     body.hidden=!active;scripts.hidden=route.value!=="script";
     select.required=active;
     const item=items.find(i=>i.id===select.value);
+    if(item!==last) {
+      last=item;
+      for(const field of [action,speed,wake]) field.replaceChildren();
+      const saved=item && item===match?prev:null;
+      percent.value=saved?.action==="percentage"?saved.speed:"";
+      if(item) {
+        if(item.action!=="fan_mode") option(action,item.action,item.action==="cool"?t.ct_cool:t.ct_power);
+        if("percentage" in item) option(action,"percentage",t.ct_fanSpeed,saved?.action==="percentage");
+        if(item.fan_modes) {
+          option(action,"fan_mode",t.ct_fanMode,saved?.action==="fan_mode");
+          option(speed,"",t.ct_fanSpeed+"…");
+          option(wake,"",t.ct_stayOff);
+          for(const mode of item.fan_modes) {
+            option(speed,mode,mode,saved?.speed===mode);
+            option(wake,mode,t.ct_wake+" · "+mode,saved?.start_speed===mode);
+          }
+        }
+      }
+    }
+    const fan=active && action.value==="fan_mode";
+    show(action,active && action.options.length>1);
+    show(speed,fan);
+    show(wake,fan && item?.fan_only,false);
+    show(percent,active && action.value==="percentage");
     after.disabled=!item;
-    after.options[0].textContent=item?.action==="cool"?t.ct_restore:t.ct_turnOff;
+    after.options[0].textContent=action.value==="on"?t.ct_turnOff:t.ct_restore;
     explanation.hidden=!item || after.value==="leave";
+    const target=choice();
     hint.textContent=!item?items.length?t.ct_deviceHelp:t.ct_none:
-      busy(item)?t.ct_busy:item.state===item.action?t.ct_already:
-      item.action==="cool"?t.ct_cool:t.ct_power;
+      busy(item)?t.ct_busy:fan && !item.fan_only && item.state==="off"?t.ct_noWake:
+      target?deviceState(t,item,target)||deviceLines(t,climate,target)[0]:t.ct_fanSpeed;
   };
   refresh();
   form.addEventListener("input",refresh);form.addEventListener("change",refresh);
-  return {scripts,route,choice:()=>{
-    const item=items.find(i=>i.id===select.value);
-    if(route.value!=="device" || !item || busy(item)) return null;
-    const {id,identity,device,action}=item;
-    return {id,identity,device,action,after:after.value};
-  }};
+  return {scripts,route,choice};
+}
+
+export function deviceState(t,item,target) {
+  if(target.action==="fan_mode" && item.state==="off") return target.start_speed?"":item.fan_only?t.ct_offHint:t.ct_noWake;
+  if(item.state!=="off" && target.after==="restore" && (
+    target.action==="fan_mode" && !item.fan_modes?.includes(item.fan_mode) ||
+    target.action==="percentage" && (!Number.isInteger(item.percentage) || item.percentage<1 || item.percentage>100)
+  )) return t.ct_unknownSpeed;
+  const same=target.speed!=null ? item.state!=="off" && item[target.action]===target.speed : item.state===target.action;
+  return same?t.ct_already:"";
 }
 
 export function deviceLines(t,climate,target) {
   const item=climate?.equipment?.find(i=>i.id===target.id && i.identity===target.identity);
-  return [(item?.name||target.id)+" · "+(target.action==="cool"?t.ct_cool:t.ct_power),
-    target.after==="leave"?t.ct_leave:target.action==="cool"?t.ct_restore:t.ct_turnOff];
+  let command=target.action==="cool"?t.ct_cool:t.ct_power;
+  if(target.action==="percentage") command=t.ct_fanSpeed+" · "+target.speed+"%";
+  if(target.action==="fan_mode") {
+    const off=target.start_speed?t.ct_wake+" · "+target.start_speed:t.ct_stayOff;
+    command=t.ct_currentMode+" · "+t.ct_fanSpeed+" · "+target.speed+" / "+t.ct_ifOff+" · "+off;
+  }
+  return [(item?.name||target.id)+" · "+command,
+    target.after==="leave"?t.ct_leave:target.action==="on"?t.ct_turnOff:t.ct_restore];
 }
 export function feedback(t,row) {
   const f=row.feedback;

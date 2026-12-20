@@ -1,5 +1,5 @@
-import { normalSearch as searchable, searchTerms, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, el, icon, button } from "./ui.js?v=0.2.0-beta.6";
-import { TEXT } from "./translations.js?v=0.2.0-beta.6";
+import { normalSearch as searchable, searchTerms, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, el, icon, button } from "./ui.js?v=0.2.0-beta.7";
+import { TEXT } from "./translations.js?v=0.2.0-beta.7";
 
 Object.assign(TEXT.nl, {
   groupSearch: "Zoek groep", groupAllKinds: "Alle soorten",
@@ -178,7 +178,14 @@ export const withGroups = Base => class extends Base {
         practice.title = t.silentDrill;
         footer.append(practice);
       }
-      if (footer.children.length) card.append(footer);
+      const remove=button(t.groupDelete,()=>this.openDialog({
+        kind:"delete",group,hazard:smoke?null:kind,revision:smoke?data.revision:data.routing_revision
+      }), "button remove-group");
+      remove.dataset.sticky="remove-group-"+kind+"-"+group.id;
+      remove.setAttribute("aria-label",t.groupDelete+" · "+group.name);
+      remove.prepend(icon("trash-can-outline"));
+      footer.append(remove);
+      card.append(footer);
       const extras = [...card.querySelectorAll(".group-extra")];
       extras.forEach((part,index) => {part.id = "route-" + rows.length + "-" + index;});
       toggle.setAttribute("aria-controls",extras.map(part => part.id).join(" "));
@@ -713,6 +720,24 @@ export const withGroups = Base => class extends Base {
       this.choicePicker(phoneBox, t.searchPhones);
       fields.append(phoneBox);
       const phones = () => inputs.filter(input => input.checked).map(input => input.value);
+      if (!isGroup && selected.length) {
+        const note=el("small",t.ct_clearHelp);
+        note.setAttribute("role","status");
+        const clear=button(t.ct_clearDefaults,()=>{
+          for(const input of inputs) {
+            if(!input.checked) continue;
+            input.checked=false;
+            input.dispatchEvent(new Event("change",{bubbles:true}));
+          }
+        },"button clear-defaults");
+        const refresh=()=>{
+          clear.disabled=!phones().length;
+          note.textContent=(clear.disabled?t.ct_noDefaults+" · ":"")+t.ct_clearHelp;
+        };
+        phoneBox.addEventListener("change",refresh);
+        phoneBox.before(clear,note);
+        refresh();
+      }
       const profiles = () => Object.fromEntries(phones().map(id => [id, editors.get(id)?.()]).filter(([, p]) => p));
       if (!available.length) phoneBox.append(el("p", t.noCompanionPhones));
       if (isGroup) {
@@ -849,7 +874,7 @@ export const withGroups = Base => class extends Base {
       const verify = el("details", undefined, "group-delete");
       const summary = el("summary", t.groupDelete);
       confirm.classList.add("destructive");
-      verify.append(summary, el("p", t.removeGroupHelp), button(t.cancel, () => {verify.open = false; summary.focus();}), confirm);
+      verify.append(summary, el("p", group.name+" · "+t.ct_groupOnly), el("p", t.removeGroupHelp), button(t.cancel, () => {verify.open = false; summary.focus();}), confirm);
       fields.insertBefore(verify,actions);
     }
     const phoneBox = fields.querySelector(".group-phone-picker");

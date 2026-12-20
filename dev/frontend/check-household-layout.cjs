@@ -256,7 +256,11 @@ const server=http.createServer((req,res)=>{
    await panel.locator("dialog .dialog-close").click();
    const group = panel.locator(".hazard-group").filter({has:page.getByRole("heading",{name:lang==="nl"?"Wasruimte":"Laundry",exact:true})});
    const practice = group.getByRole("button",{name:lang==="nl"?"Stille oefening · Wasruimte":"Silent practice · Laundry",exact:true});
-   assert.equal(await group.locator(".group-card-actions button").count(),3);
+   assert.equal(await group.locator(".group-card-actions button").count(),4);
+   await group.locator(".remove-group").click();
+   assert.match(await panel.locator("dialog h2").innerText(),/verwijderen|Delete/);
+   assert.match(await panel.locator("dialog").innerText(),/Wasruimte|Laundry/);
+   await panel.locator("dialog .dialog-close").click();
    await group.locator(".group-card-actions button").first().click();
    const editor = panel.locator("dialog .group-editor-columns");
    for (const [selector,query,selected] of [[".group-members", "sink", 2], [".group-phone-picker","spare",1]]) {
@@ -296,7 +300,7 @@ const server=http.createServer((req,res)=>{
    await check("detector-rooms");
    await panel.locator("nav [data-page=groups]").click();
    await panel.evaluate((_el,data)=>window.sendMock(data),compactFixture);
-   await panel.locator(".hazard-group .group-card-actions button").last().click();
+   await panel.locator('.hazard-group [data-sticky^="practice-"]').first().click();
    await panel.locator("dialog .floor-route-map").waitFor();
    assert.match(await panel.locator("dialog").innerText(),/Wasruimte|Laundry/);
    await check("water-practice");

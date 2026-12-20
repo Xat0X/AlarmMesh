@@ -1,5 +1,5 @@
-import { normalSearch, searchTerms, hazardKeys, kindIcons, hazardData, soundEntry, soundGroups, el, icon, button } from "./ui.js?v=0.2.0-beta.6";
-import { TEXT } from "./translations.js?v=0.2.0-beta.6";
+import { normalSearch, searchTerms, hazardKeys, kindIcons, hazardData, soundEntry, soundGroups, el, icon, button } from "./ui.js?v=0.2.0-beta.7";
+import { TEXT } from "./translations.js?v=0.2.0-beta.7";
 
 Object.assign(TEXT.nl, {
   findTask: "Snel zoeken", taskHint: "Taak of naam zoeken", noTasks: "Geen resultaat. Probeer een kortere naam of een alarmsoort.",
@@ -242,7 +242,7 @@ export const withPhones = Base => class extends Base {
       const grouped = new Set(groups.flatMap(g => g.members));
       const count = (hazard?.sources || []).filter(s => !grouped.has(s.key)).length;
       routes.push({
-        kind, label, title:t.defaultPhones, ungrouped:Boolean(groups.length),
+        kind, label, title:t.defaultPhones, ungrouped:Boolean(groups.length), count,
         note:(groups.length ? t.ungroupedDetectors + ": " : "") + this.detectorCount(count),
         targets:hazard?.configured_phones || [], empty:t.noDefaultPhones, ...scope(count),
         sticky:"phones-defaults-" + kind, detail:{kind:"hazardRouting", mode:"defaults", hazard:kind}
@@ -381,7 +381,7 @@ export const withPhones = Base => class extends Base {
       copy.append(el("strong", route.label));
       const context = route.detail.group ? route.title : (route.ungrouped ? t.phoneUngrouped
         : route.kind === "smoke" && d.groups.length ? t.phoneShared : "");
-      if (context) copy.append(el("small", context, "phone-scope"));
+      if (context) copy.append(el("small", route.ungrouped?context+" · "+this.detectorCount(route.count):context, "phone-scope"));
       const recipients = route.targets.map(id => names.get(id)).join(", ");
       const full = [route.label, route.title, route.note, recipients || route.empty, route.off].filter(Boolean).join(" · ");
       copy.append(el("small", full, "phone-a11y"));
@@ -397,6 +397,7 @@ export const withPhones = Base => class extends Base {
       const byPhone = this.phoneView === "device", query = searchTerms(search.value);
       for (const tab of tabs.children) tab.setAttribute("aria-pressed", String((tab.dataset.mode === "device") === byPhone));
       hint.textContent = routes.length && ids.size ? t[byPhone ? "phoneDeviceGuide" : "phoneGuide"] : "";
+      if(routes.some(route=>route.ungrouped && route.targets.length)) hint.textContent+=" "+t.ct_otherList;
       const phoneWords=new Map([...ids].map(id=>[id,normalSearch(names.get(id)+" "+id)]));
       const routeWords=new Map(routes.map(r=>[r,normalSearch([labelFor(r),r.title,r.note].join(" "))]));
       const matches=(id,route)=>query.every(word=>phoneWords.get(id)?.includes(word) || routeWords.get(route)?.includes(word));
@@ -423,7 +424,19 @@ export const withPhones = Base => class extends Base {
           const box = sections.get(route.kind), grid = el("div", undefined, "phone-grid");
           box.append(heading(route));
           for (const id of shown) grid.append(shortcut(route, id, false));
-          if (grid.children.length) box.append(grid);
+          if(route.ungrouped && route.state==="unused" && grid.children.length) {
+            const saved=el("details",undefined,"unused-defaults");
+            saved.dataset.sticky="unused-defaults-"+route.kind;
+            saved.open=Boolean(query.length || this.openDefaults?.has(route.kind));
+            saved.addEventListener("toggle",()=>{
+              if(!saved.isConnected || query.length) return;
+              this.openDefaults??=new Set();
+              if(saved.open) this.openDefaults.add(route.kind);
+              else this.openDefaults.delete(route.kind);
+            });
+            saved.append(el("summary",t.phoneNoSources+" · "+t.defaultPhones+" ("+route.targets.length+")"),grid);
+            box.append(saved);
+          } else if (grid.children.length) box.append(grid);
         }
       }
       empty.textContent = list.children.length ? "" : query.length ? t.phoneNoRouteMatch

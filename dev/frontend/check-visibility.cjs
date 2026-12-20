@@ -40,6 +40,18 @@ module.exports=async function checkVisibility(page,panel,capture,fits,width,lang
   const metric=id=>panel.locator('[data-sticky="trend-'+id+'"]');
   const manage=panel.locator(".choose-readings");
   await manage.waitFor();
+  await page.evaluate(()=>{
+    const f=window.fixture;
+    f.panel_version="previous";
+    window.push(structuredClone(f));
+  });
+  await panel.locator(".panel-update button").waitFor();
+  await page.evaluate(()=>{
+    const f=window.fixture;
+    f.panel_version=document.querySelector("alarmmesh-panel").shadowRoot.querySelector("footer small").textContent.split(" ")[1];
+    window.push(structuredClone(f));
+  });
+  assert.equal(await panel.locator(".panel-update").count(),0);
   await fits(".room-summary");
   await fits(".room-metric");
   assert.notEqual(await metric("hvac_room_temperature").innerText(),await metric("hvac_buiten_temperatuur").innerText());
@@ -47,8 +59,16 @@ module.exports=async function checkVisibility(page,panel,capture,fits,width,lang
   await capture("before",true);
   await manage.click();
   const id="hvac_buiten_temperatuur";
+  const compact=panel.locator('[data-sticky="compact-readings"]');
+  await compact.click();
+  assert.equal(await panel.locator(".climate-buttons:visible").count(),0);
   await toggle(id).click();
   assert.equal(await toggle(id).getAttribute("aria-checked"),"false");
+  assert.equal(await panel.locator(".climate-buttons:visible").count(),0);
+  await fits(".reading-head");
+  await capture("compact-readings");
+  await compact.click();
+  assert.ok(await panel.locator(".climate-buttons:visible").count());
   assert.equal(await panel.locator('[data-hidden-home="true"]').count(),1);
   assert.deepEqual(await page.evaluate(()=>window.visibilityCalls),[{type:"alarmmesh/climate_visibility",source:id,visible:false}]);
   await fits(".climate-card");await fits(".reading-head");
@@ -100,6 +120,7 @@ module.exports=async function checkVisibility(page,panel,capture,fits,width,lang
     window.push(structuredClone(f));
   });
   assert.equal(await panel.locator(".floor-card,.climate-card").count(),0);
+  await manage.waitFor();
   await panel.locator(".climate-link").click();
   assert.equal(await panel.locator('[data-hidden-home="true"]').count(),9);
   assert((await page.evaluate(()=>window.visibilityCalls)).every(m=>m.type==="alarmmesh/climate_visibility"));

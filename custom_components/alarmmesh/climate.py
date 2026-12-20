@@ -65,7 +65,11 @@ DIRECT = vol.Schema(
         "id": IDENTITY,
         "identity": IDENTITY,
         "device": IDENTITY,
-        "action": vol.In(("on", "cool")),
+        "action": vol.In(("on", "cool", "fan_mode", "percentage")),
+        vol.Optional("speed"): vol.Any(
+            IDENTITY, vol.All(integer, vol.Range(min=1, max=100))
+        ),
+        vol.Optional("start_speed"): IDENTITY,
         "after": vol.In(("restore", "leave")),
     },
     required=True,
@@ -88,6 +92,16 @@ def conflict(rules, key, rule):
 
 
 def validate(rule):
+    if target := rule.get("device"):
+        action = target["action"]
+        speed = target.get("speed")
+        if (
+            (action == "fan_mode" and not isinstance(speed, str))
+            or (action == "percentage" and type(speed) is not int)
+            or (action not in ("fan_mode", "percentage") and speed is not None)
+            or ("start_speed" in target and action != "fan_mode")
+        ):
+            raise vol.Invalid("invalid fan speed")
     if (
         not METRICS[rule["metric"]][2]
         <= rule["low"]
@@ -652,6 +666,24 @@ class IndoorClimate:
         if not recovery:
             for phone in rule["phones"]:
                 await self._dispatch(rule, phone, True, False, source)
+
+    def can_continue(self, rule, source):
+        """Recheck the reading and schedule between the two AC requests."""
+        key = rule["source"]
+        sensor = self._entity(key)
+        now = dt_util.utcnow()
+        value = reading(self.hass, sensor, now, rule["metric"])
+        return (
+            not self.closed
+            and not self.error
+            and key in self.active
+            and rule == self.rules.get(key)
+            and rule["enabled"]
+            and value is not None
+            and sensor.entity_id == source
+            and crossed(rule, value)
+            and in_window(rule, dt_util.as_local(now))
+        )
 
     def _alarm_active(self):
         # Never start a climate script during a combustion alarm. This

@@ -5,6 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from homeassistant.components.climate import ClimateEntityFeature
 from homeassistant.components.fan import FanEntityFeature
 from homeassistant.core import Context, callback
 from homeassistant.helpers import entity_registry as er
@@ -51,11 +52,12 @@ def describe(hass, entity):
     if not state or state.attributes.get("restored"):
         return None
     domain = entity.domain
+    features = state.attributes.get("supported_features", 0)
+    extra = {}
     if domain == "climate":
         modes = state.attributes.get("hvac_modes") or ()
         if (
             not isinstance(modes, (list, tuple))
-            or "cool" not in modes
             or "off" not in modes
             or state.state not in modes
             or state.state
@@ -63,14 +65,35 @@ def describe(hass, entity):
             or not hass.services.has_service(domain, "set_hvac_mode")
         ):
             return None
-        action = "cool"
+        speeds = state.attributes.get("fan_modes")
+        if (
+            isinstance(features, int)
+            and features & ClimateEntityFeature.FAN_MODE
+            and hass.services.has_service("climate", "set_fan_mode")
+            and isinstance(speeds, (list, tuple))
+            and speeds
+            and all(isinstance(s, str) and 0 < len(s) <= 128 for s in speeds)
+        ):
+            extra.update(
+                fan_modes=list(dict.fromkeys(speeds)),
+                fan_mode=state.attributes.get("fan_mode"),
+                fan_only="fan_only" in modes,
+            )
+        if "cool" not in modes and not extra:
+            return None
+        action = "cool" if "cool" in modes else "fan_mode"
     else:
         if state.state not in ("on", "off") or not all(
             hass.services.has_service(domain, op) for op in ("turn_on", "turn_off")
         ):
             return None
         if domain == "fan":
-            features = state.attributes.get("supported_features", 0)
+            if (
+                isinstance(features, int)
+                and features & FanEntityFeature.SET_SPEED
+                and hass.services.has_service("fan", "set_percentage")
+            ):
+                extra["percentage"] = state.attributes.get("percentage")
             required = FanEntityFeature.TURN_ON | FanEntityFeature.TURN_OFF
             if not isinstance(features, int) or features & required != required:
                 return None
@@ -89,14 +112,28 @@ def describe(hass, entity):
         device=entity.device_id or entity.id,
         action=action,
         state=state.state,
+        **extra,
     )
 
 
 def resolve(hass, target):
     item = describe(hass, er.async_get(hass).async_get(target["id"]))
-    if item and all(item[k] == target[k] for k in ("identity", "device", "action")):
-        return item
-    return None
+    if not item or any(item[k] != target[k] for k in ("identity", "device")):
+        return None
+    action = target["action"]
+    if action == "fan_mode":
+        speeds = item.get("fan_modes", [])
+        start = target.get("start_speed")
+        if target["speed"] not in speeds or (
+            start is not None and (not item["fan_only"] or start not in speeds)
+        ):
+            return None
+    elif action == "percentage":
+        if "percentage" not in item:
+            return None
+    elif action != item["action"]:
+        return None
+    return item
 
 
 @dataclass
@@ -109,6 +146,9 @@ class Request:
     recovery: bool
     context: Context
     until: datetime
+    speed: str | int | None = None
+    previous_speed: str | int | None = None
+    starting: bool = False
     accepted: bool = False
     observed: tuple | None = None
     changed: bool = False
@@ -215,12 +255,52 @@ class DirectDevices:
                 reason = "unowned"
             self.report(key, req, reason)
             return
-        if expected == item["state"]:
-            self.report(key, req, "already")
-            return
         domain = item["domain"]
         data = {"entity_id": target["id"]}
-        if domain == "climate":
+        action = target["action"]
+        speed_control = action in ("fan_mode", "percentage")
+        was_off = item["state"] == "off"
+        if speed_control and not (restore and expected == "off"):
+            req.previous_speed = item.get(action)
+            req.speed = old.previous_speed if restore else target["speed"]
+            req.expected = item["state"]
+            if not was_off and req.previous_speed == req.speed:
+                self.report(key, req, "already")
+                return
+            if action == "fan_mode":
+                if was_off:
+                    if not target.get("start_speed") or restore:
+                        self.report(key, req, "skipped")
+                        return
+                    req.starting = True
+                    req.expected = "fan_only"
+                    req.speed = target["start_speed"]
+                if req.speed not in item["fan_modes"] or (
+                    not was_off
+                    and target["after"] == "restore"
+                    and req.previous_speed not in item["fan_modes"]
+                ):
+                    self.report(key, req, "skipped")
+                    return
+                service = "set_fan_mode"
+            else:
+                if (
+                    not was_off
+                    and target["after"] == "restore"
+                    and (
+                        type(req.previous_speed) is not int
+                        or not 1 <= req.previous_speed <= 100
+                    )
+                ):
+                    self.report(key, req, "skipped")
+                    return
+                req.expected = "on"
+                service = "turn_on" if was_off else "set_percentage"
+            data[action] = req.speed
+        elif expected == item["state"]:
+            self.report(key, req, "already")
+            return
+        elif domain == "climate":
             if (
                 expected
                 not in self.hass.states.get(target["id"]).attributes["hvac_modes"]
@@ -231,6 +311,9 @@ class DirectDevices:
             service = "set_hvac_mode"
         else:
             service = "turn_" + expected
+
+        # A service may return before the AC publishes its state.
+        wake_feedback = asyncio.Event() if req.starting else None
 
         @callback
         def observed(event):
@@ -244,7 +327,12 @@ class DirectDevices:
                     return
                 req.changed = True
             elif (
-                state.state == expected
+                state.state == req.expected
+                and (
+                    req.speed is None
+                    or req.starting
+                    or state.attributes.get(action) == req.speed
+                )
                 and state.context.id == req.context.id
                 and dt_util.utcnow() <= req.until
             ):
@@ -257,6 +345,8 @@ class DirectDevices:
                 req.changed = True
             else:
                 return
+            if req.starting and wake_feedback:
+                wake_feedback.set()
             self._finish(key, req)
 
         @callback
@@ -271,16 +361,56 @@ class DirectDevices:
         )
         try:
             async with asyncio.timeout(10):
-                await self.hass.services.async_call(
-                    domain, service, data, blocking=True, context=req.context
-                )
+                if wake_feedback:
+                    # Only fan-only mode may wake a stopped AC. Never guess a
+                    # heating/cooling mode or send a second blind command.
+                    await self.hass.services.async_call(
+                        domain,
+                        "set_hvac_mode",
+                        {"entity_id": target["id"], "hvac_mode": "fan_only"},
+                        blocking=True,
+                        context=req.context,
+                    )
+                    # Bound the wait inside the existing command deadline.
+                    async with asyncio.timeout(3):
+                        await wake_feedback.wait()
+                    if self.requests.get(key) is not req or self.owner.closed:
+                        return
+                    current = resolve(self.hass, target)
+                    state = self.hass.states.get(target["id"])
+                    if (
+                        not current
+                        or current["state"] != "fan_only"
+                        or state.context.id != req.context.id
+                        or req.changed
+                        or not req.observed
+                        or controls(state) != req.observed
+                        or self.owner._alarm_active()
+                        or not self.owner.can_continue(rule, source)
+                    ):
+                        self.reset(key)
+                        self.report(key, req, "unconfirmed")
+                        return
+                    req.starting = False
+                    if current["fan_mode"] == req.speed:
+                        req.observed = controls(state)
+                    else:
+                        req.observed = None
+                if not req.observed:
+                    await self.hass.services.async_call(
+                        domain, service, data, blocking=True, context=req.context
+                    )
         except asyncio.CancelledError:
             self.reset(key)
             raise
         except Exception as exc:
             self.reset(key)
             self.report(
-                key, req, "unconfirmed" if isinstance(exc, TimeoutError) else "failed"
+                key,
+                req,
+                "unconfirmed"
+                if isinstance(exc, TimeoutError) or wake_feedback
+                else "failed",
             )
             return
         if self.owner.closed or self.requests.get(key) is not req:
