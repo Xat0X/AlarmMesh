@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.7 — Local candidate
+## 0.2.0-beta.7 — 2026-12-20
 
 - **Choose readings** is now available from Home, Detectors and Settings. A compact list helps households with many readings. The panel shows its version and offers to reload when the integration reports a different version.
 - Silent practice shows saved phones and controls even when actions are off, with a separate explanation of what would actually run.
