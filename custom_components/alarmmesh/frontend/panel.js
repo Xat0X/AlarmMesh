@@ -614,7 +614,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       const openMetrics=new Set([...previous.querySelectorAll("details.extra-metrics[open]")].map(node=>node.dataset.area));
       if(openMetrics.size) for(const node of shell.querySelectorAll("details.extra-metrics")) node.open=openMetrics.has(node.dataset.area);
       if (openCare.size) for (const card of shell.querySelectorAll("details.maintenance-device")) card.open = openCare.has(card.dataset.source);
-      for (const selector of [".climate-help", ".more-filters", ".reading-help", ".maintenance-delivery", ".maintenance-limits", ".activity-limits", ".settings-help", ".phone-settings-summary", ".sounder-history", ".phone-incident-history", ".quiet-sources", ".group-create", ".incident-tools", ".incident-timeline", ".incident-older", ".incident-tools .phone-user-evidence"]) {
+      for (const selector of [".climate-help", ".more-filters", ".reading-help", ".maintenance-delivery", ".reminder-list", ".maintenance-limits", ".activity-limits", ".settings-help", ".phone-settings-summary", ".sounder-history", ".phone-incident-history", ".quiet-sources", ".group-create", ".incident-tools", ".incident-timeline", ".incident-older", ".incident-tools .phone-user-evidence"]) {
         const before = previous.querySelector(selector), after = shell.querySelector(selector);
         if (before && after) after.open = before.open;
       }
@@ -2113,14 +2113,6 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       target.start_feedback === "feedback_late_matched" ? this.t.activationLate :
       sent || reason?.startsWith("feedback_") ? this.t.activationUnconfirmed : "";
     return [status, activation, this.t["activity_result_" + target.stop_feedback]].filter(Boolean).join(" · ");
-  }
-  renderReminders(parent) {
-    const t=this.t, data=this.data.reminders, section=el("section",undefined,"notice reminder-list"); section.append(el("h2",t.reminders),el("p",t.reminderNote));
-    if(data.error) section.append(el("p",t[data.error] || t.error,"warning-text"));
-    if(!data.items.length) section.append(el("p",t.reminderEmpty));
-    for(const item of data.items) {const row=el("section");row.append(el("h3",this.sourceName(item.source)),el("p",`${t[item.enabled ? 'enabled':'disabled']} · ${item.date} · ${t['reminder_'+item.status] || t.guide_unknown}`));if(item.attention) row.append(el("p",t[item.attention],"warning-text"));row.append(button(t.configureReminder,()=>this.openDialog({kind:"reminder",id:item.source})));section.append(row);}
-    for(const source of this.data.sources.filter(s=>!data.items.some(r=>r.source===s.entity_id))) section.append(button(`${t.configureReminder}: ${source.name}`,()=>this.openDialog({kind:"reminder",id:source.entity_id})));
-    parent.append(section);
   }
   reminderForm(parent,detail) {
     const t=this.t, source=this.data.sources.find(s=>s.entity_id===detail.id), serverSaved=this.data.reminders.items.find(i=>i.source===detail.id), saved=detail.restoredDraft?.value || serverSaved, revision=detail.restoredDraft?.revision ?? this.data.reminders.revision;

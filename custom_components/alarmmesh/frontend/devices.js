@@ -1,5 +1,26 @@
 import { matchesTerms, searchTerms, hazardKeys, hazardIcons, stateRank, kindIcons, stateIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.9";
 
+function batteryReading(source) {
+  const health=source.identity_changed ? null : source.capability?.details?.maintenance;
+  const raw=health?.battery_percent;
+  const percent=Number.isFinite(raw) && raw>=0 && raw<=100 ? raw : null;
+  const low=health?.battery_low===true || (percent!=null && percent<=20);
+  const level=percent==null ? null : Math.floor(percent/10)*10;
+  const symbol=low ? "battery-alert-variant-outline" : level==null ? "battery-unknown" :
+    level===100 ? "battery" : "battery-"+level;
+  return {health,percent,low,symbol};
+}
+
+function careSetting(cls,key,symbol,title,status,warning=false) {
+  const section=el("details",undefined,"care-setting "+cls);
+  const summary=el("summary");
+  summary.dataset.sticky=key;
+  summary.append(icon(symbol),el("strong",title),el("span",status,"care-value"),icon("chevron-down"));
+  section.append(summary);
+  if(warning) section.classList.add("care-needed");
+  return section;
+}
+
 export const withDevices = Base => class extends Base {
   readingLabel(source) {
     return this.t[source.kind + (source.state === "off" ? "Quiet" : "_" + source.state)] || this.t.UNKNOWN;
@@ -59,12 +80,10 @@ export const withDevices = Base => class extends Base {
       if (compact && source.capability?.controls?.length) name.append(el("small", this.capabilityLabel(source.capability), "device-capability"));
       if (!compact && source.capability) name.append(el("small", `${this.providerLabel(source.capability)} · ${this.capabilityLabel(source.capability)}`));
       if (this.nameCounts.get(key(source)) > 1) name.append(el("small", source.entity_id, "source-identity"));
-      const health = source.capability?.details?.maintenance;
-      const percent = health?.battery_percent;
-      const valid = !source.identity_changed && typeof percent === "number" && Number.isFinite(percent) && percent >= 0 && percent <= 100;
-      const low = !source.identity_changed && (health?.battery_low === true || valid && percent <= 20);
+      const {percent,low,symbol}=batteryReading(source);
+      const valid=percent!=null;
       const battery = el("span", valid ? `${this.t.battery}: ${percent}%${low ? ` · ${this.t.lowBatteryShort}` : ''}` : low ? this.t.batteryLowShort : this.t.batteryUnknown, `source-battery${low ? ' warning-text' : ''}`);
-      battery.prepend(icon(low ? "battery-alert-variant-outline" : valid ? "battery-outline" : "battery-unknown"));
+      battery.prepend(icon(symbol));
       if (!compact) name.append(battery);
       row.append(icon(kindIcons.smoke), name);
       if (compact) {
@@ -296,6 +315,36 @@ export const withDevices = Base => class extends Base {
     const summary = this.filterSummary(count, f, clearFilters, "device", filters);
     bar.append(filters); parent.append(bar,summary.row,results); draw();
   }
+  renderReminders(parent) {
+    const t=this.t, {items,error}=this.data.reminders;
+    const warning=error || items.some(item=>item.attention || ["failed","outcome_unknown","startup_suppressed"].includes(item.status));
+    const count=items.filter(item=>item.enabled).length;
+    const value=warning ? t.needsAttention : count ? t.careActive.replace("{count}",count) : items.length ? t.disabled : t.careNotSet;
+    const section=careSetting("reminder-list","care-reminders","calendar-clock",t.careReminders,value,!!warning);
+    if(error) section.append(el("p",t[error] || t.error,"warning-text"));
+    if(warning) section.open=true;
+    const list=el("div",undefined,"care-options");
+    const option=(id,name,item)=>{
+      const row=button("",()=>this.openDialog({kind:"reminder",id}),"care-option");
+      row.dataset.sticky="care-reminder-"+id;
+      const copy=el("span");
+      copy.append(el("strong",name || id));
+      if(item) {
+        copy.append(el("small",[item.enabled ? t.enabled : t.disabled,item.date,t["reminder_"+item.status] || t.guide_unknown].join(" · ")));
+        if(item.attention) copy.append(el("small",t[item.attention] || t.guide_unknown,"warning-text"));
+      }
+      row.append(copy,icon(item ? "chevron-right" : "plus"));
+      list.append(row);
+    };
+    for(const item of items) option(item.source,this.sourceName(item.source),item);
+    const assigned=new Set(items.map(item=>item.source));
+    const remaining=this.data.sources.filter(s=>!assigned.has(s.entity_id));
+    if(remaining.length) list.append(el("h3",t.configureReminder));
+    for(const s of remaining) option(s.entity_id,s.name);
+    if(!list.childElementCount) list.append(el("p",t.careNoSmoke));
+    section.append(list,el("small",t.reminderNote));
+    parent.append(section);
+  }
   renderMaintenance(parent) {
     const t = this.t, data = this.data;
     const unavailable = data.sources.filter(source => source.identity_changed || ["MISSING", "UNREACHABLE", "UNKNOWN"].includes(source.status));
@@ -306,12 +355,14 @@ export const withDevices = Base => class extends Base {
       issue.append(button(replacement ? t.recoverSource : t.inspectDetector, () => this.openDialog({kind:replacement ? "recovery" : "source", id:source.entity_id}), "button primary"));
       parent.append(issue);
     }
+    const tools=el("div",undefined,"care-tools");
     const limits = el("details",undefined,"maintenance-limits");
     limits.append(el("summary",t.aboutInformation),el("p",t.maintenanceSummary),el("p",t.maintenanceNote));
     if (data.maintenance) {
-      const section = el("details", undefined, "notice maintenance-delivery");
-      section.append(el("summary", t.maintenanceNotifications));
-      section.append(el("h2", t.maintenanceNotifications), el("p", t[data.maintenance.settings.enabled ? "enabled" : "disabled"]), button(t.configureMaintenance, () => this.openDialog({kind: "maintenance"})));
+      const setting=data.maintenance;
+      const section=careSetting("maintenance-delivery","care-phone","bell-outline",t.carePhone,
+        setting.error ? t.needsAttention : t[setting.settings.enabled ? "enabled" : "disabled"],!!setting.error);
+      section.append(button(t.configureMaintenance, () => this.openDialog({kind:"maintenance"})));
       if (data.maintenance.error) section.append(el("p", t[data.maintenance.error] || t.error, "warning-text"));
       for (const issue of data.maintenance.issues) {
         const row = el("section", undefined, "maintenance-receipt");
@@ -319,10 +370,12 @@ export const withDevices = Base => class extends Base {
         for (const [recipient, receipt] of Object.entries(issue.receipts)) for (const [phase, status] of Object.entries(receipt)) row.append(el("p", `${recipient.replace(/^mobile_app_/, "")} · ${t[phase === "problem" ? "maintenanceProblem" : "maintenanceRecoveryReceipt"]}: ${t['delivery_' + status] || t.guide_unknown}`));
         section.append(row);
       }
-      section.append(el("small", t.maintenanceDeliveryNote)); parent.append(section);
+      section.append(el("small", t.maintenanceDeliveryNote)); tools.append(section);
     }
     const config = el("section", undefined, "notice configuration-issues");
-    config.append(el("h2", t.configurationIssues));
+    const heading=el("h2", t.configurationIssues);
+    heading.prepend(icon("tune-variant"));
+    config.append(heading);
     const issues = data.review?.issues;
     if (!issues) config.append(el("p", t.guide_unknown));
     else if (!issues.length) config.append(el("p", t.noConfigurationIssues));
@@ -333,41 +386,76 @@ export const withDevices = Base => class extends Base {
       config.append(row);
     }
     if (issues?.length) parent.append(config);
-    parent.append(this.section(t.deviceReports));
-    // Device cards sit side by side on wide panels so each label stays next to its value.
-    const devices = el("div", undefined, "maintenance-devices");
-    const others = otherSources(data);
-    if (data.sources.length || others.length) parent.append(devices);
-    const sorted = data.sources.toSorted((a,b) => Number(this.needsCare(b)) - Number(this.needsCare(a)));
-    for (const source of sorted) {
+    if(data.reminders) this.renderReminders(tools);
+    if(tools.childElementCount) parent.append(tools);
+    const devices=el("div",undefined,"maintenance-devices");
+    const sources=[...data.sources,...otherSources(data)];
+    if(sources.length) {
+      const title=this.section(t.deviceReports);
+      title.classList.add("care-heading");
+      title.querySelector("h2").append(el("span",String(sources.length),"care-count"));
+      parent.append(title,devices);
+    }
+    const rank=s=>this.sourceState(s)==="alarm" ? 0 : this.sourceState(s)!=="ok" ? 1 : this.needsCare(s) ? 2 : 3;
+    for(const source of sources.sort((a,b)=>rank(a)-rank(b))) {
+      const kind=source.kind || "smoke", smoke=kind==="smoke", state=this.sourceState(source);
+      const summary=smoke ? el("summary") : button("",()=>this.openDialog({
+        kind:"hazardSource",hazard:kind,id:source.key
+      }),"care-reading");
+      summary.classList.add("care-row");
+      summary.dataset.sticky="care-"+(smoke ? source.entity_id : kind+"-"+source.key);
+      summary.dataset.kind=kind;
+      summary.dataset.state=state;
+      const info=el("span",undefined,"care-info");
+      const name=source.name || (smoke ? source.entity_id : t[kind+"Unnamed"]);
+      const location=el("span",source.area_name || source.area || t.noRoom,"care-location");
+      if(!smoke && state!=="ok") location.append(" · "+t[kind+"Title"]);
+      const reading=source.identity_changed ? t.source_identity_changed :
+        smoke ? t[source.status] || t.UNKNOWN : this.readingLabel(source);
+      const meta=el("span",undefined,"care-meta");
+      const status=el("span",reading,"care-status");
+      status.prepend(icon(stateIcons[state]));
+      meta.append(location,status);
+      info.append(el("strong",name),meta);
+      summary.append(icon(kindIcons[kind]),info);
+      if(!smoke) {
+        const label=t[kind+"Title"] || "";
+        summary.setAttribute("aria-label",[name,location.textContent,state==="ok" && label,reading].filter(Boolean).join(" · "));
+        if(state!=="ok") summary.classList.add("care-needed");
+        summary.append(icon("chevron-right"));
+        devices.append(summary);
+        continue;
+      }
       const card = el("details", undefined, "notice maintenance-device");
       card.dataset.source = source.entity_id;
-      const health = source.identity_changed ? null : source.capability?.details?.maintenance;
-      const summary = el("summary");
-      summary.dataset.sticky = "care-" + source.entity_id;
-      const info = el("span");
-      info.append(el("strong",source.name), el("small", [source.area_name || t.noRoom, t[source.status] || t.UNKNOWN].join(" · ")));
+      const {health,percent,low,symbol}=batteryReading(source);
       const record = source.identity_changed ? null : source.selftest?.record;
       if (record) info.append(el("small", t.lastTest + " · " + (t["test_" + record.status] || t.guide_unknown)));
-      const percent = health?.battery_percent;
-      const battery = el("span", percent == null ? health?.battery_low ? t.batteryLowShort : t.batteryUnknown : percent + "%", "battery-summary");
-      battery.prepend(icon(health?.battery_low || percent != null && percent <= 20 ? "battery-alert-variant-outline" : percent == null ? "battery-unknown" : "battery-outline"));
-      if (this.needsCare(source)) {
-        card.classList.add("care-needed");
-        info.append(el("small", health?.fault ? t.faultReported : health?.end_of_service ? t.matter_expired : t.batteryLowShort, "warning-text"));
+      const battery=el("span",percent!=null ? percent+"%" : low ? t.batteryLowShort : t.batteryUnknown,"battery-summary");
+      card.dataset.state=state;
+      if(percent!=null) {
+        battery.setAttribute("role","img");
+        battery.setAttribute("aria-label",t.battery+" "+percent+"%");
       }
-      summary.append(info, battery, icon("chevron-down"));
+      battery.prepend(icon(symbol));
+      if(low) battery.classList.add("warning-text");
+      if(this.needsCare(source) || state!=="ok") card.classList.add("care-needed");
+      const warnings=[health?.fault && t.faultReported,health?.end_of_service && t.matter_expired,
+        low && percent!=null && t.batteryLowShort].filter(Boolean);
+      if(warnings.length) info.append(el("small",warnings.join(" · "),"warning-text"));
+      summary.append(battery,icon("chevron-down"));
       card.append(summary);
       const table = el("dl");
       const field = (label, value, warn = false) => { table.append(el("dt", label), el("dd", value, warn ? "warning-text" : "")); };
-      field(t.battery, health?.battery_percent == null ? t.guide_unknown : `${health.battery_percent}%`, health?.battery_percent != null && health.battery_percent <= 20);
-      const low = health?.battery_low === true || health?.battery_percent != null && health.battery_percent <= 20;
-      field(t.battery_low, low ? t.lowBatteryPresentation : health?.battery_low === false || health?.battery_percent != null ? t.noLowBatteryReport : t.guide_unknown, low);
+      field(t.battery,percent==null ? t.guide_unknown : percent+"%",low);
+      field(t.battery_low,low ? t.lowBatteryPresentation : health?.battery_low===false || percent!=null ? t.noLowBatteryReport : t.guide_unknown,low);
       if (health && "end_of_service" in health) field(t.end_of_service, health.end_of_service == null ? t.guide_unknown : t[health.end_of_service ? "matter_expired" : "matter_not_expired"], health.end_of_service === true);
       field(t.fault, health?.fault == null ? t.guide_unknown : health.fault ? t.faultReported : t.noFaultReport, health?.fault === true);
       field(t.sourceAvailability, t[source.status] || t.guide_unknown);
       field(t.controlAvailability, source.capability ? t[source.capability.reason] || t.guide_unknown : t.guide_unknown);
-      card.append(table,el("p",data.groups.filter(g=>g.members.includes(source.entity_id)).map(g=>g.name).join(", ")));
+      card.append(table);
+      const membership=data.groups.filter(g=>g.members.includes(source.entity_id)).map(g=>g.name);
+      if(membership.length) card.append(el("p",membership.join(", ")));
       if(source.identity_changed || source.status==="MISSING") card.append(el("p",t[source.identity_changed ? "recovery_changed":"recovery_missing"]),button(t.recoverSource,()=>this.openDialog({kind:"recovery",id:source.entity_id})));
       else if(source.status==="UNREACHABLE") card.append(el("p",t.recovery_temporary));
       card.append(el("p", record ? `${t.lastTest}: ${this.formatTime(record.started)} · ${t['test_' + record.status] || t.guide_unknown}` : `${t.lastTest}: ${t.noTestRequest}`));
@@ -375,18 +463,8 @@ export const withDevices = Base => class extends Base {
       card.append(button(t.inspectDetector, () => this.openDialog({kind: "source", id: source.entity_id})));
       devices.append(card);
     }
-    for (const s of others) {
-      const item = button("", () => this.openDialog({kind:"hazardSource", hazard:s.kind, id:s.key}), "care-reading");
-      item.dataset.sticky = "care-" + s.kind + "-" + s.key;
-      const label = el("span");
-      label.append(el("strong", s.name || t[s.kind + "Unnamed"]), el("small", [s.area || t.noRoom,t[s.kind + "Title"]].join(" · ")));
-      item.append(label, this.stateChip(this.sourceState(s), this.readingLabel(s)), icon("chevron-right"));
-      if (!["on","off"].includes(s.state)) { item.classList.add("care-needed"); devices.prepend(item); }
-      else devices.append(item);
-    }
     if (!issues?.length) parent.append(config);
     parent.append(limits);
-    if (data.reminders) this.renderReminders(parent);
     if (!data.sources.length) parent.append(button(t.choose, () => this.choose()));
   }
 };

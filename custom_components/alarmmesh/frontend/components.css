@@ -34,7 +34,7 @@ dialog{--warn:#825410;--alarm:#ae263b;overflow-x:hidden;min-width:0}
 @media(min-width:621px){.setup-steps li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}.setup-steps li>div{margin:0}.setup-steps li>.button{max-width:200px}}
 @media(max-width:620px){.setup-steps li>.button{width:100%}.maintenance-device dl{grid-template-columns:minmax(0,1fr)}.maintenance-device dt{font-weight:600}.maintenance-device dd{padding-bottom:8px}.hero>.incident-link{max-width:100%}.check-item .button{width:100%}}
 .maintenance-receipt{border-top:1px solid var(--line);padding-top:16px;margin-top:16px}.maintenance-receipt h3{font-size:16px}.preview-output>h3{margin-top:22px}dialog>select,form>select{width:100%;min-height:44px;margin:8px 0 16px;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font:inherit}label[for=support-report]{display:block;font-weight:600;margin-top:24px}#support-report{display:block;width:100%;max-width:100%;margin:12px 0;min-height:240px;padding:14px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--surface);white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 ui-monospace,monospace}textarea:focus-visible{outline:3px solid var(--teal);outline-offset:3px}@media(min-width:621px){.setup-steps [data-step=notifications]>div{grid-row:span 2}}@media(max-width:620px){.setup-steps li>button+button{margin-top:10px}}
-.filter-bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin:16px 0}.filter-bar label,dialog form>label{display:flex;flex-direction:column;gap:6px;min-width:0}.filter-bar input,.filter-bar select,dialog input[type=date],dialog input[name=copy-name],dialog form>label>select{width:100%;min-width:0;min-height:44px;padding:10px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:9px;font:inherit}.activity-row{display:flex;flex-direction:column;align-items:flex-start;text-align:left;width:100%;gap:8px;margin-bottom:10px;overflow-wrap:anywhere}.activity-row small{color:var(--muted)}.reminder-list>section{border-top:1px solid var(--line);padding:12px 0}.member-count{font-weight:600}dialog .check{flex-direction:row;align-items:center}dialog input[type=date]:focus-visible,.filter-bar input:focus-visible,.filter-bar select:focus-visible{outline:3px solid var(--teal);outline-offset:3px}.filter-alarm .badge{max-width:100%;white-space:normal}
+.filter-bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin:16px 0}.filter-bar label,dialog form>label{display:flex;flex-direction:column;gap:6px;min-width:0}.filter-bar input,.filter-bar select,dialog input[type=date],dialog input[name=copy-name],dialog form>label>select{width:100%;min-width:0;min-height:44px;padding:10px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:9px;font:inherit}.activity-row{display:flex;flex-direction:column;align-items:flex-start;text-align:left;width:100%;gap:8px;margin-bottom:10px;overflow-wrap:anywhere}.activity-row small{color:var(--muted)}.member-count{font-weight:600}dialog .check{flex-direction:row;align-items:center}dialog input[type=date]:focus-visible,.filter-bar input:focus-visible,.filter-bar select:focus-visible{outline:3px solid var(--teal);outline-offset:3px}.filter-alarm .badge{max-width:100%;white-space:normal}
 
 dialog h2{overflow-wrap:anywhere}
 
@@ -730,8 +730,6 @@ dialog .choice-picker,dialog .group-phones-info { min-width:0; margin:0; padding
 .shell .notice, .shell .setup-guide, .shell .settings-task { background:var(--surface); border-color:var(--line); }
 
 /* Maintenance: one card per detector, side by side on wide panels. */
-.shell .maintenance-devices { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr)); gap:16px; align-items:start; }
-.shell .maintenance-devices > .maintenance-device { margin:0; padding:18px; box-shadow:var(--shadow); }
 .shell .maintenance-device h3 { font-size:16px; overflow-wrap:anywhere; }
 .shell .maintenance-device > p { margin:4px 0 8px; }
 .shell .maintenance-device dl { grid-template-columns:minmax(120px,1fr) minmax(0,1.4fr); margin:12px 0; padding:12px 14px; background:var(--raised); border-color:var(--line); }
@@ -854,22 +852,6 @@ dialog .alert-text-status:empty, dialog .alert-text .form-error:empty { display:
 .shell .filtered-devices .reading-open:hover { background:var(--soft); }
 .reading-open > ha-icon { color:var(--muted); --mdc-icon-size:18px; }
 .shell .filtered-devices .device-capability { color:var(--accent); }
-.shell .maintenance-devices { gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr)); }
-.shell .maintenance-devices > .maintenance-device, .care-reading {
-  background:var(--surface); padding:0 16px; border-radius:var(--small-radius); box-shadow:var(--shadow); border:1px solid var(--line);
-}
-.shell .maintenance-devices > .maintenance-device[open] { padding-bottom:16px; }
-.maintenance-device > summary, .care-reading {
-  min-height:78px; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,auto) 20px; gap:12px; align-items:center;
-  text-align:start; list-style:none; font-size:15px; color:var(--ink);
-}
-.maintenance-device > summary > span:first-child, .care-reading > span:first-child { min-width:6em; }
-.maintenance-device > summary::-webkit-details-marker { display:none; }
-.maintenance-device[open] summary > ha-icon { transform:rotate(180deg); }
-.maintenance-device summary small, .care-reading small { color:var(--muted); font-size:13px; font-weight:400; }
-.battery-summary { display:flex; gap:5px; align-items:center; font-size:13px; color:var(--muted); }
-.care-needed .battery-summary, .maintenance-device summary .warning-text { color:var(--warn); }
-.shell .maintenance-devices .care-needed { border-inline-start:4px solid var(--warn); }
 .shell .activity-tools { align-items:end; gap:var(--gap); }
 .shell .activity-tools > label { display:block; flex:1 1 170px; }
 .shell .activity-list .activity-day { border-radius:0; background:var(--raised); }
@@ -892,9 +874,6 @@ dialog .alert-text-status:empty, dialog .alert-text .form-error:empty { display:
 @container alarmmesh (max-width:480px) {
   .shell .device-filters .more-filters:not([open]) { padding-inline:8px; text-align:center; }
   .shell .activity-tools > label { flex-basis:100%; }
-  .shell .maintenance-devices .maintenance-device, .shell .care-reading { padding-inline:10px; }
-  .maintenance-device > summary,.care-reading { gap:6px; }
-  .battery-summary, .care-reading .state-chip { max-width:102px; }
   .shell .filtered-devices .reading-open { padding-inline:9px 0; }
   .shell .filtered-devices .source-route,.shell .filtered-devices .alert-text-open { margin-inline:0 3px; }
   .shell .filtered-devices .co-reading .alert-text-open { width:44px; }
@@ -923,7 +902,6 @@ dialog .alert-text-status:empty, dialog .alert-text .form-error:empty { display:
 }
 .shell .maintenance-priority p { margin:0; color:var(--muted); font-size:14px; }
 .shell .maintenance-priority .button { margin:6px 0 0; }
-.shell .maintenance-delivery { padding:4px 16px; margin:14px 0; }
 @container alarmmesh (max-width:600px) {
   .shell .activity-list button.activity-row { padding:10px; }
   .shell[data-view=activity] .collection-title .button { margin-top:0; }

@@ -89,6 +89,13 @@ const assert = require("node:assert/strict");
         assert(await panel.locator(selector).evaluateAll(els=>els.length>0&&els.every(el=>el.scrollWidth<=el.clientWidth+1)),selector+" "+width);
       };
       const calls=()=>page.evaluate(()=>window.calls);
+      if(process.env.ALARMMESH_CARE) {
+        await require("./check-maintenance.cjs")(page,panel,width,language,darkMode);
+        assert.deepEqual(errors,[]);
+        await page.close();
+        checks++;
+        continue;
+      }
       if(process.env.ALARMMESH_ROOMS) {
         await require("./check-rooms.cjs")(page,panel,width,language,darkMode);
         assert.deepEqual(errors,[]);
@@ -227,6 +234,6 @@ const assert = require("node:assert/strict");
       checks++;
       console.log(language,darkMode,width,"passed");
     }
-    console.log("History scenarios",checks);
+    console.log(process.env.ALARMMESH_CARE?"Maintenance scenarios":"History scenarios",checks);
   } finally {await browser.close();}
 })().catch(err=>{console.error(err);process.exit(1);});

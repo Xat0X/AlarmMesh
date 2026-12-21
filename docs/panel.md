@@ -32,7 +32,7 @@ Open **AlarmMesh** in de zijbalk van Home Assistant. Onderaan een klein scherm v
 - **Woning → Telefoons** toont de keuzes **Per alarm** en **Per telefoon**. Tik bij een alarm op een telefoon of bij een telefoon op een alarm. Daar pas je de ontvanger, het geluid en de prioriteit aan. **Ontvangers** opent de hele lijst. Alleen kijken schakelt niets in. De voorbeelden volgen de actuele privacykeuze. Zie de [telefoongids](phone-alerts.md).
 - **Woning → Stille oefening** toont de verwachte route. Bij meerdere melders kies je eerst de bron. Er wordt niets naar apparaten gestuurd. Het **Logboek** toont de laatste twintig bekeken oefeningen alleen tijdens dit bezoek. Ze verdwijnen bij het verlaten van het paneel en worden niet opgeslagen in Home Assistant.
 - **Logboek** toont de 100 recentste gebeurtenissen. Tik onderaan op **Oudere gebeurtenissen** of bovenaan op **Nieuwere gebeurtenissen**. Zoeken en filteren werkt over de hele bewaarde geschiedenis. De aparte lijst met rookmeldingen en sireneopdrachten verschijnt als je die openklapt.
-- **Woning → Onderhoud** bundelt verbinding, batterij en testinformatie. Tik op de regel voor de details. Je kunt ook rechtstreeks op een waarschuwing op Woning tikken. Bij het tandwiel vind je toestelondersteuning en de installatiehulp met diagnose.
+- **Woning → Onderhoud** bundelt verbinding, batterij en testinformatie. Open een melder voor de details. Met **Meldingen op telefoon** kies je wie onderhoudsberichten ontvangt. Open **Herinneringen** en kies een rookmelder om een herinnering in te stellen of te wijzigen. Je kunt ook rechtstreeks op een waarschuwing op Woning tikken. Bij het tandwiel vind je toestelondersteuning en de installatiehulp met diagnose.
 
 ## Find a task
 
@@ -275,7 +275,12 @@ not stop a sounder that is already active.
 
 ### Maintenance
 
-Open **Maintenance / Onderhoud** from Home or Settings. **Configuration to
+Open **Maintenance / Onderhoud** from Home or Settings. Expand **Phone alerts**
+to review maintenance notifications. Under **Check reminders**, choose a smoke
+detector to create a reminder or open an existing one to change it. Viewing
+these settings does not start a self-test or send a notification.
+
+**Configuration to
 review** lists missing sources/rooms, changed sounder mappings, missing scripts
 and saved phone recipients, with a button to the existing editor or detector
 details. Disabled options stay off; a stale saved assignment remains visible
