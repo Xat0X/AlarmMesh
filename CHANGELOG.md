@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.8 — Local candidate
+## 0.2.0-beta.8 — 2026-12-21
 
 - See why an incident remains active, inspect the last state change and open its Home Assistant entity. Marking an alarm as seen leaves all outputs untouched.
 - Optionally keep a recovered incident visible until an administrator closes it. Enable this per group for future incidents. New alarms always take priority.
