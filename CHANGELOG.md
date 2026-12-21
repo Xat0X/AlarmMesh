@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-beta.10 — 2026-12-22
+
+- Maintenance now shows smoke, CO, leak and other detectors in matching cards. Active readings, unavailable devices and maintenance warnings appear first.
+- Battery icons reflect the reported charge. Missing or invalid percentages appear as unknown unless the device reports a low battery.
+- Review phone alerts and check reminders at the top of Maintenance. Expand a reminder to edit it or choose a smoke detector to add one.
+- Detector linking and automatic climate actions remain off by default.
+
 ## 0.2.0-beta.9 — 2026-12-21
 
 - Home and Detectors → By room now share room cards grouped by floor. Switch to a compact view, star rooms and collapse quiet floors.
