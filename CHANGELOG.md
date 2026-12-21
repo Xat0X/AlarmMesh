@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-beta.9 — Local candidate
+
+- Home and Detectors → By room now share room cards grouped by floor. Switch to a compact view, star rooms and collapse quiet floors.
+- Open a chart directly from a reading. Outdoor temperatures share a range per unit, with separate sources on demand. Technical readings and extra measurements expand in place.
+- Detector issues and active or pending climate rules take priority over favourites. Display preferences do not change sensors, detector linking or climate actions. Both automation options remain off by default.
+
 ## 0.2.0-beta.8 — 2026-12-21
 
 - See why an incident remains active, inspect the last state change and open its Home Assistant entity. Marking an alarm as seen leaves all outputs untouched.

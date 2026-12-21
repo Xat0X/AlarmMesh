@@ -52,6 +52,23 @@ The phone route uses a local Home Assistant URL and the card uses the readings H
 
 ## Choosing readings for Home
 
+**Home** and **Detectors → By room** share room cards grouped by floor.
+Select a room to inspect detectors or climate readings. Select a value to
+open its chart. Use **Compact** for a list or **Cards** for tiles. Star
+a room to put it near the top of its floor. Stars and layout are saved
+in this browser per account and installation if local storage is available.
+
+Collapse a quiet floor with its chevron. Detector issues and active or
+pending rules on visible readings reopen it and take precedence over stars.
+An active alarm takes priority on Home.
+
+Expand **Outdoor temperature** to inspect the individual readings behind
+each range. Celsius and Fahrenheit stay separate. Outdoor and technical
+temperatures are recognised by name or entity ID, never by value. Expand
+**Technical readings** or the extra readings in a room to see the rest.
+Active or pending readings stay in the room. These display choices send
+no commands to devices.
+
 Select **Choose readings** above the floor list, under **Detectors** or in
 **Settings → Indoor climate**. You can also open **Detectors → Climate**.
 Use **Compact list** to scan many readings at once. Switch back to **Full cards**

@@ -1,18 +1,18 @@
-import { exercise, careView, detectorFloorRoute, practiceChoice } from "./family.js?v=0.2.0-beta.8";
-import { trendDialog, historyText, openTrend } from "./climate-history.js?v=0.2.0-beta.8";
-import { climateText, renderClimate, climateDialog, addDetectorDialog, climateChoices, waterGuide, climateIndex, openReading } from "./climate.js?v=0.2.0-beta.8";
-import { TEXT } from "./translations.js?v=0.2.0-beta.8";
-import { deviceReportView } from "./device-reports.js?v=0.2.0-beta.8";
-import { Drafts } from "./drafts.js?v=0.2.0-beta.8";
+import { exercise, careView, detectorFloorRoute, practiceChoice } from "./family.js?v=0.2.0-beta.9";
+import { trendDialog, historyText, openTrend } from "./climate-history.js?v=0.2.0-beta.9";
+import { climateText, renderClimate, climateDialog, addDetectorDialog, climateChoices, waterGuide, climateIndex, openReading } from "./climate.js?v=0.2.0-beta.9";
+import { TEXT } from "./translations.js?v=0.2.0-beta.9";
+import { deviceReportView } from "./device-reports.js?v=0.2.0-beta.9";
+import { Drafts } from "./drafts.js?v=0.2.0-beta.9";
 
-import { normalSearch, searchTerms, elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.8";
-import { withGroups } from "./groups.js?v=0.2.0-beta.8";
-import { withPhones } from "./phones.js?v=0.2.0-beta.8";
+import { normalSearch, searchTerms, elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.9";
+import { withGroups } from "./groups.js?v=0.2.0-beta.9";
+import { withPhones } from "./phones.js?v=0.2.0-beta.9";
 
-import { withHome } from "./home.js?v=0.2.0-beta.8";
-import { withDevices } from "./devices.js?v=0.2.0-beta.8";
-import { withActivity } from "./activity.js?v=0.2.0-beta.8";
-import { withIncidents } from "./incidents.js?v=0.2.0-beta.8";
+import { withHome } from "./home.js?v=0.2.0-beta.9";
+import { withDevices } from "./devices.js?v=0.2.0-beta.9";
+import { withActivity } from "./activity.js?v=0.2.0-beta.9";
+import { withIncidents } from "./incidents.js?v=0.2.0-beta.9";
 Object.assign(TEXT.nl, climateText.nl, historyText.nl, {openMaintenance:"Bekijk onderhoud"});
 Object.assign(TEXT.en, climateText.en, historyText.en, {openMaintenance:"View maintenance"});
 const mainPages = [
@@ -417,7 +417,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0-beta.8";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0-beta.9";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const brand = el("div", undefined, "brand");
@@ -564,7 +564,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
         }
         if(data.sources.length || otherSources(data).length || !data.climate?.sensors.length) this.renderDevices(main);
       }
-      if (this.page === "rooms") this.roomCards(main, this.detectorRooms());
+      if (this.page === "rooms") this.floorOverview(main,this.homeFloors(),true);
       if (this.page === "phones") this.renderPhones(main);
       if (this.page === "groups") this.renderGroups(main, collectionTitle);
       // The title, primary action and paired views stay in the same order on every page.
@@ -573,7 +573,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
 
       if (!data.sources.length && !otherSources(data).length && !["overview", "devices", "maintenance", "settings", "climate"].includes(this.page) && !(this.page === "activity" && data.climate?.rules.length)) main.append(el("p", t.empty, "notice"), button(t.choose, () => this.choose(), "button primary"));
     }
-    const panelVersion="0.2.0-beta.8";
+    const panelVersion="0.2.0-beta.9";
     const backend=this.data?.panel_version;
     if(backend && backend!==panelVersion) {
       const banner=el("div",undefined,"notice panel-update");
@@ -609,6 +609,8 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       const openCare = new Set([...previous.querySelectorAll("details.maintenance-device[open]")].map(d => d.dataset.source));
       const openSources=new Set([...previous.querySelectorAll("details.reading-source[open]")].map(node=>node.dataset.source));
       if(openSources.size) for(const node of shell.querySelectorAll("details.reading-source")) node.open=openSources.has(node.dataset.source);
+      const outside=previous.querySelector("details.outside-readings[open]");
+      if(outside && shell.querySelector("details.outside-readings")) shell.querySelector("details.outside-readings").open=true;
       const openMetrics=new Set([...previous.querySelectorAll("details.extra-metrics[open]")].map(node=>node.dataset.area));
       if(openMetrics.size) for(const node of shell.querySelectorAll("details.extra-metrics")) node.open=openMetrics.has(node.dataset.area);
       if (openCare.size) for (const card of shell.querySelectorAll("details.maintenance-device")) card.open = openCare.has(card.dataset.source);
@@ -1174,6 +1176,9 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
         dialog.append(checks);
       }
       this.sourceList(dialog, this.data.sources.filter(s => group.members.includes(s.entity_id)), group.other || []);
+      if(detail.kind==="room" && this.data.climate?.sensors.some(s=>(s.area_id || null)===group.id)){
+        dialog.append(button(t.roomClimate,()=>{this.closeDialog();this.roomClimate(group.id);}));
+      }
       if (detail.kind === "group") {
         if (!group.members.length) dialog.append(el("p", t.emptyGroup));
         for (const member of group.unselected) dialog.append(el("p", `${member} · ${t.stale}`, "warning-text"));

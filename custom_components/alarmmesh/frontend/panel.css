@@ -1,8 +1,8 @@
-@import url("./components.css?v=0.2.0-beta.8");
-@import url("./home.css?v=0.2.0-beta.8");
-@import url("./climate-history.css?v=0.2.0-beta.8");
-@import url("./groups.css?v=0.2.0-beta.8");
-@import url("./phones.css?v=0.2.0-beta.8");
+@import url("./components.css?v=0.2.0-beta.9");
+@import url("./home.css?v=0.2.0-beta.9");
+@import url("./climate-history.css?v=0.2.0-beta.9");
+@import url("./groups.css?v=0.2.0-beta.9");
+@import url("./phones.css?v=0.2.0-beta.9");
 
 /* The panel gets its own width from HA. Native modal dialogs live in the viewport. */
 :host {
@@ -921,3 +921,148 @@ dialog .ct-equipment select {min-width:0;max-width:100%}
 }
 
 .shell .incident-primary > .review-panel, .shell .incident-side > .review-panel { margin-block:0; }
+
+/* Home and the room directory share the same floor and room components. */
+.shell .home-rooms {display:block;min-width:0}
+.shell .home-rooms .section-head {gap:4px 12px;margin:0 0 10px}
+.shell .home-rooms .floor-links {gap:4px 10px}
+.shell .home-rooms :is(.room-mode,.choose-readings,.all-rooms-link) {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 10px;
+  min-height:44px;border-radius:12px;font-size:14px;font-weight:600;
+}
+.shell .home-rooms .room-mode {color:var(--ink);background:var(--surface);border:1px solid var(--line)}
+.shell .home-rooms .floor-links ha-icon {width:19px;height:19px;--mdc-icon-size:19px}
+.shell .home-rooms .floor-grid {display:flex;flex-direction:column;align-items:stretch;gap:16px}
+.shell .home-rooms .floor-card:has(.tile-list) {border:0;box-shadow:none;background:none;min-width:0}
+.shell .home-rooms .floor-card:has(.tile-list) .floor-head {
+  background:none;display:flex;align-items:center;gap:3px 10px;min-height:44px;margin:0 0 4px;padding:0 2px;
+}
+.shell .home-rooms .floor-head :is(h2,h3) {
+  display:flex;align-items:center;gap:8px;flex:0 1 auto;padding:0;min-height:0;
+  margin:0;background:none;color:var(--ink);font-size:16px;font-weight:650;
+}
+.shell .home-rooms .floor-head :is(h2,h3)>ha-icon {color:var(--accent);--mdc-icon-size:22px}
+.shell .home-rooms .floor-link {padding:0;font-size:16px;min-height:44px;text-align:start}
+.shell .home-rooms :is(.pin-room,.fold-floor) {
+  display:grid;place-items:center;padding:0;width:44px;min-height:44px;flex:none;
+  color:var(--muted);background:none;border:0;border-radius:12px;
+}
+.shell .home-rooms .pin-room ha-icon {--mdc-icon-size:19px;width:19px;height:19px}
+.shell .home-rooms .fold-floor {margin-inline-start:auto}
+.shell .home-rooms .pin-room[aria-pressed=true] {color:var(--accent)}
+.shell .home-rooms :is(.pin-room,.fold-floor,.room-mode):hover {background:var(--accent-soft)}
+.shell .home-rooms .floor-card .floor-rooms[hidden] {display:none}
+.shell .home-rooms .floor-card .tile-list:not([hidden]) {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:12px;align-items:start;
+}
+.shell .home-rooms .home-room {
+  container:roomtile / inline-size;min-width:0;padding:0;
+  background:linear-gradient(116deg,color-mix(in srgb,var(--accent-soft) 22%,var(--surface)),var(--surface) 72%);
+  border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);
+}
+.shell .home-room[data-favourite=true] {border-color:color-mix(in srgb,var(--accent) 54%,var(--line))}
+.shell .home-room[data-state=alarm] {border-color:var(--alarm);background:var(--alarm-soft)}
+.shell .home-room:is([data-state=unknown],[data-state=fault]) {border-color:var(--warn)}
+.shell .home-room .room-top {display:flex;align-items:flex-start;min-width:0;gap:2px;padding:6px}
+.shell .home-room .room-top > :first-child {
+  flex:1 1 0;min-width:0;border:0;border-radius:12px;display:grid;align-items:center;
+  grid-template-columns:auto minmax(0,1fr) auto;gap:4px 9px;padding:6px 4px 6px 6px;
+  background:transparent;text-align:start;color:var(--ink);min-height:44px;font:inherit;
+}
+.shell .home-room .room-top > :first-child:is(:hover,:focus-visible){background:var(--accent-soft)}
+.shell .home-room .room-top > :first-child > ha-icon:first-child {
+  display:grid;place-items:center;grid-area:1/1/2/2;align-self:start;--mdc-icon-size:22px;
+  padding:0;width:36px;height:36px;border-radius:12px;color:var(--accent);background:var(--accent-soft);
+}
+.shell .home-room[data-state=alarm] .room-top > :first-child > ha-icon:first-child {color:var(--alarm);background:var(--alarm-soft)}
+.shell .home-room:is([data-state=unknown],[data-state=fault]) .room-top > :first-child > ha-icon:first-child {color:var(--warn);background:var(--warn-soft)}
+.shell .home-room .room-top > :first-child > ha-icon:last-child {width:16px;height:16px;--mdc-icon-size:16px;color:var(--muted);grid-area:1/3/2/4}
+.shell .home-room .room-top strong {font-size:15px;line-height:1.3;font-weight:660;letter-spacing:-.012em}
+.shell .home-room .room-heading {border:0;container-type:normal}
+.shell .home-room .room-readings {grid-column:1/-1;gap:5px}
+.shell .home-room .room-reading {min-width:0;max-width:100%;flex-wrap:wrap}
+.shell .home-room .climate-only small {display:block;color:var(--muted);font-size:12px}
+.shell .home-room .floor-reading {line-height:1.4;margin-top:3px}
+.shell .home-room .floor-reading[data-state=ok] small {color:var(--ok);font-weight:550}
+.shell .home-room [data-kind=water] .floor-reading[data-state=ok] small {color:var(--water)}
+.shell .home-room .room-metrics {padding:0 10px 9px}
+.shell .home-room .room-metrics:has(.extra-metrics) {padding-bottom:2px}
+.shell .home-room .room-metrics>.metric-strip {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,5.4rem),1fr));gap:5px;
+}
+.shell .home-room .room-metrics>.metric-strip .room-metric {
+  display:grid;grid-template-columns:auto 1fr;align-content:center;align-items:center;gap:4px;
+  min-height:61px;padding:7px 8px;background:var(--raised);
+}
+.shell .home-room .room-metrics>.metric-strip .room-metric[data-attention=true] {background:var(--warn-soft)}
+.shell .home-room .room-metric ha-icon {width:16px;height:16px;--mdc-icon-size:16px;color:var(--accent)}
+.shell .home-room .room-metric[data-metric=humidity] ha-icon {color:var(--water)}
+.shell .home-room .room-metric :is(strong,small:last-child) {grid-column:1/-1}
+.shell .home-room .room-metric strong {font-size:1.12rem;font-weight:640;letter-spacing:-.025em}
+.shell .home-room .room-metric[data-attention=true] strong {font-size:.95rem;letter-spacing:0}
+.shell .home-room .room-metric small {font-size:.8rem;min-width:0}
+.shell .home-rooms .outside-readings {
+  padding:0 14px;margin:0 0 12px;background:var(--surface);border-radius:14px;border:1px solid var(--line);
+}
+.shell .home-rooms .outside-readings summary {display:flex;gap:4px 12px;flex-wrap:wrap;align-items:center;color:var(--muted);font-size:14px;padding-block:9px;min-height:48px}
+.shell .home-rooms .outside-readings summary strong {font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums}
+.shell .outside-readings summary ha-icon {color:var(--water)}
+.shell .outside-readings .metric-strip {padding-bottom:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr))}
+.shell .home-rooms .extra-metrics .metric-strip {padding-bottom:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.6rem),1fr))}
+.shell .home-rooms .floor-card .tile-list:has(.home-room:only-child) {grid-template-columns:minmax(0,1fr)}
+.shell .dense-rooms .floor-card .tile-list:not([hidden]) {grid-template-columns:minmax(0,1fr);gap:5px}
+.shell .dense-rooms .home-room {background:var(--surface);border-radius:12px}
+.shell .dense-rooms .home-room .room-top {padding-block:3px}
+.shell .dense-rooms .home-room .room-metrics>.metric-strip .room-metric {min-height:44px;padding:4px 8px}
+.shell .dense-rooms .room-metric strong {font-size:1rem}
+@container roomtile (min-width:34rem) {
+  .shell .home-room:has(.room-metrics) .room-top {align-items:center}
+  .shell .home-room:has(.room-metrics) .room-top > :first-child {padding-inline-end:8px}
+  .shell .home-room .room-metrics>.metric-strip {display:flex;flex-wrap:wrap}
+  .shell .home-room .room-metrics>.metric-strip .room-metric {flex:1 1 7rem}
+}
+@container alarmmesh (min-width:680px) {
+  .shell .home-rooms .tile-list:has(.home-room:only-child) .home-room:has(.room-metrics),
+  .shell .dense-rooms .home-room:has(.room-metrics) {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:center}
+  .shell .dense-rooms .home-room .room-metrics,.shell .tile-list:has(.home-room:only-child) .home-room .room-metrics {padding:8px 10px}
+}
+@container alarmmesh (max-width:570px) {
+  .shell .home-rooms .floor-grid {gap:12px}
+  .shell .home-rooms .floor-card .tile-list:not([hidden]) {gap:8px}
+  .shell .home-rooms .floor-links {gap:3px 6px;width:100%}
+  .shell .home-rooms :is(.room-mode,.choose-readings,.all-rooms-link) {padding-inline:7px;font-size:13px}
+  .shell .home-rooms .floor-links ha-icon {--mdc-icon-size:17px;width:17px}
+  .shell .home-rooms .floor-head small {font-size:12px}
+  .shell .home-rooms .floor-head :is(h2,h3),.shell .home-rooms .floor-link {font-size:15px}
+  .shell .home-rooms .floor-head {gap:4px 7px}
+}
+
+.shell .outside-readings summary ha-icon:last-child {margin-inline-start:auto;--mdc-icon-size:19px;color:var(--muted)}
+.shell .outside-readings[open] summary ha-icon:last-child {transform:rotate(180deg)}
+.shell .home-rooms summary:has(ha-icon:last-child)::after {display:none}
+.shell .home-rooms .room-mode:hover {color:var(--ink)}
+.shell .home-rooms .room-metric.simple-value strong {font-size:1.2rem}
+.shell .home-rooms .room-metric.simple-value {font-variant-numeric:tabular-nums}
+.shell .home-rooms .floor-card .tile-list:not([hidden]) {align-items:stretch}
+.shell .home-rooms .tile-list:has(.extra-metrics[open]) {align-items:start}
+.shell .home-rooms .home-room:not(:has(.room-metrics)) .room-top {height:100%;align-items:center}
+.shell .home-rooms .home-room:not(:has(.room-metrics)) .room-top>button:first-child {height:100%;align-content:center}
+@container alarmmesh (min-width:360px) and (max-width:670px) {
+  .shell .home-rooms:not(.dense-rooms) .floor-card .climate-tiles:not([hidden]) {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container roomtile (max-width:16.5rem) {
+  .shell .home-room .room-top {padding:3px;gap:0}
+  .shell .home-room .room-top .climate-only:first-child {grid-template-columns:1fr;padding:6px;gap:7px}
+  .shell .home-room .room-top .climate-only:first-child>ha-icon:last-child {display:none}
+  .shell .home-room .room-top .climate-only:first-child>ha-icon:first-child {width:32px;height:32px;--mdc-icon-size:20px}
+  .shell .home-room .room-top:has(.climate-only) {position:relative}
+  .shell .home-room .room-top .climate-only+.pin-room {position:absolute;inset-inline-end:3px;top:3px}
+  .shell .home-room .room-top .climate-only>span {grid-column:1/-1}
+  .shell .home-room .room-top .climate-only strong {font-size:14px}
+  .shell .home-room .room-metrics {padding-inline:6px}
+  .shell .home-room .room-metrics>.metric-strip {grid-template-columns:minmax(0,1fr);gap:3px}
+  .shell .home-room .room-metrics>.metric-strip .simple-value {display:flex;flex-direction:row;align-items:center;justify-content:flex-start;min-height:44px;padding:6px 8px;gap:6px}
+  .shell .room-metric.simple-value small:first-of-type {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .shell .room-metric.simple-value strong {font-size:1.02rem}
+  .shell .home-room .room-metric.simple-value[data-metric=co2] small {position:static;width:auto;height:auto;clip-path:none}
+}

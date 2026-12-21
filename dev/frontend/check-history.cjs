@@ -89,6 +89,14 @@ const assert = require("node:assert/strict");
         assert(await panel.locator(selector).evaluateAll(els=>els.length>0&&els.every(el=>el.scrollWidth<=el.clientWidth+1)),selector+" "+width);
       };
       const calls=()=>page.evaluate(()=>window.calls);
+      if(process.env.ALARMMESH_ROOMS) {
+        await require("./check-rooms.cjs")(page,panel,width,language,darkMode);
+        assert.deepEqual(errors,[]);
+        await page.close();
+        checks++;
+        console.log(language,darkMode,width,"rooms passed");
+        continue;
+      }
       if(process.env.ALARMMESH_VISIBILITY) {
         await require("./check-visibility.cjs")(page,panel,capture,fits,width,language);
         assert.deepEqual(errors,[]);

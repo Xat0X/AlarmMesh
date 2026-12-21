@@ -1,6 +1,15 @@
-import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.8";
+import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.9";
 
-import { roomMetrics } from "./climate-history.js?v=0.2.0-beta.8";
+import { roomMetrics, outdoorMetrics, priority } from "./climate-history.js?v=0.2.0-beta.9";
+
+// Decoration only. Routing and safety indicators always come from HA records.
+const roomSymbols=[
+  [/slaapkamer|bedroom/i,"bed-outline"],[/woonkamer|living room|salon/i,"sofa-outline"],
+  [/speelkamer|playroom/i,"gamepad-variant-outline"],[/keuken|kitchen/i,"silverware-fork-knife"],
+  [/wasruimte|laundry|wasplaats/i,"washing-machine"],[/badkamer|bathroom/i,"shower"],
+  [/technisch|technical|utility/i,"cog-outline"],[/bureel|kantoor|hobby|office|study|werkruimte/i,"monitor"],
+  [/garage/i,"garage-variant"],[/kelder|basement/i,"home-floor-b"],
+];
 
 export const withHome = Base => class extends Base {
   renderSmokeOverview(main) {
@@ -278,29 +287,65 @@ export const withHome = Base => class extends Base {
     figure.append(svg, labels);
     return figure;
   }
-  floorOverview(parent, ordered) {
+  roomPreferences() {
+    // Device-local display choices. No sensor names, readings or states in storage.
+    const user=this._hass?.user?.id, entry=this.data.entry_id;
+    const key="alarmmesh.rooms.v1."+JSON.stringify([user,entry]);
+    if(this.roomPrefs?.key===key) return this.roomPrefs;
+    let saved;
+    try{if(user && entry) saved=JSON.parse(globalThis.localStorage?.getItem(key) || "null");}catch{}
+    const prefs={key,compact:saved?.compact===true,folded:new Set(),
+      pins:new Set(Array.isArray(saved?.pins)?saved.pins.filter(id=>typeof id==="string"):[])};
+    prefs.update=()=>{
+      try{if(user && entry) globalThis.localStorage?.setItem(key,JSON.stringify({compact:prefs.compact,pins:[...prefs.pins]}));}catch{}
+      this.render();
+    };
+    this.roomPrefs=prefs;
+    return prefs;
+  }
+  roomClimate(id) {
+    this.climateFilters={room:id || "none"};
+    this.climatePage=null;
+    this.go("climate");
+  }
+  floorOverview(parent, groups, directory=false) {
     const t = this.t;
-    const section = el("section", undefined, "floor-overview");
-    const single = ordered.length === 1 ? ordered[0] : null;
-    const onlyRoom = single?.rooms.size === 1 ? single.rooms.values().next().value : null;
+    const prefs=this.roomPreferences();
+    const section=el("section",undefined,"floor-overview home-rooms"+(directory?" detector-rooms":""));
+    section.classList.toggle("dense-rooms",prefs.compact);
     const rules=new Map((this.data.climate?.rules || []).map(row=>[row.rule.source,row]));
+    const outdoor=outdoorMetrics(this,groups,rules);
+    const ordered=groups.map(({floor,rooms})=>({floor,rooms:new Map([...rooms].filter(([,room])=>
+      room.sources.length || room.metrics?.length))})).filter(group=>group.rooms.size);
+    const single=ordered.length===1?ordered[0]:null;
+    const onlyRoom=!directory && single?.rooms.size===1?single.rooms.values().next().value:null;
     const onlyClimate=ordered.every(group=>[...group.rooms.values()].every(room=>!room.sources.length));
-    const heading = onlyClimate ? t.readingsHere : onlyRoom ? t.devices : single ? t.byRoom : t.byFloor;
+    const heading=onlyClimate?t.readingsHere:onlyRoom?t.devices:single?t.byRoom:t.byFloor;
     const links=el("div",undefined,"floor-links");
-    if(this.data.climate?.sensors.length) {
-      links.append(this.readingPicker());
+    if(ordered.length && !onlyRoom?.sources.length) {
+      const mode=button(prefs.compact?t.floorTiles:t.floorCompact,()=>{
+        prefs.compact=!prefs.compact;prefs.update();
+      },"room-mode");
+      mode.dataset.sticky="room-mode";
+      mode.prepend(icon(prefs.compact?"view-grid-outline":"format-list-bulleted"));
+      links.append(mode);
     }
-    if(!onlyClimate) links.append(button(t.allRooms, () => this.go("rooms"), "all-rooms-link"));
+    if(this.data.climate?.sensors.length) links.append(this.readingPicker());
+    if(!directory && !onlyClimate) links.append(button(t.allRooms,()=>this.go("rooms"),"all-rooms-link"));
     section.append(this.section(heading,links));
-    const grid = el("div", undefined, "floor-grid");
-    for (const {floor, rooms} of ordered) {
-      const card = el("section", undefined, "floor-card"), title = el("h3", floor?.name || t.unassignedFloor);
-      const head = el("div", undefined, "floor-head");
+    if(outdoor) section.append(outdoor);
+    const grid=el("div",undefined,"floor-grid");
+    const directoryRooms=directory?new Map(this.detectorRooms().map(r=>[r.id,r])):null;
+    const byId=directory?new Map(this.data.sources.map(s=>[s.entity_id,s])):null;
+    for(const {floor,rooms} of ordered) {
+      const card=el("section",undefined,"floor-card"+(directory?" room-level":""));
+      const title=el(directory?"h2":"h3",floor?.name || t.unassignedFloor);
+      const head=el("div",undefined,"floor-head");
       const devices = new Set([...rooms.values()].flatMap(room => room.sources.map(s => s.device_id || s.entity_id || s.key)));
       const states = [...rooms.values()].flatMap(room => room.sources.map(s => this.sourceState(s)));
       const issues = states.filter(state => state !== "ok").length, floorState = worstState(states);
       card.dataset.state = floorState;
-      if([...rooms.values()].some(room=>room.metrics)) card.classList.add("with-climate");
+
       if(!devices.size) {
         title.prepend(icon("layers-outline"));
         head.append(title,el("small",t.trendOnly));
@@ -318,7 +363,29 @@ export const withHome = Base => class extends Base {
           this.stateChip(floorState, floorState === "ok" ? t.floorAllOk : issues === 1 ? t.floorIssue : t.floorIssues.replace("{count}", issues)));
       }
       card.append(head);
-      const list = el("div", undefined, "floor-rooms");
+      const list=el("div",undefined,"floor-rooms");
+      if(!onlyRoom?.sources.length) list.classList.add("tile-list");
+      if(!devices.size && rooms.size>1) list.classList.add("climate-tiles");
+      const floorKey=JSON.stringify(floor?.id??null);
+      const attention=room=>room.sources.some(s=>this.sourceState(s)!=="ok"||this.needsCare(s)) ||
+        Boolean(room.metrics?.some(s=>priority(s,rules)));
+      const hasIssue=[...rooms.values()].some(attention);
+      if(hasIssue) prefs.folded.delete(floorKey);
+      else if(ordered.length>1) {
+        const fold=button("",()=>{
+          if(list.hidden) prefs.folded.delete(floorKey);
+          else prefs.folded.add(floorKey);
+          sync();
+        },"fold-floor");
+        fold.dataset.sticky="fold-"+floorKey;
+        const sync=()=>{
+          list.hidden=prefs.folded.has(floorKey);
+          fold.setAttribute("aria-expanded",String(!list.hidden));
+          fold.setAttribute("aria-label",(list.hidden?t.roomExpand:t.roomCollapse)+" · "+(floor?.name || t.unassignedFloor));
+          fold.replaceChildren(icon(list.hidden?"chevron-right":"chevron-down"));
+        };
+        sync();head.append(fold);
+      }
       if (onlyRoom && onlyRoom.sources.length) {
         // A single room needs a useful list, even if HA has no floor or area metadata.
         const open = () => this.openDialog({kind:"room", id:onlyRoom.id});
@@ -352,48 +419,79 @@ export const withHome = Base => class extends Base {
           more.dataset.sticky = "all-room-readings";
           list.append(more);
         }
-        if(onlyRoom.metrics) list.append(roomMetrics(this,onlyRoom,rules));
-      } else for (const room of [...rooms.values()].sort((a,b) => Number(!a.sources.length)-Number(!b.sources.length) || a.name.localeCompare(b.name))) {
-        const addRoom=row=>{
-          if(!room.metrics){list.append(row);return;}
-          const group=el("div",undefined,"room-summary");
-          const inner=el("div",undefined,"room-summary-inner");
-          inner.append(row,roomMetrics(this,room,rules));group.append(inner);list.append(group);
-        };
-        if(!room.sources.length) {
-          const label=el("div",undefined,"climate-only");
-          const names=el("div");
-          names.append(el("strong",room.name));
-          if(devices.size) names.append(el("small",t.noProtection));
-          label.append(icon("floor-plan"),names);
-          addRoom(label);continue;
+        if(onlyRoom.metrics?.length) list.append(roomMetrics(this,onlyRoom,rules));
+      } else {
+        const rank=room=>attention(room)?0:prefs.pins.has(room.id)?1:room.sources.length?2:3;
+        for(const room of [...rooms.values()].sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name))){
+          const addRoom=row=>{
+            const tile=el("article",undefined,"home-room"+(room.metrics?.length?" room-summary":""));
+            tile.dataset.favourite=String(prefs.pins.has(room.id));
+            tile.dataset.state=worstState(room.sources.map(s=>this.sourceState(s)));
+            const top=el("div",undefined,"room-top");
+            if(room.id && !attention(room)){
+              const symbol=roomSymbols.find(([test])=>test.test(room.name))?.[1];
+              if(symbol) row.firstElementChild.setAttribute("icon","mdi:"+symbol);
+            }
+            top.append(row);
+            if(room.id){
+              const pin=button("",()=>{
+                if(prefs.pins.has(room.id)) prefs.pins.delete(room.id);
+                else prefs.pins.add(room.id);
+                prefs.update();
+                const current=[...this.shadowRoot.querySelectorAll(".pin-room")].find(b=>b.dataset.sticky===pin.dataset.sticky);
+                current?.scrollIntoView?.({block:"nearest"});
+              },"pin-room");
+              pin.setAttribute("aria-label",t.pinRoom+" · "+room.name);
+              pin.setAttribute("aria-pressed",tile.dataset.favourite);
+              pin.title=t.favouritesFirst;
+              pin.dataset.sticky="room-star-"+room.id;
+              pin.append(icon(prefs.pins.has(room.id)?"star":"star-outline"));
+              top.append(pin);
+            }
+            tile.append(top);
+            if(room.metrics?.length) tile.append(roomMetrics(this,room,rules));
+            list.append(tile);
+          };
+          if(!room.sources.length) {
+            const label=button("",()=>this.roomClimate(room.id),"climate-only");
+            label.dataset.sticky="room-climate-"+(room.id||"unassigned");
+            const names=el("span");
+            names.append(el("strong",room.name));
+            if(devices.size) names.append(el("small",t.trendOnly));
+            label.append(icon("home-thermometer-outline"),names,icon("chevron-right"));
+            addRoom(label);continue;
+          }
+          if(directory) {
+            addRoom(this.directoryRoom(directoryRooms.get(room.id),byId));
+            continue;
+          }
+          const row = button("", () => this.openDialog({kind:"room", id:room.id || null}), "floor-room");
+          row.dataset.sticky = "floor-room-" + (room.id || "unassigned");
+          row.dataset.state = worstState(room.sources.map(s => this.sourceState(s)));
+          // Mixed rooms represent the room, not whichever detector arrived first.
+          const kinds = new Set(room.sources.map(source => source.kind || "smoke"));
+          row.dataset.kind = kinds.size === 1 ? [...kinds][0] : "mixed";
+          row.append(icon(kindIcons[row.dataset.kind] || "floor-plan"));
+          const contents = el("span", undefined, "room-copy");
+          contents.append(el("strong",room.name));
+          const readings = room.sources.toSorted((a,b) => Number(this.sourceState(a) === "ok") - Number(this.sourceState(b) === "ok"));
+          const visible = Math.max(3, readings.filter(s => this.sourceState(s) !== "ok").length);
+          for (const s of readings.slice(0, visible)) {
+            const line = el("span", undefined, "floor-reading");
+            const usable = s.kind === "smoke" ? ["SMOKE_REPORTED","NO_SMOKE_REPORTED"].includes(s.status) : ["on","off"].includes(s.state);
+            const state = this.sourceState(s);
+            line.dataset.attention = String(!usable || Boolean(s.identity_changed));
+            line.dataset.state = state;
+            const label = s.identity_changed ? t.source_identity_changed : s.kind === "smoke" ? t[s.status] : this.readingLabel(s);
+            if (room.sources.length > 1 || !room.id || !usable || s.identity_changed) line.append(el("span", s.name || s.entity_id || s.key, "reading-name"));
+            if (state === "ok") line.append(el("small", label || t.unavailable));
+            else line.append(this.stateChip(state, label || t.unavailable));
+            contents.append(line);
+          }
+          if (readings.length > visible) contents.append(el("small", "+" + this.detectorCount(readings.length - visible)));
+          row.append(contents, icon("chevron-right"));
+          addRoom(row);
         }
-        const row = button("", () => this.openDialog({kind:"room", id:room.id || null}), "floor-room");
-        row.dataset.sticky = "floor-room-" + (room.id || "unassigned");
-        row.dataset.state = worstState(room.sources.map(s => this.sourceState(s)));
-        // Mixed rooms represent the room, not whichever detector arrived first.
-        const kinds = new Set(room.sources.map(source => source.kind || "smoke"));
-        row.dataset.kind = kinds.size === 1 ? [...kinds][0] : "mixed";
-        row.append(icon(kindIcons[row.dataset.kind] || "floor-plan"));
-        const contents = el("span", undefined, "room-copy");
-        contents.append(el("strong",room.name));
-        const readings = room.sources.toSorted((a,b) => Number(this.sourceState(a) === "ok") - Number(this.sourceState(b) === "ok"));
-        const visible = Math.max(3, readings.filter(s => this.sourceState(s) !== "ok").length);
-        for (const s of readings.slice(0, visible)) {
-          const line = el("span", undefined, "floor-reading");
-          const usable = s.kind === "smoke" ? ["SMOKE_REPORTED","NO_SMOKE_REPORTED"].includes(s.status) : ["on","off"].includes(s.state);
-          const state = this.sourceState(s);
-          line.dataset.attention = String(!usable || Boolean(s.identity_changed));
-          line.dataset.state = state;
-          const label = s.identity_changed ? t.source_identity_changed : s.kind === "smoke" ? t[s.status] : this.readingLabel(s);
-          if (room.sources.length > 1 || !room.id || !usable || s.identity_changed) line.append(el("span", s.name || s.entity_id || s.key, "reading-name"));
-          if (state === "ok") line.append(el("small", label || t.unavailable));
-          else line.append(this.stateChip(state, label || t.unavailable));
-          contents.append(line);
-        }
-        if (readings.length > visible) contents.append(el("small", "+" + this.detectorCount(readings.length - visible)));
-        row.append(contents, icon("chevron-right"));
-        addRoom(row);
       }
       card.append(list);
       grid.append(card);

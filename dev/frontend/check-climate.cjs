@@ -152,7 +152,7 @@ const assert = require("node:assert/strict");
       await panel.locator('[name="climate-query"]').fill("SEN55");
       assert.equal(await panel.locator(".climate-card").count(),6);
       await page.evaluate(()=>document.querySelector("alarmmesh-panel").go("rooms"));
-      await panel.locator(".climate-choices button").last().click();
+      await panel.locator('[data-sticky="room-climate-work"]').click();
       assert.equal(await panel.locator(".climate-card").count(),8);
       await fits();await capture("workshop");
       await panel.locator('[data-sticky="climate-edit-temperature"]').click();

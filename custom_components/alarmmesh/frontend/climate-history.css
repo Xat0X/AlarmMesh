@@ -1,29 +1,18 @@
-/* Keep readings separate from the safety button. Both are keyboard accessible. */
-.shell .floor-card.with-climate .floor-rooms { display:block; }
-.with-climate .floor-head { min-height:48px; }
-.with-climate .floor-head h3 { display:flex; align-items:center; gap:8px; }
-.room-summary { container-type:inline-size; border-top:1px solid var(--line); }
-.shell .room-summary .floor-room { border:none; border-radius:0; }
-.room-summary .climate-only { display:flex; align-items:center; gap:12px; padding:12px 16px; }
-.climate-only strong,.climate-only small { display:block; }
-.climate-only small,.room-metric small { color:var(--muted); font-size:.8rem; }
-.climate-only ha-icon { color:var(--accent); }
-.room-metrics { min-width:0; padding:0 12px 12px; }
-.metric-strip { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,6rem),1fr)); gap:6px; min-width:0; }
-.room-metrics .room-metric {
-  display:flex; flex-direction:column; justify-content:space-between; align-items:flex-start;
-  min-height:60px; text-align:start; min-width:0; padding:9px 10px; gap:5px; border:1px solid transparent;
-  background:var(--raised); border-radius:12px; color:var(--accent); overflow-wrap:anywhere; font-variant-numeric:tabular-nums;
-}
-.room-metric small {line-height:1.3}
+/* The room header and history buttons have independent actions. */
+.room-metrics {min-width:0;padding:0 12px 12px}
+.metric-strip {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,6rem),1fr));gap:6px;min-width:0}
+.room-metric small {color:var(--muted);font-size:.8rem;line-height:1.28}
 .room-metric strong {font-size:1.06rem;line-height:1.25}
-.room-metric[data-attention=true] :is(strong,small) { color:var(--warn); }
-.room-metric:hover { border-color:currentColor; background:var(--accent-soft); }
-.extra-metrics summary { padding:10px 4px; font-size:.9rem; color:var(--accent); }
-@container (min-width: 46rem) {
-  .room-summary-inner:has(.room-metrics) { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.35fr); align-items:center; }
-  .room-summary-inner > .room-metrics { padding:10px 14px 10px 0; }
+.shell .home-rooms .room-metric {
+  display:flex;flex-direction:column;justify-content:center;align-items:flex-start;
+  min-height:54px;text-align:start;min-width:0;padding:8px 10px;gap:3px;border:1px solid transparent;
+  background:var(--raised);border-radius:11px;color:var(--ink);overflow-wrap:anywhere;font-variant-numeric:tabular-nums;
 }
+.shell .home-rooms .room-metric[data-attention=true] {background:var(--warn-soft)}
+.home-rooms .room-metric[data-attention=true] :is(strong,small) {color:var(--warn)}
+.shell .home-rooms .room-metric:is(:hover,:focus-visible) {border-color:var(--accent);background:var(--accent-soft)}
+.extra-metrics summary {padding:10px 4px;font-size:.88rem;color:var(--accent)}
+.extra-metrics summary small {display:block;font-weight:500}
 dialog[data-view=trend] { width:min(42rem,94vw); }
 .trend-heading h2 { margin:4px 0 14px; font-size:1.32rem; }
 .trend-heading small,.trend-body small,.trend-axis { color:var(--muted); }

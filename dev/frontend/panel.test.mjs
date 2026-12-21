@@ -4404,3 +4404,110 @@ test("recovered prompts stay separate from a new leak and closing uses the older
   assert.deepEqual(calls,[{type:"alarmmesh/incident_review",target:"water-old",operation:"close",revision:18}]);
   assert.ok(root.querySelector('[data-review="water-active"] .review-seen'));panel.remove();
 });
+
+function roomFixture() {
+  const data=normal(), floor={id:"up",name:"Upstairs",level:1};
+  const sensor=(id,area,name,value,unit="°C")=>({source:id,entity:"sensor."+id,area_id:area,area,
+    floor,metric:unit==="°F"?"temperature_f":"temperature",name,value,unit,status:"current"});
+  data.climate={revision:0,rules:[],sensors:[
+    sensor("inside","Study","Temperature",7),
+    sensor("a","Study","Outside temperature",7.5),
+    sensor("b","Bedroom","Buiten temperatuur",9),
+    sensor("c","Bedroom","Outdoor temperature",50,"°F"),
+    sensor("plant","Bedroom","CH flow temp",38),
+    sensor("bed","Bedroom","Bedroom",22),
+    {...sensor("private","Bedroom","Outside temperature",37),home_visible:false}
+  ]};
+  return data;
+}
+
+test("room cards separate outdoor units, omit hidden values and retain individual chart buttons",()=>{
+  const {panel,root,transport,calls}=setup("nl"), data=roomFixture();
+  transport.callbacks.at(-1)(data);
+  for(const page of ["overview","rooms"]) {
+    panel.go(page);
+    const head=root.querySelector(".outside-readings summary");
+    assert.deepEqual([...head.querySelectorAll("strong")].map(e=>e.textContent),["7,5–9 °C","50 °F"]);
+    assert.equal(root.querySelectorAll(".outside-readings .room-metric").length,3);
+    assert.ok(root.querySelector('.home-room [data-sticky="trend-inside"]'));
+    assert.ok(!root.querySelector('[data-sticky="trend-private"]'));
+    assert.match(root.querySelector(".extra-metrics summary").textContent,/Technische metingen/);
+  }
+  assert.deepEqual(calls,[]);
+  panel.remove();
+});
+
+test("folded floors reopen on a missing detector and allow opening it before the area aggregate arrives",()=>{
+  const {panel,root,transport,calls}=setup(), data=roomFixture();
+  data.rooms=[];
+  Object.assign(data.sources[0],{area_id:"Study",area_name:"Study",floor:data.climate.sensors[0].floor});
+  data.water_leak={incidents:[],sources:[{key:"sink",name:"Sink",area_id:null,state:"off"}]};
+  transport.callbacks.at(-1)(data);
+  panel.go("rooms");
+  const first=()=>root.querySelector(".floor-card");
+  first().querySelector(".fold-floor").click();
+  assert.ok(first().querySelector(".floor-rooms").hidden);
+  const next=structuredClone(data);
+  next.revision++;
+  next.sources[0].status="UNAVAILABLE";
+  next.sources[0].ha_state="unavailable";
+  transport.callbacks.at(-1)(next);
+  assert.ok(!first().querySelector(".fold-floor"));
+  assert.ok(!first().querySelector(".floor-rooms").hidden);
+  first().querySelector(".room-card").click();
+  assert.match(root.querySelector("dialog").textContent,/Detector A/);
+  assert.deepEqual(calls,[]);
+  panel.remove();
+});
+
+test("pending and active climate rules retain their room and bypass technical and outdoor summaries",()=>{
+  const {panel,root,transport,calls}=setup(), data=roomFixture();
+  transport.callbacks.at(-1)(data);
+  panel.go("rooms");
+  root.querySelector(".fold-floor").click();
+  data.climate.rules=["a","plant"].map((source,i)=>({rule:{source,metric:"temperature",minutes:5},active:i===1,pending:i===0}));
+  data.revision++;
+  transport.callbacks.at(-1)(structuredClone(data));
+  const upstairs=root.querySelector(".floor-card");
+  assert.ok(!upstairs.querySelector(".fold-floor"));
+  assert.ok(!upstairs.querySelector(".floor-rooms").hidden);
+  assert.equal(root.querySelectorAll(".fold-floor").length,1);
+  for(const [id,message] of [["a",panel.t.climateWaiting],["plant",panel.t.climateAbove]]) {
+    const card=root.querySelector('.home-room [data-sticky="trend-'+id+'"]');
+    assert.equal(card.dataset.attention,"true");
+    assert.ok(card.textContent.includes(message));
+  }
+  assert.deepEqual(calls,[]);
+  panel.remove();
+});
+
+test("only room preferences persist for the current browser account and entry, even with restricted storage",()=>{
+  const original=Object.getOwnPropertyDescriptor(globalThis,"localStorage"), store=new Map();
+  try{
+    Object.defineProperty(globalThis,"localStorage",{configurable:true,value:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)}});
+    const {panel,root,transport,calls}=setup(), data=roomFixture();
+    panel._hass.user.id="one";
+    transport.callbacks.at(-1)(data);
+    root.querySelector('[data-sticky="room-star-Study"]').click();
+    root.querySelector('[data-sticky="room-mode"]').click();
+    assert.deepEqual(JSON.parse([...store.values()][0]),{compact:true,pins:["Study"]});
+    panel._hass.user.id="two";
+    panel.render();
+    assert.ok(!root.querySelector(".dense-rooms"));
+    assert.equal(root.querySelector(".pin-room").getAttribute("aria-pressed"),"false");
+    panel._hass.user.id="one";
+    panel.render();
+    assert.ok(root.querySelector(".dense-rooms"));
+    assert.equal(root.querySelector(".pin-room").getAttribute("aria-pressed"),"true");
+    Object.defineProperty(globalThis,"localStorage",{configurable:true,get(){throw Error("blocked")}});
+    panel._hass.user.id="three";
+    panel.render();
+    root.querySelector('[data-sticky="room-mode"]').click();
+    assert.ok(root.querySelector(".dense-rooms"));
+    assert.deepEqual(calls,[]);
+    panel.remove();
+  }finally{
+    if(original)Object.defineProperty(globalThis,"localStorage",original);
+    else delete globalThis.localStorage;
+  }
+});

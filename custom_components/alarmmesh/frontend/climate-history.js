@@ -1,7 +1,10 @@
-import { el, button, icon } from "./ui.js?v=0.2.0-beta.8";
+import { el, button, icon } from "./ui.js?v=0.2.0-beta.9";
 
 export const historyText = {
   nl: {
+    pinRoom:"Favoriet", favouritesFirst:"Favorieten eerst", floorCompact:"Compact", floorTiles:"Kaarten",
+    roomCollapse:"Verdieping inklappen", roomExpand:"Verdieping uitklappen", roomClimate:"Metingen in deze ruimte",
+    technicalReadings:"Technische metingen", outdoorReadings:"Buitentemperatuur",
     trend:"Grafiek", dayTrend:"24 uur", weekTrend:"7 dagen", historyTitle:"Meetgeschiedenis",
     lowerStat:"Minimum", upperStat:"Maximum", meanStat:"Gemiddeld", sampleCount:"opgeslagen waarden",
     requestTimes:"Actieaanvragen", historyWaiting:"Metingen ophalen…", historyError:"De meetgeschiedenis kon niet worden geladen.",
@@ -14,6 +17,9 @@ export const historyText = {
     shortHumidity:"Vocht",trendOnly:"Alleen binnenklimaat", historyUnavailable:"Deze sensor is niet meer beschikbaar.", readingsHere:"Metingen per ruimte",
   },
   en: {
+    pinRoom:"Favourite", favouritesFirst:"Favourites first", floorCompact:"Compact", floorTiles:"Cards",
+    roomCollapse:"Collapse floor", roomExpand:"Expand floor", roomClimate:"Readings in this room",
+    technicalReadings:"Technical readings", outdoorReadings:"Outdoor temperature",
     trend:"Chart", dayTrend:"24 hours", weekTrend:"7 days", historyTitle:"Reading history",
     lowerStat:"Minimum", upperStat:"Maximum", meanStat:"Average", sampleCount:"recorded values",
     requestTimes:"Action requests", historyWaiting:"Loading readings…", historyError:"Could not load reading history.",
@@ -89,32 +95,112 @@ export function trendButton(panel,s,compact=false,row=null,caption=null) {
     control.append(el("small",caption || title),
       el("strong",s.value==null?unavailable:number(panel,s.value)+" "+unitOf(s)));
     const changed=row && (row.rule.metric!==typeOf(s) || row.unit && row.unit!==unitOf(s));
-    if(changed || row?.active) control.append(el("small",changed?t.climateNewUnit:t.climateAbove));
-    control.dataset.attention=String(Boolean(changed || row?.active || s.value==null));
+    if(changed || row?.active || row?.pending) control.append(el("small",changed?t.climateNewUnit:row.active?t.climateAbove:t.climateWaiting));
+    control.dataset.attention=String(Boolean(changed || row?.active || row?.pending || s.value==null));
     control.setAttribute("aria-label",[...Array.from(control.children,n=>n.textContent),s.name,s.entity,title,t.trendPoint,t.trend].join(" · "));
   } else control.prepend(icon("chart-line"));
   return control;
 }
 
+// Presentation only. Never infer the use of a sensor from the measured value.
+// Strip the room name before classifying a reading (e.g. a room called "Outside").
+function category(s) {
+  if(!["temperature","temperature_f"].includes(typeOf(s))) return "normal";
+  const words=[s.name,s.entity?.replace(/^sensor\./,"")].map((v,index)=>{
+    const prefix=index?s.area_id:s.area;
+    const clean=x=>(x||"").toLowerCase().replace(/[_./-]+/g," ").trim();
+    const text=clean(v), area=clean(prefix);
+    return area && (text===area || text.startsWith(area+" ")) ? text.slice(area.length).trim() : text;
+  }).join(" ");
+  if(/\b(setpoint|set point|aanvoer|retour|boiler|supply water|return water|flow temp|ch flow|ch return|leiding)(temperatuur)?\b/.test(words)) return "plant";
+  if(/\b(outdoor|outside|buiten)(temp(eratuur|erature)?)?\b/.test(words) &&
+      !/\b(binnen|indoor|inside)(temp(eratuur|erature)?)?\b/.test(words)) return "outside";
+  return "normal";
+}
+
+export function priority(s,rules) {
+  const row=rules.get(s.source);
+  return Boolean(row && (row.active || row.pending || row.rule.metric!==typeOf(s) ||
+    (row.unit && row.unit!==unitOf(s))));
+}
+
+export function outdoorMetrics(panel,groups,rules) {
+  const sensors=[];
+  for(const group of groups) for(const room of group.rooms.values()){
+    const indoors=[];
+    for(const s of room.metrics || []) {
+      if(category(s)!=="outside" || priority(s,rules)) indoors.push(s);
+      else sensors.push({s,room,group});
+    }
+    if(room.metrics) room.metrics=indoors;
+  }
+  if(!sensors.length) return null;
+  const {t}=panel;
+  const box=el("details",undefined,"outside-readings");
+  const head=el("summary"), strip=el("div",undefined,"metric-strip");
+  head.dataset.sticky="outside-readings";
+  const units=new Map();
+  let missed=0;
+  for(const {s,room,group} of sensors) {
+    if(s.value==null) missed++;
+    else {
+      const unit=unitOf(s), range=units.get(unit) || [s.value,s.value];
+      units.set(unit,[Math.min(range[0],s.value),Math.max(range[1],s.value)]);
+    }
+    const label=[group.floor?.name,room.name].filter(Boolean).join(" · ");
+    const control=trendButton(panel,s,true,rules.get(s.source),label);
+    strip.append(control);
+  }
+  head.append(icon("weather-partly-cloudy"),el("span",t.outdoorReadings));
+  for(const [unit,[lo,hi]] of units) head.append(el("strong",(lo===hi?number(panel,lo):number(panel,lo)+"–"+number(panel,hi))+" "+unit));
+  if(missed) head.append(el("small",t.climateMissing+" · "+missed,"warning-text"));
+  head.append(icon("chevron-down"));
+  box.append(head,strip);
+  return box;
+}
+
 export function roomMetrics(panel,room,rules) {
   const {t}=panel, wrap=el("div",undefined,"room-metrics");
   const order={temperature:1,temperature_f:1,humidity:2,co2:3};
-  const rank=s=>rules.get(s.source)?.active?0:(order[typeOf(s)] || 4);
-  const sorted=room.metrics.toSorted((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));
-  const shown=Math.max(3,sorted.filter(s=>rules.get(s.source)?.active).length);
-  const extra=el("details",undefined,"extra-metrics");
-  const list=el("div",undefined,"metric-strip");
+  const rank=s=>priority(s,rules)?0:category(s)==="plant"?6:(order[typeOf(s)] || 4);
+  const sorted=room.metrics.toSorted((a,b)=>rank(a)-rank(b)||Number(a.value==null)-Number(b.value==null)||
+    (a.name || "").localeCompare(b.name || ""));
   const labels=roomLabels(t,room.allMetrics || sorted,true);
-  const metricButton=s=>trendButton(panel,s,true,rules.get(s.source),labels.get(s.source));
-  const primary=el("div",undefined,"metric-strip");
-  primary.append(...sorted.slice(0,shown).map(metricButton));
-  wrap.append(primary);
-  if(sorted.length>shown){
-    const summary=el("summary",t.historyMore+" (+"+(sorted.length-shown)+")");
+  const primary=el("div",undefined,"metric-strip"), others=[];
+  const selected=new Set();
+
+  const metricButton=(s,short=false)=>{
+    const k=typeOf(s),label=labels.get(s.source);
+    const caption=short && /^temperature/.test(k) && /^(room|indoor|inside|binnen|ruimte)$/i.test(label)?t.homeInside:label;
+    const b=trendButton(panel,s,true,rules.get(s.source),caption);
+    if(short && s.value!=null && (caption===t.shortHumidity || caption===t.homeInside || caption===t.climateTemp || caption==="CO₂"))
+      b.classList.add("simple-value");
+    b.dataset.metric=k;
+    if(short) b.prepend(icon(k==="humidity"?"water-percent":k==="co2"?"molecule-co2":
+      /^temperature/.test(k)?"thermometer":"air-filter"));
+    return b;
+  };
+  for(const s of sorted) {
+    const key=typeOf(s).replace(/_f$/,"");
+    if(!priority(s,rules) && ((selected.has(key)&&sorted.length>3)||primary.childElementCount>=3||category(s)==="plant")) {
+      others.push(s); continue;
+    }
+    selected.add(key);
+    primary.append(metricButton(s,true));
+  }
+  if(primary.childElementCount) wrap.append(primary);
+  if(others.length){
+    const extra=el("details",undefined,"extra-metrics");
+    const list=el("div",undefined,"metric-strip");
+    const technical=others.every(s=>category(s)==="plant");
+    const summary=el("summary",(technical?t.technicalReadings:t.historyMore)+" (+"+others.length+")");
+    others.sort((a,b)=>Number(b.value==null)-Number(a.value==null) || (a.name || "").localeCompare(b.name || "",locale(panel),{numeric:true}));
+    const missing=others.filter(s=>s.value==null).length;
+    if(missing) summary.append(el("small",t.climateMissing+" · "+missing,"warning-text"));
     extra.dataset.area=room.id || "";
     summary.dataset.sticky="more-metrics-"+extra.dataset.area;
     extra.ontoggle=()=>{
-      if(extra.open && !list.childElementCount) list.append(...sorted.slice(shown).map(metricButton));
+      if(extra.open && !list.childElementCount) list.append(...others.map(s=>metricButton(s)));
     };
     extra.append(summary,list);
     wrap.append(extra);
