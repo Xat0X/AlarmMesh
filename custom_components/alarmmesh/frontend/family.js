@@ -96,7 +96,8 @@ function routeDiagram(panel, originIds, connections, options = {}) {
   const sourceName = id => known.get(id)?.name || options.names?.get(id) || id;
   const wrapper = node("section");
   wrapper.className = "floor-route-map" + (options.practice ? " is-practice" : "");
-  wrapper.append(node("h3", options.practice ? say("Oefenroute per verdieping", "Practice route by floor") : say("Incidentroute per verdieping", "Incident route by floor")));
+  const title = node("h3");
+  wrapper.append(title);
   const diagram = node("alarmmesh-floor-routes");
   const svg = document.createElementNS(svgNS, "svg");
   svg.setAttribute("aria-hidden", "true");
@@ -118,12 +119,19 @@ function routeDiagram(panel, originIds, connections, options = {}) {
     }
     rows.set(key, row);
   }
+  const sensors=[...rows.values()].filter(r=>!r.phone);
+  const byFloor=new Set(sensors.map(r=>known.get(r.id)?.floor?.id).filter(Boolean)).size>1;
+  const byRoom=sensors.length>1 && !byFloor && sensors.some(r=>known.get(r.id)?.area_name || known.get(r.id)?.area);
+  title.textContent=options.practice
+    ? byFloor?say("Oefenroute per verdieping","Practice route by floor"):byRoom?say("Oefenroute per ruimte","Practice route by room"):say("Oefenroute","Practice route")
+    : byFloor?say("Incidentroute per verdieping","Incident route by floor"):byRoom?say("Alarmroute per ruimte","Alarm route by room"):say("Alarmroute","Alarm route");
   for (const row of rows.values()) {
     const src = row.phone ? null : known.get(row.id);
     const floor = src?.floor;
-    const key = row.phone ? "phones" : floor ? "floor:" + floor.id : "unassigned";
+    const room=src?.area_name || src?.area;
+    const key = row.phone ? "phones" : byRoom ? "room:"+(src?.area_id || room || "") : floor ? "floor:" + floor.id : "unassigned";
     if (!floors.has(key)) floors.set(key, {
-      name:row.phone ? t.phones || say("Telefoons", "Phones") : floor?.name || say("Verdieping onbekend", "No floor assigned"),
+      name:row.phone ? t.phones || say("Telefoons", "Phones") : byRoom ? room || say("Geen ruimte","No room assigned") : floor?.name || say("Verdieping onbekend", "No floor assigned"),
       order:row.phone ? 2 : floor ? 0 : 1, level:floor?.level, rows:[]
     });
     floors.get(key).rows.push(row);
@@ -132,7 +140,7 @@ function routeDiagram(panel, originIds, connections, options = {}) {
       (a.level ?? Infinity)-(b.level ?? Infinity) || a.name.localeCompare(b.name))) {
     const group = node("section");
     group.className = "route-floor";
-    group.append(node("h4", floor.name));
+    if (byFloor || byRoom || floor.order===2) group.append(node("h4", floor.name));
     for (const row of floor.rows) {
       const src = known.get(row.id), card = node("div");
       card.className = "route-card" + (row.origin ? " route-origin" : "");
@@ -143,7 +151,7 @@ function routeDiagram(panel, originIds, connections, options = {}) {
       icon.setAttribute("icon","mdi:" + (row.skipped || warning ? "alert-outline" : row.phone ? "cellphone-message" : row.origin ? "access-point" : "volume-high"));
       const body = node("div");
       body.append(node("strong", row.phone ? row.name || phoneName(row.id) : sourceName(row.id)));
-      if (!row.phone && (src?.area_name || src?.area) && (src.area_name || src.area) !== sourceName(row.id)) body.append(node("small", src.area_name || src.area));
+      if (!byRoom && !row.phone && (src?.area_name || src?.area) && (src.area_name || src.area) !== sourceName(row.id)) body.append(node("small", src.area_name || src.area));
       if (row.origin) {
         originCards.set(row.id, card);
         const hazard = options.hazard;
@@ -178,7 +186,7 @@ function routeDiagram(panel, originIds, connections, options = {}) {
   diagram.links = links.map(link => ({from:originCards.get(link.origin), to:link.to}));
   wrapper.append(diagram);
   if (!options.practice) {
-    wrapper.append(node("small", options.hazard ? say("De kaart toont de huidige ruimte-indeling.", "The map shows current room assignments.") : say("De kaart gebruikt de huidige ruimte-indeling. Een bevestiging betekent dat Home Assistant een passende terugmelding ontving. Hoorbaarheid en telefoonontvangst blijven onzeker.", "The map uses current room assignments. Confirmation means Home Assistant received matching feedback. Audible sound and phone delivery remain unverified.")));
+    wrapper.append(node("small", options.hazard ? say("De kaart toont de huidige ruimte-indeling.", "The map shows current room assignments.") : say("Huidige ruimte-indeling. Terugmelding bevestigt geen hoorbaar geluid of ontvangst op de telefoon.", "Current room assignments. Feedback cannot confirm audible sound or phone delivery.")));
     if (!links.length) wrapper.append(node("p", options.hazard ? say("Bij dit incident was geen telefoonmelding gepland.", "No phone notification was planned for this incident.") : say("Geen doorsturing vastgelegd bij dit incident.", "No outgoing route recorded for this incident.")));
   }
   return wrapper;
@@ -549,6 +557,10 @@ export function incidentDetail(panel, parent, id, other = null) {
     }
     current.append(viewCurrent);
     parent.append(current);
+  }
+  for (const item of panel.data.followup?.items || []) {
+    if (item.kind==="smoke" && !item.ended && (episode?.origins.includes(item.source) || panel.data.activity?.source_incidents?.[item.source]===id))
+      panel.reviewCard(parent,item);
   }
   const archived = panel.data.automation?.episodes?.find(item => item.id === id && item.group_id === "notifications");
   const sounderEvents = smokeFloorRoute(panel, parent, episode || archived, id);

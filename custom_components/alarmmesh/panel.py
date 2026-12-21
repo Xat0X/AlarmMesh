@@ -50,6 +50,7 @@ from .hazards import (
     dashboard_path,
     valve_choices,
 )
+from .incident_review import IncidentReview
 from .incident_view import phone_incident
 from .linking_runtime import LinkingRuntime
 from .maintenance import Maintenance
@@ -230,6 +231,7 @@ class PanelHub:
     def publish(self, *_args) -> None:
         if self.controller is not None:
             self.controller.activity.capture(self.controller)
+            self.controller.followup.capture()
         # Multiple tabs share one read during this synchronous broadcast only.
         # Phone incident listeners still compute their own permission-filtered view.
         previous = self._publishing
@@ -300,6 +302,7 @@ class PanelController:
         self.reminders = Reminders(
             hass, entry, self.linking, hub.publish, self.activity
         )
+        self.followup = IncidentReview(self)
         self.integration_version = "unknown"
         self.linking.effects_changed = self._outputs_changed
         self.linking.independent_test_source = self.selftests.independent_source
@@ -346,14 +349,14 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=0.2.0-beta.7",
+            module_url=f"{ASSET_URL}/panel.js?v=0.2.0-beta.8",
             require_admin=True,
         )
         await panel_custom.async_register_panel(
             self.hass,
             "alarmmesh-incident",
             "alarmmesh-phone-incident",
-            module_url=f"{ASSET_URL}/phone-incident.js?v=0.2.0-beta.7",
+            module_url=f"{ASSET_URL}/phone-incident.js?v=0.2.0-beta.8",
             require_admin=False,
         )
         self.hub.controller = self
@@ -367,6 +370,7 @@ class PanelController:
             self.linking.restored_route = restored
         self.linking.start()
         self.maintenance.start()
+        await self.followup.start()
         self.reminders.start()
         self.climate.watch()
         self.hub.publish()
@@ -437,6 +441,7 @@ class PanelController:
         await self.phone_evidence.close()
         await self.linking.close()
         await self.groups.async_close()
+        await self.followup.close()
         await self.activity.close()
         await self.matter_sources.close()
         if self.script_unsubscribe:
@@ -702,6 +707,7 @@ class PanelController:
             "revision": self.groups.revision,
             "group_creation_id": True,
             "panel_version": self.integration_version,
+            "followup": self.followup.snapshot(),
             "climate": self.climate.snapshot(),
             "care_log": deepcopy(self.care.rows),
             "care_error": self.care.damaged,
@@ -720,6 +726,29 @@ class PanelController:
         }
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "alarmmesh/incident_review",
+        vol.Required("operation"): vol.In(["hold", "auto", "seen", "close", "retry"]),
+        vol.Required("target"): vol.All(str, vol.Length(min=1, max=128)),
+        vol.Required("revision"): vol.All(int, vol.Range(min=0)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_followup(hass, connection, msg):
+    controller = hass.data[DATA_HUB].controller
+    if controller is None:
+        connection.send_error(msg["id"], "not_loaded", "AlarmMesh is not loaded")
+        return
+    try:
+        await controller.followup.apply(msg)
+    except ValueError as err:
+        connection.send_error(msg["id"], str(err), str(err))
+        return
+    connection.send_result(msg["id"])
+
+
 async def async_prepare(hass: HomeAssistant) -> PanelHub:
     """Register static, credential-free code/commands once per HA process."""
     if DATA_HUB not in hass.data:
@@ -736,6 +765,7 @@ async def async_prepare(hass: HomeAssistant) -> PanelHub:
         hass.data[DATA_HUB] = PanelHub()
         websocket_api.async_register_command(hass, ws_subscribe)
         websocket_api.async_register_command(hass, ws_group)
+        websocket_api.async_register_command(hass, ws_followup)
         websocket_api.async_register_command(hass, ws_hazard_routing)
         websocket_api.async_register_command(hass, ws_group_stop)
         websocket_api.async_register_command(hass, ws_catalog)

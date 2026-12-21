@@ -370,6 +370,13 @@ async def test_non_admin_websocket_is_denied(hass, panel_entry, hass_ws_client):
             "kind": "water",
             "phones": [],
         },
+        {
+            "id": 4,
+            "type": "alarmmesh/incident_review",
+            "operation": "seen",
+            "target": "example",
+            "revision": 0,
+        },
     ):
         await client.send_json(message)
         result = await client.receive_json()
@@ -495,3 +502,39 @@ async def test_browser_creation_id_identifies_exact_group_after_lost_reply(hass)
     with pytest.raises(GroupError, match="conflict"):
         await store.async_mutate({**command, "revision": 1}, (A,))
     assert len(store.groups) == 1 and store.revision == 1
+
+
+async def test_two_smoke_sources_and_independent_review(hass, panel_entry):
+    panel = panel_entry.runtime_data.panel
+    await panel.groups.async_mutate(
+        {"operation": "create", "revision": 0, "name": "Upstairs", "members": [A, B]},
+        (A, B),
+    )
+    group = panel.groups.groups[0]
+    review = panel.followup
+    await review.apply(
+        dict(operation="hold", target=group["id"], revision=review.revision)
+    )
+    for entity in (A, B):
+        hass.states.async_set(entity, "on", {"device_class": "smoke"})
+        await hass.async_block_till_done()
+    items = review.snapshot()["items"]
+    assert len(items) == 2 and all(r["hold"] for r in items)
+    first = next(r for r in items if r["source"] == A)
+    await review.apply(
+        dict(operation="seen", target=first["id"], revision=review.revision)
+    )
+    hass.states.async_set(A, "unavailable", {"device_class": "smoke"})
+    await hass.async_block_till_done()
+    assert not review.rows[first["id"]]["ended"]
+    hass.states.async_set(A, "off", {"device_class": "smoke"})
+    await hass.async_block_till_done()
+    assert review.rows[first["id"]]["ended"]
+    await review.apply(
+        dict(operation="close", target=first["id"], revision=review.revision)
+    )
+    assert len(review.rows) == 1
+    assert review.snapshot()["items"][0]["source"] == B
+    assert panel.runtime.source_statuses[B].name == "SMOKE_REPORTED"
+    assert not group["linking"]["enabled"]
+    assert not panel.climate.rules

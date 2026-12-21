@@ -55,7 +55,7 @@ const server=http.createServer((req,res)=>{
    async function check(view){
     const size=await page.evaluate(()=>({window:innerWidth,body:document.documentElement.scrollWidth,main:panel.shadowRoot.querySelector("main").scrollWidth,client:panel.shadowRoot.querySelector("main").clientWidth, missing:panel.shadowRoot.querySelector("main").innerText.includes("undefined")}));
     assert.ok(size.body<=size.window+2 && size.main<=size.client+2 && !size.missing,JSON.stringify(size));
-    if(lang==="nl" || (width===1280 && !dark && view==="quiet")) await page.screenshot({path:path.join(out,key+"-"+view+".png")});
+    if(lang==="nl" || view.startsWith("review-") || (width===1280 && !dark && view==="quiet")) await page.screenshot({path:path.join(out,key+"-"+view+".png")});
     result.push({key,view,...size});
    }
    // The panel keeps navigation hidden until all imported stylesheets have loaded.
@@ -124,6 +124,65 @@ const server=http.createServer((req,res)=>{
    } else assert.ok(hero.y + hero.height <= shortcuts.y + 1 && shortcuts.y + shortcuts.height <= floors.y + 1,
      "narrow screens show the shortcuts before the floor list");
    await check("quiet");
+   // Exercise the administrator review controls against a local, read-only HA fixture.
+   await page.evaluate(()=>{
+     window.beforeReview=structuredClone(panel.data);
+     const data=structuredClone(panel.data), row=data.water_leak.incidents[0];
+     data.followup={ready:true,revision:0,groups:[],items:[]};
+     window.reviewCalls=[];
+     window.originalCall=panel._hass.callWS;
+     panel._hass.callWS=async m=>{
+       if(m.type!=="alarmmesh/incident_review") throw Error("Unexpected call");
+       window.reviewCalls.push(m.operation);
+       const next=structuredClone(panel.data);
+       next.followup.revision++;
+       if(m.operation==="hold") next.followup.groups.push(m.target);
+       if(m.operation==="seen") next.followup.items[0].seen="2026-11-30T12:04:01Z";
+       if(m.operation==="close") next.followup.items=[];
+       sendMock(next);
+     };
+     window.sendMock(data); panel.go("groups");
+   });
+   const toggle=panel.locator(".group-card .group-expand").first();
+   await toggle.click();
+   const hold=panel.locator(".review-setting button").first();
+   assert.equal(await hold.getAttribute("aria-checked"),"false");
+   await hold.click();
+   assert.equal(await hold.getAttribute("aria-checked"),"true");
+   await check("review-group");
+   await page.evaluate(()=>{
+     const d=structuredClone(panel.data), row=d.water_leak.incidents[0];
+     d.water_leak.sources[0].state="on"; row.status="active"; row.ended=null;
+     d.followup.items=[{...row,kind:"water",value:"on",hold:true,seen:"",readings:[{entity_id:"binary_sensor.sonoff_snzb_05p_wasmachine_water_leak",state:"on",changed:row.started}]}];
+     sendMock(d);panel.linkedIncident=row.id;panel.go("incidents");
+   });
+   const review=panel.locator(".review-panel");
+   await review.locator("summary").click();
+   await check("review-wet");
+   await review.locator(".review-action").focus();await page.keyboard.press("Enter");
+   assert.equal(await review.locator(".review-seen").count(),1);
+   await page.evaluate(()=>{
+     const d=structuredClone(panel.data),item=d.followup.items[0];
+     d.water_leak.sources[0].state=item.value=item.readings[0].state="unavailable";sendMock(d);
+   });
+   await check("review-unavailable");
+   assert.equal(await review.locator(".review-action").count(),0);
+   await page.evaluate(()=>{
+     const d=structuredClone(panel.data);
+     d.water_leak.sources[0].state="off";
+     d.water_leak.incidents[0].status="cleared";
+     d.followup.items[0].ended=d.water_leak.incidents[0].ended="2026-11-30T12:05:11Z";
+     sendMock(d); panel.linkedIncident=null; panel.go("overview");
+   });
+   await check("review-home");
+   await panel.locator(".review-strip button").click();
+   await check("review-recovered");
+   assert.ok(await panel.locator(".incident-summary-head .state-chip").evaluate(el=>el.offsetHeight<44));
+   await panel.locator(".review-recovered button").click();
+   assert.equal(await panel.locator(".review-panel").count(),0);
+   assert.deepEqual(await page.evaluate(()=>window.reviewCalls),["hold","seen","close"]);
+   await page.evaluate(()=>{window.panel._hass.callWS=window.originalCall;window.sendMock(window.beforeReview);window.panel.go("overview");});
+
    await panel.locator(".quiet-sources summary").click();
    await panel.locator(".water-status button").click();
    assert.equal(await incidentSummary.getAttribute("data-state"),"quiet");

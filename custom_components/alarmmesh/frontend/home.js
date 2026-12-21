@@ -1,6 +1,6 @@
-import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.7";
+import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.8";
 
-import { roomMetrics } from "./climate-history.js?v=0.2.0-beta.7";
+import { roomMetrics } from "./climate-history.js?v=0.2.0-beta.8";
 
 export const withHome = Base => class extends Base {
   renderSmokeOverview(main) {
@@ -285,7 +285,7 @@ export const withHome = Base => class extends Base {
     const onlyRoom = single?.rooms.size === 1 ? single.rooms.values().next().value : null;
     const rules=new Map((this.data.climate?.rules || []).map(row=>[row.rule.source,row]));
     const onlyClimate=ordered.every(group=>[...group.rooms.values()].every(room=>!room.sources.length));
-    const heading = onlyClimate ? t.readingsHere : onlyRoom ? t.devices : single && !single.floor ? t.byRoom : t.byFloor;
+    const heading = onlyClimate ? t.readingsHere : onlyRoom ? t.devices : single ? t.byRoom : t.byFloor;
     const links=el("div",undefined,"floor-links");
     if(this.data.climate?.sensors.length) {
       links.append(this.readingPicker());

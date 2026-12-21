@@ -1,18 +1,18 @@
-import { exercise, careView, detectorFloorRoute, practiceChoice } from "./family.js?v=0.2.0-beta.7";
-import { trendDialog, historyText, openTrend } from "./climate-history.js?v=0.2.0-beta.7";
-import { climateText, renderClimate, climateDialog, addDetectorDialog, climateChoices, waterGuide, climateIndex, openReading } from "./climate.js?v=0.2.0-beta.7";
-import { TEXT } from "./translations.js?v=0.2.0-beta.7";
-import { deviceReportView } from "./device-reports.js?v=0.2.0-beta.7";
-import { Drafts } from "./drafts.js?v=0.2.0-beta.7";
+import { exercise, careView, detectorFloorRoute, practiceChoice } from "./family.js?v=0.2.0-beta.8";
+import { trendDialog, historyText, openTrend } from "./climate-history.js?v=0.2.0-beta.8";
+import { climateText, renderClimate, climateDialog, addDetectorDialog, climateChoices, waterGuide, climateIndex, openReading } from "./climate.js?v=0.2.0-beta.8";
+import { TEXT } from "./translations.js?v=0.2.0-beta.8";
+import { deviceReportView } from "./device-reports.js?v=0.2.0-beta.8";
+import { Drafts } from "./drafts.js?v=0.2.0-beta.8";
 
-import { normalSearch, searchTerms, elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.7";
-import { withGroups } from "./groups.js?v=0.2.0-beta.7";
-import { withPhones } from "./phones.js?v=0.2.0-beta.7";
+import { normalSearch, searchTerms, elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.8";
+import { withGroups } from "./groups.js?v=0.2.0-beta.8";
+import { withPhones } from "./phones.js?v=0.2.0-beta.8";
 
-import { withHome } from "./home.js?v=0.2.0-beta.7";
-import { withDevices } from "./devices.js?v=0.2.0-beta.7";
-import { withActivity } from "./activity.js?v=0.2.0-beta.7";
-import { withIncidents } from "./incidents.js?v=0.2.0-beta.7";
+import { withHome } from "./home.js?v=0.2.0-beta.8";
+import { withDevices } from "./devices.js?v=0.2.0-beta.8";
+import { withActivity } from "./activity.js?v=0.2.0-beta.8";
+import { withIncidents } from "./incidents.js?v=0.2.0-beta.8";
 Object.assign(TEXT.nl, climateText.nl, historyText.nl, {openMaintenance:"Bekijk onderhoud"});
 Object.assign(TEXT.en, climateText.en, historyText.en, {openMaintenance:"View maintenance"});
 const mainPages = [
@@ -417,7 +417,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0-beta.7";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0-beta.8";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const brand = el("div", undefined, "brand");
@@ -540,11 +540,13 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
           weekday:"long", day:"numeric", month:"long", timeZone:zone,
         }).format(today);
         heading.before(titleRow); titleRow.append(heading, date);
+        this.reviewSummary(main,titleRow);
       }
       if (this.page === "catalog") this.renderCatalog(main);
       if (this.page === "settings") this.renderSettings(main);
       if (this.page === "climate") renderClimate(this, main);
       if (this.page === "incidents") this.renderIncidents(main);
+      if (["groups","incidents"].includes(this.page)) this.reviewSummary(main);
       if (this.page === "maintenance") this.renderMaintenance(main);
       if (this.page === "diagnostics") this.renderDiagnostics(main);
       if (this.page === "activity") this.renderActivity(main);
@@ -571,7 +573,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
 
       if (!data.sources.length && !otherSources(data).length && !["overview", "devices", "maintenance", "settings", "climate"].includes(this.page) && !(this.page === "activity" && data.climate?.rules.length)) main.append(el("p", t.empty, "notice"), button(t.choose, () => this.choose(), "button primary"));
     }
-    const panelVersion="0.2.0-beta.7";
+    const panelVersion="0.2.0-beta.8";
     const backend=this.data?.panel_version;
     if(backend && backend!==panelVersion) {
       const banner=el("div",undefined,"notice panel-update");
@@ -587,7 +589,11 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     credit.target = "_blank";
     credit.rel = "noopener noreferrer";
     credit.dataset.sticky = "author-credit";
-    footer.append(el("p", t.note), el("p", t.safetyDisclaimer), credit);
+    const safety = el("details");
+    const more = el("summary", t.reviewSafety);
+    more.dataset.sticky="review-safety";
+    safety.append(more,el("p", t.note),el("p", t.safetyDisclaimer));
+    footer.append(el("p",t.reviewWarning),safety,credit);
     main.append(footer); workspace.append(header, nav, main); shell.append(workspace);
     // Keep an open form separate: push updates never erase unsaved input or focus.
     const previous = this.shadowRoot.querySelector(".shell");

@@ -210,6 +210,10 @@ async def check_features(hass, entry, phase, root, helper, require, checks):
             "Scripts auto-enabled",
         )
         checks.append("new_notifications_actions_and_tests_default_off")
+        if hasattr(panel, "followup"):
+            require(not panel.followup.groups, "Review enabled without choice")
+            require(not panel.climate.rules, "Unexpected automatic climate rule")
+            checks.append("review_and_climate_rules_default_off")
         if phase == "fresh":
             require(not panel.groups.groups, "Fresh package reused groups")
             return
@@ -288,6 +292,14 @@ async def check_features(hass, entry, phase, root, helper, require, checks):
             ),
             "Maintenance checkpoint receipt missing",
         )
+        if hasattr(panel, "followup"):
+            await panel.followup.apply(
+                {
+                    "operation": "hold",
+                    "target": group["id"],
+                    "revision": panel.followup.revision,
+                }
+            )
         checkpoint["maintenance"] = deepcopy(maintenance.value)
         checkpoint.update(
             smoke="off",
@@ -332,6 +344,11 @@ async def check_features(hass, entry, phase, root, helper, require, checks):
     checks.append(
         "real_process_restart_preserves_origins_linking_receivers_and_script_order"
     )
+    if hasattr(panel, "followup"):
+        require(
+            panel.followup.groups == {panel.groups.groups[0]["id"]},
+            "Manual closure preference lost after restart",
+        )
     await helper("mvp_b_smoke", True)
     await settle(hass, entry)
     episode = panel.effects.episodes["notifications"]
@@ -358,6 +375,13 @@ async def check_features(hass, entry, phase, root, helper, require, checks):
         "Event-only script start order changed",
     )
     before = hass.states.get("sensor.incident_simulated_requests").state
+    if hasattr(panel, "followup"):
+        review = panel.followup
+        uid = next(k for k, r in review.rows.items() if r["source"] == b)
+        await review.apply(
+            {"operation": "seen", "target": uid, "revision": review.revision}
+        )
+        require(not review.rows[uid]["ended"], "Seen cleared a live alarm")
     retired = panel
     require(
         await hass.config_entries.async_reload(entry.entry_id),
@@ -379,6 +403,17 @@ async def check_features(hass, entry, phase, root, helper, require, checks):
         == "recovery",
         "Explicit source recovery missing",
     )
+    if hasattr(panel, "followup"):
+        review = entry.runtime_data.panel.followup
+        require(
+            review.rows[uid]["ended"] and review.rows[uid]["seen"],
+            "Review did not survive the reload and recovery",
+        )
+        await review.apply(
+            {"operation": "close", "target": uid, "revision": review.revision}
+        )
+        require(uid not in review.rows, "Recovered review still open")
+        checks.append("review_restart_seen_reload_and_close_after_recovery")
     checks.append("mock_incident_reload_without_replay_and_explicit_recovery")
 
 

@@ -1,5 +1,5 @@
-import { normalSearch as searchable, searchTerms, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, el, icon, button } from "./ui.js?v=0.2.0-beta.7";
-import { TEXT } from "./translations.js?v=0.2.0-beta.7";
+import { normalSearch as searchable, searchTerms, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, el, icon, button } from "./ui.js?v=0.2.0-beta.8";
+import { TEXT } from "./translations.js?v=0.2.0-beta.8";
 
 Object.assign(TEXT.nl, {
   groupSearch: "Zoek groep", groupAllKinds: "Alle soorten",
@@ -110,6 +110,7 @@ export const withGroups = Base => class extends Base {
       const type = el("span", smoke ? t.smokeKind : t[kind + "Title"], "group-kind");
       const meta = el("div", undefined, "group-meta");
       meta.append(type, this.stateChip(state));
+      if (data.followup?.groups.includes(group.id)) meta.append(el("small", t.reviewManual, "review-tag"));
       title.append(el("h3", group.name), meta);
       const open = button("", () => edit(), "button group-open");
       open.setAttribute("aria-label", t.edit + " · " + group.name);
@@ -186,6 +187,7 @@ export const withGroups = Base => class extends Base {
       remove.prepend(icon("trash-can-outline"));
       footer.append(remove);
       card.append(footer);
+      this.reviewSetting(card,group);
       const extras = [...card.querySelectorAll(".group-extra")];
       extras.forEach((part,index) => {part.id = "route-" + rows.length + "-" + index;});
       toggle.setAttribute("aria-controls",extras.map(part => part.id).join(" "));

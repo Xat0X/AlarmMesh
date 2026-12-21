@@ -504,8 +504,8 @@ dialog .routing-preview { border-radius:0 12px 12px 0; background:var(--soft); }
 .incident-tools > details { margin:0; padding:0; border:0; border-top:1px solid var(--line); border-radius:0; }
 .incident-tools > details > summary { padding:10px 0; }
 @container (max-width:680px) {
-  .incident-summary-head { display:grid; grid-template-columns:24px minmax(0,1fr); }
-  .incident-summary-head small { grid-column:2; margin:0; }
+  .incident-summary-head .state-chip { flex:none; white-space:nowrap; }
+  .incident-summary-head small { flex:1 0 100%; margin:0; }
   .archive-row { grid-template-columns:20px minmax(0,1fr) 18px; gap:2px 8px; }
   .archive-row time { grid-column:2; }
   .archive-row > ha-icon:last-child { grid-column:3; grid-row:1 / 3; }

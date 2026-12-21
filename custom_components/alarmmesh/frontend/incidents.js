@@ -1,7 +1,125 @@
-import { activeReadings, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.7";
-import { incidentDetail, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=0.2.0-beta.7";
+import { activeReadings, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.8";
+import { incidentDetail, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=0.2.0-beta.8";
 
 export const withIncidents = Base => class extends Base {
+  reviewAction(target, operation, label, name, revision = this.data.followup.revision) {
+    const t = this.t;
+    const action = button(label, async () => {
+      if (action.disabled) return;
+      action.disabled = true;
+      const host = action.parentElement;
+      const failure = el("span", "", "warning-text review-failure");
+      failure.setAttribute("role", "alert");
+      host.querySelector(".review-failure")?.remove();
+      try {
+        if (!this.data) throw {code:"offline"};
+        await this._hass.callWS({type:"alarmmesh/incident_review", target, operation, revision});
+      } catch (error) {
+        action.disabled = false;
+        failure.textContent = t[error.code] || t.error;
+        host.append(failure);
+      }
+    }, "button review-action");
+    action.dataset.sticky = "review-" + target;
+    action.setAttribute("aria-label", label + " · " + name);
+    return action;
+  }
+
+  reviewSetting(card, group) {
+    const t=this.t, follow=this.data.followup;
+    if (!follow?.ready) return;
+    const enabled=follow.groups.includes(group.id);
+    const line=el("div", undefined, "group-extra review-setting");
+    const toggle=this.reviewAction(group.id,enabled?"auto":"hold",t.reviewHold,group.name);
+    toggle.setAttribute("role","switch");
+    toggle.setAttribute("aria-checked",String(enabled));
+    const track=el("span",undefined,"review-track");
+    track.setAttribute("aria-hidden","true");
+    toggle.prepend(track);
+    const hint=el("small",t.reviewHint,"muted");
+    hint.id="review-hint-"+group.id;
+    toggle.setAttribute("aria-describedby",hint.id);
+    line.append(toggle,hint);
+    card.append(line);
+  }
+
+  reviewSummary(main, titleRow) {
+    const follow=this.data?.followup, t=this.t;
+    if (!follow) return;
+    if (follow.error) {
+      const problem=el("div", t[follow.ready?"review_error":"reviewLoadError"], "notice warning-text review-issue");
+      if (follow.ready) problem.append(this.reviewAction("store","retry",t.reviewRetry,t.incidents));
+      main.append(problem);
+    }
+    if (!titleRow) return;
+    const pending=follow.items.filter(item=>item.ended);
+    const waiting=follow.items.filter(item=>!item.ended && item.kind==="smoke" && item.value!=="SMOKE_REPORTED");
+    if (!pending.length && !waiting.length) return;
+    const bar=el("section",undefined,"review-strip");
+    const first=waiting[0] || pending.sort((a,b)=>b.ended.localeCompare(a.ended))[0];
+    const label=waiting.length?t.reviewMissing:t.reviewDone+" · "+pending.reduce((n,r)=>n+(r.count||1),0);
+    const text=el("div");
+    text.append(el("strong",label),el("span",first.name));
+    const show=button(t.reviewOpen,()=>{this.linkedIncident=null;this.go("incidents");});
+    show.dataset.sticky="review-pending";
+    bar.append(icon(waiting.length?"help-circle-outline":"clipboard-check-outline"),text,show);
+    if (this.hasLiveAlarm(this.data)) (main.querySelector(".status-board") || main).append(bar);
+    else titleRow.after(bar);
+  }
+
+  reviewCard(parent,item) {
+    const t=this.t, smoke=item.kind==="smoke", name=item.name;
+    const box=el("section",undefined,"review-panel");
+    box.dataset.review=item.id;
+    const title=smoke?t.reviewSmoke:t[item.kind+"Title"];
+    const top=el("div",undefined,"review-heading");
+    const current=smoke?item.value==="SMOKE_REPORTED":item.value==="on";
+    const text=el("div");
+    if (item.ended) {
+      box.classList.add("review-recovered");
+      text.append(el("strong",t.reviewDone),el("p",title+" · "+name),
+        el("small",t.reviewAfter+" · "+this.formatTime(item.ended)));
+      if(this.data.followup.items.some(r=>!r.ended && r.source===item.source && r.kind===item.kind))
+        text.append(el("p",t.reviewRepeat,"warning-text"));
+      const label=item.count>1?t.reviewMany.replace("{count}",item.count):t.reviewClose;
+      top.append(icon("clipboard-check-outline"),text,this.reviewAction(item.id,"close",label,name));
+      box.append(top);
+    } else {
+      if (smoke) text.append(el("strong",title+" · "+name));
+      text.append(el("p",!current?t.reviewMissing:item.kind==="water"?t.reviewDry:t.reviewClear),
+        el("small",item.hold?t.reviewLater:t.reviewAuto));
+      top.append(icon(current?"progress-clock":"help-circle-outline"),text);
+      if (item.seen) {
+        const seen=el("strong",t.reviewSeenAt+" · "+this.shortTime(item.seen),"review-seen");
+        seen.tabIndex=-1;
+        seen.dataset.sticky="review-"+item.id;
+        seen.setAttribute("role","status");
+        top.append(seen);
+      }
+      else top.append(this.reviewAction(item.id,"seen",t.reviewSeen,name));
+      box.append(top);
+      if (!item.seen) box.append(el("small",t.reviewNoEffect,"muted"));
+      const details=el("details",undefined,"review-readings");
+      const summary=el("summary",t.reviewInfo);
+      summary.dataset.sticky="readings-"+item.id;
+      details.append(summary);
+      if(smoke) details.append(el("small",t.reviewStart+" · "+this.formatTime(item.started)));
+      for (const reading of item.readings) {
+        const line=el("div",undefined,"review-reading");
+        const state=smoke?t[item.value]:t[item.kind+"_"+(item.readings.length>1 ? reading.state : item.value)];
+        const link=button(t.reviewHA,()=>this.dispatchEvent(new CustomEvent("hass-more-info",{
+          detail:{entityId:reading.entity_id},bubbles:true,composed:true
+        })));
+        link.dataset.sticky="ha-"+item.id+"-"+reading.entity_id;
+        link.setAttribute("aria-label",t.reviewHA+" · "+reading.entity_id);
+        line.append(el("strong",t.reviewNow+" · "+(state || t.guide_unknown)),el("span",reading.entity_id+" · "+reading.state),
+          el("small",t.reviewChanged+" · "+(reading.changed?this.formatTime(reading.changed):t.guide_unknown)),link);
+        details.append(line);
+      }
+      box.append(details);
+    }
+    parent.append(box);
+  }
   valveLabel(binding) {
     // A replacement may reuse an entity ID. Never attribute old events to a new device.
     const match = binding.identity && this.data.valve_choices?.find(v =>
@@ -109,6 +227,8 @@ export const withIncidents = Base => class extends Base {
     const started = el("p", t.hazardOpened + " · " + this.shortTime(row.started), "incident-start");
     if (row.status === "active") started.append(this.elapsed(row.started));
     card.append(started);
+    const follow=this.data.followup?.items.find(i=>i.id===row.id);
+    if(follow && (!follow.ended || this.linkedIncident===row.id)) this.reviewCard(card,follow);
     for (const valve of row.valves || []) {
       if (valve.incident && valve.incident !== row.id) card.append(el("p", t.valveShared));
       const log = el("div", undefined, "valve-progress");
@@ -135,7 +255,7 @@ export const withIncidents = Base => class extends Base {
       if (area) area.append(" · " + source.floor.name);
       else started.before(el("p", source.floor.name, "incident-floor"));
     }
-    if (source && source.state !== "on" && row.status === "active") card.append(el("p", t[kind + "_" + source.state]));
+    if (!follow && source && source.state !== "on" && row.status === "active") card.append(el("p", t[kind + "_" + source.state]));
     if (other) card.append(other);
     // A linked incident shows its route as a block of its own, so a second incident can follow the alarm directly.
     parent.append(card);
@@ -179,7 +299,7 @@ export const withIncidents = Base => class extends Base {
     const t = this.t, entries = [];
     for (const kind of Object.keys(hazardKeys)) {
       for (const row of hazardData(this.data, kind)?.incidents || []) {
-        if (row.status === "active") continue;
+        if (row.status === "active" || this.data.followup?.items.some(item=>item.id===row.id && item.ended)) continue;
         entries.push({id:row.id, symbol:hazardIcons[kind], kind:t[kind + "Title"],
           location:[...new Set([row.name, row.area].filter(Boolean))].join(" · "),
           status:t[kind + "_" + row.status], time:row.ended || row.started, state:row.status === "cleared" ? "recovered" : "unknown"});
@@ -204,6 +324,7 @@ export const withIncidents = Base => class extends Base {
     }
     const archive = el("section", undefined, "incident-archive");
     archive.append(el("h2", t.pastIncidents));
+    if (!entries.length && this.data.followup?.items.some(i=>i.ended)) return;
     if (!entries.length) {
       archive.append(el("p", t.noArchived, "muted"));
     } else {
@@ -267,11 +388,17 @@ export const withIncidents = Base => class extends Base {
     parent = el("div", undefined, "incident-primary");
     layout.append(parent, side); page.append(layout);
     parent.append(this.incidentStatus());
+    const reviews=data.followup?.items || [];
+    for(const item of reviews.filter(i=>i.kind==="smoke" && !i.ended)) this.reviewCard(parent,item);
     for (const group of data.groups) this.renderGroupStop(parent, group, true);
     for (const kind of Object.keys(hazardKeys)) {
       for (const row of hazardData(data, kind)?.incidents || []) {
         if (row.status === "active") this.renderDetectorIncident(parent, row, kind);
       }
+    }
+    const pendingParent=this.hasLiveAlarm(data)?side:parent;
+    for(const item of reviews.filter(i=>i.ended).sort((a,b)=>b.ended.localeCompare(a.ended))) {
+      this.reviewCard(pendingParent,item);
     }
     const tools = el("details", undefined, "incident-tools");
     const toolsLabel = el("summary", t.incidentTools);

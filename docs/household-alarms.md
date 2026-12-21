@@ -18,6 +18,19 @@ Each non-smoke input owns its incident, time, notification recipients and link. 
 
 See the [group action guide](panel.md#waterkraan-sluiten--close-water-valve) for optional valve closing, heat-triggered sirens and the reverse smoke route.
 
+## Following up an incident
+
+Open the active alarm on **Home**. **Reading and source** shows the Home Assistant entity, its current reading and when that state changed. Select **Open in Home Assistant** to inspect the entity. The timestamp describes a state change. It cannot tell you when the detector last made radio contact.
+
+- **Mark as seen** tells other administrators that someone has seen this alarm. It leaves the alarm, sirens, notifications, valves and detector untouched.
+- A leak stays active until its input reports dry. If the detector loses contact, check its connection. An unknown, unavailable or restored reading cannot confirm recovery. If Home Assistant shows dry and the incident stays active, compare the exact entity, its last change and the panel version before reporting it.
+- By default a recovered incident closes automatically. For manual follow-up, open **Alarm groups**, expand the group's route and turn on **Keep open after recovery**. This changes future incidents only. A single matching group is enough, even when routes overlap. Smoke groups use their selected starters.
+- **Recovered · awaiting closure** appears on Home when recovery has been reported. Open **Review incidents → Close incident** to dismiss the reminder. A new alarm has its own ID and priority. Repeated recoveries for one detector are grouped with a count. Closing them leaves any new alarm active and preserves the incident history.
+
+These controls are shared by administrators. The household notification view remains read-only. AlarmMesh keeps the follow-up choice and pending items across restarts. A reminder is separate from active monitoring. Leaving it open never delays the next alarm or keeps an output running.
+
+Routes use current room assignments. With one detector the route shows the detector and its destinations directly. Several detectors on one floor or without assigned floors are grouped by room where available. A route spanning several floors shows those floors. Phones appear separately.
+
 ## Set up the household
 
 Open **Home** to see the current situation. The house illustration accompanies a list of the floors configured in Home Assistant. Select a floor heading to see its detectors. The list below includes every monitored floor and an **Unassigned floor** section for detectors without a floor. Select a room for its detectors and readings. When an alarm opens, Home puts its detector and location first. Smoke, CO, heat and gas appear ahead of leak and level alarms. You can open each incident independently. Unavailable readings remain visible.

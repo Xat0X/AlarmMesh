@@ -2247,6 +2247,7 @@ test("practice connects only eligible destinations, deduplicates floors and keep
   panel.openDialog({kind:"route",id:a.entity_id}); await tick();
   const map = () => root.querySelector(".exercise alarmmesh-floor-routes");
   assert.equal(map().querySelectorAll(".route-card").length,1);
+  assert.equal(root.querySelector(".exercise .floor-route-map h3").textContent,"Oefenroute");
   root.querySelector(".exercise-controls button").click();
   assert.deepEqual([...map().querySelectorAll("h4")].map(n => n.textContent),["Gelijkvloers","Eerste","Telefoons"]);
   assert.equal(map().links.length,2);
@@ -4347,4 +4348,59 @@ test("version mismatch offers a manual reload without changing the saved configu
   assert.equal(root.querySelector(".panel-update"),null);
   assert.deepEqual(calls,[]);
   panel.remove();
+});
+
+test("incident routes group by rooms with zero or one assigned floor", () => {
+  for (const assigned of [false,true]) {
+    const {panel,root,transport,calls}=setup(), data=normal(), a=data.sources[0];
+    const b={...source,entity_id:"binary_sensor.other",name:"Detector B",area_name:"Office",area_id:"work"};
+    a.area_name="Hall"; a.area_id="hall";
+    if (assigned) a.floor=b.floor={id:"one",name:"Ground floor",level:0};
+    data.sources.push(b); data.result.smoke=a.status="SMOKE_REPORTED";
+    data.incident={active_sources:[a.entity_id],route_cycle:"now",targets:[]};
+    data.activity={events:[{category:"alarm",observed_at:"2026-11-28T15:00:00Z",kind:"sounder_command",
+      result:"start_requested",route_cycle:"now",correlation:"cmd",source:b.entity_id,origins:[a.entity_id]}]};
+    transport.callbacks.at(-1)(data); panel.go("incidents");
+    assert.equal(root.querySelector(".floor-route-map h3").textContent,"Alarm route by room");
+    assert.deepEqual([...root.querySelectorAll(".route-floor h4")].map(x=>x.textContent),["Hall","Office"]);
+    assert.equal(root.querySelector("alarmmesh-floor-routes").links.length,1);
+    assert.deepEqual(calls,[]); panel.remove();
+  }
+});
+
+test("wet sensor review shows its own HA entity and only marks a live alarm seen", async () => {
+  const {panel,root,transport,calls}=setup("nl"), data=normal();
+  const id="water-sim", key="sim", entity_id="binary_sensor.simulated_water";
+  const started="2026-11-28T15:00:00Z";
+  const row={id,source:key,name:"Wasruimte",status:"active",started,phones:{}};
+  data.water_leak={sources:[{key,name:row.name,state:"on"}],incidents:[row]};
+  data.followup={ready:true,revision:8,groups:[],items:[{...row,kind:"water",hold:false,value:"on",readings:[{entity_id,state:"on",changed:started}]}]};
+  transport.callbacks.at(-1)(data); panel.linkedIncident=id;panel.go("incidents");
+  assert.equal(root.querySelector(".floor-route-map h3").textContent,"Alarmroute");
+  const box=root.querySelector(".review-panel");
+  assert.match(box.textContent,/Droog/); assert.doesNotMatch(box.textContent,/Incident afsluiten/);
+  let opened;
+  panel.addEventListener("hass-more-info",e=>opened=e.detail.entityId);
+  box.querySelector(".review-reading button").click();
+  assert.equal(opened,entity_id);assert.deepEqual(calls,[]);
+  const seen=box.querySelector(".review-action");
+  seen.click();seen.click();await tick();
+  assert.deepEqual(calls,[{type:"alarmmesh/incident_review",target:id,operation:"seen",revision:8}]);
+  panel.remove();
+});
+
+test("recovered prompts stay separate from a new leak and closing uses the older ID", async () => {
+  const {panel,root,transport,calls}=setup(), data=normal();
+  const started="2026-11-28T15:00:00Z";
+  const row={id:"water-active",source:"sink",name:"Sink",status:"active",started,phones:{}};
+  data.water_leak={sources:[{key:"sink",name:"Sink",state:"on"}],incidents:[row]};
+  const active={...row,kind:"water",seen:started,hold:true,value:"on",readings:[]};
+  data.followup={ready:true,revision:18,groups:[],items:[active,{...active,id:"water-old",count:2,ended:started}]};
+  transport.callbacks.at(-1)(data);
+  assert.equal(root.querySelector(".status-board").dataset.state,"alarm");
+  root.querySelector(".review-strip button").click();
+  assert.match(root.querySelector(".review-recovered").textContent,/New alarm.*Close 2 recovered incidents/);
+  root.querySelector(".review-recovered button").click();await tick();
+  assert.deepEqual(calls,[{type:"alarmmesh/incident_review",target:"water-old",operation:"close",revision:18}]);
+  assert.ok(root.querySelector('[data-review="water-active"] .review-seen'));panel.remove();
 });

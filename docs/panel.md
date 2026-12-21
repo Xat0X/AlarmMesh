@@ -2,6 +2,17 @@
 
 [Verken de voorbeeldwoning](../README.nl.md) · [English quick guide](#find-a-task) · [Install AlarmMesh](installation.md)
 
+## Een incident opvolgen
+
+Open het alarm op **Woning**. Onder **Status en bron** zie je welke melder het alarm gaf, wat die nu doorgeeft en wanneer de status veranderde. Via **Open in Home Assistant** kun je dezelfde meting nakijken. Het tijdstip geeft de laatste statuswijziging aan. Je kunt er niet uit afleiden wanneer de melder voor het laatst verbinding had.
+
+- **Markeer als gezien** laat andere beheerders weten dat je het alarm hebt gezien. Het alarm blijft actief. De melder, sirenes, telefoons en waterkraan blijven werken zoals ingesteld.
+- Blijft een lek zichtbaar nadat je het water hebt weggehaald? AlarmMesh wacht tot de melder **Droog** doorgeeft. Bij een onbekende, onbereikbare of alleen uit opslag herstelde meting ontbreekt die bevestiging. Toont Home Assistant al droog, vergelijk dan de exacte entiteit, het tijdstip en de versie van het paneel.
+- Standaard sluit een incident vanzelf zodra de melder herstel doorgeeft. Wil je het daarna nog kunnen nakijken? Open **Alarmgroepen**, klap de route van de groep uit en kies **Na herstel openhouden**. Dit geldt voor nieuwe incidenten. Bij overlappende groepen volstaat één groep met deze keuze.
+- Onder **Hersteld · nog af te sluiten** op **Woning** kies je **Bekijk incidenten → Incident afsluiten**. Herhaalde herstelde incidenten van dezelfde melder staan samen met hun aantal. Een nieuw alarm krijgt altijd voorrang en blijft apart actief. De geschiedenis blijft in het logboek staan.
+
+Alleen beheerders kunnen deze keuzes aanpassen. Ze blijven na een herstart bewaard. Een openstaande herinnering houdt geen sirenes of andere acties actief.
+
 ## Snel aan de slag met AlarmMesh
 
 Open **AlarmMesh** in de zijbalk van Home Assistant. Onderaan een klein scherm vind je **Woning**, **Melders**, **Groepen** en **Logboek**. Op grotere schermen heet Groepen **Alarmgroepen**. Het tandwiel brengt je naar Instellingen.

@@ -1,8 +1,8 @@
-@import url("./components.css?v=0.2.0-beta.7");
-@import url("./home.css?v=0.2.0-beta.7");
-@import url("./climate-history.css?v=0.2.0-beta.7");
-@import url("./groups.css?v=0.2.0-beta.7");
-@import url("./phones.css?v=0.2.0-beta.7");
+@import url("./components.css?v=0.2.0-beta.8");
+@import url("./home.css?v=0.2.0-beta.8");
+@import url("./climate-history.css?v=0.2.0-beta.8");
+@import url("./groups.css?v=0.2.0-beta.8");
+@import url("./phones.css?v=0.2.0-beta.8");
 
 /* The panel gets its own width from HA. Native modal dialogs live in the viewport. */
 :host {
@@ -865,3 +865,59 @@ dialog :is(label,legend) { line-height:1.45; }
 dialog .ct-configured-off p:nth-of-type(2) {color:var(--warn);font-weight:650;margin-top:12px}
 dialog .ct-configured-off p:last-child {color:var(--muted);font-size:.92em}
 dialog .ct-equipment select {min-width:0;max-width:100%}
+
+/* Incident follow-up is separate from the alarm state and physical controls. */
+.shell .review-panel, .shell .review-strip, .shell .review-setting {
+  padding:14px 16px; border:1px solid var(--line-strong); border-radius:16px;
+  min-width:0; color:var(--ink); background:var(--raised); overflow-wrap:anywhere;
+}
+.shell .review-panel { margin-block:12px; }
+.shell .review-heading,.shell .review-strip,.shell .review-setting {
+  display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px;
+}
+.shell .review-heading > div,.shell .review-strip > div { flex:1 1 175px; min-width:0; }
+.shell .review-heading p { margin:2px 0; font-weight:600; }
+.shell .review-heading small,.shell .review-panel > small,.shell .review-reading small,
+.shell .review-strip span { display:block; font-size:.875rem; line-height:1.45; color:var(--muted); }
+.shell .review-panel > small { margin-top:8px; }
+.shell .review-strip { margin-block:0 16px; }
+.shell .review-strip,.shell .review-recovered { background:var(--accent-soft); border-color:var(--accent); }
+.shell .review-seen,.shell .review-heading ha-icon,.shell .review-strip ha-icon { color:var(--accent); }
+.shell .review-panel button,.shell .review-strip button,.shell .review-setting button {
+  min-height:44px; padding:9px 14px; white-space:normal; max-width:100%; overflow-wrap:anywhere;
+}
+.shell .review-readings { margin-top:10px; border-top:1px solid var(--line); }
+.shell .review-readings summary,.shell footer summary {
+  cursor:pointer; padding:12px 0; min-height:44px; color:var(--accent); font-weight:600;
+}
+.shell .review-reading { display:grid; gap:4px; justify-items:start; padding-block:8px; }
+.shell .review-reading span { font-size:.875rem; overflow-wrap:anywhere; }
+.shell .review-reading button { margin-top:6px; }
+.shell .review-setting { grid-column:1/-1; margin-top:10px; padding:10px; }
+.shell .review-setting small { flex:1 1 260px; }
+.shell .review-setting [aria-checked=true] { background:var(--accent-soft); color:var(--accent); border-color:var(--accent); }
+.shell footer details p { margin:.25rem 0 .75rem; }
+.shell .review-issue button { margin:6px; }
+.shell .review-panel [hidden], .shell .review-setting[hidden] { display:none; }
+
+.shell .review-track {
+  display:inline-flex; flex:none; align-items:center; box-sizing:border-box;
+  width:36px; height:22px; background:var(--muted); border-radius:20px; padding:3px;
+}
+.shell .review-track::before {
+  content:""; width:16px; height:16px; background:var(--surface); border-radius:50%;
+}
+.shell [aria-checked=true] .review-track { justify-content:flex-end; background:var(--accent); }
+.shell .review-tag { font-size:.8rem; color:var(--accent); font-weight:600; }
+.shell .review-seen { font-size:.9rem; }
+.shell .review-seen:focus-visible { outline:2px solid var(--focus); outline-offset:3px; }
+.shell .review-strip .button { margin-inline-start:auto; }
+.shell .review-heading .review-action { margin-inline-start:auto; }
+.shell .review-reading { grid-template-columns:minmax(0,1fr); }
+.shell .review-reading > span { color:var(--muted); }
+@container (min-width:720px) {
+  .shell .review-reading { grid-template-columns:minmax(0,1fr) auto; align-items:center; }
+  .shell .review-reading button { grid-column:2; grid-row:1/4; margin:0; }
+}
+
+.shell .incident-primary > .review-panel, .shell .incident-side > .review-panel { margin-block:0; }

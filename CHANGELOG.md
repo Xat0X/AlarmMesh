@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0-beta.8 — Local candidate
+
+- See why an incident remains active, inspect the last state change and open its Home Assistant entity. Marking an alarm as seen leaves all outputs untouched.
+- Optionally keep a recovered incident visible until an administrator closes it. Enable this per group for future incidents. New alarms always take priority.
+- Routes adapt to the number of detectors, rooms and floors. The footer keeps a short warning visible and expands for full safety information.
+- Detector linking, manual follow-up and automatic climate actions remain off by default.
+- [Incident follow-up guide](docs/household-alarms.md#following-up-an-incident)
+
 ## 0.2.0-beta.7 — 2026-12-20
 
 - **Choose readings** is now available from Home, Detectors and Settings. A compact list helps households with many readings. The panel shows its version and offers to reload when the integration reports a different version.
