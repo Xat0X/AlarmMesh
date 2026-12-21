@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.9 — Local candidate
+## 0.2.0-beta.9 — 2026-12-21
 
 - Home and Detectors → By room now share room cards grouped by floor. Switch to a compact view, star rooms and collapse quiet floors.
 - Open a chart directly from a reading. Outdoor temperatures share a range per unit, with separate sources on demand. Technical readings and extra measurements expand in place.
