@@ -1,6 +1,6 @@
-import { matchesTerms, searchTerms, hazardKeys, hazardIcons, stateRank, kindIcons, stateIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.11";
+import { matchesTerms, searchTerms, hazardKeys, hazardIcons, stateRank, kindIcons, stateIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.12";
 
-function batteryReading(source) {
+export function batteryReading(source) {
   const health=source.identity_changed ? null : source.capability?.details?.maintenance;
   const raw=health?.battery_percent;
   const percent=Number.isFinite(raw) && raw>=0 && raw<=100 ? raw : null;
@@ -355,6 +355,7 @@ export const withDevices = Base => class extends Base {
       issue.append(button(replacement ? t.recoverSource : t.inspectDetector, () => this.openDialog({kind:replacement ? "recovery" : "source", id:source.entity_id}), "button primary"));
       parent.append(issue);
     }
+    if (!this.hasLiveAlarm(data)) parent.append(this.homeCheckButton());
     const tools=el("div",undefined,"care-tools");
     const limits = el("details",undefined,"maintenance-limits");
     limits.append(el("summary",t.aboutInformation),el("p",t.maintenanceSummary),el("p",t.maintenanceNote));

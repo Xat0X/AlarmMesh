@@ -19,7 +19,11 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.alarmmesh.automation import AutomationError
 from custom_components.alarmmesh.phone_evidence import LIMIT, PhoneEvidence
-from custom_components.alarmmesh.preview import alarm_settings, source_preview
+from custom_components.alarmmesh.preview import (
+    alarm_settings,
+    source_preview,
+    whole_home_preview,
+)
 
 
 async def recorded(hass, companion):
@@ -74,6 +78,10 @@ async def test_alarm_inventory_reuses_mixed_routes_and_deduplicates(
     )
     for _ in range(3):
         result = alarm_settings(p)
+        inventory = whole_home_preview(p)
+        assert inventory["rows"] == result["rows"] and not inventory["hazards"]
+        assert inventory["settings_revision"] == p.effects.settings.revision
+        assert inventory["entry_id"] == entry.entry_id
         assert result["readonly"] and len(result["rows"]) == 4
         for row in result["rows"]:
             route = source_preview(p, row["source"])

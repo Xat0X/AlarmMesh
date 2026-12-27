@@ -4511,3 +4511,104 @@ test("only room preferences persist for the current browser account and entry, e
     else delete globalThis.localStorage;
   }
 });
+
+function installCheck(v,d) {
+  const snapshot = {
+    readonly:true,entry_id:d.entry_id,revision:d.revision,routing_revision:0,settings_revision:0,
+    rows:d.sources.map(s=>({source:s.entity_id,status:s.status,targets:[],phones:[],groups:[]})),
+    hazards:(d.water_leak?.sources || []).map(s=>({kind:"water",source:s.key,state:s.state,targets:[],phones:[],groups:[],valves:[]})),
+  };
+  v.transport.callbacks.at(-1)(d);
+  v.panel._hass.callWS = async request=>{v.calls.push(request);return snapshot;};
+  return snapshot;
+}
+
+test("whole-home drill separates disabled phones, unusable inputs and already closed valves",async()=>{
+  const v=setup("nl"),d=normal();
+  d.water_leak={incidents:[],sources:[{key:"sink",name:"Gootsteen",state:"off"},{key:"bath",name:"Bad",state:"unavailable"}]};
+  const snapshot=installCheck(v,d);
+  snapshot.rows[0].phones=[{selected:true,enabled:false,eligible:false,reason:"disabled",target:"mobile_app_hall"}];
+  for (const route of snapshot.hazards) route.phones=[{target:"mobile_app_jan",eligible:true,reason:"preview_eligible"}];
+  snapshot.hazards[0].valves=[{target:"valve.main",name:"Hoofdkraan",reason:"valve_already_closed",eligible:false}];
+  v.panel.startPractice();
+  v.root.querySelector("dialog .hc-entry").click();
+  await tick();
+  const dialog=v.root.querySelector("dialog");
+  assert.equal(dialog.querySelectorAll(".hc-card").length,3);
+  assert.match(dialog.querySelector(".hc-card").textContent,/Bad/);
+  assert.match(dialog.querySelector(".hc-stats").textContent,/2 \/ 3.*1 \/ 3/);
+  assert.match(dialog.textContent,/Telefoonmeldingen uit/);
+  assert.match(dialog.textContent,/Al dicht gemeld/);
+  assert.equal(dialog.querySelectorAll(".hc-warn").length,1);
+  dialog.querySelector('[data-name="attention"]').click();
+  assert.equal([...dialog.querySelectorAll(".hc-card")].filter(e=>!e.hidden).length,1);
+  assert.deepEqual(v.calls,[{type:"alarmmesh/alarm_settings",whole_home:true}]);
+  v.panel.remove();
+});
+
+test("whole-home check isolates climate, filters by receiver and never trusts stale responses",async()=>{
+  const v=setup(),d=normal();
+  d.sources[0].capability={details:{maintenance:{battery_percent:16}}};
+  d.water_leak={incidents:[],sources:Array.from({length:6},(_,i)=>({key:String(i),name:"Sink "+i,state:"off"}))};
+  const snapshot=installCheck(v,d);
+  snapshot.hazards[0].phones=[{target:"mobile_app_hall",eligible:false,reason:"recipient_unavailable"}];
+  v.panel.openDialog({kind:"homeCheck"});await tick();
+  const dialog=v.root.querySelector("dialog");
+  assert.equal(dialog.querySelectorAll(".hc-warn").length,2);
+  assert.match(dialog.textContent,/Low battery/);
+  const input=dialog.querySelector('input[type="search"]');
+  input.value="hall";input.dispatchEvent(new Event("input"));
+  const visible=[...dialog.querySelectorAll(".hc-card")].filter(e=>!e.hidden);
+  assert.equal(visible.length,1);assert.match(visible[0].textContent,/Sink 0/);
+  v.transport.callbacks.at(-1)({...d,climate:{sensors:[],rules:[]}});
+  assert.equal(v.calls.length,1);
+  v.transport.callbacks.at(-1)({...d,routing_revision:1});await tick();
+  assert.equal(dialog.querySelectorAll(".hc-card").length,0);
+  assert.ok(dialog.querySelector('[role="alert"]'));
+  snapshot.routing_revision=1;
+  dialog.querySelector('.hc-output button').click();await tick();
+  assert.equal(dialog.querySelectorAll(".hc-card").length,7);
+  assert.equal(dialog.querySelector('input').value,"hall");
+  v.transport.event("disconnected");await tick();
+  assert.equal(v.root.querySelector("dialog"),null);
+  v.panel.remove();
+});
+
+test("water-only whole-home check yields immediately to an alarm during loading",async()=>{
+  const v=setup(),d=normal();
+  d.sources=[];d.rooms=[];d.usable=0;
+  d.water_leak={incidents:[],sources:[{key:"sink",name:"Sink",state:"off"}]};
+  const snapshot=installCheck(v,d);
+  v.panel.openDialog({kind:"homeCheck"});await tick();
+  assert.match(v.root.querySelector("dialog").textContent,/Sink/);
+  let resolve;
+  v.panel._hass.callWS=()=>new Promise(done=>{resolve=done;});
+  v.panel.openDialog({kind:"homeCheck"});
+  v.transport.callbacks.at(-1)({...d,water_leak:{incidents:[],sources:[{key:"sink",name:"Sink",state:"on"}]}});
+  resolve(snapshot);await tick();
+  assert.equal(v.panel.page,"incidents");
+  assert.equal(v.root.querySelector(".hc-output"),null);
+  v.panel.remove();
+});
+
+
+test("home check keeps shared sirens unique and lists planned actions separately from recovery",async()=>{
+  const v=setup("nl"),d=normal(),id=source.entity_id;
+  d.groups=[{id:"g",name:"Boven",members:[id],origins:[id],linking:{enabled:true,bindings:[]}}];
+  d.groups[0].result=d.result;
+  const snapshot=installCheck(v,d);
+  snapshot.rows[0].targets=[
+    {source:id,target:"siren.local",eligible:false,via:[{group:"g",reason:"preview_target_smoke"}]},
+    {source:"hall",target:"siren.hall",eligible:true,via:[{group:"g",reason:"preview_eligible"}]},
+    {source:"attic",target:"siren.attic",eligible:false,via:[{group:"g",reason:"disabled"}]},
+  ];
+  snapshot.rows[0].groups=[{id:"g",scripts:[{target:"script.lights",name:"Licht",reason:"preview_after_recovery",eligible:true}]}];
+  v.panel.openDialog({kind:"homeCheck"});await tick();
+  const dialog=v.root.querySelector("dialog");
+  assert.match(dialog.querySelector(".hc-stats").textContent,/1 \/ 1Inzetbare sirenes/);
+  assert.match(dialog.querySelector(".hc-summary").textContent,/Licht.*Bij herstel/);
+  assert.equal(dialog.querySelectorAll(".hc-warn").length,0);
+  assert.equal(dialog.querySelectorAll(".hc-line").length,3);
+  assert.deepEqual(v.calls,[{type:"alarmmesh/alarm_settings",whole_home:true}]);
+  v.panel.remove();
+});

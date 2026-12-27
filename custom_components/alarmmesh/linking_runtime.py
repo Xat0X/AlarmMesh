@@ -433,6 +433,38 @@ class LinkingRuntime:
         )
         if current is None:
             return None, "preview_not_planned"
+        return self._assess_receiver(
+            activation,
+            lambda: any(
+                self._origin_ready(origin, activation.binding, independent)
+                for origin in current.origins
+            ),
+        )
+
+    def preview_heat_target(self, key, binding):
+        """Check a hypothetical heat source without creating a sound episode."""
+        if self._closed or self._paused or not self.heat or not self.heat.running:
+            return "execution_paused"
+        plan = self._plan({key})
+        activation = next(
+            (a for a in plan if a.binding == binding and key in a.origins), None
+        )
+        if activation is None:
+            return "preview_not_planned"
+        control, reason = self._assess_receiver(
+            activation,
+            lambda: any(
+                not self.capabilities.test_blocked(s)
+                for s in self.heat.inputs.get(key, ())
+            ),
+        )
+        if binding["target"] in self.attempted:
+            return "preview_already_attempted"
+        if control is not None and not self.capabilities.is_idle(control):
+            return "already_active"
+        return reason
+
+    def _assess_receiver(self, activation, origin_ready):
         source = activation.binding["source"]
         state = self.hass.states.get(source)
         if (
@@ -447,10 +479,7 @@ class LinkingRuntime:
             )
         ):
             return None, "preview_source_not_clear"
-        if not any(
-            self._origin_ready(origin, activation.binding, independent)
-            for origin in current.origins
-        ):
+        if not origin_ready():
             return None, "preview_origin_blocked"
         control = self.capabilities.resolve(activation.binding)
         if (

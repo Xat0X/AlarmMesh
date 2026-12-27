@@ -974,6 +974,25 @@ async def test_simultaneous_leaks_share_one_valve(hass, factory, outcome):
             "valves": [choice["binding"]],
         },
     )
+    from custom_components.alarmmesh.preview import whole_home_preview
+
+    panel = entry.runtime_data.panel
+    for state, assumed, reason in (
+        ("unavailable", False, "valve_unavailable"),
+        ("closed", True, "valve_unconfirmed"),
+        ("closed", False, "valve_already_closed"),
+        ("open", False, "preview_eligible"),
+    ):
+        hass.states.async_set(target, state, {**attrs, "assumed_state": assumed})
+        preview = whole_home_preview(panel)
+        assert preview["readonly"] and not preview["rows"]
+        assert len(preview["hazards"]) == 2
+        for route in preview["hazards"]:
+            assert not route["phones"] and not route["paused"]
+            (valve,) = route["valves"]
+            assert valve["reason"] == reason
+            assert valve["eligible"] == (state == "open")
+        assert not calls and not panel.water.rows
     for source in sources:
         hass.states.async_set(source, "on")
     await hass.async_block_till_done()

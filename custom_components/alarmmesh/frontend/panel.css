@@ -1,8 +1,9 @@
-@import url("./components.css?v=0.2.0-beta.11");
-@import url("./home.css?v=0.2.0-beta.11");
-@import url("./climate-history.css?v=0.2.0-beta.11");
-@import url("./groups.css?v=0.2.0-beta.11");
-@import url("./phones.css?v=0.2.0-beta.11");
+@import url("./components.css?v=0.2.0-beta.12");
+@import url("./home.css?v=0.2.0-beta.12");
+@import url("./climate-history.css?v=0.2.0-beta.12");
+@import url("./groups.css?v=0.2.0-beta.12");
+@import url("./phones.css?v=0.2.0-beta.12");
+@import url("./home-check.css?v=0.2.0-beta.12");
 
 /* The panel gets its own width from HA. Native modal dialogs live in the viewport. */
 :host {

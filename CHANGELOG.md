@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-beta.12 — Unreleased
+
+- Open Maintenance → Whole-home check or choose Whole home in Silent practice. Compare safety detectors, available phone routes, linked sirens, battery reports and water shutoff in one read-only view.
+- Expand a detector to see where a hypothetical alarm would go, why a destination is skipped and which actions wait for recovery. Search by detector, area or recipient. Missing phone choices have their own filter.
+- A live alarm takes priority. The preview runs no actions. Detector linking and automatic indoor climate actions remain off by default.
+
 ## 0.2.0-beta.11 — 2026-12-27
 
 - Custom alarm input now explains which signal to choose for a manual alarm. It identifies motion, presence, door and window sensors, diagnostics, battery readings and mismatched alarm types, with a way to correct the choice in place.

@@ -430,6 +430,26 @@ phones are collapsed under a counted list. Critical profiles and sound settings
 remain visible; readiness is not a claim of receipt or audible delivery.
 See the [local clarity review](clarity-review.md) for evidence and limits.
 
+## Woningcontrole / Whole-home check
+
+**Nederlands** — Open **Onderhoud → Woningcontrole**. Bij meerdere melders kan dat ook via **Woning → Stille oefening → Hele woning**. Met één melder opent de oefening eerst diens route. De woningcontrole is ook bereikbaar via **Mijn alarminstellingen**.
+
+- De tellers tonen melders met een bruikbare status, melders met minstens één beschikbare telefoonroute, unieke inzetbare sirenes en lage batterijen onder de melders met batterijgegevens. Een gedeelde sirene telt één keer. Een ontbrekend batterijgegeven telt niet als volle batterij.
+- Kies **Aandacht** voor onder meer een onbereikbare melder, lage batterij of geblokkeerde bestemming. **Geen telefoon gekozen** is een aparte selectie. Bewust uitgeschakelde meldingen zijn geen storing.
+- Zoek op melder, ruimte of telefoon. Klap een melder open voor de betrokken groepen, ontvangers en acties. Open de melder, de telefooninstellingen of een groep om iets na te kijken. Terug brengt je naar de selectie.
+- Elke melder wordt afzonderlijk bekeken. Een gesloten gemelde kraan krijgt geen nieuwe sluitopdracht in het voorbeeld. Een aangenomen dichtstand geldt niet als bevestiging. Een herstelactie staat apart van een actie bij alarm.
+
+De controle gebruikt de beschikbare gegevens in Home Assistant. Ze stuurt geen berichten of opdrachten en bevestigt geen radioverbinding, bezorging, geluid of fysieke kraanstand. Een actief alarm krijgt voorrang. Klimaatregels blijven apart.
+
+**English** — Open **Maintenance → Whole-home check**. With multiple detectors you can also use **Home → Silent practice → Whole home**. With one detector, practice opens its individual route first. You can also use **My alarm settings**.
+
+- The counters show detectors reporting a usable state, detectors with an eligible phone route, distinct eligible sirens and low batteries among detectors with battery data. Shared sirens count once. Missing battery data does not count as a full battery.
+- **Attention** highlights unavailable detectors, low batteries and blocked destinations. **No phone selected** is a separate filter. Deliberately disabled notifications are not faults.
+- Search for a detector, area or recipient. Expand a detector to review groups, phones, sirens and actions. Open the detector, phone settings or a group to review the setup. Back returns to the selection.
+- Each detector is considered separately. A valve reported closed needs no further close request in the preview. An assumed position is unconfirmed. Recovery actions are labelled separately.
+
+The check uses available Home Assistant data. It sends no messages or commands and cannot confirm radio contact, delivery, sound or physical valve position. A live alarm takes precedence. Climate rules remain separate.
+
 ## Family drill, incident links and dashboard card
 
 Open **Home → Silent practice** or **Detectors → a detector → What happens if smoke is reported?**. The drill reads the configured routes. Press **Next step** to reveal the sounders, phones and actions together. Open a destination for its groups and limitations. On a live smoke report the drill closes and the incident screen takes priority.

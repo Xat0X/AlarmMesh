@@ -57,7 +57,7 @@ from .maintenance import Maintenance
 from .matter import MatterSources
 from .notification_profiles import check_profile, inherited_profile, sound_matches_kind
 from .phone_evidence import PhoneEvidence
-from .preview import alarm_settings, group_preview, source_preview
+from .preview import alarm_settings, group_preview, source_preview, whole_home_preview
 from .recovery import recover_groups, recovery_plan
 from .reminders import Reminders
 from .runtime import (
@@ -349,14 +349,14 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=0.2.0-beta.11",
+            module_url=f"{ASSET_URL}/panel.js?v=0.2.0-beta.12",
             require_admin=True,
         )
         await panel_custom.async_register_panel(
             self.hass,
             "alarmmesh-incident",
             "alarmmesh-phone-incident",
-            module_url=f"{ASSET_URL}/phone-incident.js?v=0.2.0-beta.11",
+            module_url=f"{ASSET_URL}/phone-incident.js?v=0.2.0-beta.12",
             require_admin=False,
         )
         self.hub.controller = self
@@ -1497,7 +1497,9 @@ def ws_current(hass, connection, msg):
     )
 
 
-@websocket_api.websocket_command({vol.Required("type"): "alarmmesh/alarm_settings"})
+@websocket_api.websocket_command(
+    {vol.Required("type"): "alarmmesh/alarm_settings", vol.Optional("whole_home"): bool}
+)
 @websocket_api.require_admin
 @callback
 def ws_alarm_settings(hass, connection, msg):
@@ -1505,7 +1507,10 @@ def ws_alarm_settings(hass, connection, msg):
     if panel is None:
         connection.send_error(msg["id"], "not_loaded", "not_loaded")
         return
-    connection.send_result(msg["id"], alarm_settings(panel))
+    connection.send_result(
+        msg["id"],
+        whole_home_preview(panel) if msg.get("whole_home") else alarm_settings(panel),
+    )
 
 
 @websocket_api.websocket_command(

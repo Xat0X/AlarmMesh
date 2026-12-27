@@ -10,7 +10,9 @@ from .automation import (
     script_receipt_key,
     script_target,
 )
+from .hazards import groups_for_source, routed_phones, routed_valves, valve_target
 from .linking import Activation
+from .notification_profiles import ProfileError, build_plan, routed_profile
 from .status import SourceStatus
 
 
@@ -242,3 +244,107 @@ def alarm_settings(panel) -> dict:
             }
         )
     return {"readonly": True, "rows": rows, "revision": panel.groups.revision}
+
+
+def _phone_preview(panel, kind, key, target, available):
+    reason = "recipient_unavailable"
+    if target in available:
+        try:
+            profile, sound = routed_profile(
+                panel.hass,
+                panel.entry.options,
+                kind,
+                key,
+                target,
+                panel.effects.phone_profile(target),
+            )
+            build_plan(panel.hass, target, profile, {}, apply_sound=sound)
+            reason = "preview_eligible"
+        except ProfileError as err:
+            reason = str(err)
+    return {
+        "target": target,
+        "eligible": reason == "preview_eligible",
+        "reason": reason,
+    }
+
+
+def _valve_preview(hass, target, binding):
+    state = hass.states.get(target)
+    if not state or valve_target(hass, target) != binding:
+        reason = "valve_unavailable"
+    elif state.state == "closed":
+        reason = (
+            "valve_unconfirmed"
+            if state.attributes.get("assumed_state")
+            else "valve_already_closed"
+        )
+    else:
+        reason = "preview_eligible"
+    return {
+        "target": target,
+        "name": state.name if state else target,
+        "reason": reason,
+        "eligible": reason == "preview_eligible",
+    }
+
+
+def _hazard_preview(panel, kind, engine, key, available):
+    options = panel.entry.options
+    groups = groups_for_source(options, kind, key)
+    targets = {}
+    if kind == "heat":
+        for group in groups:
+            for binding in group.get("sirens", ()):
+                reason = panel.linking.preview_heat_target(key, binding)
+                row = targets.setdefault(
+                    binding["target"],
+                    {
+                        "source": binding["source"],
+                        "target": binding["target"],
+                        "eligible": False,
+                        "via": [],
+                    },
+                )
+                row["eligible"] |= reason == "preview_eligible"
+                row["via"].append({"group": group["id"], "reason": reason})
+    return {
+        "kind": kind,
+        "source": key,
+        "state": engine.status.get(key, "unavailable"),
+        "paused": (
+            not engine.running
+            or engine.storage_error
+            or key not in options.get(engine.source_option, ())
+            or not engine.matches(panel.hass, engine.representative(key))
+        ),
+        "groups": [{"id": group["id"]} for group in groups],
+        "phones": [
+            _phone_preview(panel, kind, key, target, available)
+            for target in routed_phones(options, kind, key)
+        ],
+        "targets": list(targets.values()),
+        "valves": [
+            _valve_preview(panel.hass, target, binding)
+            for target, binding in routed_valves(options, key).items()
+        ]
+        if kind == "water"
+        else [],
+    }
+
+
+def whole_home_preview(panel) -> dict:
+    """One read-only snapshot. Each source is an independent hypothetical alarm."""
+    result = alarm_settings(panel)
+    available = {row["service"] for row in recipients(panel.hass)}
+    result.update(
+        entry_id=panel.entry.entry_id,
+        routing_revision=panel.entry.options.get("routing_revision", 0),
+        settings_revision=panel.effects.settings.revision,
+        hazards=[
+            _hazard_preview(panel, kind, engine, key, available)
+            for kind, engine in panel.hazards.items()
+            for key in engine.keys
+        ],
+    )
+    return result

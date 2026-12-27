@@ -1,0 +1,55 @@
+/* Whole-home check. Use the same theme tokens as the device and maintenance views. */
+dialog[data-view=homeCheck] { width:min(920px,calc(100vw - 32px)); }
+.button.hc-entry {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:12px; align-items:center;
+  text-align:start; width:100%; margin:8px 0 16px; padding:14px 16px; color:var(--accent);
+  background:var(--accent-soft); border:1px solid transparent; white-space:normal;
+}
+.hc-entry span,.hc-info { display:grid; gap:3px; min-width:0; overflow-wrap:anywhere; }
+.hc-entry small,.hc-output small,.hc-summary { font-size:.875rem; line-height:1.45; color:var(--muted); font-weight:400; }
+.hc-entry small { color:var(--ink); }
+.hc-output { display:grid; gap:14px; container-type:inline-size; line-height:1.45; overflow-wrap:anywhere; }
+.hc-output :is(h3,p) { margin:0; }
+dialog .hc-note { display:flex; align-items:center; gap:10px; color:var(--muted); margin:12px 0 18px; }
+.hc-note ha-icon,.hc-info+ha-icon,.hc-card>summary>ha-icon,.hc-stats ha-icon,.hc-line ha-icon { color:var(--accent); }
+.hc-output ha-icon,.hc-note ha-icon { flex:none; --mdc-icon-size:20px; }
+.hc-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.hc-stats>div { display:grid; align-content:start; grid-template-columns:auto 1fr; align-items:center; gap:3px 8px;
+  padding:12px 14px; border-radius:14px; background:var(--raised); border:1px solid var(--line); }
+.hc-stats strong { font-size:1.22rem; }
+.hc-stats small { grid-column:1/-1; }
+.hc-filters,.hc-actions,.hc-summary { display:flex; flex-wrap:wrap; gap:8px; }
+.hc-output .button { min-height:44px; padding:8px 12px; font-size:.9rem; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+.hc-filters .button[aria-pressed=true] { color:var(--accent); border-color:currentColor; background:var(--accent-soft); }
+.hc-output input { font:inherit; width:100%; min-width:0; border-radius:12px; border:1px solid var(--field-line);
+  background:var(--field); color:var(--ink); padding:10px 14px; min-height:46px; }
+.hc-output input::placeholder { color:var(--muted); }
+.hc-cards { display:grid; gap:10px; align-items:start; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.hc-cards>[hidden] { display:none; }
+.hc-card,.hc-problems { margin:0; padding:0; border-radius:14px; background:var(--raised); border:1px solid var(--line-strong); min-width:0; }
+.hc-card>summary,.hc-problems>summary { padding:15px; cursor:pointer; list-style:none; min-height:48px; }
+.hc-card>summary { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:10px; align-items:start; }
+.hc-card>summary:after,.hc-problems>summary:after { display:none; }
+.hc-card>summary::-webkit-details-marker,.hc-problems>summary::-webkit-details-marker { display:none; }
+.hc-card[open]>summary>ha-icon:last-child { transform:rotate(180deg); }
+.hc-summary { gap:5px 14px; margin-top:5px; }
+.hc-summary span { display:flex; gap:5px; align-items:center; min-width:0; }
+.hc-summary ha-icon { --mdc-icon-size:17px; }
+.hc-card.hc-warn { border-color:var(--warn); }
+.hc-output .hc-alert,.hc-warn>summary>ha-icon:first-child { color:var(--warn); font-weight:600; }
+.hc-output .hc-ready { color:var(--accent); }
+.hc-body { padding:14px; display:grid; gap:10px; border-top:1px solid var(--line); }
+.hc-line { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:0 8px; }
+.hc-line small { grid-column:2; }
+.hc-problems>summary { display:flex; justify-content:space-between; align-items:center; font-weight:600; }
+.hc-problems[open]>summary ha-icon { transform:rotate(180deg); }
+.hc-problems .button { display:flex; text-align:start; justify-content:space-between; margin:0 10px 10px; max-width:calc(100% - 20px); }
+@container (max-width:680px) {
+  .hc-cards { grid-template-columns:minmax(0,1fr); }
+  .hc-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .hc-stats>div { padding:10px; }
+  .hc-card>summary { gap:9px; padding:12px; }
+}
+@media (max-width:600px) {
+  dialog[data-view=homeCheck] { width:100%; max-width:100%; padding-inline:14px; }
+}
