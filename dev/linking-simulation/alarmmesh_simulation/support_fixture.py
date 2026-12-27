@@ -201,6 +201,23 @@ async def async_setup_support_fixture(hass, entry):
             {"device_class": extra["original_device_class"], "friendly_name": label},
         )
 
+    # Issue #10: picker examples only. No actions, alarm groups or hardware.
+    for source in ("motion", "window", "safety"):
+        item = entities.async_get_or_create(
+            "binary_sensor",
+            "alarmmesh_simulation",
+            f"wizard_{source}",
+            config_entry=entry,
+            original_device_class=source,
+            suggested_object_id=f"wizard_{source}",
+            original_name=f"SIM {source}",
+        )
+        hass.states.async_set(
+            item.entity_id,
+            "off",
+            {"device_class": source, "friendly_name": f"SIM {source}"},
+        )
+
     async def set_detector(call):
         """Explicit simulated state change for one of these fixture entities only."""
         target = call.data["entity_id"]

@@ -198,7 +198,7 @@ async def test_custom_input_still_accepts_a_real_candidate(hass):
     entry = alarmmesh_entry(hass)
     rejected = await custom_input(hass, entry, diagnostic, "water")
     assert rejected["step_id"] == "input_source"
-    assert rejected["errors"] == {"entity": "not_alarm_input"}
+    assert rejected["errors"] == {"entity": "input_diagnostic"}
     assert suggested(rejected) == {"kind": "water", "entity": diagnostic.entity_id}
     result = await hass.config_entries.subentries.async_configure(
         rejected["flow_id"], {"kind": "water", "entity": float_switch.entity_id}
@@ -211,6 +211,64 @@ async def test_custom_input_still_accepts_a_real_candidate(hass):
     (sub,) = entry.subentries.values()
     assert sub.data["source"] == float_switch.id
     assert sub.data["kind"] == "water"
+
+
+async def test_issue_10_manual_alarm_rejects_motion_and_recovers_in_place(hass):
+    owner = MockConfigEntry(domain="simulated_bridge")
+    owner.add_to_hass(hass)
+    registry = er.async_get(hass)
+
+    def source(name, cls):
+        item = registry.async_get_or_create(
+            "binary_sensor",
+            owner.domain,
+            name,
+            config_entry=owner,
+            original_device_class=cls,
+            suggested_object_id=name,
+        )
+        hass.states.async_set(item.entity_id, "off", {"device_class": cls})
+        return item
+
+    motion = source("button", "motion")
+    contact = source("window", "window")
+    button = source("motion", "safety")
+    # A display override or a misleading name cannot turn a PIR into a button.
+    registry.async_update_entity(motion.entity_id, device_class="safety")
+    entry = alarmmesh_entry(hass)
+    manager = hass.config_entries.subentries
+    flow = await manager.async_init(
+        (entry.entry_id, SUBENTRY), context={"source": "user"}
+    )
+    choice = {"kind": "manual", "name": "Help"}
+    before = dict(entry.options)
+    for item, reason in ((motion, "input_motion"), (contact, "input_contact")):
+        values = {**choice, "entity": item.entity_id}
+        rejected = await manager.async_configure(flow["flow_id"], values)
+        assert rejected["step_id"] == "input_source"
+        assert rejected["errors"] == {"entity": reason}
+        assert suggested(rejected) == values
+        assert {str(k): k.default() for k in rejected["data_schema"].schema} == values
+        assert not entry.subentries
+        assert dict(entry.options) == before
+        assert hass.states.is_state(item.entity_id, "off")
+    ok = await manager.async_configure(
+        flow["flow_id"], {**choice, "entity": button.entity_id}
+    )
+    assert ok["step_id"] == "input_values"
+    readings = {"active": "on", "clear": "off"}
+    check = await manager.async_configure(flow["flow_id"], readings)
+    assert check["errors"] == {"confirm": "input_confirm"}
+    assert not entry.subentries
+    saved = await manager.async_configure(
+        flow["flow_id"], {**readings, "confirm": True}
+    )
+    assert saved["type"] is FlowResultType.CREATE_ENTRY
+    (sub,) = entry.subentries.values()
+    assert sub.title == "Help"
+    assert sub.data["source"] == button.id
+    assert sub.data["kind"] == "manual"
+    assert dict(entry.options) == before
 
 
 async def test_issue_6_water_form_and_retry(hass):

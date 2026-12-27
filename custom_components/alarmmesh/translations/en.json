@@ -51,11 +51,14 @@
       },
       "input_source": {
         "title": "Set up a custom alarm input",
-        "description": "Choose the entity that reports the local detector reading. Use a separate input for each alarm type. A detector that AlarmMesh already lists under Configure doesn't need a custom input. For leaks, check Water leak detectors first. Use the wet/dry reading.",
+        "description": "Check **Configure** first. For an unlisted detector, select the signal that reports both alarm and recovery. For leaks, choose the wet/dry contact.",
         "data": {
           "kind": "Alarm type",
           "entity": "Source reading",
           "name": "Detector name (optional)"
+        },
+        "data_description": {
+          "kind": "Manual alarm requires a resettable call button. PIR, door and window sensors are unsuitable."
         }
       },
       "input_supported": {
@@ -108,7 +111,7 @@
       "invalid_urgency": "Select alarm types from the list.",
       "confirm_level_contact": "Confirm that the selected ESPHome float reports on at high water.",
       "water_level_overlap": "Choose one role for this contact: water leak or high water.",
-      "input_type": "Choose a registered read-only detector input for this alarm type. Numeric readings are accepted for water level in a supported unit.",
+      "input_type": "This source cannot report a supported alarm for the selected type. Check the alarm type and choose a local alarm signal with a reset state.",
       "input_values": "Enter two different, valid readings.",
       "input_confirm": "Confirm what the two readings mean on this detector.",
       "already_mapped": "This input already has a definition. Open its existing entry to edit the readings.",
@@ -132,11 +135,25 @@
       "followed_manual": "You already selected this manual call point under Manual alarm in the previous step. AlarmMesh follows it once you finish.",
       "device_supported": "This entity is a battery, test or measurement value, not the alarm input. AlarmMesh already supports this device's alarm input: turn on Back to the detector lists below and select the detector there.",
       "not_alarm_input": "This entity reports a measurement, battery level or diagnostic value, not an alarm. Choose the entity that reports both alarm and recovery.",
-      "input_unregistered": "Choose an enabled entity registered in Home Assistant. For a template sensor, set a unique ID first.",
+      "input_unregistered": "This source is missing from the Home Assistant entity registry. Choose a registered entity. Template sensors need a unique ID.",
       "input_initial_dry": "This Xiaomi Aqara gateway can show dry before the first measurement. Choose a leak sensor that reports its actual state.",
       "input_water_channel": "AlarmMesh cannot verify this moisture channel as a leak detector. Check Configure → Water leak detectors. If absent, report the model and integration so we can check the channel.",
-      "input_water_class": "Choose the original wet/dry contact. Changing how Home Assistant displays the sensor does not change its original type.",
-      "input_climate": "This is an indoor climate reading. Open AlarmMesh → Detectors → Indoor climate. For carbon monoxide (CO), choose a CO detector."
+      "input_water_class": "This sensor does not report a wet/dry state. Choose the leak detector’s original wet/dry contact.",
+      "input_climate": "This is a climate reading. Complete setup first, then open AlarmMesh → Detectors → Indoor climate.",
+      "input_motion": "This sensor reports motion or presence. Choose a signal that reports alarm and recovery instead.",
+      "input_contact": "This contact reports the state of a door, window or lock. Choose the detector’s alarm signal.",
+      "input_battery": "This reading only reports battery status. Choose the same detector’s alarm signal.",
+      "input_diagnostic": "This signal describes the device itself. Choose the detector’s alarm signal instead of a fault, test or diagnostic reading.",
+      "input_disabled": "This entity is disabled in Home Assistant. Choose an enabled source.",
+      "input_measurement": "This is a measurement. Choose an alarm signal or, for High water level, a level in %, length or volume units.",
+      "input_co_reading": "A CO reading in ppm does not report an alarm. Choose the CO detector’s alarm signal.",
+      "input_level_only": "This value can only be used for High water level. Select that type only if this measures the water level.",
+      "input_moisture": "This contact reports moisture. Choose Water leak for a leak detector or High water level for a float.",
+      "input_kind_smoke": "This sensor has a different type. Check whether Smoke matches the detector or select another source.",
+      "input_kind_heat": "This sensor has a different type. Check whether Heat alarm matches the detector or select another source.",
+      "input_kind_carbon_monoxide": "This sensor has a different type. Check whether Carbon monoxide (CO) matches the detector or select another source.",
+      "input_kind_gas": "This sensor has a different type. Check whether Combustible gas matches the detector or select another source.",
+      "input_kind_safety": "This sensor has a different type. Check whether Manual alarm matches the detector or select another source."
     },
     "abort": {
       "already_configured": "AlarmMesh is already configured.",
@@ -263,11 +280,14 @@
       "step": {
         "input_source": {
           "title": "Set up a custom alarm input",
-          "description": "Choose the entity that reports the local detector reading. Use a separate input for each alarm type. A detector that AlarmMesh already lists under Configure doesn't need a custom input. For leaks, check Water leak detectors first. Use the wet/dry reading.",
+          "description": "Check **Configure** first. For an unlisted detector, select the signal that reports both alarm and recovery. For leaks, choose the wet/dry contact.",
           "data": {
             "kind": "Alarm type",
             "entity": "Source reading",
             "name": "Detector name (optional)"
+          },
+          "data_description": {
+            "kind": "Manual alarm requires a resettable call button. PIR, door and window sensors are unsuitable."
           }
         },
         "input_supported": {
@@ -306,7 +326,7 @@
         }
       },
       "error": {
-        "input_type": "Choose a registered read-only detector input for this alarm type. Numeric readings are accepted for water level in a supported unit.",
+        "input_type": "This source cannot report a supported alarm for the selected type. Check the alarm type and choose a local alarm signal with a reset state.",
         "input_values": "Enter two different, valid readings.",
         "input_confirm": "Confirm what the two readings mean on this detector.",
         "already_mapped": "This input already has a definition. Open its existing entry to edit the readings.",
@@ -329,12 +349,26 @@
         "followed_manual": "AlarmMesh already follows this manual call point under Manual alarm. You don't need to add it again.",
         "device_supported": "This entity is a battery, test or measurement value, not the alarm input. AlarmMesh already supports this device's alarm input: open AlarmMesh → Configure and select the detector in its regular list.",
         "not_alarm_input": "This entity reports a measurement, battery level or diagnostic value, not an alarm. Choose the entity that reports both alarm and recovery.",
-        "input_unregistered": "Choose an enabled entity registered in Home Assistant. For a template sensor, set a unique ID first.",
+        "input_unregistered": "This source is missing from the Home Assistant entity registry. Choose a registered entity. Template sensors need a unique ID.",
         "input_initial_dry": "This Xiaomi Aqara gateway can show dry before the first measurement. Choose a leak sensor that reports its actual state.",
         "input_water_channel": "AlarmMesh cannot verify this moisture channel as a leak detector. Check Configure → Water leak detectors. If absent, report the model and integration so we can check the channel.",
-        "input_water_class": "Choose the original wet/dry contact. Changing how Home Assistant displays the sensor does not change its original type.",
-        "input_climate": "This is an indoor climate reading. Open AlarmMesh → Detectors → Indoor climate. For carbon monoxide (CO), choose a CO detector.",
-        "confirm_water": "Confirm what this detector reports or cancel."
+        "input_water_class": "This sensor does not report a wet/dry state. Choose the leak detector’s original wet/dry contact.",
+        "input_climate": "This is an indoor climate reading. Open AlarmMesh → Detectors → Indoor climate. CO₂ is different from carbon monoxide (CO).",
+        "confirm_water": "Confirm what this detector reports or cancel.",
+        "input_motion": "This sensor reports motion or presence. Choose a signal that reports alarm and recovery instead.",
+        "input_contact": "This contact reports the state of a door, window or lock. Choose the detector’s alarm signal.",
+        "input_battery": "This reading only reports battery status. Choose the same detector’s alarm signal.",
+        "input_diagnostic": "This signal describes the device itself. Choose the detector’s alarm signal instead of a fault, test or diagnostic reading.",
+        "input_disabled": "This entity is disabled in Home Assistant. Choose an enabled source.",
+        "input_measurement": "This is a measurement. Choose an alarm signal or, for High water level, a level in %, length or volume units.",
+        "input_co_reading": "A CO reading in ppm does not report an alarm. Choose the CO detector’s alarm signal.",
+        "input_level_only": "This value can only be used for High water level. Select that type only if this measures the water level.",
+        "input_moisture": "This contact reports moisture. Choose Water leak for a leak detector or High water level for a float.",
+        "input_kind_smoke": "This sensor has a different type. Check whether Smoke matches the detector or select another source.",
+        "input_kind_heat": "This sensor has a different type. Check whether Heat alarm matches the detector or select another source.",
+        "input_kind_carbon_monoxide": "This sensor has a different type. Check whether Carbon monoxide (CO) matches the detector or select another source.",
+        "input_kind_gas": "This sensor has a different type. Check whether Combustible gas matches the detector or select another source.",
+        "input_kind_safety": "This sensor has a different type. Check whether Manual alarm matches the detector or select another source."
       },
       "abort": {
         "input_missing": "The original source is no longer available for this definition. Check the source in Home Assistant.",

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0-beta.11 — Unreleased
+
+- Custom alarm input now explains which signal to choose for a manual alarm. It identifies motion, presence, door and window sensors, diagnostics, battery readings and mismatched alarm types, with a way to correct the choice in place.
+- The same guidance is available in English and Dutch during setup and when adding an input later. Detector linking and automatic climate actions remain off by default.
+
 ## 0.2.0-beta.10 — 2026-12-22
 
 - Maintenance now shows smoke, CO, leak and other detectors in matching cards. Active readings, unavailable devices and maintenance warnings appear first.

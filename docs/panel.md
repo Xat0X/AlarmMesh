@@ -104,6 +104,18 @@ device's alarm entity in the regular list. A measurement or diagnostic entity on
 another device is refused with an explanation. Real candidates, such as a float
 switch on a dry contact, continue as before.
 
+**Handalarm** is bedoeld voor een noodknop met een alarm- en herstelstand.
+Bij een bewegingsmelder (PIR), aanwezigheidsmelder of deur- of raamcontact
+legt de wizard bij de bron uit waarom die niet geschikt is. Kies een andere
+bron. De alarmsoort en de ingevulde naam blijven behouden. Voor CO₂ en
+fijnstof ga je naar **Melders → Binnenklimaat**.
+
+**Manual alarm** is for a call button with distinct alarm and reset states.
+When you submit the source, the wizard explains why a motion, presence,
+door or window sensor cannot act as a call button. Change the source in place.
+The alarm type and optional name stay filled in. For CO₂ and particulate
+readings, open **Detectors → Indoor climate**.
+
 ## Text on phone
 
 Open **Detectors**, select a detector and fill in **Text on phone**. Smoke

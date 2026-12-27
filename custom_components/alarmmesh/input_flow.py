@@ -21,13 +21,37 @@ from .hazards import paired_input
 from .runtime import can_map_reading
 
 
-def non_alarm_reading(entity):
-    """A battery level, measurement or diagnostic value never reports an alarm."""
-    return (
-        entity.entity_category is not None
-        or entity.original_device_class in NON_ALARM_CLASSES
-        or (entity.domain == "sensor" and bool(entity.unit_of_measurement))
-    )
+def _incompatible_source(entity, kind):
+    """Explain a rejected reading without changing which sources are accepted."""
+    original = entity.original_device_class
+    if original in ("motion", "occupancy", "presence", "moving"):
+        return "input_motion"
+    if original in ("door", "window", "garage_door", "lock"):
+        return "input_contact"
+    if original in ("battery", "battery_charging"):
+        return "input_battery"
+    if entity.entity_category is not None or original in ("problem", "tamper"):
+        return "input_diagnostic"
+    if entity.domain == "sensor" and original == "carbon_monoxide":
+        return "input_co_reading"
+    if original in NON_ALARM_CLASSES:
+        return "not_alarm_input"
+    if entity.domain == "sensor" and entity.unit_of_measurement:
+        if allowed_input(entity, "level", "threshold"):
+            return "input_level_only"
+        return "input_measurement"
+    if kind == "water" and entity.domain == "binary_sensor":
+        if original != "moisture":
+            return "input_water_class"
+        if entity.platform == "xiaomi_aqara":
+            return "input_initial_dry"
+        return "input_water_channel"
+    if entity.domain == "binary_sensor" and original == "moisture":
+        return "input_moisture"
+    if entity.domain == "binary_sensor" and original in CLASSES.values():
+        if original != CLASSES[kind]:
+            return f"input_kind_{original}"
+    return "input_type"
 
 
 def _listed(hass, entity, options):
@@ -102,27 +126,17 @@ class InputWizard:
                 not fault or kind != "level" or mode != "threshold"
             ):
                 errors["entity"] = "level_fault_required"
-            elif not entity or entity.disabled_by:
+            elif not entity:
                 errors["entity"] = "input_unregistered"
+            elif entity.disabled_by:
+                errors["entity"] = "input_disabled"
             elif climate_sensor(entity):
                 errors["entity"] = "input_climate"
             elif not can_map_reading(self.hass, entity, kind, mode):
                 if self._device_listed(entity):
                     step_id, errors["entity"] = "input_supported", "device_supported"
-                elif non_alarm_reading(entity):
-                    errors["entity"] = "not_alarm_input"
-                elif kind == "water" and entity.domain == "binary_sensor":
-                    if (
-                        entity.platform == "xiaomi_aqara"
-                        and entity.original_device_class == "moisture"
-                    ):
-                        errors["entity"] = "input_initial_dry"
-                    elif entity.original_device_class == "moisture":
-                        errors["entity"] = "input_water_channel"
-                    else:
-                        errors["entity"] = "input_water_class"
                 else:
-                    errors["entity"] = "input_type"
+                    errors["entity"] = _incompatible_source(entity, kind)
             elif self._existing_rule(entity.id, fault):
                 errors["entity"] = "already_mapped"
             else:

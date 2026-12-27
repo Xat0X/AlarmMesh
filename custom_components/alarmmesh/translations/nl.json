@@ -51,11 +51,14 @@
       },
       "input_source": {
         "title": "Eigen alarmingang instellen",
-        "description": "Kies de entiteit die de toestand van de lokale melder doorgeeft. Kies een aparte ingang per alarmsoort. Een melder die AlarmMesh al onder Configureren toont, heeft geen eigen ingang nodig. Kies bij een lek de nat/droogmelding. Controleer eerst de lijst met waterlekmelders.",
+        "description": "Kijk eerst bij **Configureren**. Ontbreekt je melder? Kies het signaal dat alarm én herstel meldt. Kies bij een lek het nat/droogcontact.",
         "data": {
           "kind": "Alarmsoort",
           "entity": "Bron voor de melding",
           "name": "Naam van de melder (optioneel)"
+        },
+        "data_description": {
+          "kind": "Handalarm vereist een noodknop met herstelstand. PIR-, deur- en raamsensoren zijn ongeschikt."
         }
       },
       "input_supported": {
@@ -108,7 +111,7 @@
       "invalid_urgency": "Kies alarmsoorten uit de lijst.",
       "confirm_level_contact": "Bevestig dat de gekozen ESPHome-vlotter aan meldt bij hoog water.",
       "water_level_overlap": "Kies voor dit contact één functie: waterlekkage of hoogwater.",
-      "input_type": "Kies een geregistreerde, alleen-lezen melderingang voor deze alarmsoort. Een numerieke meting kan voor waterpeil met een ondersteunde eenheid.",
+      "input_type": "Deze bron is niet geschikt voor de gekozen alarmsoort. Controleer de alarmsoort en kies een lokaal alarmsignaal met een herstelstand.",
       "input_values": "Vul twee verschillende geldige waarden in.",
       "input_confirm": "Bevestig wat de twee waarden voor deze melder betekenen.",
       "already_mapped": "Voor deze ingang bestaat al een definitie. Open de bestaande ingang om de waarden te wijzigen.",
@@ -132,11 +135,25 @@
       "followed_manual": "Je hebt deze handmelder in de vorige stap al geselecteerd onder Handmelders. AlarmMesh volgt hem zodra je de installatie afrondt.",
       "device_supported": "Deze entiteit is een batterij-, test- of meetwaarde, niet de alarmingang. AlarmMesh ondersteunt de alarmingang van dit toestel al: zet hieronder Terug naar de melderlijsten aan en selecteer de melder daar.",
       "not_alarm_input": "Deze entiteit geeft een meting, batterijstand of diagnose door, geen alarm. Kies de entiteit die zowel alarm als herstel meldt.",
-      "input_unregistered": "Kies een ingeschakelde entiteit die in Home Assistant geregistreerd is. Geef een templatesensor eerst een unieke ID.",
+      "input_unregistered": "Deze bron ontbreekt in het entiteitenregister van Home Assistant. Kies een geregistreerde entiteit. Een templatesensor heeft een unieke ID nodig.",
       "input_initial_dry": "Deze Xiaomi Aqara-gateway kan al vóór de eerste meting droog melden. Kies een lekdetector die de gemeten toestand doorgeeft.",
       "input_water_channel": "AlarmMesh kan deze vochtmelding niet als leksignaal herkennen. Kijk bij Configureren → Waterlekmelders. Ontbreekt de melder daar? Geef het model en de integratie door zodat we de ingang kunnen nakijken.",
-      "input_water_class": "Kies het oorspronkelijke nat/droogcontact. Een ander weergavetype in Home Assistant verandert het oorspronkelijke type niet.",
-      "input_climate": "Dit is een klimaatmeting. Kies AlarmMesh → Melders → Binnenklimaat. Voor koolmonoxide (CO) kies je een CO-melder."
+      "input_water_class": "Deze sensor meldt geen natte of droge toestand. Kies het oorspronkelijke nat/droogcontact van de lekdetector.",
+      "input_climate": "Dit is een klimaatmeting. Rond de installatie eerst af en open daarna AlarmMesh → Melders → Binnenklimaat.",
+      "input_motion": "Deze sensor meldt beweging of aanwezigheid. Kies een bron die alarm en herstel meldt.",
+      "input_contact": "Dit contact meldt de stand van een deur, raam of slot. Kies het alarmsignaal van de melder.",
+      "input_battery": "Dit is de batterijstatus. Kies het alarmsignaal van dezelfde melder.",
+      "input_diagnostic": "Dit signaal gaat over het toestel zelf. Kies het alarmsignaal van de melder in plaats van een storing, test of diagnose.",
+      "input_disabled": "Deze entiteit staat uit in Home Assistant. Kies een ingeschakelde bron.",
+      "input_measurement": "Dit is een meetwaarde. Kies een alarmsignaal of kies bij Hoog waterpeil een peil in procent, lengte of volume.",
+      "input_co_reading": "Een CO-meting in ppm meldt geen alarm. Kies het alarmsignaal van de CO-melder.",
+      "input_level_only": "Deze waarde past alleen bij Hoog waterpeil. Kies die alarmsoort alleen als deze bron het waterpeil meet.",
+      "input_moisture": "Dit contact meldt vocht. Kies Waterlekkage voor een lekdetector of Hoog waterpeil voor een vlotter.",
+      "input_kind_smoke": "Deze sensor heeft een ander type. Controleer of Rook bij de melder past of kies een andere bron.",
+      "input_kind_heat": "Deze sensor heeft een ander type. Controleer of Hittealarm bij de melder past of kies een andere bron.",
+      "input_kind_carbon_monoxide": "Deze sensor heeft een ander type. Controleer of Koolmonoxide (CO) bij de melder past of kies een andere bron.",
+      "input_kind_gas": "Deze sensor heeft een ander type. Controleer of Brandbaar gas bij de melder past of kies een andere bron.",
+      "input_kind_safety": "Deze sensor heeft een ander type. Controleer of Handalarm bij de melder past of kies een andere bron."
     },
     "abort": {
       "already_configured": "AlarmMesh is al geconfigureerd.",
@@ -263,11 +280,14 @@
       "step": {
         "input_source": {
           "title": "Eigen alarmingang instellen",
-          "description": "Kies de entiteit die de toestand van de lokale melder doorgeeft. Kies een aparte ingang per alarmsoort. Een melder die AlarmMesh al onder Configureren toont, heeft geen eigen ingang nodig. Kies bij een lek de nat/droogmelding. Controleer eerst de lijst met waterlekmelders.",
+          "description": "Kijk eerst bij **Configureren**. Ontbreekt je melder? Kies het signaal dat alarm én herstel meldt. Kies bij een lek het nat/droogcontact.",
           "data": {
             "kind": "Alarmsoort",
             "entity": "Bron voor de melding",
             "name": "Naam van de melder (optioneel)"
+          },
+          "data_description": {
+            "kind": "Handalarm vereist een noodknop met herstelstand. PIR-, deur- en raamsensoren zijn ongeschikt."
           }
         },
         "input_supported": {
@@ -306,7 +326,7 @@
         }
       },
       "error": {
-        "input_type": "Kies een geregistreerde, alleen-lezen melderingang voor deze alarmsoort. Een numerieke meting kan voor waterpeil met een ondersteunde eenheid.",
+        "input_type": "Deze bron is niet geschikt voor de gekozen alarmsoort. Controleer de alarmsoort en kies een lokaal alarmsignaal met een herstelstand.",
         "input_values": "Vul twee verschillende geldige waarden in.",
         "input_confirm": "Bevestig wat de twee waarden voor deze melder betekenen.",
         "already_mapped": "Voor deze ingang bestaat al een definitie. Open de bestaande ingang om de waarden te wijzigen.",
@@ -329,12 +349,26 @@
         "followed_manual": "AlarmMesh volgt deze handmelder al onder Handmelders. Je hoeft hem niet opnieuw toe te voegen.",
         "device_supported": "Deze entiteit is een batterij-, test- of meetwaarde, niet de alarmingang. AlarmMesh ondersteunt de alarmingang van dit toestel al: open AlarmMesh → Configureren en selecteer de melder in de gewone melderlijst.",
         "not_alarm_input": "Deze entiteit geeft een meting, batterijstand of diagnose door, geen alarm. Kies de entiteit die zowel alarm als herstel meldt.",
-        "input_unregistered": "Kies een ingeschakelde entiteit die in Home Assistant geregistreerd is. Geef een templatesensor eerst een unieke ID.",
+        "input_unregistered": "Deze bron ontbreekt in het entiteitenregister van Home Assistant. Kies een geregistreerde entiteit. Een templatesensor heeft een unieke ID nodig.",
         "input_initial_dry": "Deze Xiaomi Aqara-gateway kan al vóór de eerste meting droog melden. Kies een lekdetector die de gemeten toestand doorgeeft.",
         "input_water_channel": "AlarmMesh kan deze vochtmelding niet als leksignaal herkennen. Kijk bij Configureren → Waterlekmelders. Ontbreekt de melder daar? Geef het model en de integratie door zodat we de ingang kunnen nakijken.",
-        "input_water_class": "Kies het oorspronkelijke nat/droogcontact. Een ander weergavetype in Home Assistant verandert het oorspronkelijke type niet.",
-        "input_climate": "Dit is een klimaatmeting. Kies AlarmMesh → Melders → Binnenklimaat. Voor koolmonoxide (CO) kies je een CO-melder.",
-        "confirm_water": "Bevestig de betekenis van deze melder of annuleer."
+        "input_water_class": "Deze sensor meldt geen natte of droge toestand. Kies het oorspronkelijke nat/droogcontact van de lekdetector.",
+        "input_climate": "Dit is een klimaatmeting. Ga naar AlarmMesh → Melders → Binnenklimaat. CO₂ is iets anders dan koolmonoxide (CO).",
+        "confirm_water": "Bevestig de betekenis van deze melder of annuleer.",
+        "input_motion": "Deze sensor meldt beweging of aanwezigheid. Kies een bron die alarm en herstel meldt.",
+        "input_contact": "Dit contact meldt de stand van een deur, raam of slot. Kies het alarmsignaal van de melder.",
+        "input_battery": "Dit is de batterijstatus. Kies het alarmsignaal van dezelfde melder.",
+        "input_diagnostic": "Dit signaal gaat over het toestel zelf. Kies het alarmsignaal van de melder in plaats van een storing, test of diagnose.",
+        "input_disabled": "Deze entiteit staat uit in Home Assistant. Kies een ingeschakelde bron.",
+        "input_measurement": "Dit is een meetwaarde. Kies een alarmsignaal of kies bij Hoog waterpeil een peil in procent, lengte of volume.",
+        "input_co_reading": "Een CO-meting in ppm meldt geen alarm. Kies het alarmsignaal van de CO-melder.",
+        "input_level_only": "Deze waarde past alleen bij Hoog waterpeil. Kies die alarmsoort alleen als deze bron het waterpeil meet.",
+        "input_moisture": "Dit contact meldt vocht. Kies Waterlekkage voor een lekdetector of Hoog waterpeil voor een vlotter.",
+        "input_kind_smoke": "Deze sensor heeft een ander type. Controleer of Rook bij de melder past of kies een andere bron.",
+        "input_kind_heat": "Deze sensor heeft een ander type. Controleer of Hittealarm bij de melder past of kies een andere bron.",
+        "input_kind_carbon_monoxide": "Deze sensor heeft een ander type. Controleer of Koolmonoxide (CO) bij de melder past of kies een andere bron.",
+        "input_kind_gas": "Deze sensor heeft een ander type. Controleer of Brandbaar gas bij de melder past of kies een andere bron.",
+        "input_kind_safety": "Deze sensor heeft een ander type. Controleer of Handalarm bij de melder past of kies een andere bron."
       },
       "abort": {
         "input_missing": "De oorspronkelijke bron is niet meer beschikbaar voor deze definitie. Controleer de bron in Home Assistant.",
