@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.11 — Unreleased
+## 0.2.0-beta.11 — 2026-12-27
 
 - Custom alarm input now explains which signal to choose for a manual alarm. It identifies motion, presence, door and window sensors, diagnostics, battery readings and mismatched alarm types, with a way to correct the choice in place.
 - The same guidance is available in English and Dutch during setup and when adding an input later. Detector linking and automatic climate actions remain off by default.
