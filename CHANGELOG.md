@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.14 — Unreleased
+## 0.2.0-beta.14 — 2026-12-28
 
 - Choose an optional Monday maintenance summary and get a reminder 30 days before a detector's manually entered replacement date.
 - Monitor prolonged loss of readings across all seven alarm types. Choose whether to receive recovery messages and allow 5 minutes to 24 hours before reporting an outage.
