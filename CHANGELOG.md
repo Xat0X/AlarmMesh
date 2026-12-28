@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.12 — Unreleased
+## 0.2.0-beta.12 — 2026-12-28
 
 - Open Maintenance → Whole-home check or choose Whole home in Silent practice. Compare safety detectors, available phone routes, linked sirens, battery reports and water shutoff in one read-only view.
 - Expand a detector to see where a hypothetical alarm would go, why a destination is skipped and which actions wait for recovery. Search by detector, area or recipient. Missing phone choices have their own filter.

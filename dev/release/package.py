@@ -100,7 +100,10 @@ PRE_REVIEW_FILES = PRE_HISTORY_FILES | {
     "frontend/climate-history.css",
 }
 PRE_HOME_CHECK_FILES = PRE_REVIEW_FILES | {"incident_review.py"}
-REQUIRED_FILES = PRE_HOME_CHECK_FILES | {"frontend/home-check.js", "frontend/home-check.css"}
+REQUIRED_FILES = PRE_HOME_CHECK_FILES | {
+    "frontend/home-check.js",
+    "frontend/home-check.css",
+}
 CATALOG_FILES = PRE_CO_FILES - {
     "phone_evidence.py",
     "care.py",
