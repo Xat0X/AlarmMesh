@@ -1,4 +1,4 @@
-import { el, button, icon } from "./ui.js?v=0.2.0-beta.12";
+import { el, button, icon } from "./ui.js?v=0.2.0-beta.13";
 
 export const historyText = {
   nl: {

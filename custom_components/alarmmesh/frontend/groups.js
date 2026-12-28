@@ -1,5 +1,5 @@
-import { normalSearch as searchable, searchTerms, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, el, icon, button } from "./ui.js?v=0.2.0-beta.12";
-import { TEXT } from "./translations.js?v=0.2.0-beta.12";
+import { normalSearch as searchable, searchTerms, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, el, icon, button } from "./ui.js?v=0.2.0-beta.13";
+import { TEXT } from "./translations.js?v=0.2.0-beta.13";
 
 Object.assign(TEXT.nl, {
   groupSearch: "Zoek groep", groupAllKinds: "Alle soorten",
@@ -613,7 +613,7 @@ export const withGroups = Base => class extends Base {
         name.type = "text"; name.value = group?.name || ""; name.maxLength = 64; name.required = true;
         sourceLabels = new Map(hazard.sources.map(s => [s.key, [...new Set([s.name || s.key, s.area].filter(Boolean))].join(" · ")]));
         for (const id of group?.members || []) if (!sourceLabels.has(id)) sourceLabels.set(id, id + " · " + t.routingUnselected);
-        members = checklist(kind === "heat" ? t.heatOrigins : t.groupStarters, sourceLabels, group?.members || [], true);
+        members = checklist(kind === "heat" ? t.heatOrigins : t.groupStarters, sourceLabels, group?.members || (detail.initialSource && sourceLabels.has(detail.initialSource) ? [detail.initialSource] : []), true);
         if (action) {
           const saved = group?.[action.field] || [];
           const choices = [...action.choices];
@@ -824,7 +824,7 @@ export const withGroups = Base => class extends Base {
     const submit = el("button", isGroup ? t.reviewGroup : t.saveSettings, "button primary"); submit.type = "submit";
     // Cancel and save stay in reach at the bottom of a long form, as in the smoke group editor.
     const actions = el("div", undefined, "actions");
-    actions.append(button(t.cancel, () => this.closeDialog()), submit);
+    actions.append(button(t.cancel, () => this.finishDialog()), submit);
     fields.append(actions);
     const send = async payload => {
       if (fields.disabled || detail !== this.detail) return;
@@ -833,7 +833,7 @@ export const withGroups = Base => class extends Base {
         await this._hass.callWS({type:"alarmmesh/hazard_routing", revision, ...payload});
         if (detail === this.detail) {
           if (isGroup) this.groupQuery = null;
-          this.closeDialog();
+          this.finishDialog();
         }
       } catch (err) {
         error.textContent = t[err?.code] || t.saveResultUnknown;
@@ -907,7 +907,8 @@ export const withGroups = Base => class extends Base {
     const memberBox = el("fieldset", undefined, "group-members");
     memberBox.append(el("legend", t.members)); form.append(memberBox);
     memberBox.dataset.section = "members";
-    const selected = new Set(group?.members || []);
+    const initial = this.detail.initialSource;
+    const selected = new Set(group?.members || (initial && this.data.sources.some(s=>s.entity_id===initial) ? [initial] : []));
     const choices = [...this.data.sources.map(s => ({id:s.entity_id, name:s.name || s.entity_id, note:s.area_name})),
       ...(group?.unselected || []).map(id => ({id, name:id, note:t.stale, missing:true}))];
     const memberChecks = new Map();
@@ -1050,7 +1051,8 @@ export const withGroups = Base => class extends Base {
     if (this.data.automation?.settings) phones.append(button(t.editSharedPhones, () => {
       if (form.querySelector(".group-readback") || !this.data) return;
       this.openDialog({kind:"settings", returnGroup:{entry, user:this._hass.user.id,
-        id:original?.id, creationId:groupId, draft:{revision, signature, value:readGroup()}}});
+        id:original?.id, creationId:groupId, backToGuide:detail.backToGuide,
+        draft:{revision, signature, value:readGroup()}}});
     }, "button edit-shared-phones"));
     const changes = el("div", undefined, "group-changes");
     const drawChanges = event => {
@@ -1105,14 +1107,14 @@ export const withGroups = Base => class extends Base {
         if (!form.isConnected || this.detail !== detail) return;
         if (submitted !== comparable(readGroup())) {showCheck(); return;}
         this.groupQuery = null;
-        this.clearDraft(); this.closeDialog();
+        this.clearDraft(); this.finishDialog();
       } catch (err) {
         if (!form.isConnected) return;
         error.textContent = t[err?.code] || t.error;
         if (!t[err?.code] || err.code === "conflict") showCheck();
       } finally {delete save.dataset.started;}
     };
-    actions.append(error,button(t.cancel, () => this.closeDialog()), save); form.append(actions);
+    actions.append(error,button(t.cancel, () => this.finishDialog()), save); form.append(actions);
     form.addEventListener("submit", async event => {
       event.preventDefault();
       if (save.disabled || save.dataset.reopenRequired || save.dataset.started) return;

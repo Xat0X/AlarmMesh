@@ -4612,3 +4612,149 @@ test("home check keeps shared sirens unique and lists planned actions separately
   assert.deepEqual(v.calls,[{type:"alarmmesh/alarm_settings",whole_home:true}]);
   v.panel.remove();
 });
+
+function openSetup(v, data) {
+  v.transport.callbacks.at(-1)(data);
+  v.root.querySelector("main .start-entry").click();
+  return v.root.querySelector('dialog[data-view="startGuide"]');
+}
+
+function firstHome() {
+  const d=normal();
+  return {...d,sources:[],rooms:[],usable:0,result:{smoke:"INDETERMINATE",availability:"NOT_CONFIGURED"}};
+}
+
+test("guided setup points all seven alarm kinds at the actual HA config list in both languages",()=>{
+  for (const language of ["nl","en"]) {
+    const v=setup(language), dialog=openSetup(v,firstHome());
+    const names=language==="nl" ? ["Rookmelders","Waterlekmelders","Koolmonoxidemelders (CO)","Hittemelders","Gasmelders","Hoogwatermelders","Handmelders"] :
+      ["Smoke detectors","Water leak detectors","Carbon monoxide (CO) detectors","Heat","Combustible gas","High water level","Manual alarm"];
+    for(const [index,name] of names.entries()){
+      const choices=dialog.querySelectorAll(".start-types button");
+      assert.equal(choices.length,7);
+      assert.equal(choices[index].textContent,name);
+      choices[index].click();
+      assert.ok(dialog.querySelector(".start-path").textContent.includes(name));
+      dialog.querySelector(".start-actions button").click();
+    }
+    assert.deepEqual(v.calls,[]);v.panel.remove();
+  }
+});
+
+test("a water group overrides defaults, including an empty list and shared recipients",()=>{
+  const v=setup("nl"),d=firstHome(), id="sink";
+  d.water_leak={sources:[{key:id,state:"off",name:"Gootsteen",phones:["mobile_app_default"]}],incidents:[]};
+  const group={kind:"water",name:"Keuken",id:"a",members:[id],phones:[]};
+  d.hazard_groups=[group];
+  const dialog=openSetup(v,d);
+  dialog.querySelector(".start-choice").click();
+  assert.match(dialog.textContent,/Geen telefoon gekozen/);
+  assert.doesNotMatch(dialog.textContent,/default/);
+  const a={...group,phones:["mobile_app_test"]};
+  v.transport.callbacks.at(-1)({...d,hazard_groups:[a,{...a,id:"b",name:"Badkamer"}]});
+  assert.equal(dialog.querySelectorAll(".start-phone").length,1);
+  assert.equal(dialog.querySelectorAll(".start-list button").length,2);
+  dialog.querySelector(".start-actions .primary").click();
+  assert.match(dialog.textContent,/vervangt de standaardtelefoons/);
+  dialog.querySelector(".start-actions .primary").click();
+  assert.match(dialog.textContent,/Woningcontrole/);
+  dialog.querySelector(".start-actions .primary").click();
+  assert.equal(v.panel.detail,null);assert.deepEqual(v.calls,[]);v.panel.remove();
+});
+
+test("a guided smoke group selects only the chosen detector, leaves linking off and returns on cancel",()=>{
+  const v=setup(),d=featureData();
+  d.automation.settings.recipients=[{service:"mobile_app_simulated_phone",enabled:true}];
+  const dialog=openSetup(v,d);
+  dialog.querySelectorAll(".start-choice")[1].click();
+  assert.match(dialog.textContent,/Automatic smoke notifications are off/);
+  dialog.querySelector(".start-list button").click();
+  assert.equal(dialog.querySelector('[name="notifications-enabled"]').checked,false);
+  dialog.querySelector(".dialog-close").click();
+  assert.equal(v.panel.detail.step,1);
+  dialog.querySelector(".start-actions .primary").click();
+  dialog.querySelector(".start-list button").click();
+  assert.deepEqual([...dialog.querySelectorAll('[name="member"]')].filter(e=>e.checked).map(e=>e.value),[d.sources[1].entity_id]);
+  assert.equal(dialog.querySelector('[name="link-enabled"]').checked,false);
+  dialog.querySelector(".dialog-close").click();
+  assert.equal(v.panel.detail.step,2);
+  assert.deepEqual(v.calls,[]);v.panel.remove();
+});
+
+test("guide drops a missing choice, keeps unavailable readings explicit and yields to alarms",()=>{
+  const v=setup(),d=normal();
+  d.sources[0].status="UNREACHABLE";
+  const dialog=openSetup(v,d);
+  dialog.querySelector(".start-choice").click();
+  assert.ok(dialog.querySelector(".start-warning"));
+  v.transport.callbacks.at(-1)(firstHome());
+  assert.equal(dialog.querySelectorAll(".start-types button").length,7);
+  assert.equal(dialog.querySelector(".start-phone"),null);
+  const alarm=normal();alarm.result.smoke="SMOKE_REPORTED";alarm.sources[0].status="SMOKE_REPORTED";
+  v.transport.callbacks.at(-1)(alarm);
+  assert.equal(v.panel.page,"incidents");
+  assert.equal(v.root.querySelector("dialog"),null);
+  assert.deepEqual(v.calls,[]);v.panel.remove();
+});
+
+test("returning from HA remembers only a kind in the same tab, account and entry, never auto-selects",()=>{
+  const original=globalThis.sessionStorage, saved=new Map();
+  try {
+    globalThis.sessionStorage={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)};
+    const v=setup("nl");v.panel._hass.user.id="demo";
+    let chosen=0;v.panel.choose=()=>chosen++;
+    const dialog=openSetup(v,firstHome());
+    dialog.querySelectorAll(".start-types button")[1].click();
+    dialog.querySelector(".start-actions .primary").click();
+    assert.equal(chosen,1);assert.equal(saved.size,1);
+    const value=JSON.parse([...saved.values()][0]);
+    assert.deepEqual(Object.keys(value).sort(),["kind","time"]);assert.equal(value.kind,"water");
+    const d=normal();
+    d.water_leak={sources:[{key:"sink",state:"off",name:"Gootsteen"}],incidents:[]};
+    v.transport.callbacks.at(-1)({...d,entry_id:"other"});
+    assert.equal(v.root.querySelector(".start-entry").textContent,"Aan de slag");
+    v.transport.callbacks.at(-1)(d);
+    assert.equal(v.root.querySelector(".start-entry").textContent,"Verder instellen");
+    v.root.querySelector(".start-entry").click();
+    assert.equal(v.root.querySelectorAll(".start-list button").length,1);
+    assert.match(v.root.querySelector(".start-list").textContent,/Gootsteen/);
+    assert.equal(saved.size,0);
+    v.transport.event("disconnected");assert.equal(v.root.querySelector("dialog"),null);
+    assert.deepEqual(v.calls,[]);v.panel.remove();
+  } finally {globalThis.sessionStorage=original;}
+});
+
+test("guided setup works with storage blocked, including a climate-only home, without selecting an action",()=>{
+  const existing=Object.getOwnPropertyDescriptor(globalThis,"sessionStorage");
+  try {
+    Object.defineProperty(globalThis,"sessionStorage",{configurable:true,get(){throw Error("blocked");}});
+    const v=setup("nl"),d=firstHome();v.panel._hass.user.id="person";
+    d.climate={sensors:[{source:"room",name:"Bureau",kind:"temperature",value:20,unit:"°C"}],rules:[]};
+    const dialog=openSetup(v,d);
+    assert.equal(dialog.querySelectorAll(".start-types button").length,7);
+    assert.equal(dialog.querySelector(".start-types + button").textContent.includes("Binnenklimaat"),true);
+    dialog.querySelector(".start-types button").click();
+    let opened=false;v.panel.choose=()=>{opened=true;};
+    dialog.querySelector(".start-actions .primary").click();
+    assert.equal(opened,true);
+    assert.deepEqual(d.climate.rules,[]);assert.deepEqual(v.calls,[]);v.panel.remove();
+  } finally {
+    if(existing) Object.defineProperty(globalThis,"sessionStorage",existing);
+    else delete globalThis.sessionStorage;
+  }
+});
+
+test("type search survives a heartbeat, no write on review or changing a detector",()=>{
+  const v=setup(),d=normal();
+  d.water_leak={sources:Array.from({length:9},(_,i)=>({key:String(i),name:"Sink "+i,area:"Utility",state:"off"})),incidents:[]};
+  const dialog=openSetup(v,d), input=dialog.querySelector("input");
+  input.value="utility 3";input.dispatchEvent(new Event("input"));
+  v.transport.callbacks.at(-1)(structuredClone(d));
+  assert.equal(dialog.querySelector("input").value,"utility 3");
+  const matches=[...dialog.querySelectorAll(".start-choice")].filter(b=>!b.hidden);
+  assert.equal(matches.length,1);matches[0].click();
+  assert.match(dialog.querySelector(".start-selected").textContent,/Sink 3/);
+  dialog.querySelector(".start-selected").click();
+  assert.equal(dialog.querySelectorAll(".start-list button").length,10);
+  assert.deepEqual(v.calls,[]);v.panel.remove();
+});

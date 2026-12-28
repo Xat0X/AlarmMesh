@@ -430,6 +430,26 @@ phones are collapsed under a counted list. Critical profiles and sound settings
 remain visible; readiness is not a claim of receipt or audible delivery.
 See the [local clarity review](clarity-review.md) for evidence and limits.
 
+## Aan de slag / Get started
+
+**Nederlands** — Kies **Woning → Aan de slag** of open de gids via **Instellingen**. Je kunt starten met één melder. De gids toont de actuele keuzes en opent de bestaande formulieren. Verdergaan of afronden slaat zelf niets op.
+
+1. **Melder**. Zoek op naam of ruimte. Kies voor een nieuwe melder de alarmsoort en volg de aanwijzingen voor **AlarmMesh → Configureren** in Home Assistant. Controleer de bestaande selectie voor je bevestigt. Ga daarna terug naar **Woning → Verder instellen** en kies de juiste melder. Zie je die knop niet, gebruik dan **Aan de slag**.
+2. **Telefoons**. Rookmelders delen één lijst. Voor de andere alarmsoorten gelden de standaardtelefoons zolang de melder geen groep heeft. Een groepslijst vervangt de standaardkeuze, ook wanneer de groep leeg is. Een bewaarde keuze met meldingen uit betekent niet dat er een bericht vertrekt.
+3. **Groep**. Je mag deze stap overslaan. Bij een nieuwe groep is je melder alvast gekozen. Controleer de groep en de ontvangers vóór je opslaat. Koppeling en klimaatacties blijven standaard uit.
+4. **Oefenen**. Bekijk de route voor één melder of open de woningcontrole. Beide voorbeelden zijn stil. Ze bewijzen geen fysieke werking of ontvangst.
+
+Bij de overstap naar Home Assistant onthoudt de gids alleen de alarmsoort en de starttijd in het huidige tabblad, per gebruiker en installatie. De terugkeerknop is maximaal één uur geldig. Als de browser opslag blokkeert, kun je de gids gewoon opnieuw openen. Binnenklimaat blijft apart van veiligheidsmelders.
+
+**English** — Choose **Home → Get started** or open the guide from **Settings**. One detector is enough. The guide reads existing choices and opens the usual editors. Moving between steps or finishing does not save settings.
+
+1. **Detector**. Search by name or area. To add a detector, choose its type and follow the instructions for **AlarmMesh → Configure** in Home Assistant. Check existing selections before confirming. Return to **Home → Continue setup** and choose the detector. If the shortcut is missing, use **Get started**.
+2. **Phones**. Smoke detectors share one list. Other detector types use defaults until assigned to a group. Group recipients replace defaults, even when the group has no recipients. A saved phone with notifications off will not receive the alert.
+3. **Group**. This step is optional. A new group starts with the chosen detector selected. Review the recipients and actions before saving. Linking and automatic climate actions remain off by default.
+4. **Practise**. Preview the detector route or open the whole-home check. Neither preview sends commands or proves delivery or physical operation.
+
+When switching to Home Assistant, the guide remembers only the alarm type and start time in the current tab, scoped to the user and installation. The return shortcut expires after one hour. If storage is blocked, reopen the guide. Indoor climate stays separate from safety detectors.
+
 ## Woningcontrole / Whole-home check
 
 **Nederlands** — Open **Onderhoud → Woningcontrole**. Bij meerdere melders kan dat ook via **Woning → Stille oefening → Hele woning**. Met één melder opent de oefening eerst diens route. De woningcontrole is ook bereikbaar via **Mijn alarminstellingen**.

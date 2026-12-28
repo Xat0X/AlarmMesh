@@ -1,6 +1,7 @@
-import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.12";
+import { startButton } from "./getting-started.js?v=0.2.0-beta.13";
+import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.13";
 
-import { roomMetrics, outdoorMetrics, priority } from "./climate-history.js?v=0.2.0-beta.12";
+import { roomMetrics, outdoorMetrics, priority } from "./climate-history.js?v=0.2.0-beta.13";
 
 // Decoration only. Routing and safety indicators always come from HA records.
 const roomSymbols=[
@@ -159,7 +160,7 @@ export const withHome = Base => class extends Base {
       const intro = el("div");
       intro.append(el("h2", t.firstDetector), el("p", t.firstDetectorNote), el("p", t.detectorHelp));
       const actions = el("div", undefined, "welcome-actions");
-      actions.append(button(t.addDetector, () => this.choose(), "button primary"), button(t.catalog, () => this.go("catalog")));
+      actions.append(startButton(this,true), button(t.addDetector, () => this.choose()), button(t.catalog, () => this.go("catalog")));
       intro.append(actions);
       welcome.append(this.houseDiagram([], true), intro);
       main.append(welcome);
