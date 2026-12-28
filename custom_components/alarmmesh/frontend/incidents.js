@@ -1,5 +1,5 @@
-import { activeReadings, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.15";
-import { incidentDetail, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=0.2.0-beta.15";
+import { activeReadings, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.16";
+import { incidentDetail, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=0.2.0-beta.16";
 
 export const withIncidents = Base => class extends Base {
   reviewAction(target, operation, label, name, revision = this.data.followup.revision) {
@@ -224,36 +224,64 @@ export const withIncidents = Base => class extends Base {
     } else {
       card.append(el("h2", t[kind + "Title"]),el("h3", [...new Set([row.name,row.area].filter(Boolean))].join(" · ")),el("p",t[kind + "_" + row.status]));
     }
-    const started = el("p", t.hazardOpened + " · " + this.shortTime(row.started), "incident-start");
+    const started = el("p", t.hazardOpened + " · " + this.shortTime(row.started,true), "incident-start");
     if (row.status === "active") started.append(this.elapsed(row.started));
-    card.append(started);
+    const say=this._hass.language?.startsWith("nl")?(a,b)=>a:(a,b)=>b;
+    const timeline=el("section",undefined,"event-trail");
+    timeline.setAttribute("aria-label",t.incidentTimeline);
+    const events=[], unstamped=[], now=[];
+    const step=(at,node)=>{
+      if(at && Number.isFinite(Date.parse(at))) events.push({at,node});
+      else unstamped.push(node);
+    };
+    step(row.started,started);
+    const phones=Object.entries(row.phones || {});
+    for(const [id,result] of phones) {
+      const item=el("p",undefined,"phone-step");
+      const label=result==="accepted"?say("Aanvaard door Home Assistant","Accepted by Home Assistant"):
+        result==="skipped"?say("Overgeslagen","Skipped"):t["delivery_"+result] || t.guide_unknown;
+      item.append(icon("cellphone"),el("span",this.routingPhoneName(id)+" · "+label));
+      if(row.phone_times?.[id]) item.append(el("time",this.shortTime(row.phone_times[id],true)));
+      step(row.phone_times?.[id],item);
+    }
+    const valves=row.valves || [];
+    if(valves.length) timeline.classList.add("valve-progress");
+    for(const valve of valves) {
+      const {binding}=valve, name=this.valveLabel(binding);
+      const current=this.data.valve_choices?.find(v=>v.binding.target===binding.target && v.binding.identity===binding.identity);
+      const heading=el("h3",name);
+      heading.prepend(icon("water-pump"));
+      timeline.append(heading);
+      if(name!==binding.target) timeline.append(el("small",binding.target));
+      if(valve.incident && valve.incident!==row.id) timeline.append(el("p",t.valveShared));
+      if(row.status==="active" && Number.isFinite(current?.position))
+        now.push(el("small",name+" · "+say("Huidige stand","Current position")+" "+current.position+"%"));
+      for(const event of valve.events) {
+        const status=el("p",undefined,"valve-step");
+        const done=["valve_confirmed","valve_already_closed"].includes(event.result);
+        status.dataset.state=done?"confirmed":event.result==="valve_sent"?"sent":"warning";
+        const symbol=done?"check-circle-outline":event.result==="valve_sent"?"send-outline":"help-circle-outline";
+        const label=(valves.length>1?name+" · ":"")+(t[event.result] || t.guide_unknown);
+        status.append(icon(symbol),el("strong",label),el("time",this.shortTime(event.observed_at,true)));
+        step(event.observed_at,status);
+      }
+    }
+    if(row.ended) step(row.ended,el("p",t[kind+"_"+row.status]+" · "+this.formatTime(row.ended)));
+    const list=el("ol");
+    for(const {node} of events.sort((a,b)=>Date.parse(a.at)-Date.parse(b.at))) {
+      const li=el("li");li.append(node);list.append(li);
+    }
+    timeline.append(list,...unstamped,...now);
+    if(phones.length) timeline.append(el("small",say("Een aanvaarde opdracht bewijst geen ontvangst op de telefoon.","Acceptance does not confirm delivery to the phone.")));
+    if(row.status==="active") timeline.append(el("small",say("Nog geen herstel gemeld","No recovery reported yet")));
+    card.append(timeline);
     const follow=this.data.followup?.items.find(i=>i.id===row.id);
     if(follow && (!follow.ended || this.linkedIncident===row.id)) this.reviewCard(card,follow);
-    for (const valve of row.valves || []) {
-      if (valve.incident && valve.incident !== row.id) card.append(el("p", t.valveShared));
-      const log = el("div", undefined, "valve-progress");
-      const name = this.valveLabel(valve.binding);
-      const heading = el("h3", name);
-      heading.prepend(icon("water-pump"));
-      log.append(heading);
-      if (name !== valve.binding.target) log.append(el("small", valve.binding.target));
-      for (const event of valve.events) {
-        const status = el("p", undefined, "valve-step");
-        const done = ["valve_confirmed","valve_already_closed"].includes(event.result);
-        status.dataset.state = done ? "confirmed" : event.result === "valve_sent" ? "sent" : "warning";
-        const symbol = done ? "check-circle-outline" : event.result === "valve_sent" ? "send-outline" :
-          event.result === "valve_failed" ? "alert-outline" : "help-circle-outline";
-        status.append(icon(symbol), el("strong", t[event.result] || t.guide_unknown), el("time", this.shortTime(event.observed_at)));
-        log.append(status);
-      }
-      card.append(log);
-    }
-    if (row.ended) card.append(el("p", t[kind + "_" + row.status] + " · " + this.formatTime(row.ended)));
     const source = hazardData(this.data, kind).sources.find(s => s.key === row.source);
     if (source?.floor?.name) {
       const area = this.linkedIncident === row.id && row.area && row.area !== row.name && card.querySelector("p");
       if (area) area.append(" · " + source.floor.name);
-      else started.before(el("p", source.floor.name, "incident-floor"));
+      else timeline.before(el("p", source.floor.name, "incident-floor"));
     }
     if (!follow && source && source.state !== "on" && row.status === "active") card.append(el("p", t[kind + "_" + source.state]));
     if (other) card.append(other);
@@ -409,7 +437,9 @@ export const withIncidents = Base => class extends Base {
     tools.append(el("p",t.incidentNote,"muted"));
     this.renderSounderHistory(tools);
     const timeline=el('details',undefined,'incident-timeline');timeline.append(el('summary',t.incidentTimeline),el('p',t.incidentTimelineNote));
-    const events=[...(data.activity?.events || [])].filter(r=>r.category==='alarm').map(r=>this.activityEvent(r));const list=el('ol');
+    const events=[...(data.activity?.events || [])].filter(r=>r.category==='alarm').map(r=>this.activityEvent(r))
+      .sort((a,b)=>Date.parse(b.observed_at)-Date.parse(a.observed_at));
+    const list=el('ol');
     for(const event of events){const item=el('li');item.append(el('time',this.formatTime(event.observed_at)),el('p',`${this.activityKind(event.kind) || t.guide_unknown}: ${this.activityResult(event)}`));if(event.source)item.append(el('p',this.sourceName(event.source)));if(event.target)item.append(el('p',data.automation?.recipients.find(r=>r.service===event.target)?.name || data.automation?.scripts.find(r=>r.entity_id===event.target)?.name || event.target.replace(/^mobile_app_/,'')));const technical=el('details');technical.append(el('summary',t.technicalDetails),el('p',event.correlation || t.guide_unknown));item.append(technical);list.append(item);}
     if(data.activity?.incomplete)timeline.append(el('p',t.activityIncomplete));timeline.append(list);
     if (events.length || data.activity?.incomplete) tools.append(timeline);

@@ -1826,7 +1826,7 @@ Object.assign(TEXT.nl, {
 Object.assign(TEXT.nl, {
   actionOff: "Uit", closeWater: "Waterkraan sluiten",
   valveHelp: "Kies alleen waterkranen. Gelijktijdige lekken delen één sluitopdracht per kraan. Controleer de stand zelf. AlarmMesh opent de kraan nooit.",
-  noValves: "Geen geschikte waterkraan. Alleen bereikbare kranen die als waterkraan geregistreerd zijn en sluiten ondersteunen, verschijnen hier.",
+  noValves: "Geen geschikte waterkraan. Controleer de registratie en sluitfunctie of de koppeling van de FK-BV05 met Zigbee2MQTT.",
   valve_changed: "De kraan is gewijzigd of onbereikbaar. Controleer je keuze.",
   valve_sent: "Sluitopdracht verstuurd", valve_confirmed: "Sluiten bevestigd", valve_failed: "Sluiten mislukt",
   valve_already_closed: "Kraan was al dicht", valve_timeout: "Sluiten onbevestigd · geen antwoord",
@@ -1836,7 +1836,7 @@ Object.assign(TEXT.nl, {
 Object.assign(TEXT.en, {
   actionOff: "Off", closeWater: "Close water valve",
   valveHelp: "Select water valves only. Simultaneous leaks share one close request per valve. Check its position yourself. AlarmMesh never opens the valve.",
-  noValves: "No eligible water valve. Only available valves registered as water valves with close support appear here.",
+  noValves: "No eligible water valve. Check registration and close support or the FK-BV05 pairing in Zigbee2MQTT.",
   valve_changed: "Valve changed or unavailable. Check your selection.",
   valve_sent: "Close request sent", valve_confirmed: "Closure confirmed", valve_failed: "Close failed",
   valve_already_closed: "Valve already closed", valve_timeout: "Closure unconfirmed · no response",

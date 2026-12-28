@@ -912,6 +912,7 @@ async def test_leak_group_closes_once_and_phones_independently(hass, factory, mo
     (row,) = entry.runtime_data.panel.water.rows
     (action,) = row["valves"]
     assert phones == ["/alarmmesh-incident?incident=" + row["id"]]
+    assert row["phone_times"]["mobile_app_fixture"] >= row["started"]
     if mode == "delayed":
         assert [e["result"] for e in action["events"]] == ["valve_sent"]
         hass.states.async_set(target, "closed", attrs)
@@ -1030,3 +1031,110 @@ async def test_simultaneous_leaks_share_one_valve(hass, factory, outcome):
     assert calls == ["close_valve", "close_valve"]
     hass.states.async_set(target, "closed", attrs)
     await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize(
+    "mode", ["ok", "lost", "restart", "stale", "replaced", "off", "assumed"]
+)
+async def test_fk_close_only_paired_feedback(hass, factory, mode):
+    from custom_components.alarmmesh.hazards import valve_choices
+    from custom_components.alarmmesh.preview import _valve_preview
+
+    addr = "0x0011223344556677"
+    owner = MockConfigEntry(domain="mqtt")
+    owner.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=owner.entry_id,
+        identifiers={("mqtt", "zigbee2mqtt_" + addr)},
+        manufacturer="FrankEver",
+        model_id="FK-BV05",
+    )
+    registry = er.async_get(hass)
+
+    def create(domain, prop):
+        return registry.async_get_or_create(
+            domain,
+            "mqtt",
+            f"{addr}_{prop}_zigbee2mqtt",
+            device_id=device.id,
+            config_entry=owner,
+        ).entity_id
+
+    target = create("switch", "switch")
+    aux = create("switch", "alarm")
+    hass.states.async_set(aux, "on")
+    hass.states.async_set(target, "on")
+    calls = []
+
+    async def close(call):
+        calls.append(call.data["entity_id"])
+
+    hass.services.async_register("switch", "turn_off", close)
+    issues = []
+    assert not valve_choices(hass, issues)
+    assert issues == [{"target": target, "reason": "position"}]
+    attrs = {"unit_of_measurement": "%"}
+    pos = create("sensor", "position")
+    for value in ("nan", "-1", "101", "unavailable", "unknown"):
+        hass.states.async_set(pos, value, attrs)
+        assert not valve_choices(hass)
+    hass.states.async_set(pos, "0" if mode == "stale" else "80", attrs)
+    (choice,) = valve_choices(hass)
+    binding = choice["binding"]
+    assert binding["target"] == target and binding["position"] == pos
+    assert _valve_preview(hass, target, binding)["eligible"] and not calls
+    a = factory("BlitzWolf", "BW-IS9", "water_leak_alarm_1", "washer")
+    hass.states.async_set(a.entity_id, "off")
+    key = _source_schema(hass).schema["water_sources"].config["options"][0]["value"]
+    entry = await setup_entry(hass, {"water_sources": [key]})
+    for revision in range(2):
+        save_hazard_routing(
+            hass,
+            entry,
+            {
+                "kind": "water",
+                "operation": "create",
+                "members": [key],
+                "phones": [],
+                "valves": [binding],
+                "name": "Test",
+                "revision": revision,
+            },
+        )
+    if mode == "replaced":
+        registry.async_update_entity(pos, new_unique_id="other")
+    if mode == "assumed":
+        hass.states.async_set(pos, "0", {**attrs, "assumed_state": True})
+    if mode == "off":
+        hass.states.async_set(target, "off")
+        assert _valve_preview(hass, target, binding)["reason"] == "valve_unconfirmed"
+    hass.states.async_set(a.entity_id, "on")
+    await hass.async_block_till_done()
+
+    def results():
+        return [
+            e["result"]
+            for e in entry.runtime_data.panel.water.rows[0]["valves"][0]["events"]
+        ]
+
+    if mode in ("replaced", "assumed", "off"):
+        assert not calls and results() == [
+            "valve_unconfirmed" if mode == "off" else "valve_failed"
+        ]
+        return
+    assert calls == [target] and results() == ["valve_sent"]
+    assert entry.runtime_data.panel.snapshot()["valve_choices"][0]["binding"] == binding
+    hass.states.async_set(target, "off")
+    await hass.async_block_till_done()
+    assert results() == ["valve_sent"]
+    if mode == "restart":
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert results()[-1] == "valve_unconfirmed" and calls == [target]
+    elif mode != "stale":
+        hass.states.async_set(pos, "0" if mode == "ok" else "unavailable", attrs)
+        await hass.async_block_till_done()
+        assert results()[-1] == ("valve_confirmed" if mode == "ok" else "valve_lost")
+    hass.states.async_set(a.entity_id, "off")
+    await hass.async_block_till_done()
+    assert calls == [target]

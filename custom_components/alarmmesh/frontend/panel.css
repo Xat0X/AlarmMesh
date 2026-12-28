@@ -1,9 +1,9 @@
-@import url("./components.css?v=0.2.0-beta.15");
-@import url("./home.css?v=0.2.0-beta.15");
-@import url("./climate-history.css?v=0.2.0-beta.15");
-@import url("./groups.css?v=0.2.0-beta.15");
-@import url("./phones.css?v=0.2.0-beta.15");
-@import url("./home-check.css?v=0.2.0-beta.15");
+@import url("./components.css?v=0.2.0-beta.16");
+@import url("./home.css?v=0.2.0-beta.16");
+@import url("./climate-history.css?v=0.2.0-beta.16");
+@import url("./groups.css?v=0.2.0-beta.16");
+@import url("./phones.css?v=0.2.0-beta.16");
+@import url("./home-check.css?v=0.2.0-beta.16");
 
 /* The panel gets its own width from HA. Native modal dialogs live in the viewport. */
 :host {
@@ -1272,3 +1272,62 @@ dialog .care-plan .request-confirmation .button { margin:4px 6px 4px 0; }
   .shell .filtered-devices .source .source-readings .source-battery {font-variant-numeric:tabular-nums;gap:3px}
   .shell .filtered-devices .source-entry .source-route {border-inline-start:1px solid var(--line);border-radius:0}
 }
+
+/* Read-only checks and changes share a compact disclosure surface. */
+:is(.shell,dialog) :is(.house-attention,.route-delta,.valve-guide,.arrange-readings,.event-trail) {
+  min-width:0;max-width:100%;overflow-wrap:anywhere;line-height:1.45;color:var(--ink);
+  background:var(--raised);border:1px solid var(--line);border-radius:14px;padding:12px 16px;
+}
+:is(.shell,dialog) .house-attention {margin:10px 12px}
+:is(.shell,dialog) .arrange-readings {margin-block:8px 14px}
+:is(.shell,dialog) :is(.house-attention,.arrange-readings,.valve-guide) {padding-block:0}
+:is(.shell,dialog) :is(.house-attention,.arrange-readings,.valve-guide)>summary {
+  color:var(--accent);font-weight:650;cursor:pointer;padding:12px 0;min-height:44px;
+}
+:is(.shell,dialog) :is(.house-attention,.arrange-readings,.valve-guide)[open] {padding-bottom:14px}
+:is(.shell,dialog) .attention-link {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;
+  text-align:start;border:0;border-top:1px solid var(--line);background:transparent;
+  width:100%;padding:10px 0;color:var(--ink);
+}
+:is(.shell,dialog) .attention-link span {font-size:.92rem;color:var(--muted)}
+:is(.shell,dialog) .attention-link ha-icon {grid-area:1/2/3/3;color:var(--accent)}
+:is(.shell,dialog) .route-delta {margin:12px 0}
+:is(.shell,dialog) .route-delta h4 {margin:0 0 8px;font-size:1rem}
+:is(.shell,dialog) .route-delta>div {border-top:1px solid var(--line);padding:9px 0}
+:is(.shell,dialog) .route-delta p {margin:3px 0;font-size:.94rem}
+:is(.shell,dialog) .route-delta .delta-new {color:var(--accent)}
+:is(.shell,dialog) .arrange-readings label, :is(.shell,dialog) .alias-field label {display:grid;gap:6px;min-width:0}
+:is(.shell,dialog) .arrange-readings label {max-width:24rem;margin-top:12px}
+:is(.shell,dialog) .alias-field {display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;margin-top:8px}
+:is(.shell,dialog) .alias-field label {flex:1 1 11rem}
+:is(.shell,dialog) .alias-field input, :is(.shell,dialog) .arrange-readings select {box-sizing:border-box;width:100%;min-width:0;min-height:44px}
+:is(.shell,dialog) .live-direction {font-size:.9em;color:var(--muted)}
+:is(.shell,dialog) .live-direction:not(:empty) {margin-inline-start:.25em}
+:is(.shell,dialog) .event-trail {margin-top:12px}
+:is(.shell,dialog) .event-trail ol {list-style:none;padding-inline-start:13px;margin:6px 0}
+:is(.shell,dialog) .event-trail li {position:relative;padding:6px 0 6px 18px;border-inline-start:2px solid var(--line)}
+:is(.shell,dialog) .event-trail li::before {
+  content:"";position:absolute;inset-inline-start:-6px;top:1em;width:10px;height:10px;
+  border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--raised);
+}
+:is(.shell,dialog) .event-trail p {margin:0}
+:is(.shell,dialog) .event-trail :is(small,time) {font-size:.88rem;color:var(--muted)}
+:is(.shell,dialog) .event-trail small {display:block;margin:4px 0}
+:is(.shell,dialog) .phone-step {display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:6px}
+:is(.shell,dialog) .phone-step ha-icon {--mdc-icon-size:20px;color:var(--muted)}
+@container alarmmesh (max-width:570px) {
+   :is(.shell,dialog) .event-trail, :is(.shell,dialog) .route-delta {padding:10px}
+   :is(.shell,dialog) .phone-step {grid-template-columns:20px minmax(0,1fr)}
+   :is(.shell,dialog) .phone-step time {grid-column:2}
+   :is(.shell,dialog) .event-trail ol {padding-inline-start:5px}
+   :is(.shell,dialog) .event-trail li {padding-inline-start:12px}
+}
+
+.shell .batch-confirm:not(:empty) {border-block:1px solid var(--line);margin:12px 0;padding:10px 0;display:flex;flex-wrap:wrap;gap:8px}
+.shell .batch-confirm p {width:100%;margin:0}
+.shell .arrange-readings .actions {justify-content:flex-start;gap:8px}
+.shell .arrange-readings p:empty {display:none}
+.shell .arrange-readings label {font-size:.92rem;color:var(--muted)}
+:is(.shell,dialog) .route-delta small {display:block}
+.shell .event-trail .incident-start {padding:0;margin:0}

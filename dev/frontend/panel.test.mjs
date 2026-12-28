@@ -4933,3 +4933,81 @@ test("rejected subscription cannot inject an old reading after failure", async (
   assert.deepEqual(calls,[]);
   panel.remove();
 });
+
+test("household changes show only effective losses and gains across overlaps and defaults",()=>{
+  const {panel,transport,calls}=setup(), data=normal();
+  const sink={key:"sink",name:"Kitchen",state:"off"};
+  data.water_leak={sources:[sink],incidents:[],configured_phones:["mobile_app_parent"]};
+  const a={kind:"water",id:"a",members:["sink"],phones:["mobile_app_first","mobile_app_shared"],valves:[{target:"valve.main",identity:"x"}]};
+  const b={...a,id:"b",phones:["mobile_app_shared"]};
+  data.hazard_groups=[a,b];
+  transport.callbacks.at(-1)(data);
+  const review=panel.groupImpact("water",a,null);
+  assert.match(review.querySelector(".warning-text").textContent,/first/i);
+  assert.doesNotMatch(review.querySelector(".warning-text").textContent,/shared|valve/i);
+  assert.match(review.textContent,/Unchanged.*shared.*valve.main/i);
+  assert.doesNotMatch(review.textContent,/parent/i);
+  data.hazard_groups=[a];
+  assert.match(panel.groupImpact("water",a,null).textContent,/Added.*parent/i);
+  const g={members:[source.entity_id],id:"z",linking:{enabled:true,bindings:[{source:"other",target:"siren.first",identity:"a"}]}};
+  data.groups=[g];
+  assert.match(panel.groupImpact("smoke",g,{...g,origins:[]}).textContent,/Removed.*siren.first/);
+  assert.deepEqual(calls,[]);
+  panel.remove();
+});
+
+test("whole-home attention uses current evidence and yields to alarms with 100 sources and 50 groups",()=>{
+  const {panel,transport,root,calls}=setup(), data=normal();
+  data.water_leak={sources:Array.from({length:100},(_,i)=>({key:"s"+i,name:"House "+i,state:"off"})),incidents:[]};
+  data.hazard_groups=Array.from({length:50},(_,i)=>({kind:"water",name:"Group "+i,id:"g"+i,members:["s"+i,"s"+(i+50)],phones:["mobile_app_lost"],valves:[{identity:"x",target:"valve.main"}]}));
+  const push=()=>transport.callbacks.at(-1)(structuredClone(data));
+  push();
+  assert.match(root.querySelector(".house-attention").textContent,/Missing phone.*Check valve/);
+  assert.ok(root.querySelectorAll(".attention-link").length<=3);
+  data.sources[0].status=data.result.smoke="SMOKE_REPORTED";
+  push();
+  assert.equal(root.querySelector(".house-attention"),null);
+  assert.ok(root.querySelector(".priority-incident"));
+  assert.deepEqual(calls,[]);panel.remove();
+});
+
+test("water timeline distinguishes acceptance, a sent command and later position evidence",()=>{
+  const {panel,transport,root,calls}=setup(),data=normal();
+  const binding={target:"switch.main",identity:"same",position:"sensor.position"};
+  const at=s=>"2026-01-02T03:04:0"+s+"Z";
+  const water={id:"water-1",source:"sink",status:"active",name:"Kitchen",started:at(1),
+    phones:{mobile_app_kit:"accepted"},phone_times:{mobile_app_kit:at(3)},
+    valves:[{binding,events:[{observed_at:at(2),result:"valve_sent"},{observed_at:at(4),result:"valve_confirmed"}]}]};
+  data.water_leak={sources:[{key:"sink",state:"on",name:"Kitchen"}],incidents:[water]};
+  data.valve_choices=[{binding,name:"Main",position:0}];
+  transport.callbacks.at(-1)(data);panel.linkedIncident=water.id;panel.go("incidents");
+  const list=root.querySelector(".event-trail ol");
+  assert.deepEqual([...list.querySelectorAll(".valve-step,.phone-step")].map(r=>r.dataset.state || "phone"),["sent","phone","confirmed"]);
+  assert.match(list.textContent,/Accepted by Home Assistant/);
+  assert.match(root.querySelector(".event-trail").textContent,/Current position 0%/);
+  assert.deepEqual(calls,[]);panel.remove();
+});
+
+test("display trends need three changes in one session and exclude hidden readings",async()=>{
+  const {observeMetrics,direction}=await import("../../custom_components/alarmmesh/frontend/climate-history.js");
+  const panel={}, data=roomFixture(), metric=data.climate.sensors[0];
+  for(let i=0;i<3;i++){metric.value=i;observeMetrics(panel,data,i*30000);}
+  assert.equal(direction(panel,metric),"↗");
+  assert.equal(panel.recentReadings.has("private"),false);
+  metric.unit="°F";observeMetrics(panel,data,90000);
+  assert.equal(direction(panel,metric),"");
+  observeMetrics(panel,{available:false},120000);
+  assert.equal(panel.recentReadings.size,0);
+});
+
+test("batch visibility asks once for all matching pages, ignores duplicate submission",async()=>{
+  const {panel,transport,calls,root}=setup(),data=roomFixture();
+  const one=data.climate.sensors[0];
+  data.climate.sensors=Array.from({length:35},(_,i)=>({...one,source:"k"+i,entity:"sensor.k"+i,name:"Room "+i}));
+  transport.callbacks.at(-1)(data);panel.go("climate");
+  const hide=root.querySelectorAll(".batch-toggle")[1];
+  assert.match(hide.textContent,/35/);hide.click();assert.deepEqual(calls,[]);
+  const save=root.querySelector(".batch-save");save.click();save.click();await tick();
+  assert.deepEqual(calls,[{type:"alarmmesh/climate_visibility",source:data.climate.sensors.map(s=>s.source),visible:false}]);
+  panel.remove();
+});

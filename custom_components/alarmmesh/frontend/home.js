@@ -1,7 +1,7 @@
-import { startButton } from "./getting-started.js?v=0.2.0-beta.15";
-import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.15";
+import { startButton } from "./getting-started.js?v=0.2.0-beta.16";
+import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.16";
 
-import { roomMetrics, outdoorMetrics, priority } from "./climate-history.js?v=0.2.0-beta.15";
+import { roomMetrics, outdoorMetrics, priority } from "./climate-history.js?v=0.2.0-beta.16";
 
 // Decoration only. Routing and safety indicators always come from HA records.
 const roomSymbols=[
@@ -60,6 +60,46 @@ export const withHome = Base => class extends Base {
       readings.set(id, readings.get(id) !== false && ["on", "off"].includes(s.state));
     }
     return {total: readings.size, usable: [...readings.values()].filter(Boolean).length};
+  }
+  homeAttention(board) {
+    const say=this._hass.language?.startsWith("nl")?(a,b)=>a:(a,b)=>b;
+    const data=this.data, t=this.t, problems=new Map(), neutral=[];
+    const services=new Set((data.automation?.recipients || []).map(p=>p.service));
+    const add=(reason,label,go)=>{
+      if(!problems.has(reason)) problems.set(reason,{names:new Set(),go});
+      problems.get(reason).names.add(label);
+    };
+    const routes=new Map(Object.keys(hazardKeys).map(k=>[k,(data.hazard_groups || []).filter(g=>g.kind===k)]));
+    routes.set("smoke",data.groups);
+    const sensors=[...data.sources.map(s=>({...s,kind:"smoke",key:s.entity_id})),...otherSources(data)];
+    for(const s of sensors) {
+      const smoke=s.kind==="smoke";
+      if(smoke?s.identity_changed || !["SMOKE_REPORTED","NO_SMOKE_REPORTED"].includes(s.status):!["on","off"].includes(s.state))
+        add(say("Status controleren","Check readings"),s.name,()=>this.go("devices"));
+      const destinations=this.routeSet(s.kind,s.key,routes.get(s.kind));
+      const phones=[...destinations.keys()].filter(k=>k.startsWith("phone:"));
+      if(!phones.length) neutral.push(s.name);
+      else if(phones.some(k=>!services.has(k.slice(6)))) add(say("Telefoon ontbreekt","Missing phone"),s.name,()=>this.go("phones"));
+    }
+    for(const [kind,groups] of routes) for(const g of groups) {
+      const water=g.valves?.some(b=>!data.valve_choices?.some(c=>c.binding.identity===b.identity && c.binding.target===b.target));
+      const siren=g.linking?.enabled && (g.linking_status==="review_needed" || g.binding_checks?.some(c=>!c.valid));
+      const heat=kind==="heat" && g.sirens?.some(b=>!this.groupAction(kind).choices.some(c=>c.binding.identity===b.identity && c.binding.target===b.target));
+      if(water || siren || heat) add(water?say("Kraan controleren","Check valve"):say("Sirene controleren","Check siren"),g.name,()=>this.go("groups"));
+    }
+    if(!problems.size && !neutral.length) return;
+    const box=el("details",undefined,"house-attention");
+    const title=el("summary",say("Woningcontrole","Whole-home check")+" · "+(problems.size?[...problems.keys()].join(" · "):neutral.length+say(" zonder gsm"," without a phone")));
+    box.append(title);
+    if(neutral.length) problems.set(say("Zonder telefoonmelding","No phone alerts"),{names:new Set(neutral),go:()=>this.go("phones")});
+    for(const [reason,{names,go}] of problems) {
+      const link=button("",go,"attention-link");
+      const labels=[...names];
+      link.append(el("strong",reason),el("span",labels.slice(0,3).join(", ")+(labels.length>3?" +"+(labels.length-3):"")),icon("chevron-right"));
+      box.append(link);
+    }
+    box.append(button(say("Alle routes controleren","Check all routes"),()=>this.openDialog({kind:"homeCheck"}),"button"));
+    board.append(box);
   }
   arrangeOverview(main, heading, floorGroups) {
     const t = this.t;
@@ -145,6 +185,7 @@ export const withHome = Base => class extends Base {
       }
       board.append(issues);
     }
+    if (!active) this.homeAttention(board);
     if (quiet.children.length > 1) board.append(quiet);
     const layout = el("div", undefined, "overview-layout");
     layout.append(board);
@@ -523,12 +564,13 @@ export const withHome = Base => class extends Base {
     section.append(grid); parent.append(section);
   }
   // Short clock time for today, date and time otherwise.
-  shortTime(value) {
+  shortTime(value, precise=false) {
     const date = new Date(value);
     if (!value || !Number.isFinite(date.getTime())) return this.t.guide_unknown;
     const zone = this._hass?.config?.time_zone, language = this._hass?.language || "en";
     const day = d => new Intl.DateTimeFormat(language, {dateStyle:"short", timeZone:zone}).format(d);
-    const options = day(date) === day(new Date()) ? {timeStyle:"short"} : {dateStyle:"medium", timeStyle:"short"};
+    const timeStyle=precise?"medium":"short";
+    const options = day(date) === day(new Date()) ? {timeStyle} : {dateStyle:"medium", timeStyle};
     return new Intl.DateTimeFormat(language, {...options, timeZone:zone}).format(date);
   }
   currentAlarms() {

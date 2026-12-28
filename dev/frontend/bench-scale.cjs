@@ -15,7 +15,7 @@ module.exports = async page => {
     }))};
     const layout = () => root.querySelector("main").scrollHeight;
     const median = samples => +samples.slice(1).sort((a,b)=>a-b)[3].toFixed(2);
-    for(const count of [100,250,500]) {
+    for(const count of [100,250,500,1000]) {
       data.climate.sensors = Array.from({length:count},(_,i)=>{
         const room = Math.floor(i/5), level = Math.floor(room/10);
         const [metric,unit,value] = metrics[i%5];
@@ -79,7 +79,7 @@ module.exports = async page => {
     assert.ok(sample.keptLog && sample.focused);
     assert.equal(sample.value,sample.expected);
     assert.equal(sample.calls,0);
-    assert.equal(sample.nodes,results.stats.find(row=>row.count===500 && row.view==="overview").nodes);
+    assert.equal(sample.nodes,results.stats.find(row=>row.count===1000 && row.view==="overview").nodes);
     results.batches.push({...sample,heap:await heap()});
   }
   await cdp.detach();

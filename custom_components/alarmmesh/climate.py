@@ -379,18 +379,23 @@ class IndoorClimate:
             # Show all readings and protect an unreadable preference file.
             self.visibility_error = True
 
-    async def set_home_visibility(self, key: str, visible: bool):
-        """Change one card only, without reconfiguring monitoring or the entity."""
+    async def set_home_visibility(self, key: str | list[str], visible: bool):
+        """Apply display choices without changing rules or HA entities."""
+        keys = {key} if isinstance(key, str) else set(key)
         async with self.visibility_lock:
-            if self.closed or key not in self.candidates or not self._entity(key):
+            if (
+                self.closed
+                or not keys
+                or any(k not in self.candidates or not self._entity(k) for k in keys)
+            ):
                 raise AutomationError("climate_missing")
             if self.visibility_error:
                 raise AutomationError("climate_visibility_storage")
             hidden = self.hidden_on_home.copy()
             if visible:
-                hidden.discard(key)
+                hidden.difference_update(keys)
             else:
-                hidden.add(key)
+                hidden.update(keys)
             if hidden == self.hidden_on_home:
                 return
             try:

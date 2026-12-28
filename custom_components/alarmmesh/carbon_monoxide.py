@@ -325,7 +325,12 @@ class DetectorIncidents:
                     self._schedule(self._close_valve(action))
         if not row["phones"]:
             return
-        await asyncio.gather(*(self._notify(row, target) for target in row["phones"]))
+
+        async def notify_and_stamp(target):
+            await self._notify(row, target)
+            row.setdefault("phone_times", {})[target] = dt_util.utcnow().isoformat()
+
+        await asyncio.gather(*(notify_and_stamp(target) for target in row["phones"]))
         await self._save()
         self.publish()
 
@@ -514,6 +519,12 @@ class WaterLeakIncidents(DetectorIncidents):
                 or valve_target(self.hass, target) != binding
             ):
                 record("valve_failed")
+            elif "position" in binding and self.hass.states.is_state(target, "off"):
+                record(
+                    "valve_already_closed"
+                    if float(self.hass.states.get(binding["position"]).state) == 0
+                    else "valve_unconfirmed"
+                )
             elif self.hass.states.is_state(target, "closed"):
                 record(
                     "valve_unconfirmed"
@@ -521,12 +532,17 @@ class WaterLeakIncidents(DetectorIncidents):
                     else "valve_already_closed"
                 )
             else:
+                position = binding.get("position")
+                issued = dt_util.utcnow()
+                domain, service = (
+                    ("switch", "turn_off") if position else ("valve", "close_valve")
+                )
                 async with asyncio.timeout(10):
                     await self.hass.services.async_call(
-                        "valve", "close_valve", {"entity_id": target}, blocking=True
+                        domain, service, {"entity_id": target}, blocking=True
                     )
                 record("valve_sent")
-                self._watch_closed(target, binding, record)
+                self._watch_closed(target, binding, record, issued)
         except TimeoutError:
             record("valve_timeout")
         except Exception:
@@ -534,7 +550,7 @@ class WaterLeakIncidents(DetectorIncidents):
             record("valve_failed")
         await self._save()
 
-    def _watch_closed(self, target, binding, record):
+    def _watch_closed(self, target, binding, record, issued):
         """Separate dispatch from a closed report. No inference from elapsed time."""
 
         def finish(result="valve_unconfirmed", *, save=True):
@@ -551,6 +567,15 @@ class WaterLeakIncidents(DetectorIncidents):
         def check(_event=None):
             if valve_target(self.hass, target) != binding:
                 result = "valve_lost"
+            elif pos := binding.get("position"):
+                reading = self.hass.states.get(pos)
+                if (
+                    not self.hass.states.is_state(target, "off")
+                    or float(reading.state) != 0
+                    or reading.last_reported <= issued
+                ):
+                    return
+                result = "valve_confirmed"
             elif self.hass.states.is_state(
                 target, "closed"
             ) and not self.hass.states.get(target).attributes.get("assumed_state"):
@@ -559,7 +584,11 @@ class WaterLeakIncidents(DetectorIncidents):
                 return
             finish(result, save=_event is not None)
 
-        unsubscribe = async_track_state_change_event(self.hass, [target], check)
+        unsubscribe = async_track_state_change_event(
+            self.hass,
+            [target, binding["position"]] if "position" in binding else [target],
+            check,
+        )
         timer = self.hass.loop.call_later(60, finish)
         self.feedback.add(finish)
         check()

@@ -323,8 +323,78 @@ def routed_phones(options, kind, key):
     return list(options.get(PHONES[kind], ()))
 
 
+def fk_device(hass, entity):
+    """Recognise only the main Z2M output, never auxiliary device switches."""
+    if (
+        not entity
+        or entity.domain != "switch"
+        or entity.platform != "mqtt"
+        or not entity.device_id
+    ):
+        return None
+    device = dr.async_get(hass).async_get(entity.device_id)
+    if (
+        not device
+        or (device.model_id or device.model) != "FK-BV05"
+        or (device.manufacturer or "").casefold() != "frankever"
+    ):
+        return None
+    for platform, identifier in device.identifiers:
+        if platform == "mqtt" and re.fullmatch(
+            "zigbee2mqtt_0x[0-9a-f]{16}", identifier
+        ):
+            addr = identifier.removeprefix("zigbee2mqtt_")
+            if entity.unique_id == f"{addr}_switch_zigbee2mqtt":
+                return addr
+    return None
+
+
+def fk_binding(hass, entity, addr):
+    registry = er.async_get(hass)
+    pos = registry.async_get_entity_id("sensor", "mqtt", f"{addr}_position_zigbee2mqtt")
+    sensor = registry.async_get(pos) if pos else None
+    state = hass.states.get(entity.entity_id)
+    reading = hass.states.get(pos) if pos else None
+    if (
+        not sensor
+        or sensor.device_id != entity.device_id
+        or not entity.config_entry_id
+        or entity.config_entry_id != sensor.config_entry_id
+        or sensor.disabled
+        or entity.disabled
+        or not state
+        or state.state not in ("on", "off")
+        or not reading
+        or any(
+            s.attributes.get("restored") or s.attributes.get("assumed_state")
+            for s in (state, reading)
+        )
+        or reading.attributes.get("unit_of_measurement") != "%"
+        or not hass.services.has_service("switch", "turn_off")
+    ):
+        return None
+    try:
+        if not 0 <= float(reading.state) <= 100:
+            return None
+    except ValueError:
+        return None
+    identity = [
+        (e.id, e.device_id, e.config_entry_id, e.unique_id, e.entity_id)
+        for e in (entity, sensor)
+    ]
+    return {
+        "target": entity.entity_id,
+        "position": pos,
+        "identity": hashlib.sha256(repr(identity).encode()).hexdigest(),
+    }
+
+
 def valve_target(hass, entity_id):
-    """Only registered, available HA valves advertising the close action."""
+    """Revalidate both device identity and capability, including before dispatch."""
+    if entity_id.startswith("switch."):
+        entity = er.async_get(hass).async_get(entity_id)
+        addr = fk_device(hass, entity)
+        return fk_binding(hass, entity, addr) if addr else None
     entity = er.async_get(hass).async_get(entity_id)
     state = hass.states.get(entity_id)
     if (
@@ -352,12 +422,35 @@ def valve_target(hass, entity_id):
     }
 
 
-def valve_choices(hass):
+def valve_choices(hass, issues=None, candidates=None):
+    """Reuse the panel's registry index. Writes always perform a fresh lookup."""
     choices = []
-    for state in hass.states.async_all("valve"):
-        if not (binding := valve_target(hass, state.entity_id)):
+    registry = er.async_get(hass)
+    entities = (
+        registry.entities.values()
+        if candidates is None
+        else (registry.async_get(eid) for eid in candidates)
+    )
+    for entity in entities:
+        if not entity or (entity.domain != "valve" and not fk_device(hass, entity)):
             continue
-        entity = er.async_get(hass).async_get(state.entity_id)
+        state = hass.states.get(entity.entity_id)
+        if not (binding := valve_target(hass, entity.entity_id)):
+            if issues is not None and (
+                entity.domain == "switch"
+                or entity.original_device_class == ValveDeviceClass.WATER
+            ):
+                issues.append(
+                    {
+                        "target": entity.entity_id,
+                        "reason": "offline"
+                        if not state or state.state in ("unknown", "unavailable")
+                        else "position"
+                        if entity.domain == "switch"
+                        else "close",
+                    }
+                )
+            continue
         device = (
             dr.async_get(hass).async_get(entity.device_id) if entity.device_id else None
         )
@@ -369,6 +462,9 @@ def valve_choices(hass):
                 "name": entity.name or state.name,
                 "area": area.name if area else None,
                 "binding": binding,
+                "position": float(hass.states.get(binding["position"]).state)
+                if "position" in binding
+                else state.attributes.get("current_position"),
             }
         )
     return choices

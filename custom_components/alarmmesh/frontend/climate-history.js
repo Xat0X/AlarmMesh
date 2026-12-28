@@ -1,4 +1,4 @@
-import { el, button, icon } from "./ui.js?v=0.2.0-beta.15";
+import { el, button, icon } from "./ui.js?v=0.2.0-beta.16";
 
 export const historyText = {
   nl: {
@@ -118,12 +118,62 @@ export function patchReadings(panel,next) {
   return true;
 }
 
+export function displayPrefs(panel) {
+  const key="alarmmesh.display."+JSON.stringify([panel._hass?.user?.id,panel.data?.entry_id]);
+  if(panel.displayKey!==key) {
+    panel.displayKey=key;
+    panel.displayPreferences={};
+    try {
+      const saved=JSON.parse(localStorage.getItem(key));
+      if(saved && typeof saved==="object") panel.displayPreferences=saved;
+    } catch { /* Storage is optional. */ }
+  }
+  return panel.displayPreferences;
+}
+
+// Changes observed during this panel session, never history requests or predictions.
+export function observeMetrics(panel,data,now=Date.now()) {
+  const recent=panel.recentReadings ||= new Map(), current=new Set();
+  for(const s of data.available && data.climate?.sensors || []) {
+    if(!Number.isFinite(s.value) || !s.source || s.home_visible===false) continue;
+    current.add(s.source);
+    const signature=[s.entity,typeOf(s),unitOf(s)].join("|");
+    let series=recent.get(s.source);
+    if(series?.signature!==signature || now-series.last>900000) {
+      series={signature,last:now,points:[]};
+      recent.set(s.source,series);
+    }
+    const last=series.points.at(-1);
+    if(last?.value===s.value) continue;
+    series.last=now;
+    series.points=series.points.filter(p=>now-p.at<=900000).slice(-11);
+    series.points.push({at:now,value:s.value});
+  }
+  for(const key of recent.keys()) if(!current.has(key)) recent.delete(key);
+}
+
+export function direction(panel,s) {
+  const points=panel.recentReadings?.get(s.source)?.points;
+  if(!points || points.length<3 || points.at(-1).value!==s.value) return "";
+  const [a,b,c]=points.slice(-3);
+  if(c.at-a.at<60000) return "";
+  return a.value<b.value && b.value<c.value?"↗":a.value>b.value && b.value>c.value?"↘":"";
+}
+
 function updateMetric(panel,control,s) {
   const {t}=panel;
   const title=typeOf(s)==="humidity"?t.shortHumidity:labelOf(t,s);
   const unavailable=({stale:t.climateStale,unknown:t.climateUnknown,invalid:t.climateInvalidReading,unavailable:t.climateAsleep})[s.status] || t.climateMissing;
   control.querySelector("strong").textContent=s.value==null?unavailable:number(panel,s.value)+" "+unitOf(s);
   const parts=Array.from(control.querySelectorAll("small,strong"),n=>n.textContent);
+  const arrow=direction(panel,s);
+  const trend=control.querySelector(".live-direction");
+  if(trend) {
+    trend.textContent=arrow;
+    const nl=panel._hass.language?.startsWith("nl");
+    trend.title=arrow==="↗"?(nl?"Laatste drie wijzigingen stijgen":"Last three changes rising"):arrow?(nl?"Laatste drie wijzigingen dalen":"Last three changes falling"):"";
+    if(arrow) parts.push(trend.title);
+  }
   control.setAttribute("aria-label",[...parts,s.name,s.entity,title,t.trendPoint,t.trend].join(" · "));
 }
 
@@ -134,7 +184,10 @@ export function trendButton(panel,s,compact=false,row=null,caption=null) {
   control.dataset.sticky=(compact?"trend-":"card-trend-")+s.source;
   control.title=[s.name,s.entity].filter(Boolean).join(" · ");
   if(compact) {
-    control.append(el("small",caption || title),el("strong"));
+    const alias=displayPrefs(panel).names?.[s.source];
+    const value=el("span",undefined,"metric-live");
+    value.append(el("strong"),el("span","","live-direction"));
+    control.append(el("small",alias || caption || title),value);
     const changed=row && (row.rule.metric!==typeOf(s) || row.unit && row.unit!==unitOf(s));
     if(changed || row?.active || row?.pending) control.append(el("small",changed?t.climateNewUnit:row.active?t.climateAbove:t.climateWaiting));
     control.dataset.attention=String(Boolean(changed || row?.active || row?.pending || s.value==null));
@@ -203,7 +256,9 @@ export function outdoorMetrics(panel,groups,rules) {
 export function roomMetrics(panel,room,rules) {
   const {t}=panel, wrap=el("div",undefined,"room-metrics");
   const order={temperature:1,temperature_f:1,humidity:2,co2:3};
-  const rank=s=>priority(s,rules)?0:category(s)==="plant"?6:(order[typeOf(s)] || 4);
+  const prefs=displayPrefs(panel);
+  const rank=s=>priority(s,rules)?0:category(s)==="plant"?6:
+    typeOf(s).replace(/_f$/,"")===prefs.first?0.5:(order[typeOf(s)] || 4);
   const sorted=room.metrics.toSorted((a,b)=>rank(a)-rank(b)||Number(a.value==null)-Number(b.value==null)||
     (a.name || "").localeCompare(b.name || ""));
   const labels=roomLabels(t,room.allMetrics || sorted,true);
@@ -214,7 +269,7 @@ export function roomMetrics(panel,room,rules) {
     const k=typeOf(s),label=labels.get(s.source);
     const caption=short && /^temperature/.test(k) && /^(room|indoor|inside|binnen|ruimte)$/i.test(label)?t.homeInside:label;
     const b=trendButton(panel,s,true,rules.get(s.source),caption);
-    if(short && s.value!=null && (caption===t.shortHumidity || caption===t.homeInside || caption===t.climateTemp || caption==="CO₂"))
+    if(short && !prefs.names?.[s.source] && s.value!=null && (caption===t.shortHumidity || caption===t.homeInside || caption===t.climateTemp || caption==="CO₂"))
       b.classList.add("simple-value");
     b.dataset.metric=k;
     if(short) b.prepend(icon(k==="humidity"?"water-percent":k==="co2"?"molecule-co2":

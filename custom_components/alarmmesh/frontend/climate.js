@@ -1,8 +1,8 @@
-import { normalSearch, searchTerms, el, icon, button } from "./ui.js?v=0.2.0-beta.15";
+import { normalSearch, searchTerms, el, icon, button } from "./ui.js?v=0.2.0-beta.16";
 
-import { installTools, examples, equipmentEditor, deviceLines, deviceState, feedback, interactive } from "./climate-tools.js?v=0.2.0-beta.15";
+import { installTools, examples, equipmentEditor, deviceLines, deviceState, feedback, interactive } from "./climate-tools.js?v=0.2.0-beta.16";
 
-import { trendButton, roomLabels } from "./climate-history.js?v=0.2.0-beta.15";
+import { trendButton, roomLabels, displayPrefs } from "./climate-history.js?v=0.2.0-beta.16";
 
 export const climateText = {
   nl: {
@@ -342,12 +342,96 @@ export function addDetectorDialog(panel,dialog) {
   dialog.append(options);
 }
 
+const lang=panel=>panel._hass.language?.startsWith("nl")?(a,b)=>a:(a,b)=>b;
+function arrangeReadings(panel,records) {
+  const say=lang(panel), t=panel.t;
+  const box=el("details",undefined,"arrange-readings");
+  const title=el("summary",say("Woning indelen","Organise Home"));
+  title.dataset.sticky="arrange-readings";
+  box.append(title,el("p",say("Zichtbaarheid geldt voor alle gebruikers van AlarmMesh. Sensoren en regels blijven werken.",
+    "Visibility applies to everyone in AlarmMesh. Sensors and rules keep working.")));
+  const controls=el("div",undefined,"actions"), confirm=el("div",undefined,"batch-confirm"), feedback=el("p");
+  feedback.setAttribute("role","status");
+  const selected=records.filter(r=>r.sensor);
+  for(const visible of [true,false]) {
+    const ids=selected.filter(r=>(r.sensor.home_visible!==false)!==visible).map(r=>r.key);
+    const name=visible?say("Tonen","Show"):say("Verbergen","Hide");
+    const trigger=button(name+" ("+ids.length+")",()=>{
+      const save=button(say("Bevestigen","Confirm"),async()=>{
+        if(!panel.data || !box.isConnected || panel.batchSaving) return;
+        if(panel.visibilityPending?.size) {
+          feedback.textContent=say("Wacht even tot de vorige keuze bewaard is.","Wait for the previous change to finish.");
+          return;
+        }
+        panel.batchSaving=true;save.disabled=true;
+        const generation=panel.generation;
+        try {
+          await panel._hass.callWS({type:"alarmmesh/climate_visibility",source:ids,visible});
+          if(generation===panel.generation) panel.batchNotice=name+" · "+ids.length;
+        } catch { if(generation===panel.generation) panel.batchNotice=t.homeSaveError; }
+        finally {
+          panel.batchSaving=false;
+          if(generation===panel.generation && panel.page==="climate") panel.render();
+        }
+      },"button primary batch-save");
+      save.dataset.sticky="batch-save";
+      confirm.replaceChildren(el("p",name+" · "+ids.length+" · "+say("Alle gefilterde pagina’s","All filtered pages")),
+        button(t.cancel,()=>{confirm.replaceChildren();trigger.focus();}),save);
+      save.focus();
+    },"button batch-toggle");
+    trigger.disabled=!ids.length || ids.length>1000 || !!panel.batchSaving || !!panel.data.climate.visibility_error;
+    controls.append(trigger);
+  }
+  if(selected.length>1000) box.append(el("p",say("Verfijn de selectie tot maximaal 1000 metingen.","Narrow the selection to at most 1,000 readings.")));
+  const pref=displayPrefs(panel);
+  const label=el("label",say("Eerst tonen op dit toestel","Show first on this device"));
+  const order=el("select");
+  order.dataset.sticky="display-order";
+  for(const [key,text] of [["temperature",t.climateTemp],["humidity",t.shortHumidity],["co2","CO₂"]]) {
+    const option=el("option",text);option.value=key;option.selected=key===(pref.first || "temperature");order.append(option);
+  }
+  order.onchange=()=>saveDisplay(panel,{...pref,first:order.value},feedback);
+  label.append(order);
+  box.append(controls,confirm,label,feedback);
+  return box;
+}
+
+function aliasField(panel,sensor,caption) {
+  const say=lang(panel), prefs=displayPrefs(panel);
+  const wrap=el("div",undefined,"alias-field");
+  const label=el("label",say("Korte naam op dit toestel","Short name on this device"));
+  const input=el("input");
+  input.maxLength=32;input.value=prefs.names?.[sensor.source] || "";
+  input.placeholder=caption;input.dataset.sticky="alias-"+sensor.source;
+  input.oninput=()=>{ (panel.aliasDraft ||= new Map()).set(sensor.source,input.value); };
+  input.value=panel.aliasDraft?.get(sensor.source) ?? input.value;
+  label.append(input);
+  const feedback=el("span");feedback.setAttribute("role","status");
+  const save=button(say("Bewaren","Save"),()=>{
+    const names={...prefs.names};
+    if(input.value.trim()) names[sensor.source]=input.value.trim();
+    else delete names[sensor.source];
+    panel.aliasDraft?.delete(sensor.source);
+    saveDisplay(panel,{...prefs,names},feedback);
+  },"button save-alias");
+  save.dataset.sticky="save-alias-"+sensor.source;
+  wrap.append(label,save,feedback);return wrap;
+}
+
+function saveDisplay(panel,prefs,feedback) {
+  try {
+    localStorage.setItem(panel.displayKey,JSON.stringify(prefs));
+    panel.displayPreferences=prefs;
+    panel.render();
+  } catch {feedback.textContent=panel.t.homeSaveError;}
+}
+
 function visibilityToggle(panel,card,sensor,title) {
   const {t}=panel;
   const key=sensor.source, visible=sensor.home_visible!==false;
   const pending=panel.visibilityPending ||= new Set();
   const control=button(visible?t.homeShown:t.homeHidden,async()=>{
-    if(pending.has(key) || panel.data?.climate?.visibility_error) return;
+    if(panel.batchSaving || pending.has(key) || panel.data?.climate?.visibility_error) return;
     pending.add(key);
     control.setAttribute("aria-busy","true");
     panel.visibilityFailed=null;
@@ -427,6 +511,12 @@ export function renderClimate(panel, main, compact=false) {
     main.append(chooser);
   }
   const records=climateIndex(t,climate);
+  const prefs=displayPrefs(panel);
+  for(const record of records) if(prefs.names?.[record.key]) record.text+=" "+normalSearch(prefs.names[record.key]);
+  if(panel.batchNotice) {
+    const notice=el("p",panel.batchNotice,"notice");notice.setAttribute("role","status");main.append(notice);
+    panel.batchNotice=null;
+  }
   const hidden=r=>r.sensor?.home_visible===false;
   const showTools=keys.length>3 || records.some(hidden) || Object.values(filters).some(Boolean);
   if(climate.visibility_error) main.append(el("p",t.homeReadError,"notice warning-text"));
@@ -489,6 +579,7 @@ export function renderClimate(panel, main, compact=false) {
     panel.climatePage={key:pageKey(),offset};
     const end=Math.min(matches.length,offset+pageSize);
     count.textContent=t.cxShowing+" · "+(matches.length>pageSize?(offset+1)+"–"+end+" / ":"")+matches.length;
+    if(matches.some(r=>r.sensor)) results.append(arrangeReadings(panel,matches));
     if(!matches.length) results.append(el("p",t.noFilterResults,"notice"));
     cue.hidden=filters.state!=="issue";
     cue.querySelector("span").textContent=t.cxAttentionHint;
@@ -521,7 +612,7 @@ export function renderClimate(panel, main, compact=false) {
         card.dataset.active=String(Boolean(row?.active));
         card.dataset.issue=String(issue);
         const top=el("div",undefined,"reading-head");
-        const caption=captions.get(key) || name;
+        const caption=prefs.names?.[key] || captions.get(key) || name;
         const title=el("h3",caption);title.prepend(icon(kind.symbol));
         if(sensor) {
           const info=el("details",undefined,"reading-source");
@@ -532,6 +623,7 @@ export function renderClimate(panel, main, compact=false) {
           link.dataset.sticky="reading-source-"+key;
           link.append(title);
           info.append(link,el("small",[sensor.name,sensor.entity].filter(Boolean).join(" · ")));
+          info.append(aliasField(panel,sensor,captions.get(key) || name));
           top.append(info,visibilityToggle(panel,card,sensor,caption));
         } else top.append(title);
         card.append(top);

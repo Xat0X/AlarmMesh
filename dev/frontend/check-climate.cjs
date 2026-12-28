@@ -64,6 +64,21 @@ const assert = require("node:assert/strict");
       }
       const panel=page.locator("alarmmesh-panel");
       await panel.locator('[data-setting="climate"] button').click();
+      // Browser-local aliases must never write to HA. Batch visibility is a
+      // separate, explicit display-only operation on a filtered set.
+      await panel.locator(".reading-source summary").first().click();
+      await panel.locator(".alias-field input").first().fill("Suite");
+      await panel.locator(".save-alias").first().click();
+      await panel.locator(".reading-source h3").filter({hasText:"Suite"}).first().waitFor();
+      await panel.locator(".arrange-readings summary").click();
+      await panel.locator(".arrange-readings select").selectOption("co2");
+      await panel.locator(".batch-toggle").last().click();
+      await panel.locator(".batch-save").waitFor();
+      assert.equal(await page.evaluate(()=>window.calls.length),0);
+      assert.ok(await panel.evaluate(n=>n.shadowRoot.querySelector("main").scrollWidth<=n.shadowRoot.querySelector("main").clientWidth+1));
+      await panel.locator(".batch-save").click();
+      assert.deepEqual(await page.evaluate(()=>window.calls.splice(0)),[{type:"alarmmesh/climate_visibility",source:["abc"],visible:false}]);
+      await page.evaluate(()=>{const n=document.querySelector("alarmmesh-panel");localStorage.removeItem(n.displayKey);n.displayKey=null;n.render();});
       await panel.locator(".climate-card button.primary").click();
       const form=panel.locator(".climate-editor");
       assert.equal(await form.locator("[name=enabled]").isChecked(),false);

@@ -48,6 +48,7 @@ from .hazards import (
     SNAPSHOT_KEYS,
     SOURCES,
     dashboard_path,
+    fk_device,
     valve_choices,
 )
 from .incident_review import IncidentReview
@@ -311,6 +312,7 @@ class PanelController:
         self.linking.independent_test_source = self.selftests.independent_source
         self.unsubscribers: list[Callable] = []
         self.script_unsubscribe = None
+        self.valve_candidates = None
 
     async def async_start(self) -> None:
         self.integration_version = await self.hass.async_add_executor_job(
@@ -352,14 +354,14 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=0.2.0-beta.15",
+            module_url=f"{ASSET_URL}/panel.js?v=0.2.0-beta.16",
             require_admin=True,
         )
         await panel_custom.async_register_panel(
             self.hass,
             "alarmmesh-incident",
             "alarmmesh-phone-incident",
-            module_url=f"{ASSET_URL}/phone-incident.js?v=0.2.0-beta.15",
+            module_url=f"{ASSET_URL}/phone-incident.js?v=0.2.0-beta.16",
             require_admin=False,
         )
         self.hub.controller = self
@@ -424,11 +426,25 @@ class PanelController:
         if self.script_unsubscribe:
             self.script_unsubscribe()
             self.script_unsubscribe = None
-        ids = [
-            e.entity_id
-            for e in er.async_get(self.hass).entities.values()
-            if e.domain in {"script", "valve"}
-        ]
+        ids = []
+        self.valve_candidates = []
+        registry = er.async_get(self.hass)
+        for entity in registry.entities.values():
+            if entity.domain == "script":
+                ids.append(entity.entity_id)
+                continue
+            if entity.domain == "valve":
+                self.valve_candidates.append(entity.entity_id)
+            elif address := fk_device(self.hass, entity):
+                self.valve_candidates.append(entity.entity_id)
+                pos = registry.async_get_entity_id(
+                    "sensor", "mqtt", f"{address}_position_zigbee2mqtt"
+                )
+                if pos:
+                    ids.append(pos)
+            else:
+                continue
+            ids.append(entity.entity_id)
         if ids:
             self.script_unsubscribe = async_track_state_change_event(
                 self.hass, ids, self.hub.publish
@@ -671,6 +687,8 @@ class PanelController:
                 if floor
                 else None
             )
+        valve_issues = []
+        valves = valve_choices(self.hass, valve_issues, self.valve_candidates)
         return {
             "available": True,
             "entry_id": self.entry.entry_id,
@@ -682,7 +700,8 @@ class PanelController:
             "sources": sources,
             "rooms": list(rooms.values()),
             "groups": groups,
-            "valve_choices": valve_choices(self.hass),
+            "valve_issues": valve_issues,
+            "valve_choices": valves,
             "hazard_groups": deepcopy(self.entry.options.get("hazard_groups", [])),
             "routing_revision": self.entry.options.get("routing_revision", 0),
             "phone_preferences": {
@@ -1209,7 +1228,12 @@ async def ws_climate(hass, connection, msg):
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "alarmmesh/climate_visibility",
-        vol.Required("source"): vol.All(str, vol.Length(min=1, max=255)),
+        vol.Required("source"): vol.Any(
+            vol.All(str, vol.Length(min=1, max=255)),
+            vol.All(
+                [vol.All(str, vol.Length(min=1, max=255))], vol.Length(min=1, max=1000)
+            ),
+        ),
         vol.Required("visible"): bool,
     }
 )

@@ -495,6 +495,24 @@ In a UI-managed dashboard, register `/alarmmesh-assets/dashboard.js?v=0.1.4` onc
 
 For maintenance, open **Detectors → a detector → Record maintenance**. Choose a date and the type of entry. After a lost reply, use **Check saved entry**. The journal retains the latest 500 entries per integration and binds each to the registered detector identity. The [five-minute family tour and local evidence](family-review.md) cover all four tasks.
 
+## Woningcontrole en wijzigingen / Home checks and changes
+
+**Woning** toont aandachtspunten op basis van de huidige gegevens. Open **Woningcontrole** voor de volledige stille controle. Een melder zonder telefoon kan een bewuste keuze zijn. Bij een actief incident gaat het alarm voor.
+
+**Alarmgroepen** toont vóór het bewaren en verwijderen welke bestemmingen per melder bijkomen, wegvallen en blijven. Een watermelder die zijn laatste groep verlaat, gebruikt opnieuw de standaardtelefoons. Een groep zonder telefoons blijft een bewuste keuze. Voor rook gelden de gedeelde telefooninstellingen. Controleer ook geluid en prioriteit in het volledige routeoverzicht.
+
+**Incidenten** toont per lek de volgorde van meldingen, sluitopdrachten en terugmeldingen. Een aanvaarde opdracht bevestigt geen ontvangst op een telefoon. Oudere resultaten zonder tijdstip staan afzonderlijk.
+
+**Binnenklimaat → Woning indelen** past de zichtbaarheid voor alle AlarmMesh-gebruikers aan. Filter bijvoorbeeld op een ruimte en bekijk het aantal vóór je bevestigt. De selectie omvat alle gefilterde pagina’s, maximaal 1000 metingen per wijziging. De sensoren, regels en Home Assistant-entiteiten blijven ongewijzigd. Kies je voorkeursmeting of open de naam van een sensor om een korte naam te bewaren. Die keuzes gelden alleen voor deze browser en gebruiker. Wis de korte naam en bewaar om de oorspronkelijke naam te herstellen. Een pijl geeft drie opeenvolgende stijgende of dalende waarden aan, waargenomen tijdens dit paneelbezoek over minstens één minuut binnen een kwartier. Alarmen en actieve regels houden voorrang.
+
+**Home** summarises current readings and missing destinations. Open **Whole-home check** to preview all routes silently. Phone alerts may intentionally be off. A live incident takes priority.
+
+**Alarm groups** shows destinations added, lost and retained for each detector before saving or deleting. Removing a water sensor from its last group restores the default recipients. A group with no phones overrides the defaults. Smoke alerts use shared phone settings. Review sound and priority in the full route preview.
+
+**Incidents** shows phone requests, valve commands, feedback and recovery in time order for each leak. Acceptance by Home Assistant does not confirm delivery. Older results without timestamps appear separately.
+
+**Indoor climate → Organise Home** applies visibility to everyone in AlarmMesh. Filter by room and confirm the count across all filtered pages, up to 1,000 changes at once. This leaves entities, measurements and rules untouched. Select a preferred metric or open a sensor name and save a short label. Clear the label to reset it. These preferences stay in this browser for this user. An arrow indicates three consistently rising or falling values observed in this session over at least one minute within fifteen minutes. Active rules retain priority.
+
 ## Waterkraan sluiten / Close water valve
 
 **Alarmgroepen → Nieuwe groep → Nieuwe waterlekgroep → Waterkraan sluiten**.
@@ -518,8 +536,8 @@ kraan zelf. Ook na een herstart wordt de opdracht niet herhaald.
 **Alarm groups → New group → New water leak group → Close water valve**.
 Select leak detectors and tick the intended water valve. Review each route,
 including overlapping groups, before saving. An empty selection leaves this
-action off. Silent practice previews the route without dispatch. Only registered
-Home Assistant water valves supporting close are eligible. A name or class
+action off. Silent practice previews the route without dispatch. Native
+Home Assistant valves must be registered for water and support closing. A name or class
 override alone cannot qualify a valve. Check the name, area if available
 and entity ID. Simultaneous leaks share one request until all involved
 detectors report dry.
@@ -530,6 +548,12 @@ failed**. A timeout, lost connection or interrupted wait shows **Closure
 unconfirmed**. Check the actual position. A valve error does not block phone
 alerts. There is no automatic retry after restart or automatic opening on dry.
 Controleer de fysieke stand zelf. Bij droogmelding opent AlarmMesh de kraan nooit.
+
+### FrankEver FK-BV05 · experimenteel / experimental
+
+Open **Waterkraan controleren** in de waterlekgroep. Voor dit profiel moeten de hoofdschakelaar en de positiemeting in procenten bij hetzelfde toestel en dezelfde MQTT-integratie horen. Het standaardonderwerp is `zigbee2mqtt`. Een ontbrekende meting of afwijkende registratie kan de keuze verhinderen. Gebruik geen willekeurige schakelaar als vervanging. De actie staat standaard uit. AlarmMesh vraagt uitsluitend sluiten aan. Alleen een uitgeschakelde hoofdschakelaar en een nieuwe melding van 0% na de opdracht gelden samen als bevestiging. Controleer de echte stand zelf.
+
+Open **Check water valve** in the leak group. This opt-in profile requires the same device, MQTT config entry and standard Zigbee2MQTT discovery IDs for the main switch and percentage position. The [device definition](https://www.zigbee2mqtt.io/devices/FK-BV05.html) distinguishes the measured `position` from the requested `threshold`. Unrelated switches are excluded. Only a close request is sent. Confirmation requires both off and a new 0% report after dispatch within the feedback window. A previous zero is insufficient. Verify the physical position independently. Tested with simulated entities only.
 
 ## Hitte en rook / Heat and smoke
 

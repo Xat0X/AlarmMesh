@@ -273,6 +273,12 @@ def _valve_preview(hass, target, binding):
     state = hass.states.get(target)
     if not state or valve_target(hass, target) != binding:
         reason = "valve_unavailable"
+    elif "position" in binding and state.state == "off":
+        reason = (
+            "valve_already_closed"
+            if float(hass.states.get(binding["position"]).state) == 0
+            else "valve_unconfirmed"
+        )
     elif state.state == "closed":
         reason = (
             "valve_unconfirmed"

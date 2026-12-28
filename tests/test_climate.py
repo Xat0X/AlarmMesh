@@ -1059,3 +1059,19 @@ async def test_fan_speed_percentage(hass, indoor, initial):
     assert hass.states.get(e.entity_id).state == initial
     assert attrs["percentage"] == (25 if initial == "on" else 0)
     assert len(calls) == 2
+
+
+async def test_batch_visibility_atomic(hass, indoor):
+    climate, _, calls, sensor = indoor
+    original = hass.states.get(sensor.entity_id)
+    with pytest.raises(AutomationError, match="climate_missing"):
+        await climate.set_home_visibility([sensor.id, "gone"], False)
+    assert not climate.hidden_on_home
+    await climate.set_home_visibility([sensor.id, sensor.id], False)
+    assert climate.hidden_on_home == {sensor.id}
+    await climate.set_home_visibility([sensor.id], True)
+    assert (
+        not climate.hidden_on_home
+        and not calls
+        and hass.states.get(sensor.entity_id) == original
+    )

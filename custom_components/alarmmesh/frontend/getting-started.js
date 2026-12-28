@@ -1,4 +1,4 @@
-import { button, el, hazardData, icon, kindIcons, otherSources, matchesTerms, searchTerms } from "./ui.js?v=0.2.0-beta.15";
+import { button, el, hazardData, icon, kindIcons, otherSources, matchesTerms, searchTerms } from "./ui.js?v=0.2.0-beta.16";
 
 const labels = {
   smoke: ["Rookmelders", "Smoke detectors"],

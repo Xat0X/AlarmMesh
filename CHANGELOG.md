@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0-beta.16 — local candidate
+
+- Home highlights missing readings and unavailable destinations, with a separate list of detectors without phone alerts. Live incidents take priority.
+- Review added, removed and retained destinations before saving or deleting an alarm group. Overlapping groups and fallback recipients are included.
+- Experimental FrankEver FK-BV05 support for standard Zigbee2MQTT discovery. Requires a recognised main switch and a paired position reading. Close only, explicitly selected by the user.
+- Follow phone requests, valve feedback and recovery on the incident timeline. An accepted request is not proof of delivery.
+- Organise indoor climate across filtered pages, set local short names and choose which measurement appears first. Recent changes can display a direction without loading history.
+- Linking, automatic valve closure and climate actions remain off by default. Existing choices are preserved.
+
 ## 0.2.0-beta.15 — 2026-12-28
 
 - Home shows detector counts by type when quiet. Missing or uncertain readings stay visible beyond the first five in a single room. Detector problems take precedence over climate notices on the same floor.

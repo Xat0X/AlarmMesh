@@ -1,5 +1,5 @@
-import { normalSearch as searchable, searchTerms, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, el, icon, button } from "./ui.js?v=0.2.0-beta.15";
-import { TEXT } from "./translations.js?v=0.2.0-beta.15";
+import { normalSearch as searchable, searchTerms, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, el, icon, button } from "./ui.js?v=0.2.0-beta.16";
+import { TEXT } from "./translations.js?v=0.2.0-beta.16";
 
 Object.assign(TEXT.nl, {
   groupSearch: "Zoek groep", groupAllKinds: "Alle soorten",
@@ -410,7 +410,69 @@ export const withGroups = Base => class extends Base {
     });
     root.prepend(path,identity);
   }
-  reviewGroup(form, title, rows, preview, confirm, trigger) {
+  // Evaluate the complete configuration, including still-present overlapping groups.
+  routeSet(kind,id,groups) {
+    const smoke=kind==="smoke", out=new Map(), t=this.t;
+    const matches=groups.filter(g=>g.members?.includes(id));
+    const settings=this.data.automation?.settings;
+    const phones=smoke ? (settings?.enabled?settings.recipients.filter(p=>p.enabled).map(p=>p.service):[])
+      : matches.length ? matches.flatMap(g=>g.phones || []) : hazardData(this.data,kind)?.configured_phones || [];
+    for(const target of phones) out.set("phone:"+target,t.phonesTab+" · "+this.routingPhoneName(target));
+    for(const g of matches) {
+      if(smoke && !(g.origins || g.members).includes(id)) continue;
+      const sirens=smoke ? (g.linking?.enabled ? g.linking.bindings : []) : g.sirens || [];
+      for(const b of sirens) if(b.source!==id)
+        out.set("siren:"+b.target+":"+b.identity,t.linkedSirens+" · "+b.target);
+      for(const b of g.valves || []) out.set("valve:"+b.target+":"+b.identity,t.groupValve+" · "+b.target);
+      if(g.actions?.enabled) for(const phase of ["start","recovery"]) for(const a of g.actions[phase] || [])
+        out.set(phase+":"+g.id+":"+a.entity_id+":"+a.identity,(phase==="start"?t.groupStart:t.groupEnd)+" · "+a.entity_id);
+    }
+    return out;
+  }
+  groupImpact(kind,prior,next) {
+    const say=this._hass.language?.startsWith("nl")?(a,b)=>a:(a,b)=>b;
+    const before=kind==="smoke"?this.data.groups:(this.data.hazard_groups || []).filter(g=>g.kind===kind);
+    const after=before.filter(g=>!prior || g.id!==prior.id);
+    if(next) after.push({...next,id:prior?.id});
+    const box=el("section",undefined,"route-delta");
+    box.append(el("h4",say("Wat verandert er per melder?","What changes for each detector?")));
+    const sources=kind==="smoke"?this.data.sources:hazardData(this.data,kind)?.sources || [];
+    const buckets=new Map();
+    for(const id of new Set([...(prior?.members || []),...(next?.members || [])])) {
+      const was=this.routeSet(kind,id,before), now=this.routeSet(kind,id,after);
+      const lost=[...was].filter(([key])=>!now.has(key)).map(([,v])=>v);
+      const added=[...now].filter(([key])=>!was.has(key)).map(([,v])=>v);
+      const kept=[...now].filter(([key])=>was.has(key)).map(([,v])=>v);
+      const usesDefaults=kind!=="smoke" && !after.some(g=>g.members?.includes(id));
+      const key=JSON.stringify([lost,added,kept,usesDefaults]);
+      if(!buckets.has(key)) buckets.set(key,{names:[],lost,added,kept,usesDefaults});
+      buckets.get(key).names.push(sources.find(s=>(s.key || s.entity_id)===id)?.name || id);
+    }
+    for(const {names,lost,added,kept,usesDefaults} of buckets.values()) {
+      const line=el("div");
+      line.append(el("strong",names.join(", ")));
+      if(usesDefaults) line.append(el("small",say("Standaardtelefoons gelden na de wijziging","Default phones apply after the change")));
+      if(lost.length) line.append(el("p",say("Vervalt","Removed")+" · "+lost.join(", "),"warning-text"));
+      if(added.length) line.append(el("p",say("Nieuw","Added")+" · "+added.join(", "),"delta-new"));
+      if(kept.length) line.append(el("p",say("Blijft","Unchanged")+" · "+kept.join(", ")));
+      if(!added.length && !kept.length) line.append(el("p",say("Geen meldingen of acties na deze wijziging","No notifications or actions after this change"),lost.length?"warning-text":"muted"));
+      box.append(line);
+    }
+    return box;
+  }
+  valveGuide(parent) {
+    const say=this._hass.language?.startsWith("nl")?(a,b)=>a:(a,b)=>b;
+    const help=el("details",undefined,"valve-guide"), issues=this.data.valve_issues || [];
+    help.append(el("summary",say("Waterkraan controleren","Check water valve")+(issues.length?" · "+issues.length:"")),
+      el("p",say("Controleer of dit de juiste waterkraan is. AlarmMesh kan alleen sluiten. Opnieuw openen doe je zelf.",
+        "Verify the water supply and valve. AlarmMesh can only close it. Reopen it yourself.")),
+      el("p",say("FK-BV05 (experimenteel) vereist de hoofdschakelaar en de positiemeting van hetzelfde Zigbee2MQTT-toestel. Alleen uit én een nieuwe melding van 0% bevestigen de opdracht. Controleer de echte stand zelf.",
+        "FK-BV05 (experimental) requires the main switch and position from the same Zigbee2MQTT device. Only off plus a new 0% reading confirms the command. Check the actual position yourself.")));
+    const reasons={offline:this.t.unavailable,position:say("Controleer de hoofdschakelaar en positiemeting (%)","Check the main switch and position (%)"),close:say("Waterkraan of sluitfunctie niet bevestigd","Water valve or close capability not verified")};
+    for(const item of issues) help.append(el("p",item.target+" · "+reasons[item.reason],"warning-text"));
+    parent.append(help);
+  }
+  reviewGroup(form, title, rows, preview, confirm, trigger, impact) {
     if (form.querySelector(".group-review")) return;
     const restore = this.lockControls(form);
     const review = el("section", undefined, "group-review");
@@ -420,6 +482,7 @@ export const withGroups = Base => class extends Base {
     const list = el("dl");
     for (const [label, value] of rows) list.append(el("dt",label),el("dd",value));
     review.append(list);
+    if(impact) review.append(impact);
     if (preview) review.append(preview.cloneNode(true));
     form.classList.add("reviewing-group");
     const offset = form.closest("dialog").scrollTop;
@@ -547,7 +610,7 @@ export const withGroups = Base => class extends Base {
     if (kind === "water") return {field:"valves", title:this.t.closeWater, help:this.t.valveHelp,
       empty:this.t.noValves, choices:(this.data.valve_choices || []).map(c => ({...c,
         short:[...new Set([c.name,c.area].filter(Boolean))].join(" · ") || c.binding.target,
-        name:[...new Set([c.name,c.area,c.binding.target].filter(Boolean))].join(" · ")}))};
+        name:[...new Set([c.name,c.area,c.binding.target,c.binding.position && "FK-BV05 · "+c.binding.position,Number.isFinite(c.position)?c.position+"%":null].filter(Boolean))].join(" · ")}))};
   }
   showGroupAction(parent, action, routes) {
     if (!action) return;
@@ -626,6 +689,7 @@ export const withGroups = Base => class extends Base {
           outputBox = fields.lastElementChild;
           outputBox.classList.add("group-outputs");
           outputBox.append(el("p", choices.length ? action.help : action.empty));
+          if (kind==="water") this.valveGuide(outputBox);
           if (choices.length > 4) this.choicePicker(outputBox, action.title);
           const controls = [...outputBox.querySelectorAll(".check input")];
           const currentSignature = () => JSON.stringify(controls.map((input,index) => {
@@ -869,14 +933,14 @@ export const withGroups = Base => class extends Base {
       this.reviewGroup(form,payload.name,[[t.detectorKind,t[kind + "Title"]],
         [t.members, payload.members.map(id => sourceLabels.get(id)).join(", ")],
         [t.hazardPhones, payload.phones.map(id => this.routingPhoneName(id)).join(", ") || t.noGroupPhones]],
-        fields.querySelector(".routing-preview"),() => send(payload),submit);
+        fields.querySelector(".routing-preview"),() => send(payload),submit,this.groupImpact(kind,group,payload));
     });
     if (group) {
       const confirm = button(t.confirmDelete, () => send({operation:"delete", kind, group_id:group.id}));
       const verify = el("details", undefined, "group-delete");
       const summary = el("summary", t.groupDelete);
       confirm.classList.add("destructive");
-      verify.append(summary, el("p", group.name+" · "+t.ct_groupOnly), el("p", t.removeGroupHelp), button(t.cancel, () => {verify.open = false; summary.focus();}), confirm);
+      verify.append(summary, el("p", group.name+" · "+t.ct_groupOnly), el("p", t.removeGroupHelp), this.groupImpact(kind,group,null), button(t.cancel, () => {verify.open = false; summary.focus();}), confirm);
       fields.insertBefore(verify,actions);
     }
     const phoneBox = fields.querySelector(".group-phone-picker");
@@ -1139,7 +1203,7 @@ export const withGroups = Base => class extends Base {
         const confirmation = el("section", undefined, "link-confirmation");
         const heading = el("h3", (toggle.checked ? t.confirmLink : t.confirmAutomation) + " · " + payload.name);
         heading.tabIndex = -1;
-        confirmation.append(heading);
+        confirmation.append(heading,this.groupImpact("smoke",original,payload));
         this.changeSummary(confirmation,"group",original || {},readGroup());
         if (toggle.checked) confirmation.append(el("p", t.commandNote));
         confirmation.append(el("p", t.smokePhoneSettings + " · " + this.smokeRecipientSummary()));
@@ -1187,7 +1251,7 @@ export const withGroups = Base => class extends Base {
         save.disabled = true;
         await write(payload);
         save.disabled = Boolean(save.dataset.reopenRequired);
-      },save);
+      },save,this.groupImpact("smoke",original,payload));
     });
     this.trackDraft(form,revision,readGroup);
     dialog.append(form);
