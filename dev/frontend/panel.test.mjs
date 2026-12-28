@@ -4801,3 +4801,135 @@ test("maintenance displays missing routes and scheduled dates with delivery evid
   assert.match(area.textContent,/Datum verstreken/);assert.match(area.textContent,/hall/);
   assert.match(area.textContent,/Weekoverzicht/);assert.equal(calls.length,0);panel.remove();
 });
+
+test("live numbers preserve the room and log DOM, including deferred and hidden readings", () => {
+  const {panel,root,transport,calls}=setup("nl"), data=roomFixture();
+  const push=()=>transport.callbacks.at(-1)(structuredClone(data));
+  data.activity={events:[{kind:"co2",category:"climate",result:"accepted",
+    observed_at:"2026-12-01T10:00:00Z",groups:[],source:"sensor.inside"}]};
+  push();
+  const inside=()=>root.querySelector('[data-sticky="trend-inside"]');
+  const first=inside();
+  data.climate.sensors[0].value=21.5;
+  data.climate.sensors[4].value=46;
+  data.climate.sensors[6].value=19;
+  push();
+  assert.ok(first===inside());
+  assert.match(first.getAttribute("aria-label"),/21,5 °C/);
+  assert.match(first.textContent,/21,5 °C/);
+  assert.ok(!root.querySelector('[data-sticky="trend-private"]'));
+  const advanced=root.querySelector(".extra-metrics");
+  advanced.open=true;
+  advanced.ontoggle();
+  assert.match(advanced.textContent,/46 °C/);
+  data.climate.sensors[4].value=47;
+  push();
+  assert.match(advanced.textContent,/47 °C/);
+  data.climate.sensors[1].value=4;
+  push();
+  assert.match(root.querySelector(".outside-readings summary").textContent,/4–9 °C/);
+  panel.go("activity");
+  const row=root.querySelector(".activity-row");
+  data.climate.sensors[0].value=20;
+  push();
+  assert.ok(row===root.querySelector(".activity-row"));
+  data.climate.sensors[0].name="New label";
+  push();
+  assert.match(root.querySelector(".activity-row").textContent,/New label/);
+  panel.go("overview");
+  Object.assign(data.climate.sensors[0],{value:null,status:"unavailable"});
+  push();
+  assert.equal(inside().dataset.attention,"true");
+  assert.doesNotMatch(inside().textContent,/20 °C/);
+  assert.deepEqual(calls,[]);
+  panel.remove();
+});
+
+test("numeric changes never mask concurrent alarms or revive a stale subscription", () => {
+  const {panel,root,transport,calls}=setup(), data=roomFixture();
+  const initial=transport.callbacks.at(-1);
+  initial(structuredClone(data));
+  data.climate.sensors[0].value++;
+  data.result.smoke=data.sources[0].status="SMOKE_REPORTED";
+  data.water_leak={sources:[{key:"wash",name:"Leak",state:"on"}],incidents:[]};
+  initial(structuredClone(data));
+  assert.equal(root.querySelectorAll(".priority-incident").length,2);
+  assert.equal(root.querySelector(".type-counts"),null);
+  transport.event("disconnected");
+  transport.event("ready");
+  initial(normal());
+  assert.equal(panel.data,null);
+  assert.match(root.querySelector(".last-reading").textContent,/Leak/);
+  transport.callbacks.at(-1)(structuredClone(data));
+  assert.equal(root.querySelectorAll(".priority-incident").length,2);
+  assert.deepEqual(calls,[]);
+  panel.remove();
+});
+
+test("a missing first snapshot offers a retry without auto-resubscribing", async t => {
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const {transport,panel,root,calls}=setup("nl");
+  transport.event("disconnected");
+  transport.event("ready");
+  const late=transport.callbacks.at(-1);
+  t.mock.timers.tick(12001);
+  assert.match(root.querySelector("main").textContent,/Nog geen actuele gegevens/);
+  assert.equal(transport.callbacks.length,2);
+  root.querySelector("main .notice button").click();
+  assert.equal(transport.callbacks.length,3);
+  late(normal());
+  assert.equal(panel.data,null);
+  t.mock.timers.tick(12001);
+  transport.callbacks.at(-1)(normal());
+  assert.equal(panel.transport,"ready");
+  assert.ok(root.querySelector(".status-board"));
+  assert.deepEqual(calls,[]);
+  panel.remove();
+});
+
+test("an uncertain sixth reading stays visible in the single-room preview", () => {
+  const {transport,root,panel}=setup(), data=normal();
+  data.heat={sources:Array.from({length:6},(_,i)=>({key:"heat"+i,name:"H"+i,state:"unavailable",groups:[]})),incidents:[]};
+  transport.callbacks.at(-1)(data);
+  assert.equal(root.querySelectorAll(".single-room .floor-room").length,6);
+  assert.ok(root.querySelector('[data-sticky="home-reading-heat-heat5"]'));
+  panel.remove();
+});
+
+test("climate limits, privacy and new events invalidate the fast reading path", () => {
+  const {panel,root,transport,calls}=setup(), data=roomFixture();
+  const push=()=>transport.callbacks.at(-1)(structuredClone(data));
+  data.climate.rules=[{rule:{source:"inside",metric:"temperature"},unit:"°C",active:false}];
+  push();
+  data.climate.sensors[0].value=16;
+  push();
+  assert.match(root.querySelector(".climate-link").textContent,/16/);
+  data.climate.rules[0].active=true;
+  push();
+  assert.equal(root.querySelector('[data-sticky="trend-inside"]').dataset.attention,"true");
+  data.climate.sensors[0].home_visible=false;
+  push();
+  assert.ok(!root.querySelector('[data-sticky="trend-inside"]'));
+  panel.go("activity");
+  data.activity={events:[{kind:"source",category:"alarm",result:"NO_SMOKE_REPORTED",
+    observed_at:"2026-12-01T10:00:00Z",groups:[],source:source.entity_id}]};
+  data.climate.sensors[5].value++;
+  push();
+  assert.equal(root.querySelectorAll(".activity-row").length,1);
+  assert.equal(root.querySelector(".activity-day span").textContent,"1");
+  assert.deepEqual(calls,[]);
+  panel.remove();
+});
+
+test("rejected subscription cannot inject an old reading after failure", async () => {
+  const {panel,root,transport,calls}=setup();
+  let late;
+  transport.subscribeMessage=async callback=>{late=callback;throw new Error("simulated failure");};
+  await panel.subscribe();
+  late(normal());
+  assert.equal(panel.data,null);
+  assert.equal(panel.transport,"error");
+  assert.ok(!root.querySelector(".status-board"));
+  assert.deepEqual(calls,[]);
+  panel.remove();
+});

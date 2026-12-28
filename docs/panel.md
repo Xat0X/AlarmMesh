@@ -2,6 +2,12 @@
 
 [Verken de voorbeeldwoning](../README.nl.md) · [English quick guide](#find-a-task) · [Install AlarmMesh](installation.md)
 
+## Woning en Logboek
+
+Bij een rustige status zie je naast **Status per alarmsoort** hoeveel meetbronnen er per soort zijn, zodra er meerdere soorten zijn. Open de balk voor de details. In één ruimte blijven alle onzekere metingen zichtbaar, ook als er meer dan vijf zijn. Het getal naast een datum in **Logboek** telt de zichtbare resultaten voor die dag op deze pagina.
+
+Duurt het ophalen van de eerste gegevens langer dan twaalf seconden? Je kunt wachten of opnieuw proberen. Een eventuele laatste meting bij verbindingsverlies is historisch. Opnieuw proberen vraagt alleen de actuele gegevens op.
+
 ## Een incident opvolgen
 
 Open het alarm op **Woning**. Onder **Status en bron** zie je welke melder het alarm gaf, wat die nu doorgeeft en wanneer de status veranderde. Via **Open in Home Assistant** kun je dezelfde meting nakijken. Het tijdstip geeft de laatste statuswijziging aan. Je kunt er niet uit afleiden wanneer de melder voor het laatst verbinding had.
@@ -49,6 +55,10 @@ The administration panel follows the width available beside the Home Assistant s
 - **Incident details** opens an alarm during group editing. **Continue editing** returns to the interrupted form in this panel for the same account. Review any changed choices. Closing the panel or signing out ends the in-memory interruption.
 
 ## Read the panel at a glance
+
+When the home is quiet and more than one alarm type is present, the status bar shows the number of sources per type. Expand it for details. The single-room preview keeps all uncertain readings visible. Logbook date badges count matching events on the visible page.
+
+After twelve seconds without an initial snapshot, you can retry or continue waiting. The last reading shown during disconnection is historical. Retrying only requests current data.
 
 - Each state shows a symbol and a word, not only a colour: **Alarm**, **Fault** (for example an unreachable detector), **Unknown** and **Restored**. Leak and water-level readings use their own words and never mention smoke.
 - **Home** shows the current situation and its main action first. On a wide panel, the shortcuts sit beside it and multiple floors have their own columns below. A single floor uses the available width for its rooms. On a phone, they follow one another. Each floor card says how many readings need attention.

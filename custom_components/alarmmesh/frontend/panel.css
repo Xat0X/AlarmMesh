@@ -1,9 +1,9 @@
-@import url("./components.css?v=0.2.0-beta.14");
-@import url("./home.css?v=0.2.0-beta.14");
-@import url("./climate-history.css?v=0.2.0-beta.14");
-@import url("./groups.css?v=0.2.0-beta.14");
-@import url("./phones.css?v=0.2.0-beta.14");
-@import url("./home-check.css?v=0.2.0-beta.14");
+@import url("./components.css?v=0.2.0-beta.15");
+@import url("./home.css?v=0.2.0-beta.15");
+@import url("./climate-history.css?v=0.2.0-beta.15");
+@import url("./groups.css?v=0.2.0-beta.15");
+@import url("./phones.css?v=0.2.0-beta.15");
+@import url("./home-check.css?v=0.2.0-beta.15");
 
 /* The panel gets its own width from HA. Native modal dialogs live in the viewport. */
 :host {
@@ -1220,3 +1220,55 @@ dialog .care-plan .request-confirmation h3 + p { white-space:pre-line; line-heig
 dialog .care-plan .request-confirmation .confirm-execute { color:var(--accent-ink); background:var(--accent); border-color:var(--accent); }
 dialog .care-plan .actions:has(+ .request-confirmation) { display:none; }
 dialog .care-plan .request-confirmation .button { margin:4px 6px 4px 0; }
+
+/* Home, detector list and event history share compact icon and number treatments. */
+.shell .workspace .home-title .start-entry {display:inline-flex;align-items:center;gap:7px}
+.shell .quiet-sources > summary {
+  position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;
+  min-height:48px;padding-block:8px;padding-inline-end:38px;
+}
+.shell .quiet-sources > summary::after {
+  content:"";position:absolute;inset:auto 16px auto auto;display:block;
+  width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;
+  transform:translateY(-2px) rotate(45deg);
+}
+.shell .quiet-sources[open] > summary::after {transform:translateY(2px) rotate(225deg)}
+.shell .quiet-sources .type-counts {
+  margin-inline-start:auto;display:flex;flex-wrap:wrap;gap:5px;font-variant-numeric:tabular-nums;
+}
+.shell .type-counts > span {
+  display:inline-flex;align-items:center;gap:4px;padding:4px 7px;
+  background:var(--raised);border-radius:8px;color:var(--ink);
+}
+.shell .type-counts ha-icon {width:17px;height:17px;--mdc-icon-size:17px;color:var(--accent)}
+.shell .home-rooms .floor-links:has(> :only-child) {width:auto;margin-inline-start:auto}
+.shell .home-rooms .floor-rooms > .all-rooms-link {
+  display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
+  border-radius:0;border-top:1px solid var(--line);background:var(--raised);
+}
+.shell .activity-list .activity-day {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+}
+.shell .activity-list .activity-day span {
+  color:var(--muted);background:var(--surface);font-size:12px;
+  min-width:26px;padding:2px 7px;border-radius:12px;text-align:center;
+}
+.shell .activity-list .activity-row time {
+  align-self:start;line-height:1.55;color:var(--muted);letter-spacing:.015em;
+}
+.shell .activity-list .activity-row .event-copy {line-height:1.4}
+.shell .activity-list .activity-row .event-copy small {font-size:13px;color:var(--muted)}
+.shell .activity-list .activity-row[data-category=recovery] > ha-icon:first-child {
+  background:var(--accent-soft);color:var(--ok);border-color:transparent;
+}
+.shell :is(.activity-row,.floor-room,.overview-task,.source-entry .source):hover {background:var(--raised)}
+@container alarmmesh (max-width:570px) {
+  .shell .home-rooms .section-head:has(.floor-links > :only-child) {margin-block-end:3px}
+  .shell .quiet-sources > summary {gap:4px 8px;padding-inline:12px 32px;justify-content:space-between}
+  .shell .quiet-sources .type-counts {gap:3px; margin-inline-start:0}
+  .shell .type-counts > span {padding:3px 4px;gap:2px}
+  .shell .overview-layout.overview-quiet .overview-task {min-height:64px;gap:5px;padding:9px 3px}
+  .shell .filtered-devices .source .source-readings {grid-column:2/-1;gap:4px 8px}
+  .shell .filtered-devices .source .source-readings .source-battery {font-variant-numeric:tabular-nums;gap:3px}
+  .shell .filtered-devices .source-entry .source-route {border-inline-start:1px solid var(--line);border-radius:0}
+}

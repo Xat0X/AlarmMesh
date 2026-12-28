@@ -1,7 +1,7 @@
-import { startButton } from "./getting-started.js?v=0.2.0-beta.14";
-import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.14";
+import { startButton } from "./getting-started.js?v=0.2.0-beta.15";
+import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.15";
 
-import { roomMetrics, outdoorMetrics, priority } from "./climate-history.js?v=0.2.0-beta.14";
+import { roomMetrics, outdoorMetrics, priority } from "./climate-history.js?v=0.2.0-beta.15";
 
 // Decoration only. Routing and safety indicators always come from HA records.
 const roomSymbols=[
@@ -108,7 +108,23 @@ export const withHome = Base => class extends Base {
       if (count) title.textContent = count === 1 ? t.oneActiveAlarm : t.activeAlarmCount.replace("{count}", count);
     }
     const quiet = el("details", undefined, "quiet-sources");
-    const summary = el("summary", t.detectorReadings);
+    const summary = el("summary");
+    summary.append(el("span", t.detectorReadings));
+    if (tone === "ok") {
+      const counts = el("span", undefined, "type-counts");
+      for (const kind of ["smoke", ...Object.keys(hazardKeys)]) {
+        const count = (kind === "smoke" ? this.data : hazardData(this.data,kind))?.sources?.length;
+        if (!count) continue;
+        const name = kind === "smoke" ? t.smokeKind : t[kind+"Title"];
+        const item = el("span", String(count));
+        item.prepend(icon(kindIcons[kind]));
+        item.title = name + " · " + count;
+        item.setAttribute("role","img");
+        item.setAttribute("aria-label",item.title);
+        counts.append(item);
+      }
+      if (counts.childElementCount > 1) summary.append(counts);
+    }
     summary.dataset.sticky = "overview-readings"; quiet.append(summary);
     for (const card of cards) {
       const smoke = !card.classList.contains("hazard-status");
@@ -368,9 +384,13 @@ export const withHome = Base => class extends Base {
       if(!onlyRoom?.sources.length) list.classList.add("tile-list");
       if(!devices.size && rooms.size>1) list.classList.add("climate-tiles");
       const floorKey=JSON.stringify(floor?.id??null);
-      const attention=room=>room.sources.some(s=>this.sourceState(s)!=="ok"||this.needsCare(s)) ||
-        Boolean(room.metrics?.some(s=>priority(s,rules)));
-      const hasIssue=[...rooms.values()].some(attention);
+      const ranks=new Map();
+      for(const room of rooms.values()) {
+        const problem=room.sources.some(s=>this.sourceState(s)!=="ok"||this.needsCare(s));
+        const climateIssue=room.metrics?.some(s=>priority(s,rules));
+        ranks.set(room,problem?0:climateIssue?1:prefs.pins.has(room.id)?2:room.sources.length?3:4);
+      }
+      const hasIssue=[...ranks.values()].some(rank=>rank<2);
       if(hasIssue) prefs.folded.delete(floorKey);
       else if(ordered.length>1) {
         const fold=button("",()=>{
@@ -399,7 +419,9 @@ export const withHome = Base => class extends Base {
           title.replaceChildren(roomLink);
         }
         const readings = onlyRoom.sources.toSorted((a,b) => Number(this.sourceState(a) === "ok") - Number(this.sourceState(b) === "ok"));
-        for (const s of readings.slice(0,5)) {
+        // Never tuck an unavailable or uncertain reading behind the five-row preview.
+        const limit = Math.max(5, readings.filter(s => this.sourceState(s) !== "ok").length);
+        for (const s of readings.slice(0,limit)) {
           const smoke = s.kind === "smoke";
           const row = button("", () => this.openDialog(smoke ? {kind:"source", id:s.entity_id} :
             {kind:"hazardSource", hazard:s.kind, id:s.key}), "floor-room");
@@ -415,21 +437,22 @@ export const withHome = Base => class extends Base {
           row.append(icon(kindIcons[s.kind] || kindIcons.smoke), copy, icon("chevron-right"));
           list.append(row);
         }
-        if (readings.length > 5) {
-          const more = button(t.moreReadings.replace("{count}",readings.length-5),open,"all-rooms-link");
+        if (readings.length > limit) {
+          const more = button(t.moreReadings.replace("{count}",readings.length-limit),open,"all-rooms-link");
+          more.append(icon("chevron-right"));
           more.dataset.sticky = "all-room-readings";
           list.append(more);
         }
         if(onlyRoom.metrics?.length) list.append(roomMetrics(this,onlyRoom,rules));
       } else {
-        const rank=room=>attention(room)?0:prefs.pins.has(room.id)?1:room.sources.length?2:3;
+        const rank=room=>ranks.get(room);
         for(const room of [...rooms.values()].sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name))){
           const addRoom=row=>{
             const tile=el("article",undefined,"home-room"+(room.metrics?.length?" room-summary":""));
             tile.dataset.favourite=String(prefs.pins.has(room.id));
             tile.dataset.state=worstState(room.sources.map(s=>this.sourceState(s)));
             const top=el("div",undefined,"room-top");
-            if(room.id && !attention(room)){
+            if(room.id && rank(room)>=2){
               const symbol=roomSymbols.find(([test])=>test.test(room.name))?.[1];
               if(symbol) row.firstElementChild.setAttribute("icon","mdi:"+symbol);
             }

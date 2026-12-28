@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0-beta.15 — Unreleased
+
+- Home shows detector counts by type when quiet. Missing or uncertain readings stay visible beyond the first five in a single room. Detector problems take precedence over climate notices on the same floor.
+- Clearer mobile shortcuts, detector readings and daily event counts. Favourite buttons stay inside their own room cards on single-floor dashboards.
+- Ordinary numeric climate updates preserve focus in Home, Rooms and the logbook. Changes to alarms, sensor availability, rules or recorded events trigger a full refresh.
+- If the first reading takes over 12 seconds you can retry or keep waiting. A superseded connection cannot replace newer data.
+- No changes to stored settings. Linking and automatic climate actions remain off by default.
+
 ## 0.2.0-beta.14 — 2026-12-28
 
 - Choose an optional Monday maintenance summary and get a reminder 30 days before a detector's manually entered replacement date.

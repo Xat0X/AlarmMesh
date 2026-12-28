@@ -1,6 +1,6 @@
-import { normalSearch, searchTerms, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.14";
+import { normalSearch, searchTerms, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.15";
 
-import { trendButton } from "./climate-history.js?v=0.2.0-beta.14";
+import { trendButton } from "./climate-history.js?v=0.2.0-beta.15";
 
 const PAGE_SIZE = 100;
 
@@ -176,6 +176,11 @@ export const withActivity = Base => class extends Base {
     const groups = new Map([...this.data.groups, ...(this.data.hazard_groups || [])].map(g => [g.id,g.name]));
     const searchIndex=new Map();
     const readings=new Map((this.data.climate?.sensors || []).map(s=>[s.entity,s]));
+    const names=new Map();
+    const sourceName=id=>{
+      if(!names.has(id)) names.set(id,readings.get(id)?.name || this.sourceName(id));
+      return names.get(id);
+    };
     const draw = (offset = 0) => {
       summary.update();
       list.replaceChildren();
@@ -186,7 +191,7 @@ export const withActivity = Base => class extends Base {
           const reading=readings.get(row.source);
           searchIndex.set(row,normalSearch([this.activityKind(row.kind),this.activityResult(row),
             row.name,row.area,row.target,reading?.area,reading?.floor?.name,row.source,
-            reading?.name || (row.source && this.sourceName(row.source)),
+            reading?.name || (row.source && sourceName(row.source)),
             ...(row.groups || []).map(id=>groups.get(id) || id)].filter(Boolean).join(" ")));
         }
         return query.every(word=>searchIndex.get(row).includes(word));
@@ -196,12 +201,20 @@ export const withActivity = Base => class extends Base {
         (!f.result || row.result === f.result) && (!f.category || row.category === f.category));
       if (!rows.length) list.append(el("p", t.noFilterResults));
       const symbols = {climate:"home-thermometer-outline",practice:"map-marker-path", alarm:"bell-outline", maintenance:"wrench-outline", selftest:"check-circle-outline", configuration:"cog-outline"};
-      let lastDay;
+      let lastDay, dayCount, shown;
       for (const row of pages.page(rows, offset, draw, events.length)) {
         const date = new Date(row.observed_at);
         const valid = row.observed_at && Number.isFinite(date.getTime());
         const day = valid ? dateFormat.format(date) : t.guide_unknown;
-        if (day !== lastDay) list.append(el("h2", day, "activity-day"));
+        if (day !== lastDay) {
+          const heading = el("h2", day, "activity-day");
+          dayCount = el("span");
+          dayCount.setAttribute("aria-hidden","true");
+          heading.append(dayCount);
+          list.append(heading);
+          shown = 0;
+        }
+        dayCount.textContent = String(++shown);
         lastDay = day;
         const item = button("", row.incident ? () => { this.linkedIncident = row.incident; this.go("incidents"); }
           : () => this.openDialog({kind:"activity", event:row}), "button activity-row");
@@ -216,8 +229,8 @@ export const withActivity = Base => class extends Base {
         stamp.setAttribute("aria-label", [t.observedAt, day, stamp.textContent].join(" · "));
         const copy = el("span", undefined, "event-copy");
         copy.append(el("strong", (this.activityKind(row.kind) || row.kind) + " · " + this.activityResult(row)));
-        const location = row.hazard || row.kind === "practice" ? [...new Set([row.name, row.area, row.target].filter(Boolean))].join(" · ") || this.sourceName(row.source)
-          : row.source ? this.sourceName(row.source) : row.groups.map(id => groups.get(id) || id).join(", ");
+        const location = row.hazard || row.kind === "practice" ? [...new Set([row.name, row.area, row.target].filter(Boolean))].join(" · ") || sourceName(row.source)
+          : row.source ? sourceName(row.source) : row.groups.map(id => groups.get(id) || id).join(", ");
         if (location) copy.append(el("small", location));
         if(row.category==="climate" && row.target) {
           const label=this.data.climate?.equipment?.find(d=>d.id===row.target)?.name
@@ -233,9 +246,11 @@ export const withActivity = Base => class extends Base {
         list.append(item);
       }
     };
+    const results=new Map();
+    for(const row of events) if(row.result && !results.has(row.result)) results.set(row.result,this.activityResult(row));
     const unique=key=>[...new Set(events.flatMap(r=>key==="group" ? r.groups : r[key]).filter(Boolean))];
     const field=(label,key,choices)=>this.filterField(bar,label,`activity-${key}`,f[key],choices,value=>{f[key]=value;draw();});
-    field(t.detector,"source",unique("source").map(id=>[id,this.sourceName(id)])); field(t.groups,"group",unique("group").map(id=>[id,groups.get(id) || id])); field(t.activityKind,"kind",unique("kind").map(id=>[id,this.activityKind(id) || id])); field(t.activityResultLabel,"result",unique("result").map(id=>[id,this.activityResult(events.find(event => event.result === id))]));
+    field(t.detector,"source",unique("source").map(id=>[id,sourceName(id)])); field(t.groups,"group",unique("group").map(id=>[id,groups.get(id) || id])); field(t.activityKind,"kind",unique("kind").map(id=>[id,this.activityKind(id) || id])); field(t.activityResultLabel,"result",[...results]);
     this.filterField(tools, t.searchHistory, "activity-q", f.q, null, value => { f.q = value; draw(); });
     this.filterField(tools,t.activityCategory,"activity-category",f.category,unique("category").map(id=>[id,t['category_'+id] || id]),value=>{f.category=value;draw();});
     const clearFilters = () => {

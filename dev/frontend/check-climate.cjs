@@ -57,6 +57,11 @@ const assert = require("node:assert/strict");
         window.push(snapshot);
         await p.go("settings");
       },{language,darkMode});
+      if(process.env.ALARMMESH_BENCH==="scale") {
+        await require("./bench-scale.cjs")(page);
+        assert.deepEqual(errors,[]);
+        return;
+      }
       const panel=page.locator("alarmmesh-panel");
       await panel.locator('[data-setting="climate"] button').click();
       await panel.locator(".climate-card button.primary").click();

@@ -1,5 +1,5 @@
-import { el, icon, button, kindIcons, otherSources, matchesTerms, searchTerms } from "./ui.js?v=0.2.0-beta.14";
-import { batteryReading } from "./devices.js?v=0.2.0-beta.14";
+import { el, icon, button, kindIcons, otherSources, matchesTerms, searchTerms } from "./ui.js?v=0.2.0-beta.15";
+import { batteryReading } from "./devices.js?v=0.2.0-beta.15";
 
 const language = panel => panel._hass.language?.startsWith("nl") ? (nl,en) => nl : (nl,en) => en;
 const title = panel => language(panel)("Woningcontrole","Whole-home check");

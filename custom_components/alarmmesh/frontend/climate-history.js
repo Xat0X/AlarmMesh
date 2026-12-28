@@ -1,4 +1,4 @@
-import { el, button, icon } from "./ui.js?v=0.2.0-beta.14";
+import { el, button, icon } from "./ui.js?v=0.2.0-beta.15";
 
 export const historyText = {
   nl: {
@@ -37,7 +37,12 @@ const typeOf = s => s.metric || "co2";
 const labelOf = (t,s) => t["activity_"+typeOf(s)] || s.name;
 const unitOf = s => s.unit ?? "ppm";
 const locale = panel => panel._hass.language==="nl" ? "nl-BE" : "en-GB";
-const number = (panel,n) => n.toLocaleString(locale(panel),{maximumSignificantDigits:6,useGrouping:false});
+const numbers=new Map(), collators=new Map();
+for(const lang of ["nl-BE","en-GB"]) {
+  numbers.set(lang,new Intl.NumberFormat(lang,{maximumSignificantDigits:6,useGrouping:false}));
+  collators.set(lang,new Intl.Collator(lang,{numeric:true}));
+}
+const number = (panel,n) => numbers.get(locale(panel)).format(n);
 
 export function openTrend(panel,s) {
   panel.openDialog({kind:"trend",id:s.source,entity:s.entity,metric:typeOf(s),hours:24,cache:new Map()});
@@ -84,6 +89,44 @@ export function roomLabels(t, sensors, compact=false) {
   return labels;
 }
 
+// Only ordinary numeric changes can reuse the current DOM. A new sensor,
+// missing reading, action, alarm, rule or metadata change needs a full render.
+export function patchReadings(panel,next) {
+  const prior=panel.data;
+  if(!prior || !next.available || prior!==panel.lastRenderedData || panel.detail ||
+     !["overview","activity","rooms"].includes(panel.page) || panel.hasLiveAlarm(next)) return false;
+  const before=prior.climate?.sensors, after=next.climate?.sensors;
+  if(!before?.length || before.length!==after?.length) return false;
+  const remainder=data=>JSON.stringify({...data,climate:{...data.climate,sensors:undefined}});
+  if(remainder(prior)!==remainder(next)) return false;
+  const changed=new Map();
+  for(let i=0;i<after.length;i++){
+    const a=before[i], b=after[i];
+    if(JSON.stringify(a)===JSON.stringify(b)) continue;
+    if(!Number.isFinite(a.value) || !Number.isFinite(b.value) ||
+       JSON.stringify({...a,value:b.value})!==JSON.stringify(b) ||
+       (panel.page!=="activity" && b.home_visible!==false && category(b)==="outside") || !b.source) return false;
+    changed.set(b.source,b);
+  }
+  if(!changed.size || next.climate.rules.some(row=>changed.has(row.rule.source))) return false;
+  if(panel.page!=="activity") {
+    for(const node of panel.shadowRoot.querySelectorAll("main .room-metric")) {
+      const reading=changed.get(node.dataset.sticky.slice("trend-".length));
+      if(reading) updateMetric(panel,node,reading);
+    }
+  }
+  return true;
+}
+
+function updateMetric(panel,control,s) {
+  const {t}=panel;
+  const title=typeOf(s)==="humidity"?t.shortHumidity:labelOf(t,s);
+  const unavailable=({stale:t.climateStale,unknown:t.climateUnknown,invalid:t.climateInvalidReading,unavailable:t.climateAsleep})[s.status] || t.climateMissing;
+  control.querySelector("strong").textContent=s.value==null?unavailable:number(panel,s.value)+" "+unitOf(s);
+  const parts=Array.from(control.querySelectorAll("small,strong"),n=>n.textContent);
+  control.setAttribute("aria-label",[...parts,s.name,s.entity,title,t.trendPoint,t.trend].join(" · "));
+}
+
 export function trendButton(panel,s,compact=false,row=null,caption=null) {
   const {t}=panel;
   const title=compact && typeOf(s)==="humidity"?t.shortHumidity:labelOf(t,s);
@@ -91,13 +134,11 @@ export function trendButton(panel,s,compact=false,row=null,caption=null) {
   control.dataset.sticky=(compact?"trend-":"card-trend-")+s.source;
   control.title=[s.name,s.entity].filter(Boolean).join(" · ");
   if(compact) {
-    const unavailable=({stale:t.climateStale,unknown:t.climateUnknown,invalid:t.climateInvalidReading,unavailable:t.climateAsleep})[s.status] || t.climateMissing;
-    control.append(el("small",caption || title),
-      el("strong",s.value==null?unavailable:number(panel,s.value)+" "+unitOf(s)));
+    control.append(el("small",caption || title),el("strong"));
     const changed=row && (row.rule.metric!==typeOf(s) || row.unit && row.unit!==unitOf(s));
     if(changed || row?.active || row?.pending) control.append(el("small",changed?t.climateNewUnit:row.active?t.climateAbove:t.climateWaiting));
     control.dataset.attention=String(Boolean(changed || row?.active || row?.pending || s.value==null));
-    control.setAttribute("aria-label",[...Array.from(control.children,n=>n.textContent),s.name,s.entity,title,t.trendPoint,t.trend].join(" · "));
+    updateMetric(panel,control,s);
   } else control.prepend(icon("chart-line"));
   return control;
 }
@@ -194,13 +235,17 @@ export function roomMetrics(panel,room,rules) {
     const list=el("div",undefined,"metric-strip");
     const technical=others.every(s=>category(s)==="plant");
     const summary=el("summary",(technical?t.technicalReadings:t.historyMore)+" (+"+others.length+")");
-    others.sort((a,b)=>Number(b.value==null)-Number(a.value==null) || (a.name || "").localeCompare(b.name || "",locale(panel),{numeric:true}));
+
     const missing=others.filter(s=>s.value==null).length;
     if(missing) summary.append(el("small",t.climateMissing+" · "+missing,"warning-text"));
     extra.dataset.area=room.id || "";
     summary.dataset.sticky="more-metrics-"+extra.dataset.area;
     extra.ontoggle=()=>{
-      if(extra.open && !list.childElementCount) list.append(...others.map(s=>metricButton(s)));
+      if(!extra.open || list.childElementCount || !panel.data) return;
+      const latest=new Map(panel.data.climate.sensors.map(s=>[s.source,s]));
+      const compare=collators.get(locale(panel)).compare;
+      others.sort((a,b)=>Number(b.value==null)-Number(a.value==null) || compare(a.name || "",b.name || ""));
+      list.append(...others.map(s=>metricButton(latest.get(s.source) || s)));
     };
     extra.append(summary,list);
     wrap.append(extra);
