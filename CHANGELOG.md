@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.16 — local candidate
+## 0.2.0-beta.16 — 2026-12-28
 
 - Home highlights missing readings and unavailable destinations, with a separate list of detectors without phone alerts. Live incidents take priority.
 - Review added, removed and retained destinations before saving or deleting an alarm group. Overlapping groups and fallback recipients are included.
