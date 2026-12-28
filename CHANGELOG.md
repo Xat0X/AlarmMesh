@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.15 — Unreleased
+## 0.2.0-beta.15 — 2026-12-28
 
 - Home shows detector counts by type when quiet. Missing or uncertain readings stay visible beyond the first five in a single room. Detector problems take precedence over climate notices on the same floor.
 - Clearer mobile shortcuts, detector readings and daily event counts. Favourite buttons stay inside their own room cards on single-floor dashboards.
