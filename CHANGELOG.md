@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.13 — Unreleased
+## 0.2.0-beta.13 — 2026-12-28
 
 - **Get started** on Home and in Settings guides you through a detector, phone choices, an optional alarm group and silent practice. Search by detector or room, or find the right Home Assistant list for each of the seven alarm types.
 - See whether shared smoke settings, group recipients or defaults apply. A new group opened from the guide preselects only the detector, without enabling linked sounders or other actions.
