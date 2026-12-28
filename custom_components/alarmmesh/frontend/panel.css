@@ -1,9 +1,9 @@
-@import url("./components.css?v=0.2.0-beta.13");
-@import url("./home.css?v=0.2.0-beta.13");
-@import url("./climate-history.css?v=0.2.0-beta.13");
-@import url("./groups.css?v=0.2.0-beta.13");
-@import url("./phones.css?v=0.2.0-beta.13");
-@import url("./home-check.css?v=0.2.0-beta.13");
+@import url("./components.css?v=0.2.0-beta.14");
+@import url("./home.css?v=0.2.0-beta.14");
+@import url("./climate-history.css?v=0.2.0-beta.14");
+@import url("./groups.css?v=0.2.0-beta.14");
+@import url("./phones.css?v=0.2.0-beta.14");
+@import url("./home-check.css?v=0.2.0-beta.14");
 
 /* The panel gets its own width from HA. Native modal dialogs live in the viewport. */
 :host {
@@ -1191,3 +1191,32 @@ dialog .ct-equipment select {min-width:0;max-width:100%}
   .shell .maintenance-device[open] > dl { grid-template-columns:minmax(0,1fr); gap:2px; }
   .shell .maintenance-device[open] > dl dd { padding-bottom:6px; }
 }
+
+/* Maintenance notification editor */
+dialog .care-plan { display:grid; gap:16px; min-width:0; }
+dialog .care-plan fieldset { margin:0; padding:6px 14px 14px; border:1px solid var(--line); border-radius:var(--radius); min-width:0; }
+dialog .care-plan legend,.care-plan .care-date span { display:flex; align-items:center; gap:8px; overflow-wrap:anywhere; max-width:100%; }
+dialog .care-plan legend { color:var(--accent); font-weight:650; padding-inline:5px; }
+.care-plan ha-icon { color:var(--accent); --mdc-icon-size:20px; flex:none; }
+dialog .care-plan .check { margin:0; min-height:46px; padding:10px 0; border:0; border-radius:0; }
+dialog .care-plan .care-master { background:var(--accent-soft); padding:12px; border-radius:var(--small-radius); font-weight:650; }
+dialog .care-plan > .check:not(.care-master) { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; padding:0 12px; }
+dialog .care-plan > .check small { grid-column:2; }
+dialog .care-plan small { display:block; line-height:1.45; color:var(--muted); font-size:14px; overflow-wrap:anywhere; }
+dialog .care-plan label[for="maintenance-delay"] { display:block; margin-top:10px; }
+dialog .care-plan select,dialog .care-plan input[type="date"] { font:inherit; min-height:44px; margin:5px 0; width:100%; min-width:0; box-sizing:border-box; color:var(--ink); background:var(--field); border:1px solid var(--field-line); padding:8px; border-radius:var(--small-radius); }
+dialog .care-dates { border-top:1px solid var(--line); margin-top:4px; }
+dialog .care-dates summary { cursor:pointer; padding:12px 0; color:var(--accent); font-weight:620; }
+dialog .care-plan .care-date { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:4px 12px; align-items:center; padding-top:10px; margin:0; }
+dialog .care-plan .form-error:empty { display:none; }
+dialog .care-plan .actions { margin:0; flex-wrap:wrap; }
+.shell .care-agenda { display:grid; gap:6px; margin:10px 0; overflow-wrap:anywhere; }
+.shell .care-agenda p { margin:0; font-size:14px; color:var(--muted); }
+.shell .care-agenda .warning-text { color:var(--warn); }
+
+dialog .care-plan .request-confirmation { margin:0; scroll-margin-top:72px; }
+dialog .care-plan .request-confirmation h3 { margin-top:0; }
+dialog .care-plan .request-confirmation h3 + p { white-space:pre-line; line-height:1.6; overflow-wrap:anywhere; }
+dialog .care-plan .request-confirmation .confirm-execute { color:var(--accent-ink); background:var(--accent); border-color:var(--accent); }
+dialog .care-plan .actions:has(+ .request-confirmation) { display:none; }
+dialog .care-plan .request-confirmation .button { margin:4px 6px 4px 0; }

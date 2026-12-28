@@ -289,6 +289,9 @@ class PanelController:
         self.groups.heat_targets = lambda: set(heat.watched)
         self.selftests = SelfTests(hass, entry, self.linking, hub.publish)
         self.maintenance = Maintenance(hass, entry, self.linking, hub.publish)
+        for kind, engine in self.hazards.items():
+            if kind != "heat":
+                engine.sound_changed = self.maintenance.changed
         self.effects.record_activity = self.activity.record
         self.device_reports = DeviceReports(hass, entry.entry_id)
         self.climate = IndoorClimate(self)
@@ -349,14 +352,14 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=0.2.0-beta.13",
+            module_url=f"{ASSET_URL}/panel.js?v=0.2.0-beta.14",
             require_admin=True,
         )
         await panel_custom.async_register_panel(
             self.hass,
             "alarmmesh-incident",
             "alarmmesh-phone-incident",
-            module_url=f"{ASSET_URL}/phone-incident.js?v=0.2.0-beta.13",
+            module_url=f"{ASSET_URL}/phone-incident.js?v=0.2.0-beta.14",
             require_admin=False,
         )
         self.hub.controller = self
@@ -414,6 +417,7 @@ class PanelController:
         self.selftests.check_identity()
         self.selftests.watch_external(self.activity.record)
         self.reminders.changed()
+        self.maintenance.changed()
         self.hub.publish()
 
     def _watch_scripts(self):
@@ -944,6 +948,7 @@ async def ws_settings(hass, connection, msg):
         msg["id"], {"revision": controller.effects.settings.revision}
     )
     controller.effects.changed()
+    controller.maintenance.changed()
     controller.hub.publish()
 
 

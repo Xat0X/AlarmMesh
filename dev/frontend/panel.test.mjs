@@ -4758,3 +4758,46 @@ test("type search survives a heartbeat, no write on review or changing a detecto
   assert.equal(dialog.querySelectorAll(".start-list button").length,10);
   assert.deepEqual(v.calls,[]);v.panel.remove();
 });
+
+for(const language of ["en","nl"])test("smart maintenance dates, opt-ins and confirmation · "+language,async()=>{
+  const {panel,root,transport,calls}=setup(language), data=maintenanceData(), key="b".repeat(64);
+  data.maintenance.devices={[key]:{name:"Simulated leak",kind:"water"}};
+  transport.callbacks.at(-1)(data);panel.openDialog({kind:"maintenance"});
+  const form=root.querySelector("dialog form"), check=k=>form.querySelector('[name="maintenance-'+k+'"]');
+  for(const key of ["weekly","other_outage","replacement","phone_missing"]){
+    assert.equal(check(key).checked,false);check(key).checked=true;
+  }
+  check("enabled").checked=true;check("recipient").checked=true;
+  form.dispatchEvent(new Event("submit",{cancelable:true}));await tick();
+  assert.ok(form.querySelector(".form-error").textContent);
+  assert.equal(form.querySelector(".request-confirmation"),null);
+  const input=form.querySelector('input[type=date]');
+  input.value="2032-01-18";input.dispatchEvent(new Event("input",{bubbles:true}));
+  form.querySelector('option[value="360"]').selected=true;
+  form.dispatchEvent(new Event("submit",{cancelable:true}));await tick();
+  const review=form.querySelector(".request-confirmation");
+  assert.match(review.textContent,/Simulated leak/);
+  assert.match(review.textContent,/2032-01-18/);
+  assert.match(review.textContent,/6 (hours|uur)/);
+  assert.equal(input.disabled,true);
+  assert.deepEqual(calls,[]);
+  review.querySelector('[name="confirm-request"]').checked=true;
+  review.querySelector(".confirm-execute").click();await tick();
+  assert.equal(calls.length,1);assert.equal(calls[0].type,"alarmmesh/maintenance_settings");
+  const cfg=calls[0].settings;
+  assert.equal(cfg.dates[key],"2032-01-18");assert.equal(cfg.delay,360);
+  assert.ok(cfg.weekly && cfg.other_outage && cfg.replacement && cfg.phone_missing);
+  assert.ok(validDraft("maintenance",cfg));
+  assert.equal(validDraft("maintenance",{...cfg,dates:{bad:"2030-01-01"}}),false);
+  panel.remove();
+});
+test("maintenance displays missing routes and scheduled dates with delivery evidence",async()=>{
+  const {panel,root,transport,calls}=setup("nl"),data=maintenanceData(),id="c".repeat(64);
+  Object.assign(data.maintenance,{today:"2027-01-01",devices:{[id]:{name:"Zolder",kind:"smoke"}},
+    missing_routes:["mobile_app_hall"],notices:[{kind:"weekly",label:"",receipts:{mobile_app_a:{problem:"accepted"}}}]});
+  Object.assign(data.maintenance.settings,{weekly:true,enabled:true,dates:{[id]:"2026-12-01"}});
+  transport.callbacks.at(-1)(data);await panel.go("maintenance");
+  const area=root.querySelector(".maintenance-delivery");
+  assert.match(area.textContent,/Datum verstreken/);assert.match(area.textContent,/hall/);
+  assert.match(area.textContent,/Weekoverzicht/);assert.equal(calls.length,0);panel.remove();
+});

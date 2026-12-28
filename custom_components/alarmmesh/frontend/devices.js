@@ -1,4 +1,4 @@
-import { matchesTerms, searchTerms, hazardKeys, hazardIcons, stateRank, kindIcons, stateIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.13";
+import { matchesTerms, searchTerms, hazardKeys, hazardIcons, stateRank, kindIcons, stateIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.14";
 
 export function batteryReading(source) {
   const health=source.identity_changed ? null : source.capability?.details?.maintenance;
@@ -365,6 +365,27 @@ export const withDevices = Base => class extends Base {
         setting.error ? t.needsAttention : t[setting.settings.enabled ? "enabled" : "disabled"],!!setting.error);
       section.append(button(t.configureMaintenance, () => this.openDialog({kind:"maintenance"})));
       if (data.maintenance.error) section.append(el("p", t[data.maintenance.error] || t.error, "warning-text"));
+      const say=this._hass.language?.startsWith("nl")?(nl,en)=>nl:(nl,en)=>en;
+      const cfg=setting.settings, agenda=el("div",undefined,"care-agenda");
+      if(cfg.enabled && cfg.weekly)agenda.append(el("p",say("Weekoverzicht · maandag om 9 uur","Weekly summary · Mondays at 9 am")));
+      if(cfg.enabled && (cfg.unavailable||cfg.other_outage||cfg.phone_missing)) agenda.append(el("p",t.maintenanceDelay+" · "+cfg.delay+" "+t.minutes));
+      if(setting.missing_routes?.length)agenda.append(el("p",say("Ontbrekende telefoonroutes","Missing phone routes")+" · "+setting.missing_routes.map(id=>id.replace(/^mobile_app_/,"")).join(", "),"warning-text"));
+      if(cfg.enabled && !cfg.recipients.some(r=>r.enabled && !setting.missing_recipients.includes(r.service)))agenda.append(el("p",say("Er is geen onderhoudstelefoon beschikbaar.","No maintenance phone is available."),"warning-text"));
+      for(const [id,day] of Object.entries(cfg.dates||{}).sort((a,b)=>a[1].localeCompare(b[1]))){
+        const device=setting.devices?.[id], due=(Date.parse(day)-Date.parse(setting.today))/86400000;
+        const label=device?.name||say("Niet meer geselecteerd","No longer selected");
+        const status=due<0?say("Datum verstreken","Date passed"):say("Vervangen","Replace");
+        const date=new Date(day).toLocaleDateString(this._hass.language,{timeZone:"UTC",day:"numeric",month:"short",year:"numeric"});
+        agenda.append(el("p",[label,status,date].join(" · "),due<=30?"warning-text":""));
+      }
+      if(agenda.childElementCount)section.append(agenda);
+      for(const {kind,label,receipts} of setting.notices||[]){
+        const row=el("section",undefined,"maintenance-receipt");
+        row.append(el("h3",[t["maintenance_"+kind],...(Array.isArray(label)?label:[label])].filter(Boolean).join(" · ")));
+        for(const [phone,receipt] of Object.entries(receipts)) for(const [phase,status] of Object.entries(receipt))row.append(el("p",[phone.replace(/^mobile_app_/,""),phase==="recovery"?t.maintenanceRecoveryReceipt:null,t["delivery_"+status]||t.guide_unknown].filter(Boolean).join(" · ")));
+        if(!Object.keys(receipts).length)row.append(el("p",this.hasLiveAlarm(data)?t.maintenance_smoke_priority:say("Nog geen verzendpoging.","No delivery attempt yet.")));
+        section.append(row);
+      }
       for (const issue of data.maintenance.issues) {
         const row = el("section", undefined, "maintenance-receipt");
         row.append(el("h3", `${issue.sources.map(id => data.sources.find(s => s.entity_id === id)?.name || id).join(", ")} · ${t['maintenance_' + issue.kind]}`), el("p", t[issue.reason] || t.guide_unknown));

@@ -1,20 +1,20 @@
-import { startButton, startGuide, guideTitle } from "./getting-started.js?v=0.2.0-beta.13";
-import { checkButton, homeCheck } from "./home-check.js?v=0.2.0-beta.13";
-import { exercise, careView, detectorFloorRoute, practiceChoice } from "./family.js?v=0.2.0-beta.13";
-import { trendDialog, historyText, openTrend } from "./climate-history.js?v=0.2.0-beta.13";
-import { climateText, renderClimate, climateDialog, addDetectorDialog, climateChoices, waterGuide, climateIndex, openReading } from "./climate.js?v=0.2.0-beta.13";
-import { TEXT } from "./translations.js?v=0.2.0-beta.13";
-import { deviceReportView } from "./device-reports.js?v=0.2.0-beta.13";
-import { Drafts } from "./drafts.js?v=0.2.0-beta.13";
+import { startButton, startGuide, guideTitle } from "./getting-started.js?v=0.2.0-beta.14";
+import { checkButton, homeCheck } from "./home-check.js?v=0.2.0-beta.14";
+import { exercise, careView, detectorFloorRoute, practiceChoice } from "./family.js?v=0.2.0-beta.14";
+import { trendDialog, historyText, openTrend } from "./climate-history.js?v=0.2.0-beta.14";
+import { climateText, renderClimate, climateDialog, addDetectorDialog, climateChoices, waterGuide, climateIndex, openReading } from "./climate.js?v=0.2.0-beta.14";
+import { TEXT } from "./translations.js?v=0.2.0-beta.14";
+import { deviceReportView } from "./device-reports.js?v=0.2.0-beta.14";
+import { Drafts } from "./drafts.js?v=0.2.0-beta.14";
 
-import { normalSearch, searchTerms, elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.13";
-import { withGroups } from "./groups.js?v=0.2.0-beta.13";
-import { withPhones } from "./phones.js?v=0.2.0-beta.13";
+import { normalSearch, searchTerms, elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, kindIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.14";
+import { withGroups } from "./groups.js?v=0.2.0-beta.14";
+import { withPhones } from "./phones.js?v=0.2.0-beta.14";
 
-import { withHome } from "./home.js?v=0.2.0-beta.13";
-import { withDevices } from "./devices.js?v=0.2.0-beta.13";
-import { withActivity } from "./activity.js?v=0.2.0-beta.13";
-import { withIncidents } from "./incidents.js?v=0.2.0-beta.13";
+import { withHome } from "./home.js?v=0.2.0-beta.14";
+import { withDevices } from "./devices.js?v=0.2.0-beta.14";
+import { withActivity } from "./activity.js?v=0.2.0-beta.14";
+import { withIncidents } from "./incidents.js?v=0.2.0-beta.14";
 Object.assign(TEXT.nl, climateText.nl, historyText.nl, {openMaintenance:"Bekijk onderhoud"});
 Object.assign(TEXT.en, climateText.en, historyText.en, {openMaintenance:"View maintenance"});
 const mainPages = [
@@ -419,7 +419,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0-beta.13";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0-beta.14";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const brand = el("div", undefined, "brand");
@@ -576,7 +576,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
 
       if (!data.sources.length && !otherSources(data).length && !["overview", "devices", "maintenance", "settings", "climate"].includes(this.page) && !(this.page === "activity" && data.climate?.rules.length)) main.append(el("p", t.empty, "notice"), button(t.choose, () => this.choose(), "button primary"));
     }
-    const panelVersion="0.2.0-beta.13";
+    const panelVersion="0.2.0-beta.14";
     const backend=this.data?.panel_version;
     if(backend && backend!==panelVersion) {
       const banner=el("div",undefined,"notice panel-update");
@@ -1555,41 +1555,111 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const t = this.t, m = this.data.maintenance, a = this.data.automation;
     if (!m || !a) return;
     const cfg = this.detail.restoredDraft?.value || m.settings, revision = this.detail.restoredDraft?.revision ?? m.settings.revision, form = el("form");
-    dialog.append(el("h2", t.maintenanceNotifications), el("p", t.maintenanceDeliveryNote));
+    const choose = this._hass.language?.startsWith("nl") ? (nl,en)=>nl : (nl,en)=>en;
+    dialog.append(el("h2", t.maintenanceNotifications));
+    form.className="care-plan";
     const enabled = this.checkField(form, t.enableMaintenance, cfg.enabled, "maintenance-enabled"), fields = {};
-    for (const kind of ["battery", "fault", "unavailable", "recovery"]) fields[kind] = this.checkField(form, t['maintenance_' + kind], cfg[kind], 'maintenance-' + kind);
-    const label = el("label", t.maintenanceDelay); label.htmlFor = "maintenance-delay";
-    const delay = el("select"); delay.id = "maintenance-delay"; delay.name = "maintenance-delay";
-    for (const minutes of [5,15,30,60]) { const option = el("option", `${minutes} ${t.minutes}`); option.value = String(minutes); option.selected = cfg.delay === minutes; delay.append(option); }
-    form.append(label, delay, el("p", t.maintenanceDelayNote), el("h3", t.maintenanceRecipients));
+    enabled.parentElement.classList.add("care-master");
+    const group=(symbol,title)=>{
+      const section=el("fieldset"), legend=el("legend",title);
+      legend.prepend(icon(symbol)); section.append(legend);form.append(section);return section;
+    };
+    const field=(section,kind)=>fields[kind]=this.checkField(section,t["maintenance_"+kind],cfg[kind],"maintenance-"+kind);
+    const alerts=group("bell-outline",choose("Wat wil je opvolgen?","What should we watch?"));
+    for (const kind of ["unavailable","other_outage","phone_missing"]) field(alerts,kind);
+    const label=el("label",t.maintenanceDelay); label.htmlFor="maintenance-delay";
+    const delay=el("select");delay.id=delay.name="maintenance-delay";
+    const duration=minutes=>minutes<60 ? minutes+" "+t.minutes : minutes/60+choose(" uur",minutes===60?" hour":" hours");
+    for (const minutes of [5,15,30,60,120,360,720,1440]) {
+      const text=duration(minutes);
+      const option=el("option",text);option.value=String(minutes);option.selected=cfg.delay===minutes;delay.append(option);
+    }
+    alerts.append(label,delay,el("small",t.maintenanceDelayNote));
+    const health=group("battery-outline",choose("Rookmelders","Smoke detectors"));
+    for (const kind of ["battery","fault"]) field(health,kind);
+    const recovery=field(form,"recovery");
+    recovery.parentElement.append(el("small",choose("Alleen na een eerder geaccepteerd probleembericht over een melder.","Only after an earlier detector problem notification was accepted.")));
+    const plan=group("calendar-month-outline",choose("Planning","Schedule"));
+    field(plan,"weekly");
+    plan.append(el("small",choose("Maandag om 9 uur, lokale tijd van Home Assistant. Een momentopname van de melders, batterijproblemen, storingen en ontbrekende telefoonroutes.","Mondays at 9 am, Home Assistant local time. A snapshot of detectors, battery issues, faults and missing phone routes.")));
+    field(plan,"replacement");
+    const dates=el("details",undefined,"care-dates"), summary=el("summary");
+    dates.append(summary,el("small",choose("Neem de datum van het toestel of de handleiding over. Eén herinnering vanaf 30 dagen vooraf, ook als je de datum later invoert. Wis de datum om ze te verwijderen.","Use the date on the device or in its manual. One reminder starting 30 days before replacement, including dates entered later. Clear a date to remove it.")));
+    const dateFields=new Map(), descriptions=new Map();
+    const updateDates=()=>{summary.textContent=choose("Vervangingsdatums","Replacement dates")+" · "+[...dateFields.values()].filter(i=>i.value).length;};
+    const devices=m.devices||{};
+    for(const id of new Set([...Object.keys(devices),...Object.keys(cfg.dates||{})])){
+      const device=devices[id], old=cfg.dates?.[id]||"";
+      const title=[device?.area, device?.name||choose("Niet meer geselecteerd","No longer selected")].filter(Boolean).join(" · ");
+      const row=el("label",undefined,"care-date"), name=el("span",title);
+      name.prepend(icon(kindIcons[device?.kind]||"help-circle-outline"));
+      const input=el("input");input.type="date";input.name="date-"+id;input.min="1970-01-01";input.max="2199-12-31";input.value=old;
+      input.addEventListener("input",updateDates);
+      if(!device || device.known===false){
+        if(!old)continue;
+        input.readOnly=true;
+        const remove=button(choose("Wissen","Clear"),()=>{input.value="";updateDates();});
+        row.append(name,input,remove);
+      }else row.append(name,input);
+      dateFields.set(id,input); descriptions.set(id,title); dates.append(row);
+    }
+    if(!dateFields.size)dates.append(el("p",choose("Voeg eerst een melder toe.","Add a detector first.")));
+    updateDates();plan.append(dates);
+    fields.replacement.addEventListener("change",()=>{if(fields.replacement.checked) dates.open=true;});
+    const receivers=group("cellphone",t.maintenanceRecipients);
+    receivers.append(el("small",choose("Kies wie onderhoud ontvangt. Een ontbrekende telefoonroute kan alleen via een andere beschikbare telefoon gemeld worden.","Choose who gets maintenance messages. A missing phone route can only be reported through another available phone.")));
     const stored = new Map(cfg.recipients.map(r => [r.service, r])), removed = new Set(), inputs = [];
     const choices = [...a.recipients, ...cfg.recipients.filter(r => !a.recipients.some(n => n.service === r.service)).map(r => ({...r, name:r.service, missing:true}))];
-    if (!choices.length) form.append(el("p", t.noRecipients));
+    if (!choices.length) receivers.append(el("p", t.noRecipients));
     for (const recipient of choices) {
       const row = el("div", undefined, "recipient-row");
       const input = this.checkField(row, `${recipient.name}${recipient.missing ? ' · ' + t.recipient_unavailable : ''}`, stored.get(recipient.service)?.enabled, "maintenance-recipient");
       input.value = recipient.service; inputs.push(input);
       if (stored.has(recipient.service)) {const more=el('details',undefined,'phone-more');more.append(el('summary',t.morePhoneOptions),button(t.forgetRecipient, () => { removed.add(recipient.service); row.remove(); }, "button destructive"));row.append(more);}
-      form.append(row);
+      receivers.append(row);
     }
-    const error = el("p", "", "form-error"); error.setAttribute("role", "alert");
-    const save = el("button", t.saveSettings, "button primary"); save.type = "submit";
-    form.append(error, save, button(t.cancel, () => this.closeDialog()));
-    form.addEventListener("submit", async event => {
-      event.preventDefault();
-      if (form.querySelector(".request-confirmation")) { error.textContent = t.finishConfirmation; return; }
-      if (!this.data) { error.textContent = t.offline; return; }
-      const settings = {enabled:enabled.checked, delay:Number(delay.value), recipients:inputs.filter(r => !removed.has(r.value) && (r.checked || stored.has(r.value))).map(r=>({service:r.value,enabled:r.checked})), ...Object.fromEntries(Object.entries(fields).map(([key,input])=>[key,input.checked]))};
-      if (settings.enabled && (!settings.recipients.some(r=>r.enabled) || !["battery","fault","unavailable"].some(k=>settings[k]))) { error.textContent = t.invalid_maintenance; return; }
-      const send = async confirmed => {
-        save.disabled = true;
-        try { await this._hass.callWS({type:"alarmmesh/maintenance_settings",revision,settings,confirmed}); this.clearDraft(); this.closeDialog(); }
-        catch (e) { error.textContent = t[e.code] || t.error; save.disabled = Boolean(save.dataset.confirmLocked); }
-      };
-      if (!settings.enabled) { await send(false); return; }
-      this.confirmRequest(form, {name:t.maintenanceNotifications, confirmationOnly:true, note:`${t.maintenanceDeliveryNote}\n${["battery","fault","unavailable"].filter(k=>settings[k]).map(k=>t['maintenance_'+k]).join(', ')}\n${settings.delay} ${t.minutes}\n${t.maintenance_recovery}: ${t[settings.recovery ? 'enabled' : 'disabled']}\n${settings.recipients.filter(r=>r.enabled).map(r=>r.service).join(', ')}`, execute:()=>send(true)});
+    const read=()=>({
+      enabled:enabled.checked, delay:Number(delay.value),
+      recipients:inputs.filter(r=>!removed.has(r.value) && (r.checked || stored.has(r.value))).map(r=>({service:r.value,enabled:r.checked})),
+      ...Object.fromEntries(Object.entries(fields).map(([key,input])=>[key,input.checked])),
+      dates:Object.fromEntries([...dateFields].filter(([,input])=>input.value).map(([id,input])=>[id,input.value]))
     });
-    this.trackDraft(form,revision,()=>({enabled:enabled.checked,delay:Number(delay.value),recipients:inputs.filter(r=>!removed.has(r.value) && (r.checked || stored.has(r.value))).map(r=>({service:r.value,enabled:r.checked})),...Object.fromEntries(Object.entries(fields).map(([key,input])=>[key,input.checked]))}));
+    const error = el("p", "", "form-error"); error.setAttribute("role", "alert");
+    const save = el("button",t.saveSettings,"button primary"); save.type="submit";
+    const actions=el("div",undefined,"actions"); actions.append(button(t.cancel,()=>this.closeDialog()),save);
+    form.append(el("small",t.maintenanceDeliveryNote),error,actions);
+    form.addEventListener("submit",async event=>{
+      event.preventDefault();
+      if(form.querySelector(".request-confirmation")){error.textContent=t.finishConfirmation;return;}
+      if(!this.data){error.textContent=t.offline;return;}
+      const settings=read();
+      const selected=Object.keys(fields).filter(k=>settings[k] && k!=="recovery");
+      const phones=settings.recipients.filter(r=>r.enabled).map(r=>r.service);
+      if(settings.enabled && (!phones.length || !selected.length)){error.textContent=t.invalid_maintenance;return;}
+      if(settings.enabled && settings.replacement && !Object.keys(settings.dates).length){
+        dates.open=true;error.textContent=choose("Kies minstens één vervangingsdatum of zet de herinnering uit.","Choose at least one replacement date or turn off the reminder.");
+        dates.querySelector("input")?.focus();return;
+      }
+      error.textContent="";
+      const send=async confirmed=>{
+        save.disabled=true;
+        try { await this._hass.callWS({type:"alarmmesh/maintenance_settings",revision,settings,confirmed}); this.clearDraft(); this.closeDialog(); }
+        catch(e){error.textContent=t[e.code]||t.error;save.disabled=Boolean(save.dataset.confirmLocked);}
+      };
+      if(!settings.enabled){await send(false);return;}
+      const lines=selected.map(k=>"• "+t["maintenance_"+k]);
+      if(settings.unavailable||settings.other_outage||settings.phone_missing)lines.push(t.maintenanceDelay+" · "+duration(settings.delay));
+      if(settings.replacement) for(const [id,day] of Object.entries(settings.dates)) lines.push(descriptions.get(id)+" · "+day);
+      if(settings.weekly)lines.push(choose("Maandag om 9 uur","Monday at 9 am"));
+      lines.push(t.maintenance_recovery+" · "+t[settings.recovery?"enabled":"disabled"],choose("Naar","To")+" · "+phones.join(", "));
+      if(!phones.some(id=>a.recipients.some(r=>r.service===id)))lines.push(choose("Geen gekozen telefoonroute beschikbaar.","No selected phone route is available."));
+      this.confirmRequest(form,{name:choose("Controleer je keuzes","Review your choices"),confirmationOnly:true,note:lines.join("\n"),execute:()=>send(true)});
+      const review=form.querySelector(".request-confirmation");
+      review.querySelector(".confirm-execute").textContent=t.saveSettings;
+      review.querySelector("label span").textContent=choose("Ik bevestig deze keuzes en ontvangers.","I confirm these settings and recipients.");
+      review.scrollIntoView?.({block:"start"});
+    });
+    this.trackDraft(form,revision,read);
     dialog.append(form);
   }
   previewForm(dialog, detail) {

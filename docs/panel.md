@@ -287,6 +287,11 @@ not stop a sounder that is already active.
 
 ### Maintenance
 
+[Onderhoudsmeldingen instellen](maintenance-tools.md#onderhoudsmeldingen-instellen) · [Maintenance phone messages](maintenance-tools.md#maintenance-phone-messages)
+
+Choose a weekly summary, alerts for missing phone routes, replacement reminders or extended detector outage monitoring.
+These options remain off until selected. Review the waiting time, dates and recipients before confirming.
+
 Open **Maintenance / Onderhoud** from Home or Settings. Expand **Phone alerts**
 to review maintenance notifications. Under **Check reminders**, choose a smoke
 detector to create a reminder or open an existing one to change it. Viewing

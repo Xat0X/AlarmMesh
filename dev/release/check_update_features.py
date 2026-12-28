@@ -81,6 +81,21 @@ async def check_features(hass, entry, phase, root, helper, require, checks):
     fixtures = hass.data["alarmmesh_simulation"]["fixtures"]
     a, b = (fixtures[n]["source"] for n in "ab")
     await check_family_history(panel, a, phase, root, helper, require, checks)
+    if phase in {"fresh", "update"} and "weekly" in panel.maintenance.value:
+        require(
+            not any(
+                panel.maintenance.value[k]
+                for k in (
+                    "weekly",
+                    "replacement",
+                    "phone_missing",
+                    "other_outage",
+                    "dates",
+                )
+            ),
+            "New maintenance notices must stay off",
+        )
+        checks.append("smart_maintenance_opt_in_only")
     saved_path = root / "published-groups.json"
     journal_path = root / "baseline-journal.json"
     if phase == "seed" and hasattr(panel, "care"):

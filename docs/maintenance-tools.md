@@ -1,20 +1,45 @@
 # Maintenance messages, action examples and diagnosis
 
-Local development on beta.5 (`478c237156cedec6fe7695d20f30aae3b6cc1afd`).
-The manifest/release version is unchanged. These additions are not published.
-A later independent visual review and two presentation corrections are recorded
-[below](#independent-visual-follow-up); the initial unperformed matrix is historical.
+## Onderhoudsmeldingen instellen
+
+Open **Woning → Onderhoud → Meldingen op telefoon**. Kies **Onderhoudsmeldingen instellen**.
+Je kunt datums bewaren terwijl het versturen uit staat. Zet voor berichten de hoofdschakelaar aan,
+kies de gewenste meldingen en minstens één telefoon. Controleer je keuzes en bevestig ze.
+De vier nieuwe opties staan standaard uit.
+
+- **Weekoverzicht** geeft op maandag om 9 uur een momentopname van de melders, ontbrekende statussen,
+  batterijproblemen en storingen van rookmelders, en ontbrekende telefoonroutes.
+- **Andere alarmmelders onbereikbaar** volgt ook waterlek, hoogwater, CO, hitte, brandbaar gas en handalarm.
+  Kies de wachttijd van 5 minuten tot 24 uur. Na herladen begint de meting opnieuw.
+  Ook herstel melden geldt alleen voor melders en alleen voor ontvangers voor wie Home Assistant
+  de eerdere aanvraag accepteerde.
+- **Ontbrekende telefoonroute** volgt de gekozen onderhoudstelefoons en gebruikte alarmroutes.
+  Gebruik een tweede onderhoudstelefoon om uitval van de eerste te kunnen melden. Dit controleert
+  of de meldservice nog in Home Assistant bestaat. Het bereik van de gsm blijft onbekend.
+- **Herinnering voor vervanging** gebruikt de datum die je per melder zelf invoert. Neem die over
+  van het toestel of de handleiding. Vanaf 30 dagen vooraf krijg je één herinnering per datum en
+  ontvanger. Vul je een eerdere datum in, dan kan het bericht al na bevestiging komen.
+  Een vervangende melder neemt de datum van een andere registratie niet over.
 
 ## Maintenance phone messages
 
-Open **Settings > Set up maintenance messages** or **Maintenance** from Overview.
-This is separate from smoke incident notifications. It starts **off**, with no
-recipients selected and recovery messages off. Choose existing Companion App
-services, categories and the unavailable-source waiting period: **5, 15, 30 or
-60 minutes**, default **15**. Review and confirm the exact recipients/settings.
-Cancel changes nothing. Disconnected forms retain their draft and cannot send.
-Unavailable saved recipients remain visible until explicitly removed/replaced.
+Open **Home → Maintenance → Phone alerts**. Choose the maintenance categories and Companion phones,
+enable delivery and review your choices before confirming. Cancelling leaves saved settings unchanged.
+Messages start off with no recipients. Existing selections are preserved on upgrade. All new choices
+are opt-in. The delay applies to both detector outages and missing phone routes. Choose 5, 15 or
+30 minutes, or 1, 2, 6, 12 or 24 hours. The default is 15 minutes.
 
+- **Weekly summary** is a snapshot each Monday at 09:00 in the Home Assistant time zone. It counts
+  detectors, unusable readings, recorded low batteries and faults on smoke detectors, and missing routes.
+  Enabling after the scheduled time starts next week. There is no backlog from previous weeks.
+- **Replacement reminder** uses the date you enter from the device label or manual. One reminder per
+  date and recipient is due 30 days before that date or when a date already within that window is saved.
+  Dates can be saved with delivery off. Clear the date to remove it. Only matching registrations qualify.
+- **Missing phone route** checks active smoke destinations, effective non-smoke routes and enabled maintenance
+  recipients against registered Companion notification services. It cannot detect a phone being offline.
+  Only another available maintenance recipient can receive a warning about a missing route.
+- **Other alarm detectors unavailable** covers CO, leaks, heat, combustible gas, high water and manual
+  inputs separately from the original smoke setting. Indoor climate sensors are excluded.
 - **Battery:** a valid percentage at or below 20%, or a proven same-device binary
   low-battery flag. Invalid values/units stay unknown. Recovery requires explicit
   clear values for the indicators that caused the problem.
@@ -43,7 +68,7 @@ feature explicitly in an already-running HA instance can report current problems
 
 Maintenance uses one separate bounded delivery lane (ten-second calls) and a
 single nearest-deadline timer. Smoke and incident processing never wait for this
-timer; maintenance dispatch is deferred while smoke/latched origins are active.
+timer. Active safety incidents take priority over maintenance.
 Turning maintenance off cancels its pending work/timer. Unload drains owned work
 and removes startup listeners. No device queries, heartbeat, maintenance actions,
 new transport or automatic self-tests are introduced.
@@ -281,3 +306,9 @@ benaderd of aangestuurd. Geen nieuwe commit, push, tag, publicatie of hosted CI.
 De resultaten bewijzen geen fysieke rookdetectie, hoorbaar geluid, telefoonbezorging
 of volledige Zigbee2MQTT-/ZHA-radioketen. Binnen de hierboven afgebakende visuele
 acceptatie blijft geen browserblokkade over.
+
+### Storage and rollback for 0.2.0-beta.14
+
+Older maintenance settings and previous delivery receipts load without enabling new options.
+Using the new categories, replacement dates or delays over an hour writes an extended maintenance
+record that beta.13 cannot read. Retain a pre-update backup if reverting to an older version.

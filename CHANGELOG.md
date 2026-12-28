@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-beta.14 — Unreleased
+
+- Choose an optional Monday maintenance summary and get a reminder 30 days before a detector's manually entered replacement date.
+- Monitor prolonged loss of readings across all seven alarm types. Choose whether to receive recovery messages and allow 5 minutes to 24 hours before reporting an outage.
+- Get a warning on another selected maintenance phone if an active Companion notification route disappears from Home Assistant.
+- New options are off by default. Existing choices are preserved. Active alarms take priority over maintenance. Detector linking and automatic indoor climate actions stay off by default.
+
 ## 0.2.0-beta.13 — 2026-12-28
 
 - **Get started** on Home and in Settings guides you through a detector, phone choices, an optional alarm group and silent practice. Search by detector or room, or find the right Home Assistant list for each of the seven alarm types.

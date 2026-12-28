@@ -523,6 +523,17 @@ class Activity:
                     source=row["source"],
                     correlation=row["request_id"],
                 )
+            for key, notice in panel.maintenance.notices.items():
+                for target, receipt in notice["receipts"].items():
+                    for phase, status in receipt.items():
+                        add(
+                            ("maintenance_notice", key, target, phase),
+                            "maintenance",
+                            "notification",
+                            status,
+                            target=target,
+                            correlation=key,
+                        )
             for key, record in panel.maintenance.records.items():
                 for kind, issue in record["issues"].items():
                     for target, receipt in issue["receipts"].items():

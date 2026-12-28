@@ -3,9 +3,10 @@
 import asyncio
 import hashlib
 import json
+import re
 from contextlib import suppress
 from copy import deepcopy
-from datetime import timedelta
+from datetime import date, timedelta
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import CoreState, callback
@@ -19,11 +20,14 @@ from .automation import (
     send_notification,
     validate_notifications,
 )
+from .hazards import routed_phones
 from .runtime import valid_source_ref
 from .status import SourceStatus
 
 KINDS = ("battery", "fault", "unavailable")
-DELAYS = (5, 15, 30, 60)
+DELAYS = (5, 15, 30, 60, 120, 360, 720, 1440)
+EXTRA = ("weekly", "phone_missing", "other_outage", "replacement")
+MAX_NOTICES = 1024
 DEFAULT = {
     "enabled": False,
     "recovery": False,
@@ -32,6 +36,8 @@ DEFAULT = {
     "fault": True,
     "unavailable": True,
     "delay": 15,
+    **dict.fromkeys(EXTRA, False),
+    "dates": {},
 }
 STATUSES = {"sending", "accepted", "failed", "blocked", "outcome_unknown"}
 MAX_DEVICES = 256
@@ -41,18 +47,39 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
+def valid_date(value):
+    try:
+        return (
+            isinstance(value, str)
+            and date.fromisoformat(value).isoformat() == value
+            and "1970" <= value[:4] <= "2199"
+        )
+    except ValueError:
+        return False
+
+
 def validate_settings(value):
     if not isinstance(value, dict) or set(value) != set(DEFAULT):
         raise AutomationError("invalid_maintenance")
     validate_notifications({k: value[k] for k in ("enabled", "recovery", "recipients")})
     if (
-        any(type(value[k]) is not bool for k in KINDS)
+        any(type(value[k]) is not bool for k in KINDS + EXTRA)
+        or not isinstance(value["dates"], dict)
+        or len(value["dates"]) > MAX_DEVICES
+        or any(
+            not isinstance(k, str)
+            or not re.fullmatch("[a-f0-9]{64}", k)
+            or not valid_date(v)
+            for k, v in value["dates"].items()
+        )
         or type(value["delay"]) is not int
         or value["delay"] not in DELAYS
     ):
         raise AutomationError("invalid_maintenance")
     if value["enabled"] and (
-        not any(value[k] for k in KINDS)
+        not any(value[k] for k in KINDS + EXTRA)
+        or value["replacement"]
+        and not value["dates"]
         or not any(r["enabled"] for r in value["recipients"])
     ):
         raise AutomationError("invalid_maintenance")
@@ -80,14 +107,43 @@ class Maintenance:
         self.closed, self.paused, self.fault = False, True, None
         self.task, self.cancel_timer = None, None
         self.since, self.samples = {}, {}
+        self.notices, self.waiting, self.pending, self.next_checks = {}, {}, {}, []
+        self.weekly_from = None
         self.dirty = False
         self.startup_unsubscribe = None
 
+    @property
+    def panel(self):
+        return self.entry.runtime_data.panel
+
     def _payload(self, value=None, revision=None):
+        weekly = self.weekly_from
+        if value is not None:
+            if not (value["enabled"] and value["weekly"]):
+                weekly = None
+            elif weekly is None:
+                weekly = dt_util.utcnow()
+        # Leave installations using only legacy options readable by beta.13.
+        settings = deepcopy(self.value if value is None else value)
+        if (
+            not any(settings[k] for k in EXTRA)
+            and not settings["dates"]
+            and settings["delay"] <= 60
+        ):
+            return {
+                "schema": 1,
+                "revision": self.revision if revision is None else revision,
+                "settings": {
+                    k: v for k, v in settings.items() if k not in EXTRA and k != "dates"
+                },
+                "records": deepcopy(self.records),
+            }
         return {
-            "schema": 1,
+            "schema": 2,
+            "weekly_from": weekly.isoformat() if weekly else None,
+            "notices": deepcopy(self.notices),
             "revision": self.revision if revision is None else revision,
-            "settings": deepcopy(self.value if value is None else value),
+            "settings": settings,
             "records": deepcopy(self.records),
         }
 
@@ -99,16 +155,76 @@ class Maintenance:
             self.fault = "maintenance_storage_error"
             raise
 
+    @staticmethod
+    def _validate_issue(issue):
+        if (
+            not isinstance(issue, dict)
+            or set(issue) != {"active", "baseline", "basis", "receipts"}
+            or type(issue["active"]) is not bool
+            or type(issue["baseline"]) is not bool
+            or not isinstance(issue["basis"], list)
+            or not set(issue["basis"]) <= {"percent", "binary"}
+            or not isinstance(issue["receipts"], dict)
+            or len(issue["receipts"]) > 20
+        ):
+            raise ValueError
+        validate_notifications(
+            {
+                "enabled": False,
+                "recovery": False,
+                "recipients": [
+                    {"service": service, "enabled": False}
+                    for service in issue["receipts"]
+                ],
+            }
+        )
+        for receipt in issue["receipts"].values():
+            if (
+                not isinstance(receipt, dict)
+                or not set(receipt) <= {"problem", "recovery"}
+                or any(status not in STATUSES for status in receipt.values())
+            ):
+                raise ValueError
+            for phase, status in receipt.items():
+                if status == "sending":
+                    receipt[phase] = "outcome_unknown"
+
     async def load(self):
         try:
             data = await self.store.async_load()
             if data is None:
                 return
             if (
+                isinstance(data, dict)
+                and type(data.get("schema")) is int
+                and data["schema"] == 1
+            ):
+                if set(data) != {"schema", "revision", "settings", "records"} or set(
+                    data["settings"]
+                ) != set(DEFAULT) - set(EXTRA) - {"dates"}:
+                    raise ValueError
+                data = {
+                    **data,
+                    "schema": 2,
+                    "settings": {**deepcopy(DEFAULT), **data["settings"]},
+                    "notices": {},
+                    "weekly_from": None,
+                }
+            if (
                 not isinstance(data, dict)
-                or set(data) != {"schema", "revision", "settings", "records"}
+                or set(data)
+                != {
+                    "schema",
+                    "revision",
+                    "settings",
+                    "records",
+                    "weekly_from",
+                    "notices",
+                }
+                or not isinstance(data["notices"], dict)
+                or len(data["notices"]) > MAX_NOTICES
                 or type(data["schema"]) is not int
-                or data["schema"] != 1
+                or data["schema"] != 2
                 or type(data["revision"]) is not int
                 or data["revision"] < 0
                 or not isinstance(data["records"], dict)
@@ -132,39 +248,19 @@ class Maintenance:
                 ):
                     raise ValueError
                 for issue in record["issues"].values():
-                    if (
-                        not isinstance(issue, dict)
-                        or set(issue) != {"active", "baseline", "basis", "receipts"}
-                        or type(issue["active"]) is not bool
-                        or type(issue["baseline"]) is not bool
-                        or not isinstance(issue["basis"], list)
-                        or not set(issue["basis"]) <= {"percent", "binary"}
-                        or not isinstance(issue["receipts"], dict)
-                        or len(issue["receipts"]) > 20
-                    ):
-                        raise ValueError
-                    validate_notifications(
-                        {
-                            "enabled": False,
-                            "recovery": False,
-                            "recipients": [
-                                {"service": service, "enabled": False}
-                                for service in issue["receipts"]
-                            ],
-                        }
-                    )
-                    for receipt in issue["receipts"].values():
-                        if (
-                            not isinstance(receipt, dict)
-                            or not set(receipt) <= {"problem", "recovery"}
-                            or any(
-                                status not in STATUSES for status in receipt.values()
-                            )
-                        ):
-                            raise ValueError
-                        for phase, status in receipt.items():
-                            if status == "sending":
-                                receipt[phase] = "outcome_unknown"
+                    self._validate_issue(issue)
+            for key, issue in data["notices"].items():
+                if not re.fullmatch("[a-f0-9]{64}", key):
+                    raise ValueError
+                self._validate_issue(issue)
+            when = data["weekly_from"]
+            weekly = dt_util.parse_datetime(when) if when is not None else None
+            if (when is not None and (not weekly or not weekly.tzinfo)) or bool(
+                weekly
+            ) != bool(data["settings"]["enabled"] and data["settings"]["weekly"]):
+                raise ValueError
+            self.weekly_from = weekly
+            self.notices = data["notices"]
             self.value, self.revision, self.records = (
                 data["settings"],
                 data["revision"],
@@ -179,6 +275,13 @@ class Maintenance:
         if self.closed or self.paused or self.fault:
             raise AutomationError(self.fault or "not_loaded")
         validate_settings(value)
+        devices = self._detectors() if value["dates"] else {}
+        if any(
+            self.value["dates"].get(k) != v
+            and (k not in devices or not devices[k].get("known", True))
+            for k, v in value["dates"].items()
+        ):
+            raise AutomationError("invalid_maintenance")
         available = {r["service"] for r in recipients(self.hass)}
         old = {r["service"] for r in self.value["recipients"]}
         if any(r["service"] not in available | old for r in value["recipients"]):
@@ -188,12 +291,23 @@ class Maintenance:
         async with self.lock:
             if type(revision) is not int or revision != self.revision:
                 raise AutomationError("conflict")
-            await self.store.async_save(self._payload(value, self.revision + 1))
+            payload = self._payload(value, self.revision + 1)
+            await self.store.async_save(payload)
+            self.weekly_from = (
+                dt_util.parse_datetime(payload["weekly_from"])
+                if payload.get("weekly_from")
+                else None
+            )
             old_delay = self.value["delay"]
             was_enabled = self.value["enabled"]
             self.value, self.revision = deepcopy(value), self.revision + 1
             if old_delay != value["delay"] or not was_enabled:
                 self.since.clear()
+                self.waiting.clear()
+            if not value["enabled"]:
+                self.waiting.clear()
+                self.pending.clear()
+                self.next_checks.clear()
         if not self.value["enabled"]:
             self.since.clear()
             if self.cancel_timer:
@@ -324,6 +438,203 @@ class Maintenance:
         ]
         return False if basis and all(evidence[key] is False for key in basis) else None
 
+    def _detectors(self):
+        """Stable registry identities, never match replacement dates by label."""
+        rows = {}
+        runtime = self.entry.runtime_data
+        for source in runtime.source_entity_ids:
+            cap = self.linking.capabilities
+            entity = cap.metadata(source)[0]
+            if entity is None or cap.source_identity_changed(source):
+                continue
+            key = digest(["smoke", entity.id, entity.unique_id, entity.config_entry_id])
+            state = self.hass.states.get(source)
+            name = state.attributes.get("friendly_name") if state else None
+            rows[key] = {
+                "kind": "smoke",
+                "name": str(name or source)[:160],
+                "ref": source,
+            }
+        for kind, engine in self.panel.hazards.items():
+            for ref in engine.keys:
+                entity = engine.representative(ref)
+                name, area = engine._label(ref, entity)
+                rows[digest([kind, ref])] = {
+                    "kind": kind,
+                    "name": str(name or (entity.entity_id if entity else kind))[:160],
+                    "area": area,
+                    "ref": ref,
+                    "known": entity is not None,
+                }
+        return rows
+
+    def _missing_phones(self):
+        available = {r["service"] for r in recipients(self.hass)}
+        chosen = {r["service"] for r in self.value["recipients"] if r["enabled"]}
+        smoke = self.panel.effects.settings.value
+        if smoke["enabled"] and self.entry.runtime_data.source_entity_ids:
+            chosen.update(r["service"] for r in smoke["recipients"] if r["enabled"])
+        for kind, engine in self.panel.hazards.items():
+            for ref in engine.keys:
+                chosen.update(routed_phones(self.entry.options, kind, ref))
+        return chosen - available
+
+    def _calendar(self):
+        now = dt_util.now()
+        monday = now.date() - timedelta(days=now.weekday())
+        slot = now.replace(hour=9, minute=0, second=0, microsecond=0) - timedelta(
+            days=now.weekday()
+        )
+        return now, monday, slot
+
+    def _plan(self):
+        """Reconcile delivery receipts before evaluating timers."""
+        self.next_checks = []
+        self.pending = {}
+        cfg = self.value
+        if not any(cfg[k] for k in EXTRA):
+            self.waiting.clear()
+            self.notices.clear()
+            return
+        now, monday, slot = self._calendar()
+        utc = dt_util.utcnow()
+        next_waiting = {}
+        events = {}
+
+        def observe(kind, token, active, label, delayed=False, recover=False):
+            key = digest([kind, token])
+            prior = self.notices.get(key)
+            if not active and not (prior and prior["receipts"] and recover):
+                return
+            issue = prior or new_issue()
+            if active and not issue["active"]:
+                issue = new_issue()
+            issue["active"] = active
+            if active:
+                issue["baseline"] = False
+            if len(events) >= MAX_NOTICES:
+                self.fault = "maintenance_source_limit"
+                return
+            events[key] = issue
+            if active and delayed:
+                start = self.waiting.get(key, utc)
+                next_waiting[key] = start
+                due = start + timedelta(minutes=cfg["delay"])
+                if due > utc:
+                    self.next_checks.append(due)
+                    return
+            self.pending[key] = (kind, label)
+
+        if cfg["weekly"]:
+            due = slot if now < slot else slot + timedelta(days=7)
+            self.next_checks.append(dt_util.as_utc(due))
+            if (
+                now >= slot
+                and now.date() == monday
+                and self.weekly_from
+                and dt_util.as_utc(slot) >= self.weekly_from
+            ):
+                observe("weekly", monday.isoformat(), True, "")
+        if cfg["phone_missing"]:
+            for service in sorted(self._missing_phones()):
+                observe("phone_missing", service, True, service, delayed=True)
+        if cfg["other_outage"] or cfg["replacement"]:
+            rows = self._detectors()
+            for token, row in rows.items():
+                if row["kind"] != "smoke" and cfg["other_outage"]:
+                    status = self.panel.hazards[row["kind"]].status.get(row["ref"])
+                    observe(
+                        "other_outage",
+                        token,
+                        status not in ("on", "off"),
+                        row["name"],
+                        delayed=True,
+                        recover=True,
+                    )
+                date_text = cfg["dates"].get(token)
+                if cfg["replacement"] and date_text and row.get("known", True):
+                    due_date = date.fromisoformat(date_text)
+                    if (due_date - now.date()).days <= 30:
+                        observe(
+                            "replacement",
+                            [token, date_text],
+                            True,
+                            (row["name"], date_text),
+                        )
+            if cfg["replacement"] and cfg["dates"]:
+                self.next_checks.append(
+                    dt_util.as_utc(
+                        now.replace(hour=0, minute=0, second=0, microsecond=0)
+                        + timedelta(days=1)
+                    )
+                )
+        self.notices = events
+        self.waiting = next_waiting
+
+    def _summary(self, nl):
+        statuses = list(self.entry.runtime_data.source_statuses.values())
+        others = [
+            engine.status.get(ref)
+            for engine in self.panel.hazards.values()
+            for ref in engine.keys
+        ]
+        missing = sum(
+            s not in {SourceStatus.NO_SMOKE_REPORTED, SourceStatus.SMOKE_REPORTED}
+            for s in statuses
+        )
+        missing += sum(s not in ("on", "off") for s in others)
+        issues = [r["issues"] for r in self.records.values()]
+        battery = sum(r["battery"]["active"] for r in issues)
+        fault = sum(r["fault"]["active"] for r in issues)
+        phones = len(self._missing_phones())
+        total = len(statuses) + len(others)
+        if nl:
+            return (
+                f"Weekoverzicht · {total} melders. "
+                f"Zonder bruikbare status: {missing}. Lage batterij: {battery}. "
+                f"Storingen: {fault}. Ontbrekende telefoonroutes: {phones}."
+            )
+        return (
+            f"Weekly summary · {total} detectors. "
+            f"No usable state: {missing}. Low battery: {battery}. "
+            f"Faults: {fault}. Missing phone routes: {phones}."
+        )
+
+    def _notice_text(self, kind, label, phase, nl):
+        if kind == "weekly":
+            return self._summary(nl)
+        private = self.entry.options.get("private_alerts", False)
+        if kind == "replacement":
+            name, when = label
+            title = ("Melder" if nl else "Detector") if private else name
+            return (
+                f"{title} · "
+                + (
+                    "Ingestelde vervangingsdatum"
+                    if nl
+                    else "Scheduled replacement date"
+                )
+                + f" {when}."
+            )
+        if kind == "phone_missing":
+            return (
+                "Telefoonroute ontbreekt in Home Assistant."
+                if nl
+                else "Phone route missing in Home Assistant."
+            ) + ("" if private else " " + label.removeprefix("mobile_app_"))
+        prefix = "" if private else f"{label} · "
+        if phase == "recovery":
+            return prefix + (
+                "Home Assistant meldt weer een bruikbare status."
+                if nl
+                else "Home Assistant reports a usable state again."
+            )
+        return prefix + (
+            "Geen bruikbare status in Home Assistant."
+            if nl
+            else "No usable state in Home Assistant."
+        )
+
     def _observe(self, startup=False):
         self.samples = self._sample()
         if len(self.samples) > MAX_DEVICES:
@@ -395,6 +706,10 @@ class Maintenance:
         self.paused = False
         if self.value["enabled"] and not self.fault:
             self._observe(startup=True)
+            # Ignore a recovery that happened while HA was stopped.
+            for issue in self.notices.values():
+                if issue["active"]:
+                    issue["baseline"] = True
         self.changed()
 
     @callback
@@ -402,6 +717,9 @@ class Maintenance:
         if self.closed or self.paused or self.fault or not self.value["enabled"]:
             return
         self._observe()
+        if self.fault:
+            return
+        self._plan()
         self.dirty = True
         if self.task is None or self.task.done():
             task = self.entry.async_create_background_task(
@@ -412,6 +730,11 @@ class Maintenance:
     def _smoke(self):
         return (
             bool(self.linking.active)
+            or any(
+                "on" in engine.status.values()
+                or any(row["status"] == "active" for row in engine.rows)
+                for engine in self.panel.hazards.values()
+            )
             or SourceStatus.SMOKE_REPORTED
             in self.entry.runtime_data.source_statuses.values()
         )
@@ -431,6 +754,17 @@ class Maintenance:
             )
         ):
             return False
+        if kind in EXTRA:
+            return (
+                self.notices.get(key) is issue
+                and self.pending.get(key, (None,))[0] == kind
+                and issue["active"] == (phase == "problem")
+                and (
+                    phase == "problem"
+                    or (self.value["recovery"] and not issue["baseline"])
+                )
+                and target in {r["service"] for r in recipients(self.hass)}
+            )
         record = self.records.get(key)
         sample = self._sample().get(key)
         if (
@@ -463,10 +797,23 @@ class Maintenance:
 
     def message(self, record, kind, phase):
         nl = self.hass.config.language.startswith("nl")
+        if kind in EXTRA:
+            return {
+                "title": "AlarmMesh · " + ("Onderhoud" if nl else "Maintenance"),
+                "message": self._notice_text(kind, record, phase, nl),
+                "data": {
+                    "url": "/alarmmesh?view=maintenance",
+                    "clickAction": "/alarmmesh?view=maintenance",
+                },
+            }
         source = record["sources"][0]
         state = self.hass.states.get(source)
         name = state.attributes.get("friendly_name", source) if state else source
-        name = str(name)[:160]
+        name = (
+            ("Melder" if nl else "Detector")
+            if self.entry.options.get("private_alerts")
+            else str(name)[:160]
+        )
         label = {
             "battery": "Lage batterij" if nl else "Low battery",
             "fault": "Apparaatstoring" if nl else "Device problem",
@@ -517,7 +864,13 @@ class Maintenance:
             # Separate single-worker lane reserves all incident executor slots.
             async with asyncio.timeout(10):
                 await send_notification(
-                    self.hass, target, self.message(self.records[key], kind, phase)
+                    self.hass,
+                    target,
+                    self.message(
+                        self.pending[key][1] if kind in EXTRA else self.records[key],
+                        kind,
+                        phase,
+                    ),
                 )
         except asyncio.CancelledError:
             receipt[phase] = "outcome_unknown"
@@ -538,7 +891,6 @@ class Maintenance:
             or self.paused
             or self.fault
             or not self.value["enabled"]
-            or not self.value["unavailable"]
             or self._smoke()
         ):
             return
@@ -546,12 +898,14 @@ class Maintenance:
         due = [
             start + timedelta(minutes=self.value["delay"])
             for key, start in self.since.items()
-            if start + timedelta(minutes=self.value["delay"]) > now
+            if self.value["unavailable"]
+            and start + timedelta(minutes=self.value["delay"]) > now
             and self.records[key]["issues"]["unavailable"]["active"]
         ]
+        due.extend(self.next_checks)
         if due:
             self.cancel_timer = async_call_later(
-                self.hass, (min(due) - now).total_seconds(), self.changed
+                self.hass, max(0.1, (min(due) - now).total_seconds()), self.changed
             )
 
     async def _run(self):
@@ -574,6 +928,20 @@ class Maintenance:
                             await self._deliver(
                                 key, kind, issue, recipient["service"], phase
                             )
+                for key, (kind, _) in tuple(self.pending.items()):
+                    issue = self.notices.get(key)
+                    if not issue:
+                        continue
+                    phase = "problem" if issue["active"] else "recovery"
+                    for recipient in self.value["recipients"]:
+                        target = recipient["service"]
+                        if (
+                            phase == "recovery"
+                            and issue["receipts"].get(target, {}).get("problem")
+                            != "accepted"
+                        ):
+                            continue
+                        await self._deliver(key, kind, issue, target, phase)
                 self.publish()
         except asyncio.CancelledError:
             raise
@@ -640,6 +1008,19 @@ class Maintenance:
         return {
             "settings": {**deepcopy(self.value), "revision": self.revision},
             "issues": rows,
+            "devices": self._detectors(),
+            "missing_routes": sorted(self._missing_phones()),
+            "today": dt_util.now().date().isoformat(),
+            "notices": [
+                {
+                    "kind": kind,
+                    "label": label,
+                    "active": self.notices[key]["active"],
+                    "receipts": deepcopy(self.notices[key]["receipts"]),
+                }
+                for key, (kind, label) in self.pending.items()
+                if key in self.notices
+            ],
             "missing_recipients": [
                 r["service"]
                 for r in self.value["recipients"]
