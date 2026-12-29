@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.17 — local candidate
+## 0.2.0-beta.17 — 2026-12-29
 
 - Whole-home check separates missing destinations from intentional local choices and opens the affected settings directly.
 - A detector shows a clickable route to groups, phones, sounders, scripts and water valves. The group review compares effective profiles and flags last-phone and priority changes.
