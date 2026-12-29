@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.18 — local candidate
+## 0.2.0-beta.18 — 2026-12-30
 
 - Settings now offers four colour themes with live previews. Aurora is the default, with Dune & Pine, Graphite & Gold and Classic available for each account in the current browser or app. All four follow Home Assistant light and dark mode, including dashboard cards and the phone incident view.
 - Home gives active incidents priority and groups frequent tasks in a compact navigation area. Keyboard users can jump directly to the page content.
