@@ -1,5 +1,5 @@
-import { el, icon, button, kindIcons, otherSources, matchesTerms, searchTerms } from "./ui.js?v=0.2.0-beta.16";
-import { batteryReading } from "./devices.js?v=0.2.0-beta.16";
+import { el, icon, button, kindIcons, otherSources, matchesTerms, searchTerms } from "./ui.js?v=0.2.0-beta.17";
+import { batteryReading } from "./devices.js?v=0.2.0-beta.17";
 
 const language = panel => panel._hass.language?.startsWith("nl") ? (nl,en) => nl : (nl,en) => en;
 const title = panel => language(panel)("Woningcontrole","Whole-home check");
@@ -88,7 +88,8 @@ function routes(panel, snapshot) {
     if (battery.low) advice.push(say("Bekijk de batterijmelding bij de melder.","Review the detector’s battery report."));
     if (phones.some(o=>o.failed)) advice.push(say("Controleer de gekozen telefoon en de Companion-app.","Check the selected phone and Companion app."));
     if (outputs.some(o=>o.failed && o.category!=="phone")) advice.push(say("Controleer het doel in de alarmgroep.","Check the destination in the alarm group."));
-    return {key,kind,id,name,room,type,battery,usable,smoke,outputs,groups,reasons,attention,
+    return {key,kind,id,name,room,type,battery,usable,smoke,outputs,groups,reasons,attention,s,
+      intended:!phones.length && !!panel.noPhoneChoices?.[kind+":"+id],
       advice,routed,phones,missing:!phones.length,paused:row.paused};
   });
   return result.sort((a,b)=>Number(b.attention)-Number(a.attention));
@@ -113,7 +114,7 @@ function showRoute(panel, row, detail) {
     summary.append(warning);
   }
   const phoneText = routed.length ? routed.map(o=>o.label).join(", ") :
-    row.missing ? say("Geen telefoon gekozen","No phone selected") :
+    row.intended ? say("Bewust zonder telefoon","Intentionally no phone") : row.missing ? say("Geen telefoon gekozen","No phone selected") :
     phones.every(p=>!p.eligible && !p.failed) && row.usable && !row.paused ?
       say("Telefoonmeldingen uit","Phone alerts off") : say("Geen telefoonroute beschikbaar","No phone route available");
   const recipients = el("span",phoneText); recipients.prepend(icon("cellphone"));
@@ -159,6 +160,13 @@ function showRoute(panel, row, detail) {
     action(say("Groep","Group")+" · "+group.name,smoke ? {kind:"edit",group,section} : {kind:"hazardRouting",mode:"group",hazard:kind,group,section});
   }
   action(say("Bekijk route","View route"),smoke ? {kind:"route",id} : {kind:"coDrill",hazard:kind,id});
+  if(row.missing) {
+    actions.append(panel.choiceControl(row.s,()=>{
+      panel.render();
+      detail.redraw?.(row);
+    }));
+    body.append(el("small",say("Alleen een voorkeur op dit toestel. De route blijft ongewijzigd.","Device preference only. The route stays unchanged.")));
+  }
   body.append(actions);
   card.append(head,body);
   return card;
@@ -228,7 +236,8 @@ function renderCheck(panel, output, detail, rows) {
   const choices = [
     ["all",say("Alle","All"),()=>true],
     ["attention",say("Aandacht","Attention"),r=>r.attention],
-    ["missing",say("Geen telefoon gekozen","No phone selected"),r=>r.missing],
+    ["missing",say("Geen telefoon gekozen","No phone selected"),r=>r.missing && !r.intended],
+    ["intended",say("Bewuste keuzes","Deliberate choices"),r=>r.intended],
   ];
   const apply = ()=>{
     const words = searchTerms(detail.search);
@@ -290,6 +299,14 @@ export function homeCheck(panel,dialog,detail) {
           snapshot.settings_revision!==(data.automation?.settings?.revision ?? 0)) throw Error("changed");
       const rows=routes(panel,snapshot);
       output.replaceChildren();
+      detail.redraw=row=>{
+        if(!current())return;
+        row.intended=!!panel.noPhoneChoices[row.key];
+        output.replaceChildren();
+        renderCheck(panel,output,detail,rows);
+        const card=[...output.querySelectorAll(".hc-card")].find(node=>node.dataset.key===row.key && !node.hidden);
+        (card?.querySelector(".confirm-choice") || output.querySelector(".hc-filters [aria-pressed=true]"))?.focus({preventScroll:true});
+      };
       renderCheck(panel,output,detail,rows);
       if (focus) {
         const [key,filter,tag,text,pos]=focus;

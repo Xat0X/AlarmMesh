@@ -1,4 +1,4 @@
-import { el, button, icon } from "./ui.js?v=0.2.0-beta.16";
+import { el, button, icon } from "./ui.js?v=0.2.0-beta.17";
 
 export const historyText = {
   nl: {
@@ -122,6 +122,8 @@ export function displayPrefs(panel) {
   const key="alarmmesh.display."+JSON.stringify([panel._hass?.user?.id,panel.data?.entry_id]);
   if(panel.displayKey!==key) {
     panel.displayKey=key;
+    panel.layoutSync=false;panel.layoutSaving=false;panel.layoutRevision=0;
+    panel.layoutNotice="";panel.layoutRoom=null;
     panel.displayPreferences={};
     try {
       const saved=JSON.parse(localStorage.getItem(key));
@@ -219,11 +221,12 @@ export function priority(s,rules) {
 }
 
 export function outdoorMetrics(panel,groups,rules) {
+  const pinned=new Set(displayPrefs(panel).favorites || []);
   const sensors=[];
   for(const group of groups) for(const room of group.rooms.values()){
     const indoors=[];
     for(const s of room.metrics || []) {
-      if(category(s)!=="outside" || priority(s,rules)) indoors.push(s);
+      if(category(s)!=="outside" || priority(s,rules) || pinned.has(s.source)) indoors.push(s);
       else sensors.push({s,room,group});
     }
     if(room.metrics) room.metrics=indoors;
@@ -257,7 +260,9 @@ export function roomMetrics(panel,room,rules) {
   const {t}=panel, wrap=el("div",undefined,"room-metrics");
   const order={temperature:1,temperature_f:1,humidity:2,co2:3};
   const prefs=displayPrefs(panel);
-  const rank=s=>priority(s,rules)?0:category(s)==="plant"?6:
+  const stars=new Set(prefs.favorites || []), custom=new Map((prefs.order || []).map((key,i)=>[key,i]));
+  const rank=s=>priority(s,rules)?-5000:stars.has(s.source)?-3000+(custom.get(s.source)??1000):
+    custom.has(s.source)?-1000+custom.get(s.source):category(s)==="plant"?6:
     typeOf(s).replace(/_f$/,"")===prefs.first?0.5:(order[typeOf(s)] || 4);
   const sorted=room.metrics.toSorted((a,b)=>rank(a)-rank(b)||Number(a.value==null)-Number(b.value==null)||
     (a.name || "").localeCompare(b.name || ""));
@@ -271,6 +276,7 @@ export function roomMetrics(panel,room,rules) {
     const b=trendButton(panel,s,true,rules.get(s.source),caption);
     if(short && !prefs.names?.[s.source] && s.value!=null && (caption===t.shortHumidity || caption===t.homeInside || caption===t.climateTemp || caption==="CO₂"))
       b.classList.add("simple-value");
+    if(stars.has(s.source)) b.append(icon("star"));
     b.dataset.metric=k;
     if(short) b.prepend(icon(k==="humidity"?"water-percent":k==="co2"?"molecule-co2":
       /^temperature/.test(k)?"thermometer":"air-filter"));
@@ -278,7 +284,8 @@ export function roomMetrics(panel,room,rules) {
   };
   for(const s of sorted) {
     const key=typeOf(s).replace(/_f$/,"");
-    if(!priority(s,rules) && ((selected.has(key)&&sorted.length>3)||primary.childElementCount>=3||category(s)==="plant")) {
+    if(!priority(s,rules) && !stars.has(s.source) && (primary.childElementCount>=3 ||
+      (!custom.has(s.source) && ((selected.has(key)&&sorted.length>3)||category(s)==="plant")))) {
       others.push(s); continue;
     }
     selected.add(key);
@@ -299,7 +306,7 @@ export function roomMetrics(panel,room,rules) {
       if(!extra.open || list.childElementCount || !panel.data) return;
       const latest=new Map(panel.data.climate.sensors.map(s=>[s.source,s]));
       const compare=collators.get(locale(panel)).compare;
-      others.sort((a,b)=>Number(b.value==null)-Number(a.value==null) || compare(a.name || "",b.name || ""));
+      others.sort((a,b)=>(custom.get(a.source)??Infinity)-(custom.get(b.source)??Infinity) || Number(b.value==null)-Number(a.value==null) || compare(a.name || "",b.name || ""));
       list.append(...others.map(s=>metricButton(latest.get(s.source) || s)));
     };
     extra.append(summary,list);
@@ -312,6 +319,42 @@ function svgNode(tag,attrs) {
   const node=document.createElementNS("http://www.w3.org/2000/svg",tag);
   for(const [name,value] of Object.entries(attrs)) node.setAttribute(name,String(value));
   return node;
+}
+
+export function miniHistory(panel,s) {
+  const t=panel.t, result=el("div",undefined,"mini-history");
+  const control=button(t.dayTrend,async()=>{
+    if(control.disabled || !panel.data)return;
+    if(result.querySelector("svg")){result.hidden=!result.hidden;control.setAttribute("aria-expanded",String(!result.hidden));return;}
+    const generation=panel.generation, unit=unitOf(s);
+    control.disabled=true;result.textContent=t.historyWaiting;
+    let data;
+    try{data=await panel._hass.callWS({type:"alarmmesh/climate_history",hours:24,source:s.source});}
+    catch {data={status:"error"};}
+    const current=panel.data?.climate?.sensors.find(x=>x.source===s.source);
+    if(!result.isConnected || generation!==panel.generation || !current || current.entity!==s.entity || typeOf(current)!==typeOf(s) || unitOf(current)!==unit)return;
+    control.disabled=false;
+    if(data?.status!=="ok" || data.metric!==typeOf(s)) {
+      result.textContent=data?.status==="disabled"?t.historyDisabled:t.historyError;return;
+    }
+    const {points,minimum,maximum,start,end}=data;
+    if(!points.length || end<=start){result.textContent=t.historyEmpty;return;}
+    const svg=svgNode("svg",{viewBox:"0 0 240 46",preserveAspectRatio:"none","aria-hidden":true});
+    let path="";
+    for(const [i,[at,v,gap]] of points.entries()) {
+      const x=2+236*(at-start)/(end-start),y=maximum===minimum?23:43-40*(v-minimum)/(maximum-minimum);
+      const split=i===0 || gap || at-points[i-1][0]>7200000;
+      path+=(split?"M":"L")+x+" "+y+(split?"l0.2 0":"");
+    }
+    svg.append(svgNode("path",{d:path,stroke:"currentColor","stroke-width":2,"stroke-linecap":"round",fill:"none"}));
+    result.replaceChildren(svg,el("small",t.dayTrend+" · "+t.lowerStat+" "+number(panel,minimum)+" · "+t.upperStat+" "+number(panel,maximum)+" "+unit));
+    control.setAttribute("aria-expanded","true");
+
+  },"button mini-load");
+  control.setAttribute("aria-expanded","false");
+  control.setAttribute("aria-label",t.dayTrend+" · "+s.name);
+  result.setAttribute("role","status");
+  return {control,result};
 }
 
 function drawTrend(panel,parent,s,data,detail,stamp) {

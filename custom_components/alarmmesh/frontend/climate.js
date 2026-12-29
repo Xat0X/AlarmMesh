@@ -1,8 +1,8 @@
-import { normalSearch, searchTerms, el, icon, button } from "./ui.js?v=0.2.0-beta.16";
+import { normalSearch, searchTerms, el, icon, button } from "./ui.js?v=0.2.0-beta.17";
 
-import { installTools, examples, equipmentEditor, deviceLines, deviceState, feedback, interactive } from "./climate-tools.js?v=0.2.0-beta.16";
+import { installTools, examples, equipmentEditor, deviceLines, deviceState, feedback, interactive } from "./climate-tools.js?v=0.2.0-beta.17";
 
-import { trendButton, roomLabels, displayPrefs } from "./climate-history.js?v=0.2.0-beta.16";
+import { trendButton, roomLabels, displayPrefs, miniHistory } from "./climate-history.js?v=0.2.0-beta.17";
 
 export const climateText = {
   nl: {
@@ -343,6 +343,123 @@ export function addDetectorDialog(panel,dialog) {
 }
 
 const lang=panel=>panel._hass.language?.startsWith("nl")?(a,b)=>a:(a,b)=>b;
+export async function syncLayout(panel,mode,layout=null) {
+  const local=displayPrefs(panel), key=panel.displayKey, generation=panel.generation;
+  if(!panel.data)return;
+  if(panel.layoutSaving) return;
+  const current=()=>panel.displayKey===key && panel.generation===generation && panel._hass?.user?.is_admin;
+  const request={type:"alarmmesh/climate_display"};
+  panel.layoutSaving=true;
+  const say=panel._hass.language?.startsWith("nl")?(a,b)=>a:(a,b)=>b;
+  try {
+    let result;
+    if(mode==="load") {
+      result=await panel._hass.callWS(request);
+      if(!current())return;
+      if(!result.revision && panel.data)result=await panel._hass.callWS({...request,revision:0,layout:local});
+    } else if(mode==="save") {
+      result=await panel._hass.callWS({...request,revision:panel.layoutRevision,layout});
+    }
+    if(!current())return;
+    if(mode==="off") {
+      localStorage.removeItem(key+".sync");
+      panel.layoutNotice=say("Indeling alleen op dit toestel","Using this device only");
+      panel.layoutSync=false;
+    } else {
+      if(!result?.layout || !Number.isInteger(result.revision) || result.revision<1)throw Error();
+      localStorage.setItem(key,JSON.stringify(result.layout));
+      localStorage.setItem(key+".sync","1");
+      panel.layoutRevision=result.revision;
+      panel.displayPreferences=result.layout;
+      panel.layoutSync=true;
+      panel.layoutNotice=say("Accountindeling bijgewerkt","Account layout updated");
+      if(mode==="load")panel.aliasDraft?.clear();
+    }
+  } catch(err) {
+    if(current())panel.layoutNotice=err?.code==="display_changed"?
+      say("Ander toestel heeft wijzigingen. Laad de accountindeling opnieuw.","Another device made changes. Reload your account layout."):
+      say("Synchronisatie niet bevestigd. Laad de indeling opnieuw.","Sync not confirmed. Reload the layout.");
+  } finally {
+    if(panel.displayKey===key)panel.layoutSaving=false;
+    if(current()) {
+      if(panel.data && ["climate","overview","rooms"].includes(panel.page))panel.render();
+    }
+  }
+}
+
+function personalLayout(panel,box,selected,feedback) {
+  const say=lang(panel), prefs=displayPrefs(panel), t=panel.t;
+  const rooms=new Map();
+  for(const record of selected) {
+    if(!rooms.has(record.room))rooms.set(record.room,[]);
+    rooms.get(record.room).push(record);
+  }
+  const label=el("label",say("Volgorde per ruimte","Order by room")), room=el("select");
+  room.dataset.sticky="layout-room";
+  if(!rooms.has(panel.layoutRoom))panel.layoutRoom=rooms.keys().next().value;
+  for(const [id,items] of rooms) {
+    const option=el("option",items[0].place);option.value=id;option.selected=panel.layoutRoom===id;room.append(option);
+  }
+  const list=el("div",undefined,"layout-rows");
+  const favorites=new Set(prefs.favorites || []), order=new Map((prefs.order || []).map((key,i)=>[key,i]));
+  const show=()=>{
+    list.replaceChildren();
+    const available=rooms.get(panel.layoutRoom) || [];
+    const items=available.toSorted((a,b)=>Number(favorites.has(b.key))-Number(favorites.has(a.key)) ||
+      (order.get(a.key)??Infinity)-(order.get(b.key)??Infinity));
+    const captions=roomLabels(t,items.map(r=>r.sensor));
+    for(const [index,{key,sensor,title}] of items.entries()) {
+      const row=el("div"), name=prefs.names?.[key] || captions.get(key) || title;
+      const label=el("span",name);
+      label.append(el("small",sensor.home_visible===false?t.homeHidden:valueText(t,sensor)));
+      row.append(label);
+      const add=(iconName,desc,fn,disabled)=>{
+        const b=button("",fn,"layout-action");b.prepend(icon(iconName));
+        b.setAttribute("aria-label",desc+" · "+name);b.title=desc;
+        b.disabled=disabled || !!panel.layoutSaving;
+        b.dataset.sticky="layout-"+key+"-"+iconName;row.append(b);
+        return b;
+      };
+      const star=add(favorites.has(key)?"star":"star-outline",say("Favoriet","Favourite"),()=>{
+        const next=new Set(favorites);
+        if(!next.delete(key))next.add(key);
+        saveDisplay(panel,{...prefs,favorites:[...next]},feedback);
+      },false);
+      star.setAttribute("aria-pressed",String(favorites.has(key)));
+      star.dataset.sticky="favorite-"+key;
+      for(const delta of [-1,1]) {
+        const to=index+delta;
+        add(delta<0?"arrow-up":"arrow-down",delta<0?say("Omhoog","Move up"):say("Omlaag","Move down"),()=>{
+          const keys=items.map(r=>r.key);
+          [keys[index],keys[to]]=[keys[to],keys[index]];
+          const keep=new Set(keys);
+          saveDisplay(panel,{...prefs,order:[...keys,...(prefs.order || []).filter(k=>!keep.has(k))]},feedback);
+        },!items[to] || favorites.has(items[to].key)!==favorites.has(key));
+      }
+      list.append(row);
+    }
+  };
+  label.append(room);
+  room.onchange=()=>{panel.layoutRoom=room.value;show();};
+  box.append(label,el("small",say("Favorieten komen eerst. Waarschuwingen blijven voorrang krijgen.","Favourites come first. Warnings retain priority.")),list);
+  if(selected.length<=48 || box.open)show();
+  else box.addEventListener("toggle",()=>{if(box.open && !list.childElementCount)show();});
+  const controls=el("div",undefined,"actions layout-controls");
+  const reset=button(say("Persoonlijke indeling herstellen","Reset personal layout"),()=>{
+    panel.aliasDraft?.clear();saveDisplay(panel,{},feedback);
+  },"button layout-reset");
+  controls.append(reset);
+  const load=button(panel.layoutSync?say("Accountindeling herladen","Reload account layout"):say("Synchroniseren met mijn account","Sync with my account"),
+    ()=>syncLayout(panel,"load"),"button layout-sync");
+  load.disabled=!!panel.layoutSaving;
+  controls.append(load);
+  if(panel.layoutSync)controls.append(button(say("Sync stoppen","Stop sync"),()=>syncLayout(panel,"off")));
+  box.append(controls,el("small",panel.layoutSync?
+    say("Wijzigingen worden bewaard in je account. Herlaad op een ander toestel om ze te zien.","Changes are saved to your account. Reload on another device to see them."):
+    say("Alleen op dit toestel. Sync laadt je bestaande accountindeling of bewaart deze als eerste indeling. Herstellen wist namen, volgorde en favorieten.","Local to this device. Sync loads your existing account layout or saves this one initially. Reset clears names, order and favourites.")));
+  feedback.textContent=panel.layoutNotice || "";
+}
+
 function arrangeReadings(panel,records) {
   const say=lang(panel), t=panel.t;
   const box=el("details",undefined,"arrange-readings");
@@ -353,8 +470,17 @@ function arrangeReadings(panel,records) {
   const controls=el("div",undefined,"actions"), confirm=el("div",undefined,"batch-confirm"), feedback=el("p");
   feedback.setAttribute("role","status");
   const selected=records.filter(r=>r.sensor);
+  const metricLabel=el("label",say("Toon of verberg voor iedereen","Show or hide for everyone")), scope=el("select");
+  scope.dataset.sticky="visibility-scope";
+  for(const [key,text] of [["",say("Alle gefilterde metingen","All filtered readings")],["temperature",t.climateTemp],["humidity",t.shortHumidity],["co2","CO₂"]]) {
+    const option=el("option",text);option.value=key;scope.append(option);
+  }
+  metricLabel.append(scope);
+  const batch=()=>{
+    controls.replaceChildren();confirm.replaceChildren();
+    const filtered=selected.filter(r=>!scope.value || (r.sensor.metric || "co2").replace(/_f$/,"")===scope.value);
   for(const visible of [true,false]) {
-    const ids=selected.filter(r=>(r.sensor.home_visible!==false)!==visible).map(r=>r.key);
+    const ids=filtered.filter(r=>(r.sensor.home_visible!==false)!==visible).map(r=>r.key);
     const name=visible?say("Tonen","Show"):say("Verbergen","Hide");
     const trigger=button(name+" ("+ids.length+")",()=>{
       const save=button(say("Bevestigen","Confirm"),async()=>{
@@ -382,9 +508,10 @@ function arrangeReadings(panel,records) {
     trigger.disabled=!ids.length || ids.length>1000 || !!panel.batchSaving || !!panel.data.climate.visibility_error;
     controls.append(trigger);
   }
+  };scope.onchange=batch;batch();
   if(selected.length>1000) box.append(el("p",say("Verfijn de selectie tot maximaal 1000 metingen.","Narrow the selection to at most 1,000 readings.")));
   const pref=displayPrefs(panel);
-  const label=el("label",say("Eerst tonen op dit toestel","Show first on this device"));
+  const label=el("label",say("Voorkeursmeting","Preferred reading"));
   const order=el("select");
   order.dataset.sticky="display-order";
   for(const [key,text] of [["temperature",t.climateTemp],["humidity",t.shortHumidity],["co2","CO₂"]]) {
@@ -392,14 +519,16 @@ function arrangeReadings(panel,records) {
   }
   order.onchange=()=>saveDisplay(panel,{...pref,first:order.value},feedback);
   label.append(order);
-  box.append(controls,confirm,label,feedback);
+  box.append(metricLabel,controls,confirm,el("h3",say("Mijn indeling","My layout")),label);
+  personalLayout(panel,box,selected,feedback);
+  box.append(feedback);
   return box;
 }
 
 function aliasField(panel,sensor,caption) {
   const say=lang(panel), prefs=displayPrefs(panel);
   const wrap=el("div",undefined,"alias-field");
-  const label=el("label",say("Korte naam op dit toestel","Short name on this device"));
+  const label=el("label",say("Korte naam","Short name"));
   const input=el("input");
   input.maxLength=32;input.value=prefs.names?.[sensor.source] || "";
   input.placeholder=caption;input.dataset.sticky="alias-"+sensor.source;
@@ -419,6 +548,9 @@ function aliasField(panel,sensor,caption) {
 }
 
 function saveDisplay(panel,prefs,feedback) {
+  if(panel.layoutSaving){feedback.textContent=lang(panel)("Even geduld…","Please wait…");return;}
+  if(panel.layoutSync)return syncLayout(panel,"save",prefs);
+  panel.layoutNotice=lang(panel)("Indeling bewaard","Layout saved");
   try {
     localStorage.setItem(panel.displayKey,JSON.stringify(prefs));
     panel.displayPreferences=prefs;
@@ -652,13 +784,14 @@ export function renderClimate(panel, main, compact=false) {
         const edit=button(row?t.climateEdit:t.climateSetup,()=>open(false),row?"button":"button primary");
         edit.dataset.sticky="climate-edit-"+key;
         actions.append(edit);
-        if(sensor) actions.append(trendButton(panel,sensor));
+        const mini=sensor && miniHistory(panel,sensor);
+        if(sensor) actions.append(trendButton(panel,sensor),mini.control);
         if(row) {
           const preview=button(t.climatePreview,()=>open(true));
           preview.dataset.sticky="climate-practice-"+key;
           actions.append(preview);
         }
-        card.append(actions);grid.append(card);
+        card.append(actions);if(mini)card.append(mini.result);grid.append(card);
       }
       section.append(heading,grid);results.append(section);
     }

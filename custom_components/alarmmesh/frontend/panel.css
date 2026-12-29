@@ -1,9 +1,9 @@
-@import url("./components.css?v=0.2.0-beta.16");
-@import url("./home.css?v=0.2.0-beta.16");
-@import url("./climate-history.css?v=0.2.0-beta.16");
-@import url("./groups.css?v=0.2.0-beta.16");
-@import url("./phones.css?v=0.2.0-beta.16");
-@import url("./home-check.css?v=0.2.0-beta.16");
+@import url("./components.css?v=0.2.0-beta.17");
+@import url("./home.css?v=0.2.0-beta.17");
+@import url("./climate-history.css?v=0.2.0-beta.17");
+@import url("./groups.css?v=0.2.0-beta.17");
+@import url("./phones.css?v=0.2.0-beta.17");
+@import url("./home-check.css?v=0.2.0-beta.17");
 
 /* The panel gets its own width from HA. Native modal dialogs live in the viewport. */
 :host {
@@ -1331,3 +1331,57 @@ dialog .care-plan .request-confirmation .button { margin:4px 6px 4px 0; }
 .shell .arrange-readings label {font-size:.92rem;color:var(--muted)}
 :is(.shell,dialog) .route-delta small {display:block}
 .shell .event-trail .incident-start {padding:0;margin:0}
+
+/* Home review, configured routes and personal display settings */
+.shell .check-category {border-top:1px solid var(--line);padding:10px 0}
+.shell .check-category>div,.shell .layout-rows>div {display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+.shell .check-category .attention-link {flex:1 1 11rem;border:0;padding:4px 0;align-items:center;grid-template-rows:auto;min-height:44px}
+.shell .check-category .attention-link ha-icon {grid-row:1}
+.shell .check-category .attention-link span {color:var(--accent);text-align:start}
+.shell .check-category .button {font-size:.92rem}
+.shell .house-attention small,.shell .arrange-readings small {display:block;color:var(--muted);max-width:70ch;margin:6px 0}
+dialog .route-map {margin-block:15px;padding:14px;background:var(--raised);border:1px solid var(--line);border-radius:var(--radius);container-type:inline-size}
+dialog .route-map h3 {margin:0 0 10px}
+dialog .route-steps {display:grid;grid-template-columns:1fr 1fr 1.55fr;gap:16px}
+dialog .route-steps>div {min-width:0;display:flex;flex-direction:column;position:relative;gap:4px}
+dialog .route-steps strong {display:flex;align-items:center;gap:7px;line-height:1.35;font-size:.96rem}
+dialog .route-steps strong ha-icon {color:var(--accent);--mdc-icon-size:20px;flex-shrink:0}
+dialog .route-steps>div+div::before {content:"";position:absolute;inset-inline-start:-13px;top:7px;width:6px;height:6px;transform:rotate(45deg);border-block-start:2px solid var(--muted);border-inline-end:2px solid var(--muted)}
+dialog .route-jump {background:var(--surface);color:var(--accent);border:1px solid var(--line);border-radius:10px;min-height:44px;text-align:start;padding:7px 10px;overflow-wrap:anywhere;font:inherit;font-size:.93rem;cursor:pointer}
+dialog .route-jump:hover {border-color:var(--accent)}
+dialog .route-jump small, dialog .route-map>small {display:block;margin-top:5px}
+dialog .route-map>small {color:var(--muted)}
+dialog .route-map .actions:empty {display:none}
+@container (max-width:510px) {
+  dialog .route-steps {grid-template-columns:1fr;gap:14px;padding-inline-start:13px;border-inline-start:2px solid var(--line)}
+  dialog .route-steps>div+div::before {height:8px;width:8px;border:0;border-radius:50%;background:var(--accent);inset-inline-start:-18px;top:6px}
+}
+:is(.shell,dialog) .valve-diagnosis h4 {margin:12px 0 4px;border-top:1px solid var(--line);padding-top:12px}
+:is(.shell,dialog) .valve-diagnosis dl {display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}
+:is(.shell,dialog) .valve-diagnosis dd {margin:0;font-weight:600}
+:is(.shell,dialog) .copy-report {display:flex;gap:8px;margin-block:10px;font-size:.92rem}
+:is(.shell,dialog) .copy-report+small textarea {display:block;width:100%;box-sizing:border-box}
+.shell .arrange-readings h3 {padding-top:12px;border-top:1px solid var(--line)}
+.shell .layout-rows {margin-block:8px;max-width:42rem;max-height:22rem;overflow:auto;overscroll-behavior:contain}
+.shell .layout-rows>div {padding:6px 3px;border-top:1px solid var(--line);gap:3px}
+.shell .layout-rows span {flex:1 1 4rem;font-weight:600;min-width:0;overflow-wrap:anywhere}
+.shell .layout-rows span small {margin:0;font-weight:400}
+.shell .layout-action {min-width:44px;min-height:44px;background:var(--raised);color:var(--muted);border-radius:10px;border:1px solid var(--line);cursor:pointer}
+.shell .layout-action[aria-pressed=true],.shell .layout-action:hover:enabled {color:var(--accent);background:var(--accent-soft)}
+.shell .layout-action:disabled {opacity:.5;cursor:default}
+.shell .mini-history:not(:empty) {margin-top:8px;color:var(--muted)}
+.shell .mini-history svg {display:block;width:100%;height:46px;color:var(--accent);background:var(--raised);border-radius:6px}
+.shell .event-trail .elapsed-step {display:inline-block;font-variant-numeric:tabular-nums;padding:1px 6px;border-radius:6px;color:var(--ink);background:var(--soft)}
+.shell .event-trail :is(.phone-step,.valve-step,.siren-step) {display:flex;flex-wrap:wrap;align-items:center;gap:5px 9px}
+.shell .event-trail li>small {display:block;color:var(--muted)}
+.shell .event-trail li[data-evidence=failed]::before,.shell .event-trail li:has([data-state=failed],[data-evidence=failed])::before {background:var(--alarm)}
+.shell .event-trail li[data-evidence=unknown]::before,.shell .event-trail li:has([data-state=unknown],[data-evidence=unknown])::before {background:var(--muted)}
+.shell .event-trail li[data-evidence=confirmed]::before,.shell .event-trail li:has([data-state=confirmed])::before {background:var(--ok);box-shadow:0 0 0 3px var(--ok-soft)}
+
+.shell .arrange-readings select {border:1px solid var(--field-line);border-radius:var(--small-radius);background:var(--field);color:var(--ink);padding:8px 12px;font:inherit}
+.shell .layout-rows {scrollbar-gutter:stable}
+.shell .layout-action:focus-visible,dialog .route-jump:focus-visible {outline:2px solid var(--focus);outline-offset:1px}
+.shell .layout-controls {margin-block:10px}
+.shell .layout-controls button {height:auto}
+.shell .layout-rows span,.shell .mini-history {font-size:.95rem}
+:is(.shell,dialog) .route-delta[hidden] {display:none}

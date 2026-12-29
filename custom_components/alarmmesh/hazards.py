@@ -323,6 +323,80 @@ def routed_phones(options, kind, key):
     return list(options.get(PHONES[kind], ()))
 
 
+def fk_addresses(hass):
+    """Index recognised Z2M devices even if the primary switch is absent."""
+    for device in dr.async_get(hass).devices.values():
+        if (device.model_id or device.model) != "FK-BV05" or (
+            device.manufacturer or ""
+        ).casefold() != "frankever":
+            continue
+        for platform, identifier in device.identifiers:
+            if platform == "mqtt" and re.fullmatch(
+                "zigbee2mqtt_0x[0-9a-f]{16}", identifier
+            ):
+                yield device.id, identifier.removeprefix("zigbee2mqtt_")
+
+
+def fk_diagnostics(hass, devices):
+    """Read-only observations. Never supply control bindings to the caller."""
+    registry = er.async_get(hass)
+    result = []
+    for device_id, address in devices:
+
+        def lookup(domain, prop, addr=address, owner=device_id):
+            eid = registry.async_get_entity_id(
+                domain, "mqtt", f"{addr}_{prop}_zigbee2mqtt"
+            )
+            ent = registry.async_get(eid) if eid else None
+            if not ent or ent.device_id != owner:
+                return None, None
+            state = hass.states.get(eid)
+            if (
+                ent.disabled
+                or not state
+                or state.attributes.get("restored")
+                or state.attributes.get("assumed_state")
+            ):
+                return ent, None
+            return ent, state
+
+        switch, state = lookup("switch", "switch")
+        position, reading = lookup("sensor", "position")
+        percent = None
+        if reading and reading.attributes.get("unit_of_measurement") == "%":
+            try:
+                if 0 <= float(reading.state) <= 100:
+                    percent = float(reading.state)
+            except ValueError:
+                pass
+        paired = bool(
+            switch
+            and position
+            and switch.config_entry_id
+            and switch.config_entry_id == position.config_entry_id
+        )
+        result.append(
+            {
+                "target": switch.entity_id if switch else None,
+                "switch": "missing"
+                if not switch
+                else "available"
+                if state and state.state in ("on", "off")
+                else "unavailable",
+                "position": "missing"
+                if not position
+                else "unavailable"
+                if percent is None
+                else "available"
+                if paired
+                else "unpaired",
+                "percent": percent if paired else None,
+                "eligible": bool(switch and fk_binding(hass, switch, address)),
+            }
+        )
+    return result
+
+
 def fk_device(hass, entity):
     """Recognise only the main Z2M output, never auxiliary device switches."""
     if (

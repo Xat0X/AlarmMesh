@@ -1,6 +1,6 @@
-import { normalSearch, searchTerms, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.16";
+import { normalSearch, searchTerms, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.17";
 
-import { trendButton } from "./climate-history.js?v=0.2.0-beta.16";
+import { trendButton } from "./climate-history.js?v=0.2.0-beta.17";
 
 const PAGE_SIZE = 100;
 
@@ -177,6 +177,30 @@ export const withActivity = Base => class extends Base {
     const searchIndex=new Map();
     const readings=new Map((this.data.climate?.sensors || []).map(s=>[s.entity,s]));
     const names=new Map();
+    const detectors=new Map();
+    for(const s of [...this.data.sources.map(s=>({...s,kind:"smoke"})),...otherSources(this.data)]) {
+      if(s.entity_id)detectors.set(s.entity_id,s);
+      if(s.key)detectors.set(s.key,s);
+    }
+    const contexts=new Map(), locations=new Map(), floors=new Set(), rooms=new Set(), alarms=new Set();
+    for(const e of events)if(e.correlation && e.source && e.kind==="incident_origin") {
+      if(!contexts.has(e.correlation))contexts.set(e.correlation,new Set());
+      contexts.get(e.correlation).add(e.source);
+    }
+    for(const e of events) {
+      const sources=new Set([e.source,...(e.origins || []),...(contexts.get(e.correlation) || [])].filter(Boolean));
+      const places=[];
+      for(const id of sources) {
+        const s=detectors.get(id) || readings.get(id);
+        const floor=s?.floor?.name || "", room=(id===e.source && e.area) || s?.area_name || s?.area || "";
+        const alarm=e.hazard || (e.kind==="practice"?e.result:s?.kind);
+        if(floor)floors.add(floor);
+        if(room)rooms.add(room);
+        if(alarm)alarms.add(alarm);
+        places.push({floor,room,alarm});
+      }
+      locations.set(e,places);
+    }
     const sourceName=id=>{
       if(!names.has(id)) names.set(id,readings.get(id)?.name || this.sourceName(id));
       return names.get(id);
@@ -186,10 +210,13 @@ export const withActivity = Base => class extends Base {
       list.replaceChildren();
       const query = searchTerms(f.q);
       const matches = row => {
+        if((f.floor || f.room || f.alarm) && !locations.get(row).some(p=>(!f.floor || p.floor===f.floor)
+          && (!f.room || p.room===f.room) && (!f.alarm || p.alarm===f.alarm)))return false;
         if(!query.length) return true;
         if(!searchIndex.has(row)){
           const reading=readings.get(row.source);
           searchIndex.set(row,normalSearch([this.activityKind(row.kind),this.activityResult(row),
+            ...locations.get(row).flatMap(p=>[p.floor,p.room]),
             row.name,row.area,row.target,reading?.area,reading?.floor?.name,row.source,
             reading?.name || (row.source && sourceName(row.source)),
             ...(row.groups || []).map(id=>groups.get(id) || id)].filter(Boolean).join(" ")));
@@ -250,6 +277,9 @@ export const withActivity = Base => class extends Base {
     for(const row of events) if(row.result && !results.has(row.result)) results.set(row.result,this.activityResult(row));
     const unique=key=>[...new Set(events.flatMap(r=>key==="group" ? r.groups : r[key]).filter(Boolean))];
     const field=(label,key,choices)=>this.filterField(bar,label,`activity-${key}`,f[key],choices,value=>{f[key]=value;draw();});
+    const pairs=values=>[...values].sort((a,b)=>a.localeCompare(b)).map(v=>[v,v]);
+    field(t.floor,"floor",pairs(floors));field(t.room,"room",pairs(rooms));
+    field(this._hass.language?.startsWith("nl")?"Alarmsoort":"Alarm type","alarm",[...alarms].map(k=>[k,k==="smoke"?t.smokeKind:t[k+"Title"] || k]));
     field(t.detector,"source",unique("source").map(id=>[id,sourceName(id)])); field(t.groups,"group",unique("group").map(id=>[id,groups.get(id) || id])); field(t.activityKind,"kind",unique("kind").map(id=>[id,this.activityKind(id) || id])); field(t.activityResultLabel,"result",[...results]);
     this.filterField(tools, t.searchHistory, "activity-q", f.q, null, value => { f.q = value; draw(); });
     this.filterField(tools,t.activityCategory,"activity-category",f.category,unique("category").map(id=>[id,t['category_'+id] || id]),value=>{f.category=value;draw();});
@@ -292,7 +322,11 @@ export const withActivity = Base => class extends Base {
         (row.kind===s.metric || ["device","restore","phone","script"].some(suffix=>row.kind===s.metric+"_"+suffix)));
       if(reading) parent.append(trendButton(this,reading));
     }
-    if(row.category==="alarm") parent.append(button(t.viewIncidents,()=>this.go("incidents")));
+    if(row.category==="alarm") parent.append(button(t.viewIncidents,()=>{
+      const linked=row.correlation && this.data.activity?.events.some(e=>e.correlation===row.correlation && e.kind==="incident_origin");
+      this.linkedIncident=linked?row.correlation:null;
+      this.go("incidents");
+    }));
     if(row.kind==="phone_observation")this.phoneEvidenceList(parent,row.target);
     if(row.kind==="notification") parent.append(el("p",row.category==="configuration" ? t.explicitTest : t.phoneRequest),el("p",t.phoneDeliveryUnconfirmed),button(t.configureNotifications,()=>this.openDialog({kind:"settings"})));
   }

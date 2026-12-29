@@ -1,7 +1,7 @@
-import { startButton } from "./getting-started.js?v=0.2.0-beta.16";
-import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.16";
+import { startButton } from "./getting-started.js?v=0.2.0-beta.17";
+import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.17";
 
-import { roomMetrics, outdoorMetrics, priority } from "./climate-history.js?v=0.2.0-beta.16";
+import { roomMetrics, outdoorMetrics, priority } from "./climate-history.js?v=0.2.0-beta.17";
 
 // Decoration only. Routing and safety indicators always come from HA records.
 const roomSymbols=[
@@ -61,43 +61,116 @@ export const withHome = Base => class extends Base {
     }
     return {total: readings.size, usable: [...readings.values()].filter(Boolean).length};
   }
+  reviewChoices(data) {
+    const key="alarmmesh.noPhone."+JSON.stringify([this._hass?.user?.id,data.entry_id]);
+    if(this.choiceKey!==key) {
+      this.choiceKey=key;this.noPhoneChoices={};
+      try {
+        const saved=JSON.parse(localStorage.getItem(key));
+        if(saved && typeof saved==="object" && !Array.isArray(saved))this.noPhoneChoices=saved;
+      } catch { /* Per-session fallback */ }
+    }
+    const choices=this.noPhoneChoices;
+    if(!Object.keys(choices).length)return;
+    const valid=new Set();
+    for(const s of [...data.sources.map(s=>({...s,kind:"smoke",key:s.entity_id})),...otherSources(data)]) {
+      const k=s.kind+":"+s.key;
+      if(choices[k] && choices[k]===this.choiceSignature(s,data))valid.add(k);
+    }
+    if(Object.keys(choices).length===valid.size)return;
+    for(const k of Object.keys(choices))if(!valid.has(k))delete choices[k];
+    try {localStorage.setItem(key,JSON.stringify(choices));}catch { /* session only */ }
+  }
+  choiceSignature(s,data=this.data) {
+    const groups=(s.kind==="smoke"?data.groups:(data.hazard_groups || []).filter(g=>g.kind===s.kind)).filter(g=>g.members?.includes(s.key));
+    const a=data.automation?.settings;
+    return JSON.stringify([s.device_id,s.entity_id,s.identity_changed,s.model,groups.map(g=>[g.id,g.phones,g.origins,g.sirens,g.valves,g.linking,g.actions]),
+      s.kind==="smoke"?[a?.enabled,a?.recipients?.map(r=>[r.service,r.enabled])]:groups.length?[]:hazardData(data,s.kind)?.configured_phones]);
+  }
+  choiceControl(s,done) {
+    const say=this._hass.language?.startsWith("nl")?(a,b)=>a:(a,b)=>b;
+    const key=s.kind+":"+s.key,signature=this.choiceSignature(s),chosen=this.noPhoneChoices[key]===signature;
+    const toggle=button(chosen?say("Keuze intrekken","Undo choice"):say("Bewust zonder telefoon","Intentionally no phone"),()=>{
+      if(!this.data || this.hasLiveAlarm(this.data) || !toggle.isConnected || this.choiceSignature(s)!==signature)return;
+      if(chosen)delete this.noPhoneChoices[key];else this.noPhoneChoices[key]=signature;
+      try{localStorage.setItem(this.choiceKey,JSON.stringify(this.noPhoneChoices));}catch { /* session only */ }
+      done();
+    },"button confirm-choice");
+    toggle.dataset.sticky="ack-"+key;
+    toggle.setAttribute("aria-label",toggle.textContent+" · "+s.name);
+    return toggle;
+  }
   homeAttention(board) {
     const say=this._hass.language?.startsWith("nl")?(a,b)=>a:(a,b)=>b;
-    const data=this.data, t=this.t, problems=new Map(), neutral=[];
+    const data=this.data, t=this.t, problems=new Map(), neutral=[], confirmed=[], missing=new Set();
     const services=new Set((data.automation?.recipients || []).map(p=>p.service));
     const add=(reason,label,go)=>{
-      if(!problems.has(reason)) problems.set(reason,{names:new Set(),go});
-      problems.get(reason).names.add(label);
+      if(!problems.has(reason)) problems.set(reason,[]);
+      problems.get(reason).push({label,go});
     };
     const routes=new Map(Object.keys(hazardKeys).map(k=>[k,(data.hazard_groups || []).filter(g=>g.kind===k)]));
     routes.set("smoke",data.groups);
     const sensors=[...data.sources.map(s=>({...s,kind:"smoke",key:s.entity_id})),...otherSources(data)];
     for(const s of sensors) {
       const smoke=s.kind==="smoke";
+      const inspect=()=>this.openDialog(smoke?{kind:"source",id:s.key}:{kind:"hazardSource",hazard:s.kind,id:s.key});
       if(smoke?s.identity_changed || !["SMOKE_REPORTED","NO_SMOKE_REPORTED"].includes(s.status):!["on","off"].includes(s.state))
-        add(say("Status controleren","Check readings"),s.name,()=>this.go("devices"));
-      const destinations=this.routeSet(s.kind,s.key,routes.get(s.kind));
-      const phones=[...destinations.keys()].filter(k=>k.startsWith("phone:"));
-      if(!phones.length) neutral.push(s.name);
-      else if(phones.some(k=>!services.has(k.slice(6)))) add(say("Telefoon ontbreekt","Missing phone"),s.name,()=>this.go("phones"));
+        add(say("Status controleren","Check readings"),s.name,inspect);
+      if(this.needsCare(s)) {
+        const h=s.capability.details.maintenance;
+        add(h.fault || h.end_of_service?t.checkCare:t.batteryLowShort,s.name,inspect);
+      }
+      const groups=routes.get(s.kind).filter(g=>g.members?.includes(s.key));
+      const phones=[...this.routeSet(s.kind,s.key,groups).keys()].filter(k=>k.startsWith("phone:")).map(k=>k.slice(6));
+      if(!phones.length) {
+        const chosen=this.noPhoneChoices[s.kind+":"+s.key]===this.choiceSignature(s);
+        (chosen?confirmed:neutral).push({s,label:s.name,go:()=>this.routeEditor(s.kind,groups[0])});
+      }
+      for(const p of phones)if(!services.has(p)) {
+        missing.add(p);
+        add(say("Telefoon ontbreekt","Missing phone"),s.name+" · "+this.routingPhoneName(p),()=>this.routeEditor(s.kind,groups.find(g=>g.phones?.includes(p))));
+      }
     }
     for(const [kind,groups] of routes) for(const g of groups) {
       const water=g.valves?.some(b=>!data.valve_choices?.some(c=>c.binding.identity===b.identity && c.binding.target===b.target));
       const siren=g.linking?.enabled && (g.linking_status==="review_needed" || g.binding_checks?.some(c=>!c.valid));
       const heat=kind==="heat" && g.sirens?.some(b=>!this.groupAction(kind).choices.some(c=>c.binding.identity===b.identity && c.binding.target===b.target));
-      if(water || siren || heat) add(water?say("Kraan controleren","Check valve"):say("Sirene controleren","Check siren"),g.name,()=>this.go("groups"));
+      if(water || siren || heat) add(water?say("Kraan controleren","Check valve"):say("Sirene controleren","Check siren"),g.name,
+        ()=>this.routeEditor(kind,g,siren?"linking":"outputs"));
+      if(g.actions?.enabled && [...(g.actions.start || []),...(g.actions.recovery || [])].some(a=>!data.automation?.scripts?.some(c=>c.entity_id===a.entity_id && c.identity===a.identity && c.available!==false)))
+        add(say("Script controleren","Check script"),g.name,()=>this.routeEditor(kind,g,"scripts"));
     }
-    if(!problems.size && !neutral.length) return;
+    if(!problems.size && !neutral.length && !confirmed.length) return;
     const box=el("details",undefined,"house-attention");
-    const title=el("summary",say("Woningcontrole","Whole-home check")+" · "+(problems.size?[...problems.keys()].join(" · "):neutral.length+say(" zonder gsm"," without a phone")));
-    box.append(title);
-    if(neutral.length) problems.set(say("Zonder telefoonmelding","No phone alerts"),{names:new Set(neutral),go:()=>this.go("phones")});
-    for(const [reason,{names,go}] of problems) {
-      const link=button("",go,"attention-link");
-      const labels=[...names];
-      link.append(el("strong",reason),el("span",labels.slice(0,3).join(", ")+(labels.length>3?" +"+(labels.length-3):"")),icon("chevron-right"));
-      box.append(link);
-    }
+    const {usable,total}=this.detectorReadings(data);
+    const title=el("summary",say("Woningcontrole","Whole-home check")+" · "+usable+"/"+total+say(" met status"," reporting")+
+      (problems.size?" · "+say("Aandacht nodig","Needs attention"):neutral.length?" · "+neutral.length+say(" zonder gsm"," without a phone"):""));
+    title.dataset.sticky="home-attention";box.append(title);
+    const list=(reason,items,count=items.length)=>{
+      const section=el("section",undefined,"check-category");
+      section.append(el("strong",reason+" · "+count));
+      let index=0;
+      const more=button(say("Meer tonen","Show more"),()=>draw(8));
+      const draw=n=>{
+        more.remove();
+        for(const {label,s,go} of items.slice(index,index+n)) {
+          const line=el("div"), link=button("",go,"attention-link");
+          link.append(el("span",label),icon("chevron-right"));line.append(link);
+          if(s)line.append(this.choiceControl(s,()=>{
+            this.render();
+            const parent=this.shadowRoot.querySelector(".house-attention");
+            if(parent){parent.open=true;parent.querySelector("summary").focus();}
+          }));
+          section.append(line);index++;
+        }
+        if(index<items.length)section.append(more);
+      };
+      draw(1);box.append(section);
+    };
+    for(const [reason,items] of problems)list(reason,items,reason===say("Telefoon ontbreekt","Missing phone")?missing.size:items.length);
+    if(neutral.length || confirmed.length)box.append(el("small",say("Keuzes gelden op dit toestel. Meldingen blijven ongewijzigd.","Choices apply on this device. Alert settings stay unchanged.")));
+    if(neutral.length)list(say("Aanbeveling · controleer zonder telefoon","Suggestion · review missing phone routes"),neutral);
+    if(confirmed.length)list(say("Bewust zonder telefoon","Intentionally no phone"),confirmed);
     box.append(button(say("Alle routes controleren","Check all routes"),()=>this.openDialog({kind:"homeCheck"}),"button"));
     board.append(box);
   }

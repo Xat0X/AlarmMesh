@@ -48,7 +48,9 @@ from .hazards import (
     SNAPSHOT_KEYS,
     SOURCES,
     dashboard_path,
+    fk_addresses,
     fk_device,
+    fk_diagnostics,
     valve_choices,
 )
 from .incident_review import IncidentReview
@@ -312,6 +314,7 @@ class PanelController:
         self.linking.independent_test_source = self.selftests.independent_source
         self.unsubscribers: list[Callable] = []
         self.script_unsubscribe = None
+        self.frankever = []
         self.valve_candidates = None
 
     async def async_start(self) -> None:
@@ -354,14 +357,14 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=0.2.0-beta.16",
+            module_url=f"{ASSET_URL}/panel.js?v=0.2.0-beta.17",
             require_admin=True,
         )
         await panel_custom.async_register_panel(
             self.hass,
             "alarmmesh-incident",
             "alarmmesh-phone-incident",
-            module_url=f"{ASSET_URL}/phone-incident.js?v=0.2.0-beta.16",
+            module_url=f"{ASSET_URL}/phone-incident.js?v=0.2.0-beta.17",
             require_admin=False,
         )
         self.hub.controller = self
@@ -427,6 +430,7 @@ class PanelController:
             self.script_unsubscribe()
             self.script_unsubscribe = None
         ids = []
+        self.frankever = list(fk_addresses(self.hass))
         self.valve_candidates = []
         registry = er.async_get(self.hass)
         for entity in registry.entities.values():
@@ -445,6 +449,12 @@ class PanelController:
             else:
                 continue
             ids.append(entity.entity_id)
+        for _, address in self.frankever:
+            pos = registry.async_get_entity_id(
+                "sensor", "mqtt", f"{address}_position_zigbee2mqtt"
+            )
+            if pos and pos not in ids:
+                ids.append(pos)
         if ids:
             self.script_unsubscribe = async_track_state_change_event(
                 self.hass, ids, self.hub.publish
@@ -701,6 +711,7 @@ class PanelController:
             "rooms": list(rooms.values()),
             "groups": groups,
             "valve_issues": valve_issues,
+            "valve_diagnostics": fk_diagnostics(self.hass, self.frankever),
             "valve_choices": valves,
             "hazard_groups": deepcopy(self.entry.options.get("hazard_groups", [])),
             "routing_revision": self.entry.options.get("routing_revision", 0),
@@ -810,6 +821,7 @@ async def async_prepare(hass: HomeAssistant) -> PanelHub:
         websocket_api.async_register_command(hass, ws_group_copy)
         websocket_api.async_register_command(hass, ws_matter_review)
         websocket_api.async_register_command(hass, ws_climate)
+        websocket_api.async_register_command(hass, ws_climate_display)
         websocket_api.async_register_command(hass, ws_climate_visibility)
         websocket_api.async_register_command(hass, ws_climate_history)
         websocket_api.async_register_command(hass, ws_alert_text)
@@ -1223,6 +1235,43 @@ async def ws_climate(hass, connection, msg):
         connection.send_error(msg["id"], str(err), str(err))
         return
     connection.send_result(msg["id"], {"revision": controller.climate.revision})
+
+
+_display_id = vol.All(str, vol.Length(min=1, max=255))
+_display_list = vol.All([_display_id], vol.Length(max=1000), vol.Unique())
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "alarmmesh/climate_display",
+        vol.Optional("revision"): vol.All(int, vol.Range(min=0)),
+        vol.Optional("layout"): {
+            vol.Optional("names"): vol.All(
+                {_display_id: vol.All(str, vol.Length(min=1, max=32))},
+                vol.Length(max=1000),
+            ),
+            vol.Optional("first"): vol.In(("temperature", "humidity", "co2")),
+            vol.Optional("favorites"): _display_list,
+            vol.Optional("order"): _display_list,
+        },
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_climate_display(hass, connection, msg):
+    """The authenticated account is the only possible owner."""
+    controller = hass.data[DATA_HUB].controller
+    if not controller:
+        connection.send_error(msg["id"], "not_loaded", "AlarmMesh is not loaded")
+        return
+    try:
+        result = await controller.climate.display_layout(
+            connection.user.id, msg.get("layout"), msg.get("revision")
+        )
+    except AutomationError as err:
+        connection.send_error(msg["id"], str(err), str(err))
+        return
+    connection.send_result(msg["id"], result)
 
 
 @websocket_api.websocket_command(

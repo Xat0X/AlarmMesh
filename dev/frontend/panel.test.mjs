@@ -5011,3 +5011,132 @@ test("batch visibility asks once for all matching pages, ignores duplicate submi
   assert.deepEqual(calls,[{type:"alarmmesh/climate_visibility",source:data.climate.sensors.map(s=>s.source),visible:false}]);
   panel.remove();
 });
+
+test("home choices are scoped, reversible and invalidated by routing changes",()=>{
+  const {panel,root,transport,calls}=setup("nl"),data=normal();
+  const push=()=>transport.callbacks.at(-1)(structuredClone(data));
+  root.querySelector(".confirm-choice").click();
+  assert.match(root.querySelector(".house-attention").textContent,/Keuze intrekken/);
+  root.querySelector(".confirm-choice").click();
+  assert.match(root.querySelector(".house-attention").textContent,/Aanbeveling/);
+  root.querySelector(".confirm-choice").click();
+  panel.go("devices");
+  data.automation={settings:{enabled:true,recipients:[{service:"mobile_app_test",enabled:true}]},recipients:[],scripts:[]};
+  push();
+  data.automation.settings.enabled=false;push();
+  panel.go("overview");
+  assert.doesNotMatch(root.querySelector(".house-attention").textContent,/Keuze intrekken/);
+  assert.deepEqual(calls,[]);panel.remove();
+});
+
+test("configured route shows inaccessible targets, opens the affected group and never dispatches",()=>{
+  const {panel,root,transport,calls}=setup(),data=normal();
+  data.automation={settings:{enabled:false,recipients:[]},recipients:[],scripts:[]};
+  data.water_leak={configured_phones:[],sources:[{key:"sink",name:"Tap",state:"off"}],incidents:[]};
+  data.hazard_groups=[{kind:"water",name:"Leak group",id:"w1",members:["sink"],phones:["mobile_app_missing"]}];
+  transport.callbacks.at(-1)(data);
+  panel.openDialog({kind:"hazardSource",hazard:"water",id:"sink"});
+  const map=root.querySelector("dialog .route-map");
+  assert.match(map.textContent,/Leak group/);
+  assert.ok(map.querySelector(".warning-text"));
+  map.querySelector(".route-steps>div:last-child .route-jump").click();
+  assert.equal(panel.detail.group.id,"w1");assert.equal(panel.detail.section,"phones");
+  assert.deepEqual(calls,[]);panel.remove();
+});
+
+test("changing only a sound or priority affects the review, overlapping priority wins",()=>{
+  const {panel,transport,calls}=setup(),data=normal();
+  const target="mobile_app_house",profile={platform:"ios",critical:true,sound:"default",volume:1};
+  const group={kind:"water",id:"first",members:["tap"],phones:[target],phone_profiles:{[target]:profile}};
+  const next={...group,phone_profiles:{[target]:{...profile,critical:false}}};
+  data.water_leak={sources:[{key:"tap",state:"off",name:"Tap"}],incidents:[],configured_phones:[]};
+  data.hazard_groups=[group];transport.callbacks.at(-1)(data);
+  const review=panel.groupImpact("water",group,next);
+  assert.match(review.textContent,/Lower priority.*Before.*After/);
+  assert.doesNotMatch(review.textContent,/Unchanged|No notifications/);
+  assert.match(panel.groupImpact("water",group,null).textContent,/Last phone removed/);
+  data.hazard_groups.push({...group,id:"second"});
+  assert.match(panel.groupImpact("water",group,next).textContent,/Unchanged/);
+  assert.doesNotMatch(panel.groupImpact("water",group,next).textContent,/Lower priority/);
+  const changed={...group,phone_profiles:{[target]:{...profile,volume:0.25}}};
+  assert.match(panel.groupImpact("water",group,changed).textContent,/After.*25%/);
+  assert.deepEqual(calls,[]);panel.remove();
+});
+
+test("room order, favorites and reset are display only, account conflicts never overwrite",async()=>{
+  const original=Object.getOwnPropertyDescriptor(globalThis,"localStorage"), store=new Map();
+  try{
+    Object.defineProperty(globalThis,"localStorage",{configurable:true,value:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}});
+    const {panel,root,transport,calls}=setup(), data=roomFixture();
+    panel.layoutRoom="Study";transport.callbacks.at(-1)(data);panel.go("climate");
+    root.querySelector('[data-sticky="layout-inside-arrow-down"]').click();
+    assert.deepEqual(panel.displayPreferences.order,["a","inside"]);
+    root.querySelector('[data-sticky="favorite-a"]').click();
+    assert.deepEqual(panel.displayPreferences.favorites,["a"]);
+    panel.go("overview");
+    assert.ok(root.querySelector('.room-metrics .room-metric ha-icon[icon="mdi:star"]'));
+    panel.go("climate");root.querySelector(".layout-reset").click();
+    assert.deepEqual(panel.displayPreferences,{});assert.deepEqual(calls,[]);
+    panel._hass.callWS=async m=>{
+      calls.push(m);
+      if(m.layout)throw {code:"display_changed"};
+      return {revision:4,layout:{first:"co2"}};
+    };
+    root.querySelector(".layout-sync").click();await tick();
+    assert.equal(panel.displayPreferences.first,"co2");
+    root.querySelector(".layout-reset").click();await tick();
+    assert.equal(panel.displayPreferences.first,"co2");
+    assert.match(root.querySelector(".arrange-readings").textContent,/Another device/);
+    assert.deepEqual(calls,[{type:"alarmmesh/climate_display"},{type:"alarmmesh/climate_display",revision:4,layout:{}}]);
+    assert.equal(data.climate.sensors.at(-1).home_visible,false);panel.remove();
+  }finally{if(original)Object.defineProperty(globalThis,"localStorage",original);else delete globalThis.localStorage;}
+});
+
+test("24h mini graph loads only by request and preserves gaps, collapse does not refetch",async()=>{
+  const {panel,transport,root,calls}=setup(),data=roomFixture();
+  data.climate.sensors=data.climate.sensors.slice(0,1);
+  panel._hass.callWS=async m=>{calls.push(m);return {status:"ok",metric:"temperature",start:0,end:36000000,minimum:1,maximum:5,
+    points:[[0,1,false],[300000,2,false],[11000000,5,false],[11100000,3,true]]};};
+  transport.callbacks.at(-1)(data);panel.go("climate");assert.deepEqual(calls,[]);
+  const show=root.querySelector(".mini-load");show.click();await tick();
+  assert.equal(root.querySelector(".mini-history path").getAttribute("d").match(/M/g).length,3);
+  show.click();show.click();assert.deepEqual(calls,[{type:"alarmmesh/climate_history",hours:24,source:"inside"}]);
+  panel.remove();
+});
+
+test("valve and incident copies exclude personal labels, ids, timestamps and unrelated smoke",()=>{
+  const {panel,transport,calls}=setup(),data=normal(),copies=[];
+  data.valve_diagnostics=[{target:"switch.secret",switch:"available",position:"available",eligible:true,percent:45}];
+  transport.callbacks.at(-1)(data);
+  panel.copyReport=(_root,_name,content)=>copies.push(content());
+  panel.valveDiagnosis(document.createElement("section"));
+  assert.match(copies[0],/45%/);assert.doesNotMatch(copies[0],/secret/);
+  data.activity={events:["secret","other"].map((id,i)=>({category:"alarm",kind:"incident_origin",source:"private",result:"SMOKE_REPORTED",correlation:id,observed_at:"2026-01-02T03:04:0"+i+"Z"}))};
+  data.activity.events.unshift({category:"alarm",kind:"notification",target:"mobile_app_private",result:"accepted",correlation:"secret",observed_at:"2026-01-02T03:04:03Z"});
+  panel.linkedIncident="secret";panel.go("incidents");
+  assert.match(copies[1],/\+3 s/);assert.doesNotMatch(copies[1],/other|secret|private|2026|\+1 s/);
+  assert.deepEqual(calls,[]);panel.remove();
+});
+
+test("room, floor and hazard filters combine on the same origin and survive paging",()=>{
+  const {panel,transport,root}=setup(),data=normal();
+  data.water_leak={sources:[{key:"sink",state:"off",area:"Kitchen",floor:{name:"Downstairs"},name:"Sink"}],incidents:[
+    {id:"water",source:"sink",name:"Sink",started:"2026-01-02T03:04:01Z",status:"cleared",ended:"2026-01-02T03:04:04Z"}]};
+  data.activity={events:Array.from({length:125},(_,i)=>({category:"alarm",kind:"source",source:source.entity_id,groups:[],observed_at:new Date(i*1000).toISOString(),result:"NO_SMOKE_REPORTED"}))};
+  transport.callbacks.at(-1)(data);panel.go("activity");
+  assert.equal(root.querySelectorAll(".activity-row").length,100);
+  Object.assign(panel.activityFilters,{floor:"Downstairs",room:"Kitchen",alarm:"water"});panel.render();
+  assert.equal(root.querySelectorAll(".activity-row").length,2);
+  panel.activityFilters.alarm="smoke";panel.render();assert.equal(root.querySelectorAll(".activity-row").length,0);
+  panel.remove();
+});
+
+test("a deliberate choice refreshes the open whole-home check without another request",async()=>{
+  const v=setup(),d=normal();installCheck(v,d);
+  v.panel.openDialog({kind:"homeCheck"});await tick();
+  const dialog=v.root.querySelector("dialog");
+  dialog.querySelector(".confirm-choice").click();await tick();
+  assert.match(dialog.querySelector(".hc-card").textContent,/Undo choice/);
+  assert.match(dialog.querySelector('[data-name="intended"]').textContent,/1/);
+  assert.equal(v.calls.length,1);v.panel.remove();
+});

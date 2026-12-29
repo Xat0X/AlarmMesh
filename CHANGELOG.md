@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0-beta.17 — local candidate
+
+- Whole-home check separates missing destinations from intentional local choices and opens the affected settings directly.
+- A detector shows a clickable route to groups, phones, sounders, scripts and water valves. The group review compares effective profiles and flags last-phone and priority changes.
+- Personalise room readings with favourites, ordering and optional account sync. Filter shared visibility by metric. Load a 24-hour mini chart on demand.
+- Recognised FrankEver FK-BV05 devices have read-only diagnostics and an anonymous report.
+- Filter the logbook by floor, room and alarm type. Inspect elapsed times and copy an anonymous incident timeline.
+- Linking, valve closure and climate actions remain off by default. Simulator evidence covers software behaviour only.
+
 ## 0.2.0-beta.16 — 2026-12-28
 
 - Home highlights missing readings and unavailable destinations, with a separate list of detectors without phone alerts. Live incidents take priority.

@@ -1060,6 +1060,12 @@ async def test_fk_close_only_paired_feedback(hass, factory, mode):
             config_entry=owner,
         ).entity_id
 
+    from custom_components.alarmmesh.hazards import fk_addresses, fk_diagnostics
+
+    def report():
+        return fk_diagnostics(hass, fk_addresses(hass))[0]
+
+    assert report()["switch"] == "missing" and not report()["eligible"]
     target = create("switch", "switch")
     aux = create("switch", "alarm")
     hass.states.async_set(aux, "on")
@@ -1072,6 +1078,11 @@ async def test_fk_close_only_paired_feedback(hass, factory, mode):
     hass.services.async_register("switch", "turn_off", close)
     issues = []
     assert not valve_choices(hass, issues)
+    assert (
+        report()["position"] == "missing"
+        and report()["switch"] == "available"
+        and not report()["eligible"]
+    )
     assert issues == [{"target": target, "reason": "position"}]
     attrs = {"unit_of_measurement": "%"}
     pos = create("sensor", "position")
@@ -1081,6 +1092,11 @@ async def test_fk_close_only_paired_feedback(hass, factory, mode):
     hass.states.async_set(pos, "0" if mode == "stale" else "80", attrs)
     (choice,) = valve_choices(hass)
     binding = choice["binding"]
+    assert (
+        report()["eligible"]
+        and report()["percent"] == (0 if mode == "stale" else 80)
+        and not calls
+    )
     assert binding["target"] == target and binding["position"] == pos
     assert _valve_preview(hass, target, binding)["eligible"] and not calls
     a = factory("BlitzWolf", "BW-IS9", "water_leak_alarm_1", "washer")

@@ -1,20 +1,20 @@
-import { startButton, startGuide, guideTitle } from "./getting-started.js?v=0.2.0-beta.16";
-import { checkButton, homeCheck } from "./home-check.js?v=0.2.0-beta.16";
-import { exercise, careView, detectorFloorRoute, practiceChoice } from "./family.js?v=0.2.0-beta.16";
-import { trendDialog, historyText, openTrend, patchReadings, observeMetrics } from "./climate-history.js?v=0.2.0-beta.16";
-import { climateText, renderClimate, climateDialog, addDetectorDialog, climateChoices, waterGuide, climateIndex, openReading } from "./climate.js?v=0.2.0-beta.16";
-import { TEXT } from "./translations.js?v=0.2.0-beta.16";
-import { deviceReportView } from "./device-reports.js?v=0.2.0-beta.16";
-import { Drafts } from "./drafts.js?v=0.2.0-beta.16";
+import { startButton, startGuide, guideTitle } from "./getting-started.js?v=0.2.0-beta.17";
+import { checkButton, homeCheck } from "./home-check.js?v=0.2.0-beta.17";
+import { exercise, careView, detectorFloorRoute, practiceChoice } from "./family.js?v=0.2.0-beta.17";
+import { trendDialog, displayPrefs, historyText, openTrend, patchReadings, observeMetrics } from "./climate-history.js?v=0.2.0-beta.17";
+import { climateText, syncLayout, renderClimate, climateDialog, addDetectorDialog, climateChoices, waterGuide, climateIndex, openReading } from "./climate.js?v=0.2.0-beta.17";
+import { TEXT } from "./translations.js?v=0.2.0-beta.17";
+import { deviceReportView } from "./device-reports.js?v=0.2.0-beta.17";
+import { Drafts } from "./drafts.js?v=0.2.0-beta.17";
 
-import { normalSearch, searchTerms, elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, kindIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.16";
-import { withGroups } from "./groups.js?v=0.2.0-beta.16";
-import { withPhones } from "./phones.js?v=0.2.0-beta.16";
+import { normalSearch, searchTerms, elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, kindIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.17";
+import { withGroups } from "./groups.js?v=0.2.0-beta.17";
+import { withPhones } from "./phones.js?v=0.2.0-beta.17";
 
-import { withHome } from "./home.js?v=0.2.0-beta.16";
-import { withDevices } from "./devices.js?v=0.2.0-beta.16";
-import { withActivity } from "./activity.js?v=0.2.0-beta.16";
-import { withIncidents } from "./incidents.js?v=0.2.0-beta.16";
+import { withHome } from "./home.js?v=0.2.0-beta.17";
+import { withDevices } from "./devices.js?v=0.2.0-beta.17";
+import { withActivity } from "./activity.js?v=0.2.0-beta.17";
+import { withIncidents } from "./incidents.js?v=0.2.0-beta.17";
 Object.assign(TEXT.nl, climateText.nl, historyText.nl, {openMaintenance:"Bekijk onderhoud", waitingForReading:"Nog geen actuele gegevens van Home Assistant. Je kunt wachten of opnieuw proberen."});
 Object.assign(TEXT.en, climateText.en, historyText.en, {openMaintenance:"View maintenance", waitingForReading:"Still waiting for live data from Home Assistant. You can wait or retry."});
 const mainPages = [
@@ -73,7 +73,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     this.detail = null;
     let storage;try{storage=globalThis.localStorage;}catch{storage=null;}this.drafts=new Drafts(storage);
     this.deviceFilters = {floor:"", by:"", kind:"", name:"", room:"", group:"", provider:"", status:"", maintenance:""};
-    this.activityFilters = {q:"", source:"", group:"", kind:"", result:"", category:""};
+    this.activityFilters = {q:"", room:"", floor:"", alarm:"", source:"", group:"", kind:"", result:"", category:""};
     this.onDisconnected = () => {
       clearTimeout(this.readingTimeout);
       if (this.data) this.lastReading = {at:this.lastUpdate, smoke:this.data.sources.filter(s => s.status === "SMOKE_REPORTED").map(s => this.sourceName(s.entity_id)), count:this.data.sources.length + otherSources(this.data).length, hazards:this.liveAlarmLabels(false)};
@@ -206,7 +206,13 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
         }
         this.lastSnapshot = snapshot;
         this.data = data.available ? data : null;
+        if(data.available)this.reviewChoices(data);
         this.transport = data.available ? "ready" : "notLoaded";
+        if(firstReading) {
+          displayPrefs(this);
+          try{if(localStorage.getItem(this.displayKey+".sync")==="1")syncLayout(this,"load");}
+          catch { /* Local-only mode */ }
+        }
         if (firstReading) this.loadPageData(this.page);
         if (data.available && ["route","drill","coDrill","trend","homeCheck","startGuide"].includes(this.detail?.kind) && this.hasLiveAlarm(data)) {
           this.linkedIncident=null; this.go("incidents");
@@ -447,7 +453,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0-beta.16";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0-beta.17";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const brand = el("div", undefined, "brand");
@@ -604,7 +610,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
 
       if (!data.sources.length && !otherSources(data).length && !["overview", "devices", "maintenance", "settings", "climate"].includes(this.page) && !(this.page === "activity" && data.climate?.rules.length)) main.append(el("p", t.empty, "notice"), button(t.choose, () => this.choose(), "button primary"));
     }
-    const panelVersion="0.2.0-beta.16";
+    const panelVersion="0.2.0-beta.17";
     const backend=this.data?.panel_version;
     if(backend && backend!==panelVersion) {
       const banner=el("div",undefined,"notice panel-update");
@@ -1153,6 +1159,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       if (!src) { this.closeDialog(); return; }
       dialog.append(el("h2", src.name || t[detail.hazard + "Unnamed"]));
       this.sourceList(dialog, [], [{...src, kind:detail.hazard}]);
+      this.routeMap(dialog,detail.hazard,src);
       this.hazardDetails(dialog, src, detail.hazard);
     } else if (detail.kind === "source") {
       const source = this.data.sources.find(s => s.entity_id === detail.id);
@@ -1163,6 +1170,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       const shortcuts = el("div", undefined, "detector-actions");
       if (!this.hasLiveAlarm(this.data)) shortcuts.append(button(t.alarmRoute, () => this.openDialog({kind:"route", id:source.entity_id}), "button primary"));
       shortcuts.append(button(t.deviceReportTitle, () => this.openDialog({kind:"deviceReport", hazard:"smoke", id:source.entity_id, name:source.name})));
+      this.routeMap(dialog,"smoke",source);
       dialog.append(shortcuts);
       const props = el("dl");
       for (const [label, value] of [[t.state, source.ha_state || t.MISSING], [t.room, source.area_name || t.noRoom], [t.device, source.device_name], [t.manufacturer, source.manufacturer], [t.model, source.model]]) {

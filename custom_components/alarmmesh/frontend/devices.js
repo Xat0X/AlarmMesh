@@ -1,4 +1,4 @@
-import { matchesTerms, searchTerms, hazardKeys, hazardIcons, stateRank, kindIcons, stateIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.16";
+import { matchesTerms, searchTerms, hazardKeys, hazardIcons, stateRank, kindIcons, stateIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.17";
 
 export function batteryReading(source) {
   const health=source.identity_changed ? null : source.capability?.details?.maintenance;
@@ -357,6 +357,7 @@ export const withDevices = Base => class extends Base {
     }
     if (!this.hasLiveAlarm(data)) parent.append(this.homeCheckButton());
     const tools=el("div",undefined,"care-tools");
+    if(data.valve_diagnostics?.length) this.valveGuide(tools);
     const limits = el("details",undefined,"maintenance-limits");
     limits.append(el("summary",t.aboutInformation),el("p",t.maintenanceSummary),el("p",t.maintenanceNote));
     if (data.maintenance) {

@@ -1,5 +1,5 @@
-import { normalSearch as searchable, searchTerms, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, el, icon, button } from "./ui.js?v=0.2.0-beta.16";
-import { TEXT } from "./translations.js?v=0.2.0-beta.16";
+import { normalSearch as searchable, searchTerms, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, el, icon, button } from "./ui.js?v=0.2.0-beta.17";
+import { TEXT } from "./translations.js?v=0.2.0-beta.17";
 
 Object.assign(TEXT.nl, {
   groupSearch: "Zoek groep", groupAllKinds: "Alle soorten",
@@ -410,6 +410,114 @@ export const withGroups = Base => class extends Base {
     });
     root.prepend(path,identity);
   }
+  routeEditor(kind,group,section="phones") {
+    if(this.hasLiveAlarm(this.data)) return this.go("incidents");
+    if(kind==="smoke") return this.openDialog(section==="phones"?{kind:"settings"}:{kind:"edit",group,section});
+    this.openDialog({kind:"hazardRouting",hazard:kind,group,mode:group?"group":"defaults",section});
+  }
+  routeProfile(kind,target,matches) {
+    if(kind==="smoke") return {profile:this.privateSound(this.data.automation?.settings?.recipients?.find(p=>p.service===target)?.profile),origin:"shared"};
+    const prefs=this.data.phone_preferences;
+    const fallback=prefs?.profiles?.[kind]?.[target] || prefs?.inherited?.[kind]?.[target];
+    const options=matches.filter(g=>g.phones?.includes(target)).map(g=>g.phone_profiles?.[target]);
+    // Match routed_profile: critical first, explicit before inherited, then creation order.
+    const own=options.find(p=>p?.critical) || (fallback?.critical && options.some(p=>!p)?null:options.find(Boolean));
+    return {profile:this.privateSound(own || fallback),origin:own?"group":"default"};
+  }
+  routeMap(parent,kind,s) {
+    if(this.hasLiveAlarm(this.data))return;
+    const say=this._hass.language?.startsWith("nl")?(a,b)=>a:(a,b)=>b;
+    const t=this.t, smoke=kind==="smoke", id=smoke?s.entity_id:s.key;
+    const groups=(smoke?this.data.groups:(this.data.hazard_groups || []).filter(g=>g.kind===kind)).filter(g=>g.members.includes(id));
+    const box=el("section",undefined,"route-map"), path=el("div",undefined,"route-steps");
+    box.append(el("h3",say("Ingestelde alarmroute","Configured alarm route")),path);
+    const step=(title,glyph)=>{
+      const section=el("div"), head=el("strong",title);head.prepend(icon(glyph));section.append(head);path.append(section);return section;
+    };
+    const source=step(s.name || id,"map-marker-outline");
+    if(smoke?s.identity_changed || !["NO_SMOKE_REPORTED","SMOKE_REPORTED"].includes(s.status):!["on","off"].includes(s.state))
+      source.append(el("small",t.unavailable,"warning-text"));
+    const via=step(t.groupRoute,"source-branch");
+    for(const g of groups) via.append(button(g.name,()=>this.routeEditor(kind,g,"members"),"route-jump"));
+    if(!groups.length) via.append(el("span",smoke?t.noGroups:t.defaultPhones));
+    if(smoke) via.append(button(say("Gedeelde rookmeldingen","Shared smoke alerts"),()=>this.routeEditor(kind),"route-jump"));
+    const end=step(say("Bestemmingen","Destinations"),"bell-outline"), linked=new Set();
+    const configured=this.routeSet(kind,id,groups);
+    if(![...configured.keys()].some(k=>k.startsWith("phone:")))
+      end.append(button(say("Geen telefoon ingesteld","No phone configured"),()=>this.routeEditor(kind,groups[0]),"route-jump"));
+    for(const [key,text] of configured) {
+      const [type,target]=key.split(":");
+      let group, available=false, section;
+      if(type==="phone") {
+        group=groups.find(g=>g.phones?.includes(target));
+        available=this.data.automation?.recipients?.some(p=>p.service===target);
+        section="phones";
+      } else if(type==="valve" || type==="siren") {
+        const field=type==="valve"?"valves":"sirens";
+        const bindings=g=>smoke?(g.linking?.enabled && (g.origins || g.members).includes(id)?g.linking.bindings:[]):g[field];
+        group=groups.find(g=>bindings(g)?.some(b=>key===type+":"+b.target+":"+b.identity));
+        const binding=group && bindings(group).find(b=>key===type+":"+b.target+":"+b.identity);
+        available=binding && (smoke?group.linking_status!=="review_needed" && !group.binding_checks?.some(c=>!c.valid) &&
+          this.sounderSources().some(src=>src.capability?.status==="linkable" && src.capability.controls.some(b=>sameTarget(b,binding)) && !["UNREACHABLE","MISSING"].includes(src.status)):
+          this.groupAction(kind)?.choices.some(c=>sameTarget(c.binding,binding)));
+        section=smoke?"linking":"outputs";
+        if(group)linked.add(group.id);
+      } else {
+        group=groups.find(g=>g.id===target);
+        const [, ,entity,identity]=key.split(":");
+        const script=this.data.automation?.scripts?.find(a=>a.entity_id===entity && a.identity===identity);
+        available=script && script.available!==false;section="scripts";
+      }
+      const link=button(text,()=>this.routeEditor(kind,group,section),"route-jump");
+      if(!available) link.append(el("small",t.unavailable,"warning-text"));
+      end.append(link);
+    }
+    const actions=el("div",undefined,"actions");
+    for(const g of groups) {
+      if(!linked.has(g.id) && (smoke || this.groupAction(kind))) actions.append(button(g.name+" · "+(smoke?t.groupSirens:kind==="water"?t.groupValve:t.groupSirens),
+        ()=>this.routeEditor(kind,g,smoke?"linking":"outputs")));
+    }
+    box.append(actions,el("small",say("Controleer de actuele bereikbaarheid met een stille oefening.","Use a silent drill to check current availability.")));
+    parent.append(box);
+  }
+  copyReport(parent,label,content) {
+    const feedback=el("small");feedback.setAttribute("role","status");
+    const copy=button(label,async()=>{
+      const text=content();
+      try {
+        await navigator.clipboard.writeText(text);
+        feedback.textContent=this._hass.language?.startsWith("nl")?"Gekopieerd":"Copied";
+      } catch {
+        const field=el("textarea");field.readOnly=true;field.rows=6;field.value=text;
+        field.setAttribute("aria-label",label);feedback.replaceChildren(field);field.focus();field.select?.();
+      }
+    },"button copy-report");
+    copy.prepend(icon("content-copy"));parent.append(copy,feedback);
+  }
+  valveDiagnosis(parent) {
+    const say=this._hass.language?.startsWith("nl")?(a,b)=>a:(a,b)=>b;
+    const names={available:say("Beschikbaar","Available"),missing:say("Ontbreekt","Missing"),unavailable:this.t.unavailable,unpaired:say("Niet gekoppeld","Unpaired")};
+    const box=el("div",undefined,"valve-diagnosis");
+    for(const [index,d] of (this.data.valve_diagnostics || []).entries()) {
+      const choice=this.data.valve_choices?.find(c=>c.binding.target===d.target);
+      const saved=(this.data.hazard_groups || []).filter(g=>g.kind==="water").flatMap(g=>g.valves || []).filter(b=>b.target===d.target);
+      const status=!saved.length?"off":choice && saved.some(b=>sameTarget(choice.binding,b))?"configured":"review";
+      const head=el("h4","FrankEver FK-BV05 · "+(choice?.name || d.target || "#"+(index+1)));
+      const list=el("dl");
+      for(const [key,value] of [
+        [say("Hoofdschakelaar","Main switch"),names[d.switch]],
+        [say("Positiemeting","Position sensor"),names[d.position]+(Number.isFinite(d.percent)?" · "+d.percent+"%":"")],
+        [say("Opgeslagen kraanactie","Saved valve action"),status==="off"?say("Uit","Off"):status==="configured"?say("Ingesteld","Configured"):say("Controle nodig","Review required")],
+        [say("Fysieke stand","Physical position"),say("Niet geverifieerd","Not verified")]
+      ])list.append(el("dt",key),el("dd",value));
+      box.append(head,list);
+      if(!d.eligible) box.append(el("small",say("Niet beschikbaar voor automatische afsluiting","Unavailable for automatic closure"),"warning-text"));
+      this.copyReport(box,say("Anonieme diagnose kopiëren","Copy anonymous diagnostics"),()=>[
+        "AlarmMesh · FK-BV05 · Zigbee2MQTT","Switch "+d.switch,"Position "+d.position+" "+(d.percent??"—")+"%",
+        "Eligible "+!!d.eligible,"Closure "+status,"Physical position unverified"].join("\n"));
+    }
+    if(box.childElementCount)parent.append(box);
+  }
   // Evaluate the complete configuration, including still-present overlapping groups.
   routeSet(kind,id,groups) {
     const smoke=kind==="smoke", out=new Map(), t=this.t;
@@ -417,23 +525,33 @@ export const withGroups = Base => class extends Base {
     const settings=this.data.automation?.settings;
     const phones=smoke ? (settings?.enabled?settings.recipients.filter(p=>p.enabled).map(p=>p.service):[])
       : matches.length ? matches.flatMap(g=>g.phones || []) : hazardData(this.data,kind)?.configured_phones || [];
-    for(const target of phones) out.set("phone:"+target,t.phonesTab+" · "+this.routingPhoneName(target));
+    for(const target of new Set(phones)) {
+      const {profile,origin}=this.routeProfile(kind,target,matches);
+      out.set("phone:"+target,[t.phonesTab,this.routingPhoneName(target),this.phoneSummary(profile,origin)].join(" · "));
+    }
     for(const g of matches) {
       if(smoke && !(g.origins || g.members).includes(id)) continue;
       const sirens=smoke ? (g.linking?.enabled ? g.linking.bindings : []) : g.sirens || [];
-      for(const b of sirens) if(b.source!==id)
-        out.set("siren:"+b.target+":"+b.identity,t.linkedSirens+" · "+b.target);
-      for(const b of g.valves || []) out.set("valve:"+b.target+":"+b.identity,t.groupValve+" · "+b.target);
-      if(g.actions?.enabled) for(const phase of ["start","recovery"]) for(const a of g.actions[phase] || [])
-        out.set(phase+":"+g.id+":"+a.entity_id+":"+a.identity,(phase==="start"?t.groupStart:t.groupEnd)+" · "+a.entity_id);
+      for(const b of sirens) if(b.source!==id) {
+        const name=this.sounderSources().find(s=>s.entity_id===b.source)?.name;
+        out.set("siren:"+b.target+":"+b.identity,t.linkedSirens+" · "+(name || b.target));
+      }
+      for(const b of g.valves || []) {
+        const valve=this.data.valve_choices?.find(c=>sameTarget(c.binding,b));
+        out.set("valve:"+b.target+":"+b.identity,t.groupValve+" · "+(valve?.name || b.target));
+      }
+      if(g.actions?.enabled) for(const phase of ["start","recovery"]) for(const [index,a] of (g.actions[phase] || []).entries()) {
+        const script=this.data.automation?.scripts?.find(s=>s.entity_id===a.entity_id && s.identity===a.identity);
+        out.set(phase+":"+g.id+":"+a.entity_id+":"+a.identity,(phase==="start"?t.groupStart:t.groupEnd)+" "+(index+1)+" · "+(script?.name || a.entity_id));
+      }
     }
     return out;
   }
   groupImpact(kind,prior,next) {
     const say=this._hass.language?.startsWith("nl")?(a,b)=>a:(a,b)=>b;
     const before=kind==="smoke"?this.data.groups:(this.data.hazard_groups || []).filter(g=>g.kind===kind);
-    const after=before.filter(g=>!prior || g.id!==prior.id);
-    if(next) after.push({...next,id:prior?.id});
+    const after=before.flatMap(g=>!prior || g.id!==prior.id?[g]:next?[{...next,id:g.id}]:[]);
+    if(next && !prior) after.push(next);
     const box=el("section",undefined,"route-delta");
     box.append(el("h4",say("Wat verandert er per melder?","What changes for each detector?")));
     const sources=kind==="smoke"?this.data.sources:hazardData(this.data,kind)?.sources || [];
@@ -442,20 +560,35 @@ export const withGroups = Base => class extends Base {
       const was=this.routeSet(kind,id,before), now=this.routeSet(kind,id,after);
       const lost=[...was].filter(([key])=>!now.has(key)).map(([,v])=>v);
       const added=[...now].filter(([key])=>!was.has(key)).map(([,v])=>v);
-      const kept=[...now].filter(([key])=>was.has(key)).map(([,v])=>v);
+      const kept=[...now].filter(([key,v])=>was.get(key)===v).map(([,v])=>v);
+      const changed=[...now].filter(([key,v])=>was.has(key) && was.get(key)!==v);
+      const alerts=[];
+      const phone=k=>k.startsWith("phone:");
+      if([...was.keys()].some(phone) && ![...now.keys()].some(phone))
+        alerts.push(say("De laatste telefoon valt weg","Last phone removed"));
+      for(const [key] of changed) {
+        const target=key.slice(6);
+        const critical=groups=>this.routeProfile(kind,target,groups.filter(g=>g.members?.includes(id))).profile?.critical;
+        if(phone(key) && critical(before) && !critical(after)) alerts.push(say("Lagere prioriteit","Lower priority")+" · "+this.routingPhoneName(target));
+      }
+      const updates=changed.map(([key,v])=>[was.get(key),v]);
       const usesDefaults=kind!=="smoke" && !after.some(g=>g.members?.includes(id));
-      const key=JSON.stringify([lost,added,kept,usesDefaults]);
-      if(!buckets.has(key)) buckets.set(key,{names:[],lost,added,kept,usesDefaults});
+      const key=JSON.stringify([lost,added,kept,usesDefaults,updates,alerts]);
+      if(!buckets.has(key)) buckets.set(key,{names:[],lost,added,kept,usesDefaults,updates,alerts});
       buckets.get(key).names.push(sources.find(s=>(s.key || s.entity_id)===id)?.name || id);
     }
-    for(const {names,lost,added,kept,usesDefaults} of buckets.values()) {
+    for(const {names,lost,added,kept,usesDefaults,updates,alerts} of buckets.values()) {
       const line=el("div");
       line.append(el("strong",names.join(", ")));
       if(usesDefaults) line.append(el("small",say("Standaardtelefoons gelden na de wijziging","Default phones apply after the change")));
+      for(const text of alerts)line.append(el("p",text,"warning-text"));
+      for(const [old,current] of updates) {
+        line.append(el("p",say("Voor","Before")+" · "+old,"muted"),el("p",say("Na","After")+" · "+current,"delta-new"));
+      }
       if(lost.length) line.append(el("p",say("Vervalt","Removed")+" · "+lost.join(", "),"warning-text"));
       if(added.length) line.append(el("p",say("Nieuw","Added")+" · "+added.join(", "),"delta-new"));
       if(kept.length) line.append(el("p",say("Blijft","Unchanged")+" · "+kept.join(", ")));
-      if(!added.length && !kept.length) line.append(el("p",say("Geen meldingen of acties na deze wijziging","No notifications or actions after this change"),lost.length?"warning-text":"muted"));
+      if(!added.length && !kept.length && !updates.length) line.append(el("p",say("Geen meldingen of acties na deze wijziging","No notifications or actions after this change"),lost.length?"warning-text":"muted"));
       box.append(line);
     }
     return box;
@@ -470,6 +603,9 @@ export const withGroups = Base => class extends Base {
         "FK-BV05 (experimental) requires the main switch and position from the same Zigbee2MQTT device. Only off plus a new 0% reading confirms the command. Check the actual position yourself.")));
     const reasons={offline:this.t.unavailable,position:say("Controleer de hoofdschakelaar en positiemeting (%)","Check the main switch and position (%)"),close:say("Waterkraan of sluitfunctie niet bevestigd","Water valve or close capability not verified")};
     for(const item of issues) help.append(el("p",item.target+" · "+reasons[item.reason],"warning-text"));
+    if(!this.data.valve_diagnostics?.length)help.append(el("small",say(
+      "Geen FrankEver FK-BV05 herkend via Zigbee2MQTT.","No FrankEver FK-BV05 recognised via Zigbee2MQTT.")));
+    this.valveDiagnosis(help);
     parent.append(help);
   }
   reviewGroup(form, title, rows, preview, confirm, trigger, impact) {
@@ -699,6 +835,12 @@ export const withGroups = Base => class extends Base {
           }));
           const reportAvailability = () => {
             if (!this.data) return;
+            if(kind==="water") {
+              const old=outputBox.querySelector(".valve-guide");
+              const holder=el("div");this.valveGuide(holder);
+              const fresh=holder.firstElementChild;
+              if(old && old.textContent!==fresh.textContent){fresh.open=old.open;old.replaceWith(fresh);}
+            }
             action.choices = this.groupAction(kind).choices;
             choices.forEach((choice,index) => {
               const label = controls[index].parentElement;
@@ -806,6 +948,30 @@ export const withGroups = Base => class extends Base {
       }
       const profiles = () => Object.fromEntries(phones().map(id => [id, editors.get(id)?.()]).filter(([, p]) => p));
       if (!available.length) phoneBox.append(el("p", t.noCompanionPhones));
+      if(!isGroup && !isPreferences) {
+        const changes=el("div",undefined,"route-delta");
+        const say=this._hass.language?.startsWith("nl")?(a,b)=>a:(a,b)=>b;
+        const compare=()=>{
+          changes.replaceChildren();
+          const next=phones(), settings=profiles();
+          if(selected.length && !next.length)changes.append(el("p",say("Laatste standaardtelefoon valt weg","Last default phone removed"),"warning-text"));
+          for(const id of new Set([...selected,...next])) {
+            const prior=selected.includes(id), active=next.includes(id);
+            const old=this.privateSound(saved[id] || inherited[id]), now=this.privateSound(settings[id] || inherited[id]);
+            const oldText=prior?this.phoneSummary(old):t.disabled, newText=active?this.phoneSummary(now):t.disabled;
+            if(oldText===newText)continue;
+            const line=el("div");
+            line.append(el("strong",this.routingPhoneName(id)));
+            if(active && prior && old?.critical && !now?.critical)line.append(el("p",say("Lagere prioriteit","Lower priority"),"warning-text"));
+            line.append(el("p",say("Voor","Before")+" · "+oldText),el("p",say("Na","After")+" · "+newText,active?"delta-new":"warning-text"));
+            changes.append(line);
+          }
+          changes.hidden=!changes.childElementCount;
+        };
+        changes.hidden=true;fields.append(changes);
+        phoneBox.addEventListener("change",compare);phoneBox.addEventListener("input",compare);
+        phoneBox.addEventListener("click",()=>queueMicrotask(compare));
+      }
       if (isGroup) {
         const preview = el("section", undefined, "routing-preview");
         preview.append(el("h3", action ? t.routesAndActions : t.routeAfterSave));
@@ -839,14 +1005,9 @@ export const withGroups = Base => class extends Base {
             const sourceRoutes = routes.filter(g => g.members.includes(source.key));
             const names = routed.map(id => {
               const label = phoneLabels.get(id) || this.routingPhoneName(id) + " · " + t.unavailable;
-              const fallback = effectiveDefault(id);
-              const options = sourceRoutes.filter(g => g.phones.includes(id))
-                .map(g => g.phone_profiles?.[id]);
-              const inheritedCritical = fallback?.critical && options.includes(undefined);
-              const own = options.find(p => p?.critical) || (inheritedCritical ? undefined : options.find(Boolean));
-              const profile = this.privateSound(own || fallback);
+              const {profile,origin}=this.routeProfile(kind,id,sourceRoutes);
               if (!profile) return label;
-              const summary = this.phoneSummary(profile, own ? "group" : "default");
+              const summary = this.phoneSummary(profile,origin);
               const [platform, ...rest] = summary.split(" · ");
               return label + " · " + (label.endsWith(platform) ? rest.join(" · ") : summary);
             });

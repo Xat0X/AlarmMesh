@@ -338,6 +338,13 @@ class IndoorClimate:
     def __init__(self, panel):
         self.panel = panel
         self.hass = panel.hass
+        self.display_store = Store(
+            self.hass,
+            1,
+            f"alarmmesh.climate_display.{panel.entry.entry_id}",
+            atomic_writes=True,
+        )
+        self.display_lock = asyncio.Lock()
         self.visibility_store = Store(
             self.hass,
             1,
@@ -368,6 +375,33 @@ class IndoorClimate:
         self.equipment = ()
         self._watched_ids = {}
         self.last_view = None
+
+    async def display_layout(self, user_id, layout=None, revision=None):
+        """Private, opt-in presentation only. Never touch rules or source visibility."""
+        async with self.display_lock:
+            try:
+                saved = await self.display_store.async_load()
+                if saved is None:
+                    saved = {}
+                current = saved.get(user_id, {"revision": 0, "layout": {}})
+                if (
+                    self.closed
+                    or not user_id
+                    or not isinstance(current.get("layout"), dict)
+                    or not isinstance(current.get("revision"), int)
+                ):
+                    raise AutomationError("display_unavailable")
+                if layout is None:
+                    return current
+                if current["revision"] != revision:
+                    raise AutomationError("display_changed")
+                item = {"revision": revision + 1, "layout": layout}
+                await self.display_store.async_save({**saved, user_id: item})
+                return item
+            except AutomationError:
+                raise
+            except Exception as exc:
+                raise AutomationError("display_unavailable") from exc
 
     async def load_visibility(self):
         """Read presentation preferences independently of automation storage."""

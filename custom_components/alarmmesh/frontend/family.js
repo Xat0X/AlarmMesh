@@ -583,12 +583,7 @@ export function incidentDetail(panel, parent, id, other = null) {
     const more=panel.data.sources.filter(s=>s.status==="SMOKE_REPORTED" && episode?.origins.includes(s.entity_id) && !first.some(e=>e.source===s.entity_id));
     if(more.length)history.append(node("p",say("Ook nu rook gemeld door ", "Also reporting smoke now: ")+more.map(s=>panel.sourceName(s.entity_id)).join(", ")));
   }
-  for(const event of [...events].reverse()) {
-    const name=event.source ? panel.sourceName(event.source) : event.target;
-    const label=event.kind==="incident_clear" ? say("Alle betrokken melders meldden geen rook meer","All involved detectors reported clear") :
-      event.kind==="incident_origin" ? say("Rook waargenomen","Smoke observed") : panel.activityResult(event);
-    history.append(node("p",[panel.formatTime(event.observed_at),name,label].filter(Boolean).join(" · ")));
-  }
+  panel.smokeHistory(history,episode?.started || archived?.started || origins[0]?.observed_at,events);
   if (!episode && !viewCurrent.parentElement) parent.append(viewCurrent);
   if (other) parent.append(other);
 }

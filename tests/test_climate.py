@@ -1075,3 +1075,25 @@ async def test_batch_visibility_atomic(hass, indoor):
         and not calls
         and hass.states.get(sensor.entity_id) == original
     )
+
+
+async def test_private_layout_conflict_and_reset(hass, indoor):
+    climate, _, calls, sensor = indoor
+    initial = hass.states.get(sensor.entity_id)
+    layout = {
+        "names": {sensor.id: "Desk"},
+        "order": [sensor.id],
+        "favorites": [sensor.id],
+        "first": "humidity",
+    }
+    assert (await climate.display_layout("a", layout, 0))["revision"] == 1
+    assert (await climate.display_layout("b")) == {"revision": 0, "layout": {}}
+    with pytest.raises(AutomationError, match="display_changed"):
+        await climate.display_layout("a", {}, 0)
+    assert (await climate.display_layout("a"))["layout"] == layout
+    assert (await climate.display_layout("a", {}, 1))["layout"] == {}
+    assert (
+        not calls
+        and not climate.hidden_on_home
+        and hass.states.get(sensor.entity_id) == initial
+    )

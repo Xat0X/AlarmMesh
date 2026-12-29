@@ -1,5 +1,5 @@
-import { normalSearch, searchTerms, hazardKeys, kindIcons, hazardData, soundEntry, soundGroups, el, icon, button } from "./ui.js?v=0.2.0-beta.16";
-import { TEXT } from "./translations.js?v=0.2.0-beta.16";
+import { normalSearch, searchTerms, hazardKeys, kindIcons, hazardData, soundEntry, soundGroups, el, icon, button } from "./ui.js?v=0.2.0-beta.17";
+import { TEXT } from "./translations.js?v=0.2.0-beta.17";
 
 Object.assign(TEXT.nl, {
   findTask: "Snel zoeken", taskHint: "Taak of naam zoeken", noTasks: "Geen resultaat. Probeer een kortere naam of een alarmsoort.",
@@ -603,6 +603,17 @@ export const withPhones = Base => class extends Base {
     if(kind==='phones'){
       add(t.enableNotifications,Boolean(before.enabled),Boolean(after.enabled));add(t.recoveryNotification,Boolean(before.recovery),Boolean(after.recovery));
       const a=new Map((before.recipients||[]).map(r=>[r.service,r])),b=new Map((after.recipients||[]).map(r=>[r.service,r]));
+      const say=this._hass.language?.startsWith("nl")?(a,b)=>a:(a,b)=>b;
+      if(before.enabled && [...a.values()].some(p=>p.enabled) && (!after.enabled || ![...b.values()].some(p=>p.enabled)))
+        rows.push(say("Laatste telefoon voor rookmeldingen valt weg","Last phone for smoke alerts removed"));
+      for(const [key,old] of a) {
+        const next=b.get(key);
+        if(!next?.enabled || !old.enabled)continue;
+        if(old.profile?.critical && !next.profile?.critical)
+          rows.push(say("Lagere prioriteit","Lower priority")+" · "+this.routingPhoneName(key));
+        const prior=this.phoneSummary(this.privateSound(old.profile));
+        if(prior!==this.phoneSummary(this.privateSound(next.profile)))rows.push(say("Voor","Before")+" · "+this.routingPhoneName(key)+" · "+prior);
+      }
       for(const key of new Set([...a.keys(),...b.keys()])){const old=a.get(key),next=b.get(key),name=this.routingPhoneName(key);if(!same(old,next))rows.push(`${t[!next || !next.enabled?'changeRemoved':!old?'changeAdded':'changeChanged']}: ${name}${next?' · '+this.phoneSummary(this.privateSound(next.profile)):''}`);}
     }else{
       add(t.name,before.name??null,after.name);for(const [key,label] of [['members',t.members],['origins',t.groupActionOrigins]]){const a=before[key] || (key==='origins'?before.members:[]) || [],b=after[key] || (key==='origins'?after.members:[]) || [];for(const id of new Set([...a,...b]))if(a.includes(id)!==b.includes(id))rows.push(`${t[b.includes(id)?'changeAdded':'changeRemoved']}: ${label} · ${this.sourceName(id)}`);}

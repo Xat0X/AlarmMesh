@@ -497,21 +497,38 @@ For maintenance, open **Detectors → a detector → Record maintenance**. Choos
 
 ## Woningcontrole en wijzigingen / Home checks and changes
 
-**Woning** toont aandachtspunten op basis van de huidige gegevens. Open **Woningcontrole** voor de volledige stille controle. Een melder zonder telefoon kan een bewuste keuze zijn. Bij een actief incident gaat het alarm voor.
+**Woning → Woningcontrole** groepeert ontbrekende gegevens, onbereikbare bestemmingen en keuzes zonder telefoon. Tik op een melder of groep om de relevante instelling te openen. **Bewust zonder telefoon** onthoudt je keuze in deze browser voor deze gebruiker. Je kunt ze intrekken. Bij een gewijzigde route vraagt AlarmMesh opnieuw aandacht. Deze keuze wijzigt geen meldingen en verbergt geen storing. Een actief alarm krijgt voorrang.
 
-**Alarmgroepen** toont vóór het bewaren en verwijderen welke bestemmingen per melder bijkomen, wegvallen en blijven. Een watermelder die zijn laatste groep verlaat, gebruikt opnieuw de standaardtelefoons. Een groep zonder telefoons blijft een bewuste keuze. Voor rook gelden de gedeelde telefooninstellingen. Controleer ook geluid en prioriteit in het volledige routeoverzicht.
+**Melders** toont de ingestelde route per melder. Tik op de groep of bestemming om die aan te passen. Met **Stille oefening** controleer je de actuele gegevens zonder iets te versturen. **Alarmgroepen** vergelijkt de bestemmingen vóór en na bewaren of verwijderen. Bekijk ook de waarschuwing als de laatste telefoon wegvalt of de prioriteit daalt. Overlappende groepen tellen mee. Een watermelder buiten alle groepen gebruikt de standaardtelefoons. Een groep met een lege telefoonlijst overschrijft die standaard. Rookmeldingen gebruiken de gedeelde instellingen.
 
-**Incidenten** toont per lek de volgorde van meldingen, sluitopdrachten en terugmeldingen. Een aanvaarde opdracht bevestigt geen ontvangst op een telefoon. Oudere resultaten zonder tijdstip staan afzonderlijk.
+**Binnenklimaat → Woning indelen** heeft twee delen.
 
-**Binnenklimaat → Woning indelen** past de zichtbaarheid voor alle AlarmMesh-gebruikers aan. Filter bijvoorbeeld op een ruimte en bekijk het aantal vóór je bevestigt. De selectie omvat alle gefilterde pagina’s, maximaal 1000 metingen per wijziging. De sensoren, regels en Home Assistant-entiteiten blijven ongewijzigd. Kies je voorkeursmeting of open de naam van een sensor om een korte naam te bewaren. Die keuzes gelden alleen voor deze browser en gebruiker. Wis de korte naam en bewaar om de oorspronkelijke naam te herstellen. Een pijl geeft drie opeenvolgende stijgende of dalende waarden aan, waargenomen tijdens dit paneelbezoek over minstens één minuut binnen een kwartier. Alarmen en actieve regels houden voorrang.
+- Zichtbaarheid geldt voor iedereen in AlarmMesh. Filter op ruimte en kies bijvoorbeeld alleen temperatuur, luchtvochtigheid of CO₂. Kijk het aantal na voor je bevestigt. Alle gefilterde pagina’s tellen mee tot 1000 metingen. Entiteiten, metingen en regels blijven ongewijzigd.
+- In **Mijn indeling** zet je favorieten met de ster vooraan en rangschik je binnen elke ruimte met de pijlen. Waarschuwingen blijven voorrang krijgen. Open een sensornaam voor een korte naam. **Persoonlijke indeling herstellen** wist namen, favorieten en volgorde. De gedeelde zichtbaarheid blijft behouden.
 
-**Home** summarises current readings and missing destinations. Open **Whole-home check** to preview all routes silently. Phone alerts may intentionally be off. A live incident takes priority.
+De persoonlijke indeling staat eerst alleen in je browser. **Synchroniseren met mijn account** laadt je bestaande indeling uit AlarmMesh in Home Assistant. Bij het eerste gebruik wordt je lokale indeling opgeslagen. Kies op elk ander toestel afzonderlijk voor synchronisatie. Open het paneel opnieuw of kies **Accountindeling herladen** om andere wijzigingen te zien. Bij een conflict blijft de al bewaarde versie behouden. **Sync stoppen** behoudt je plaatselijke kopie. Wil je de accountindeling wissen, herstel die dan vóór je de synchronisatie stopt.
 
-**Alarm groups** shows destinations added, lost and retained for each detector before saving or deleting. Removing a water sensor from its last group restores the default recipients. A group with no phones overrides the defaults. Smoke alerts use shared phone settings. Review sound and priority in the full route preview.
+**24 uur** laadt op aanvraag een korte grafiek. **Grafiek** opent de uitgebreide geschiedenis. Een richtingspijl gebruikt drie stijgende of dalende waarden uit dit paneelbezoek, over minstens één minuut binnen een kwartier.
 
-**Incidents** shows phone requests, valve commands, feedback and recovery in time order for each leak. Acceptance by Home Assistant does not confirm delivery. Older results without timestamps appear separately.
+**Onderhoud → Waterkraan controleren** toont voor herkende FrankEver FK-BV05-toestellen de hoofdschakelaar, positiemeting en opgeslagen kraanactie. De anonieme diagnose bevat geen namen of apparaat-ID’s. De fysieke stand blijft afzonderlijk te controleren.
 
-**Indoor climate → Organise Home** applies visibility to everyone in AlarmMesh. Filter by room and confirm the count across all filtered pages, up to 1,000 changes at once. This leaves entities, measurements and rules untouched. Select a preferred metric or open a sensor name and save a short label. Clear the label to reset it. These preferences stay in this browser for this user. An arrow indicates three consistently rising or falling values observed in this session over at least one minute within fifteen minutes. Active rules retain priority.
+**Logboek → Meer filters** combineert verdieping, ruimte en alarmsoort op basis van beschikbare gegevens. Per pagina zie je maximaal 100 gebeurtenissen. Open het incident voor de volgorde en de tijd sinds de eerste melding. Bij ontbrekende tijdstippen blijft de tijd onbekend. Een aanvaarde opdracht bevestigt geen ontvangst op een telefoon. **Anonieme tijdlijn kopiëren** gebruikt alleen de alarmsoort, relatieve tijden en vaste omschrijvingen.
+
+### Home checks and personal layouts
+
+**Home → Whole-home check** groups problems and phone suggestions. Select the affected item to review it. **Intentionally no phone** records a reversible preference for this browser and user. A changed route brings the suggestion back. Alerts and faults remain unaffected. Live incidents take priority.
+
+**Detectors** shows each configured route. Select a group or destination to edit it. A silent drill reviews the current route without sending commands. **Alarm groups** compares destinations, sounds and priorities before saving or deleting. Look for last-phone and lower-priority warnings. Overlapping groups count. An ungrouped leak detector uses default phones. An empty group phone list overrides the defaults. Smoke alerts use shared settings.
+
+**Indoor climate → Organise Home** changes visibility for everyone in AlarmMesh. Choose a room or metric and check the count before confirming. The change covers all filtered pages, up to 1,000 readings. Entities, measurements and rules keep working.
+
+Use **My layout** to star favourites and move readings within each room. Warnings have priority. Open the sensor name to set a short label. **Reset personal layout** clears names, favourites and order while preserving shared visibility. **24 hours** loads a small chart on demand. **Chart** opens the full history. A trend arrow uses three consecutive rises or falls observed during the current session over at least one minute within fifteen minutes.
+
+Layouts are local by default. **Sync with my account** loads the existing layout from AlarmMesh in Home Assistant or saves your local layout on first use. Opt in separately on each device. Reopen the panel or reload the account layout to see changes. Conflicting writes are rejected. Stopping sync keeps a local copy. To clear the account layout, reset it before stopping sync.
+
+**Maintenance → Check water valve** shows the recognised FrankEver FK-BV05 main switch, position reading and saved action. Copy anonymous diagnostics without device names or IDs. Verify the physical position separately.
+
+**Logbook → More filters** combines floor, room and alarm type where metadata is available. Pages hold up to 100 events. An incident shows elapsed times where recorded. Acceptance by Home Assistant does not confirm phone delivery. **Copy anonymous timeline** includes only the type, relative times and fixed descriptions.
 
 ## Waterkraan sluiten / Close water valve
 

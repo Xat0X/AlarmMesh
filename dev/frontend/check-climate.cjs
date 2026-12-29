@@ -71,7 +71,7 @@ const assert = require("node:assert/strict");
       await panel.locator(".save-alias").first().click();
       await panel.locator(".reading-source h3").filter({hasText:"Suite"}).first().waitFor();
       await panel.locator(".arrange-readings summary").click();
-      await panel.locator(".arrange-readings select").selectOption("co2");
+      await panel.locator(".arrange-readings select[data-sticky=display-order]").selectOption("co2");
       await panel.locator(".batch-toggle").last().click();
       await panel.locator(".batch-save").waitFor();
       assert.equal(await page.evaluate(()=>window.calls.length),0);
