@@ -1,3 +1,4 @@
+import { ThemePreference } from "./themes.js?v=0.2.0-beta.18";
 // A signed-in family member can read the specific alert within their HA permissions.
 const labels = {
   en:{title:"Incident from your notification",loading:"Loading this incident…",offline:"Connection lost. Waiting for current information.",missing:"This incident is unavailable or you do not have access to its detector.",active:"Incident open",cleared:"Incident cleared",retained:"Recorded incident",smoke:"Smoke",co:"Carbon monoxide",heat:"Heat",gas:"Gas",manual:"Manual alarm",water:"Water leak",level:"Water level",start:"Reported",end:"Cleared",dashboard:"Open dashboard",details:"View incident details",unknown:"Detector reading unavailable"},
@@ -13,17 +14,20 @@ const element = (tag, text) => {
 class PhoneIncident extends HTMLElement {
   constructor() {
     super(); this.attachShadow({mode:"open"});
+    this.appearance = new ThemePreference(this);
     this.locationChanged = () => this.sync();
     this.disconnected = () => {this.reset(); this.status = "offline"; this.draw();};
     this.ready = () => this.sync(true);
   }
-  set hass(value) {this.ha = value; if (this.isConnected) this.sync();}
+  set hass(value) {this.ha = value; this.appearance.context(value); if (this.isConnected) this.sync();}
   connectedCallback() {
+    this.appearance.connect();
     window.addEventListener("popstate", this.locationChanged);
     window.addEventListener("location-changed", this.locationChanged);
     this.sync(true);
   }
   disconnectedCallback() {
+    this.appearance.disconnect();
     window.removeEventListener("popstate", this.locationChanged);
     window.removeEventListener("location-changed", this.locationChanged);
     this.detach(); this.reset(); clearTimeout(this.elapsedTimer);
@@ -68,7 +72,7 @@ class PhoneIncident extends HTMLElement {
     clearTimeout(this.elapsedTimer);
     const css = this.shadowRoot.querySelector("link") || element("link");
     css.rel = "stylesheet";
-    css.href = "/alarmmesh-assets/phone-incident.css?v=0.2.0-beta.18";
+    css.href = "/alarmmesh-assets/phone-incident.css?v=0.2.0-beta.18-r2";
     const main = element("main"), heading = element("h1",t.title);
     main.classList.toggle("dark", Boolean(this.ha?.themes?.darkMode));
     const logo = element("img"); logo.src = "/alarmmesh-brand/icon.png"; logo.alt = ""; logo.width = logo.height = 36;

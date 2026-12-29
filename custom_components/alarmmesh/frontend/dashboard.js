@@ -1,18 +1,21 @@
-﻿/* The same authenticated snapshot as the admin panel. Drop it on disconnect,
+import { ThemePreference } from "./themes.js?v=0.2.0-beta.18";
+/* The same authenticated snapshot as the admin panel. Drop it on disconnect,
  * user changes or unload, including when an older subscription resolves late. */
 class FamilyCard extends HTMLElement {
+  appearance = new ThemePreference(this);
   static getStubConfig() { return {}; }
   getCardSize() { return 2; }
   setConfig() { this.draw(); }
   set hass(value) {
+    this.appearance.context(value);
     const changed=this.ha?.connection!==value.connection || this.ha?.user?.id!==value.user?.id || this.admin!==value.user?.is_admin;
     const appearanceChanged=this.ha?.language!==value.language || this.ha?.themes?.darkMode!==value.themes?.darkMode;
     this.ha=value; this.admin=value.user?.is_admin;
     if(changed && this.isConnected)this.bind();
     else if(appearanceChanged)this.draw();
   }
-  connectedCallback() { this.bind(); }
-  disconnectedCallback() { this.unbind(); }
+  connectedCallback() { this.appearance.connect(); this.bind(); }
+  disconnectedCallback() { this.appearance.disconnect(); this.unbind(); }
   unbind() {
     this.token={};this.data=null;
     if(this.stop)Promise.resolve(this.stop()).catch(()=>{});
@@ -115,6 +118,13 @@ const dashboardStyles = `
 .am-dash { --am-ink:var(--primary-text-color,#142d40); --am-muted:var(--secondary-text-color,#52677a); --am-surface:var(--ha-card-background,var(--card-background-color,#fff)); --am-line:var(--divider-color,#dfe7ed); --am-teal:#006e6b; --am-alert:#b31d32; --am-warn:#885100; display:block; min-width:0; border:1px solid var(--am-line); border-radius:var(--ha-card-border-radius,16px); background:var(--am-surface); color:var(--am-ink); overflow-wrap:anywhere; }
 .am-dash.am-dark { --am-ink:var(--primary-text-color,#f3f7ff); --am-muted:var(--secondary-text-color,#b4c6db); --am-surface:var(--ha-card-background,var(--card-background-color,#162334)); --am-line:var(--divider-color,#2e4055); --am-teal:#72e3d1; --am-alert:#ff9b9f; --am-warn:#ffd08c; }
 .am-dash { container:household / inline-size; }
+:is(alarmmesh-family-card,alarmmesh-household-card)[data-am-theme]:not([data-am-theme=classic]) > .am-dash {
+  --am-ink:var(--mesh-ink); --am-muted:var(--mesh-muted); --am-surface:var(--mesh-surface);
+  --am-line:var(--mesh-line); --am-teal:var(--mesh-accent);
+}
+:is(alarmmesh-family-card,alarmmesh-household-card)[data-am-theme]:not([data-am-theme=classic]) > .am-dash[data-tone=quiet] .am-status {
+  --am-tone:var(--mesh-ok);
+}
 .am-dash[data-tone=alarm] .am-reading[data-state=on] { padding:14px 0; gap:8px 12px; }
 .am-dash .am-reading[data-state=on] strong { font-size:1.1em; }
 .am-dash .am-reading[data-state=on] span { color:var(--am-alert); font-weight:600; }
@@ -182,11 +192,13 @@ class HouseholdEditor extends HTMLElement {
   }
 }
 class HouseholdCard extends HTMLElement {
+  appearance = new ThemePreference(this);
   static getConfigElement() { return node("alarmmesh-household-editor"); }
   static getStubConfig() { return {}; }
   getCardSize() { return 3; }
   setConfig(config) { this.config=config; this.signature=null; this.draw(); }
   set hass(value) {
+    this.appearance.context(value);
     const previous = this.ha;
     const changed = previous?.connection !== value.connection;
     const userChanged = previous?.user?.id !== value.user?.id;
@@ -208,8 +220,8 @@ class HouseholdCard extends HTMLElement {
     }
     this.draw();
   }
-  connectedCallback() { this.bind(); this.draw(); }
-  disconnectedCallback() {
+  connectedCallback() { this.appearance.connect(); this.bind(); this.draw(); }
+  disconnectedCallback() { this.appearance.disconnect();
     this.unbind(); this.seen?.clear();
     this.down=true; this.waitFresh=true; this.beforeOfflineStates=this.ha?.states;
   }

@@ -8,7 +8,16 @@ Place active incidents first, then unavailable or uncertain inputs, then routine
 
 ## Colors
 
-Use the semantic variables from `custom_components/alarmmesh/frontend/panel.css`. The dashboard and the standalone phone view have separate shadow roots. Check both when changing the palette.
+Use the semantic variables from the panel stylesheet. The Classic palette below is the original fallback. The shared ThemePreference in themes.js supplies scoped values to the panel, native dialogs, light DOM dashboard cards and standalone incident view. Keep Home Assistant's own style and mode intact.
+
+| Theme | Light action | Dark action | Quiet home |
+| --- | --- | --- | --- |
+| Aurora / Poollicht (default) | #5140b8 | #beb0ff | Violet sky and mint windows |
+| Dune & Pine / Duin & den | #196347 | #afde98 | Sage and terracotta |
+| Graphite & Gold / Grafiet & goud | #795000 | #ffd16a | Charcoal grid and gold outlines |
+| Classic / Klassiek | #006e6b | #72e3d1 | Original teal |
+
+Keep the picker accessible as a single radio group. Check all four palettes with live updates, blocked storage and account changes. Restrict decorative backgrounds to quiet states.
 
 | Meaning | Light | Dark |
 | --- | --- | --- |

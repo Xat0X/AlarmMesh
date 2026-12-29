@@ -28,7 +28,7 @@ for(const theme of themes)assert(["light","dark"].includes(theme),"Unknown theme
 for(const width of widths)assert(Number.isSafeInteger(width)&&width>0,"Invalid width");
 const defaults = "home,devices,detector,groups,water,heat,smoke,phones,sound,logbook,maintenance,settings,practice,active,incident,phoneincident,alarmedit,family,empty,faults,small,large";
 const screens=(options.screens||defaults).split(",");
-const extras="audition,find,devicephones,android,phonepreview,rooms,catalog,support,diagnostics,lowbattery,otheronly,nogroups,nophones,valve,valvelog,largegroups,editor,care,privacy,heatdetails,activity,flat,nofloor,unassigned,studio,single,phoneoff,grouproute,scrollalarm";
+const extras="themechooser,audition,find,devicephones,android,phonepreview,rooms,catalog,support,diagnostics,lowbattery,otheronly,nogroups,nophones,valve,valvelog,largegroups,editor,care,privacy,heatdetails,activity,flat,nofloor,unassigned,studio,single,phoneoff,grouproute,scrollalarm";
 const known=new Set((defaults+","+extras).split(","));
 for(const view of screens)assert(known.has(view),"Unknown screen "+view);
 const failures = [], results = [], checks = [];
@@ -185,9 +185,10 @@ async function display(view) {
     data.phone_preferences.inherited={};
   }
   send(data);
-  const routes={scrollalarm:"devices",grouproute:"groups",phoneoff:"phones",catalog:"catalog",support:"matterHelp",diagnostics:"diagnostics",rooms:"rooms",care:"maintenance",privacy:"phones",editor:"groups",heatdetails:"devices",activity:"activity",valvelog:"activity",nogroups:"groups",largegroups:"groups",nophones:"phones",devices:"devices",detector:"devices",large:"devices",groups:"groups",water:"groups",heat:"groups",smoke:"groups",phones:"phones",sound:"phones",phonepreview:"phones",devicephones:"phones",android:"phones",alarmedit:"groups",settings:"settings",maintenance:"maintenance",logbook:"activity"};
+  const routes={themechooser:"settings",scrollalarm:"devices",grouproute:"groups",phoneoff:"phones",catalog:"catalog",support:"matterHelp",diagnostics:"diagnostics",rooms:"rooms",care:"maintenance",privacy:"phones",editor:"groups",heatdetails:"devices",activity:"activity",valvelog:"activity",nogroups:"groups",largegroups:"groups",nophones:"phones",devices:"devices",detector:"devices",large:"devices",groups:"groups",water:"groups",heat:"groups",smoke:"groups",phones:"phones",sound:"phones",phonepreview:"phones",devicephones:"phones",android:"phones",alarmedit:"groups",settings:"settings",maintenance:"maintenance",logbook:"activity"};
   await panel.go(routes[view]||"overview");
   switch(view){
+    case "themechooser":panel.shadowRoot.querySelector(".theme-picker").open=true;break;
     case "grouproute":panel.shadowRoot.querySelector(".smoke-group .group-expand")?.click();break;
     case "valve":panel.linkedIncident="water-live";await panel.go("incidents");break;
     case "privacy":panel.openDialog({kind:"hazardRouting",mode:"preferences"});break;
@@ -453,6 +454,12 @@ async function matrix(browser,lang,theme,width){
   await page.route("**/*", serve);
   try{
     await page.goto(origin+"/alarmmesh");
+    if (options.design) {
+      assert.ok(["aurora","dune","graphite","classic"].includes(options.design));
+      await page.evaluate(id=>{
+        for (const user of ["sim","sim-member"]) localStorage.setItem("alarmmesh:theme:v1:"+user,id);
+      },options.design);
+    }
     if(options.text) await page.addStyleTag({content:`html{font-size:${Number(options.text)}%}body{font-size:1rem}`});
     if(options.sidebar) await page.addStyleTag({content:`body{margin-left:${Number(options.sidebar)}px}`});
     // Before any synthetic navigation, simulate the space reserved by the HA host.
@@ -460,6 +467,33 @@ async function matrix(browser,lang,theme,width){
     if(startup) await page.addStyleTag({content:"body{padding-top:36px}alarmmesh-panel{--safe-bottom:30px}"});
     await page.evaluate(setup,{lang,dark:theme==="dark",mdi,haPalette:options.palette==="ha",snapshots:{usual:household(lang),large:household(lang,90),empty:household(lang,0),small:household(lang,3)}});
     await page.locator("alarmmesh-panel main").waitFor();
+    if (options.appearance) {
+      await page.evaluate(display,"settings");
+      const host=page.locator("alarmmesh-panel");
+      const current=()=>host.getAttribute("data-am-theme");
+      assert.equal(await current(),options.design||"aurora");
+      await host.locator(".theme-picker > summary").click();
+      const radios=host.locator(".theme-choice input");
+      assert.equal(await radios.count(),4);
+      const surfaces=new Set();
+      for(const design of ["dune","graphite","classic","aurora"]) {
+        await host.locator('.theme-sample[data-scheme="'+design+'"]').click();
+        assert.equal(await current(),design);
+        assert.equal(await host.locator(".theme-picker :checked").inputValue(),design);
+        assert.equal(await page.evaluate(()=>localStorage.getItem("alarmmesh:theme:v1:sim")),design);
+        surfaces.add(await host.locator(".shell").evaluate(el=>getComputedStyle(el).backgroundColor));
+      }
+      assert.equal(surfaces.size,4);
+      await radios.first().focus();
+      await page.keyboard.press("ArrowRight");
+      assert.equal(await current(),"dune");
+      await page.evaluate(()=>window.panel.render());
+      assert.equal(await host.evaluate(el=>el.shadowRoot.activeElement?.value),"dune");
+      await page.keyboard.press("ArrowLeft");
+      assert.equal(await current(),"aurora");
+      if (options.design) await host.locator('.theme-sample[data-scheme="'+options.design+'"]').click();
+      checks.push({key,name:"theme preview, persistence, keyboard and focus after refresh",ok:true});
+    }
     if(startup){
       const measure=()=>page.evaluate(async()=>{
         await new Promise(resolve=>requestAnimationFrame(resolve));
@@ -496,6 +530,23 @@ async function matrix(browser,lang,theme,width){
         const start=Date.now();
         await page.evaluate(display,view);
         const renderMs=Date.now()-start;
+        if (options.appearance) {
+          const tag = view === "family" ? "alarmmesh-household-card" :
+            view === "phoneincident" ? "alarmmesh-phone-incident" : "alarmmesh-panel";
+          const expected = options.design || "aurora";
+          assert.equal(await page.locator(tag).getAttribute("data-am-theme"),expected);
+          const tones = await page.locator(tag).evaluate(host=>{
+            const root = host.shadowRoot || host;
+            const target = root.querySelector("dialog[open]") || root.querySelector(".shell, .am-dash, main");
+            const css = getComputedStyle(target);
+            const surface = target.matches(".am-dash") ? "--am-surface" : target.matches("main") ? "--paper" : "--surface";
+            const token = key => css.getPropertyValue(key).trim();
+            return [token(surface),token("--mesh-surface")];
+          });
+          assert.ok(tones[0]);
+          if (expected === "classic") assert.equal(tones[1],"");
+          else assert.equal(tones[0],tones[1]);
+        }
         if(!options.noshots)await page.screenshot({path:path.join(out,key+"-"+view+".png"),animations:"disabled"});
         const info={key,view,...await page.evaluate(inspect,{view,checkReach:options.reach}),renderMs};
         if(errors.length)throw Error(errors.splice(0).join(", "));

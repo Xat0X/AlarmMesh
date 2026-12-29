@@ -2,6 +2,12 @@
 
 [Verken de voorbeeldwoning](../README.nl.md) · [English quick guide](#find-a-task) · [Install AlarmMesh](installation.md)
 
+## Kleurenthema
+
+Ga naar **Instellingen → Kleurenthema** en tik op een voorbeeld. Je ziet de verandering meteen. Kies **Poollicht** (standaard), **Duin & den**, **Grafiet & goud** of **Klassiek** voor de vertrouwde blauwgroene kleuren. Home Assistant bepaalt of je de lichte of donkere variant ziet. Alarmen en waarschuwingen houden hun eigen kleuren en tekst.
+
+De keuze geldt voor je Home Assistant-account in deze browser of app, ook op de AlarmMesh-dashboardkaarten en de incidentpagina van een melding. Kies op elk ander toestel opnieuw je thema. Als lokale opslag geblokkeerd is, geldt de keuze zolang het paneel open blijft. Je woningindeling en alarmregels blijven ongewijzigd.
+
 ## Woning en Logboek
 
 Met het toetsenbord kom je via **Naar inhoud** rechtstreeks bij de paginatitel. Open een melder om bij een rustige status de ingestelde alarmroute te bekijken. Tik op een groepsnaam om de leden te bekijken of op een bestemming om de bijbehorende instellingen te openen. Bij een actief alarm krijgt het incident voorrang.
@@ -43,6 +49,10 @@ Open **AlarmMesh** in de zijbalk van Home Assistant. Onderaan een klein scherm v
 - **Woning → Onderhoud** bundelt verbinding, batterij en testinformatie. Open een melder voor de details. Met **Meldingen op telefoon** kies je wie onderhoudsberichten ontvangt. Open **Herinneringen** en kies een rookmelder om een herinnering in te stellen of te wijzigen. Je kunt ook rechtstreeks op een waarschuwing op Woning tikken. Bij het tandwiel vind je toestelondersteuning en de installatiehulp met diagnose.
 
 ## Find a task
+
+Open **Settings → Colour theme** and tap a preview to apply **Aurora** (default), **Dune & Pine**, **Graphite & Gold** or **Classic** (the original teal palette). Home Assistant controls light and dark mode. Alarm and warning colours and labels stay consistent.
+
+The panel, dashboard cards and phone incident view share the choice for your Home Assistant account in this browser or app. Choose it separately on other devices. If storage is blocked, the choice lasts while the panel stays open. It leaves your layout and alarm rules unchanged.
 
 Use **Skip to content** to reach the heading from the keyboard. When there is no active alarm, open a detector to inspect its configured route. Select a group for its members or a destination for its settings. Active incidents take priority.
 
@@ -495,7 +505,7 @@ Open **Home → Silent practice** or **Detectors → a detector → What happens
 
 Smoke alerts carry the incident's relative HA URL in both mobile notification fields. Opening it requires the usual panel permissions. Incident observations follow the activity history limit of 30 days and 1,000 entries. A missing reference opens an explanation. [Companion notification links](https://companion.home-assistant.io/docs/notifications/notifications-basic/#opening-a-url)
 
-In a UI-managed dashboard, register `/alarmmesh-assets/dashboard.js?v=0.1.4` once as a **JavaScript module** under **Settings → Dashboards → Resources** (advanced mode). Then **Edit dashboard → Add card → AlarmMesh**. For a manual card, use `type: custom:alarmmesh-family-card`. In YAML-managed dashboards declare the same URL under `lovelace.resources` with `type: module`. The card uses the panel's administrator permissions. [Home Assistant custom dashboard cards](https://developers.home-assistant.io/docs/frontend/custom-ui/custom-card/)
+In a UI-managed dashboard, register `/alarmmesh-assets/dashboard.js?v=0.2.0-beta.18` once as a **JavaScript module** under **Settings → Dashboards → Resources** (advanced mode). Then **Edit dashboard → Add card → AlarmMesh**. For a manual card, use `type: custom:alarmmesh-family-card`. In YAML-managed dashboards declare the same URL under `lovelace.resources` with `type: module`. The card uses the panel's administrator permissions. [Home Assistant custom dashboard cards](https://developers.home-assistant.io/docs/frontend/custom-ui/custom-card/)
 
 For maintenance, open **Detectors → a detector → Record maintenance**. Choose a date and the type of entry. After a lost reply, use **Check saved entry**. The journal retains the latest 500 entries per integration and binds each to the registered detector identity. The [five-minute family tour and local evidence](family-review.md) cover all four tasks.
 

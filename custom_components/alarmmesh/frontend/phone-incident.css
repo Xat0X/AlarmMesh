@@ -44,3 +44,9 @@ main :is(a,button) { touch-action:manipulation; min-height:44px; }
   li strong { font-size:1.125rem; }
   li span { font-size:1rem; }
 }
+
+:host([data-am-theme]:not([data-am-theme=classic])) main {
+  --bg:var(--mesh-bg); --paper:var(--mesh-surface); --ink:var(--mesh-ink);
+  --muted:var(--mesh-muted); --line:var(--mesh-line);
+  --accent:var(--mesh-accent); --on-accent:var(--mesh-on);
+}

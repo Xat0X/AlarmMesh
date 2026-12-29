@@ -5181,3 +5181,83 @@ test("one labelled maintenance button opens exactly the chosen configuration iss
     panel.remove();
   }
 });
+
+test("Aurora is the default and preferences follow each user locally without HA writes", async t => {
+  const prior = globalThis.localStorage;
+  const store = new Map([["alarmmesh:theme:v1:case-a","constructor"]]);
+  globalThis.localStorage = {getItem:key=>store.get(key),setItem:(key,value)=>store.set(key,value)};
+  const {panel,root,transport,calls} = setup("nl");
+  t.after(()=>{panel.remove();globalThis.localStorage=prior;});
+  const context = (id,darkMode=false) => {
+    panel.hass = {...panel._hass,user:{id,is_admin:true},themes:{darkMode}};
+    transport.callbacks.at(-1)(normal());
+    panel.go("settings");
+  };
+  context("case-a");
+  assert.equal(panel.dataset.amTheme,"aurora");
+  assert.equal(root.querySelector(".theme-current").textContent,"Poollicht");
+  assert.equal(root.querySelectorAll(".theme-choice").length,4);
+  const control = root.querySelector(".theme-sample[data-scheme=dune]").nextElementSibling;
+  const previous = transport.callbacks.length;
+  control.checked = true;
+  control.dispatchEvent(new Event("change"));
+  assert.equal(panel.dataset.amTheme,"dune");
+  assert.equal(root.querySelector(".theme-current").textContent,"Duin & den");
+  assert.equal(root.querySelector(".theme-sample[data-scheme=dune]").nextElementSibling,control);
+  assert.equal(transport.callbacks.length,previous);
+  const light=panel.style.getPropertyValue("--mesh-bg");
+  context("case-a",true);
+  assert.notEqual(panel.style.getPropertyValue("--mesh-bg"),light);
+  assert.equal(panel.dataset.amTheme,"dune");
+  context("case-b");
+  assert.equal(panel.dataset.amTheme,"aurora");
+  panel.appearance.choose("classic");
+  assert.ok(!panel.style.getPropertyValue("--mesh-bg"));
+  panel.appearance.choose("__proto__");
+  assert.equal(panel.dataset.amTheme,"classic");
+  context("case-a");
+  assert.equal(panel.dataset.amTheme,"dune");
+  assert.equal(store.get("alarmmesh:theme:v1:case-b"),"classic");
+  assert.deepEqual(calls,[]);
+});
+
+test("theme changes survive blocked storage in the panel and expose the limitation", () => {
+  const prior = globalThis.localStorage;
+  const blocked = ()=>{throw Error("Storage blocked");};
+  const {panel,root,calls} = setup();
+  try {
+    globalThis.localStorage={getItem:blocked,setItem:blocked};
+    panel.appearance.context({user:{id:"blocked"}});
+    panel.go("settings");
+    panel.appearance.choose("graphite");
+    panel.render();
+    assert.equal(root.querySelector(".theme-current").textContent,"Graphite & Gold");
+    assert.match(root.querySelector(".theme-note").textContent,/Could not save/);
+    assert.deepEqual(calls,[]);
+  } finally {panel.remove();globalThis.localStorage=prior;}
+});
+
+test("a palette update reaches the same account on other cards and tabs until disconnected",async () => {
+  const {ThemePreference}=await import("../../custom_components/alarmmesh/frontend/themes.js?v=0.2.0-beta.18");
+  const prior = globalThis.localStorage;
+  const store = new Map();
+  globalThis.localStorage={getItem:key=>store.get(key),setItem:(key,value)=>store.set(key,value)};
+  const prefs=["sim-a","sim-a","sim-b"].map(id=>{
+    const pref=new ThemePreference(document.createElement("section"));
+    pref.context({user:{id}});pref.connect();
+    return pref;
+  });
+  const [a,card,other]=prefs;
+  try {
+    a.choose("graphite");
+    assert.equal(card.value,"graphite");
+    assert.equal(other.value,"aurora");
+    card.disconnect();
+    store.clear();
+    window.dispatchEvent(Object.assign(new Event("storage"),{key:null}));
+    assert.equal(a.value,"aurora");
+    assert.equal(card.value,"graphite");
+    card.connect();
+    assert.equal(card.value,"aurora");
+  } finally {for(const pref of prefs)pref.disconnect();globalThis.localStorage=prior;}
+});

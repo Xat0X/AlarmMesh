@@ -1,0 +1,184 @@
+// Colour is a display preference of this HA user in this browser. No HA requests.
+export const DEFAULT_THEME = "aurora";
+const CHANGED = "alarmmesh-color-theme";
+const themes = {
+  aurora: {
+    nl:"Poollicht", en:"Aurora",
+    light: {
+      bg:"#f1f3fc",surface:"#ffffff",raised:"#f7f8ff",soft:"#e8ebfa",field:"#ffffff",
+      line:"#d8def2",strong:"#b9c3e3",ink:"#182043",muted:"#505c80",accent:"#5140b8",
+      on:"#ffffff",tint:"#ece9ff",ok:"#076950",water:"#096786",warm:"#944919",focus:"#3b4ec1"
+    },
+    dark: {
+      bg:"#0a1021",surface:"#171e36",raised:"#202944",soft:"#282f4f",field:"#10162b",
+      line:"#303b59",strong:"#52648a",ink:"#f2f4ff",muted:"#b2bfdf",accent:"#beb0ff",
+      on:"#211753",tint:"#312c59",ok:"#63e4bc",water:"#6cd7ff",warm:"#ffbe84",focus:"#a5caff"
+    }
+  },
+  dune: {
+    nl:"Duin & den", en:"Dune & Pine",
+    light: {
+      bg:"#f5f3eb",surface:"#fffefa",raised:"#f8faf2",soft:"#e9eee2",field:"#fffefa",
+      line:"#d9e0d4",strong:"#b2c5b9",ink:"#1d362c",muted:"#506659",accent:"#196347",
+      on:"#ffffff",tint:"#dfeeda",ok:"#206344",water:"#206579",warm:"#954e20",focus:"#176049"
+    },
+    dark: {
+      bg:"#121d1a",surface:"#20312b",raised:"#293d34",soft:"#32463e",field:"#17251f",
+      line:"#3a5045",strong:"#5b7569",ink:"#f7f5e8",muted:"#bdd1c1",accent:"#afde98",
+      on:"#1a321f",tint:"#354f37",ok:"#abdda4",water:"#7bd6dc",warm:"#ffbb82",focus:"#d1f6b8"
+    }
+  },
+  graphite: {
+    nl:"Grafiet & goud", en:"Graphite & Gold",
+    light: {
+      bg:"#f3f3f1",surface:"#ffffff",raised:"#fafaf9",soft:"#ebebeb",field:"#ffffff",
+      line:"#dbdde0",strong:"#bfc1c6",ink:"#171b20",muted:"#515962",accent:"#795000",
+      on:"#ffffff",tint:"#fff0c8",ok:"#116542",water:"#176388",warm:"#795000",focus:"#6b4700"
+    },
+    dark: {
+      bg:"#111214",surface:"#1d1e22",raised:"#26272c",soft:"#303136",field:"#16171a",
+      line:"#38393f",strong:"#555860",ink:"#f6f5f1",muted:"#bec4cd",accent:"#ffd16a",
+      on:"#29200e",tint:"#463815",ok:"#7ddcb3",water:"#84ccf8",warm:"#ffd16a",focus:"#ffdd88"
+    }
+  },
+  classic: {
+    nl:"Klassiek", en:"Classic",
+    // The existing stylesheets own the original palette. These values draw its preview.
+    light:{bg:"#f3f6f9",surface:"#ffffff",accent:"#006e6b",ok:"#086b59"},
+    dark:{bg:"#0d1521",surface:"#162334",accent:"#72e3d1",ok:"#74dfc3"}
+  }
+};
+
+function valid(value) {
+  return typeof value === "string" && Object.hasOwn(themes,value);
+}
+
+export class ThemePreference {
+  constructor(host) {
+    this.host = host;
+    this.value = DEFAULT_THEME;
+    this.storageChanged = event => {
+      if (this.key && (event.key === this.key || event.key === null)) this.read();
+    };
+    this.localChanged = event => {
+      if (this.key && event.detail === this.key) this.read();
+    };
+  }
+  connect() {
+    window.addEventListener("storage",this.storageChanged);
+    window.addEventListener(CHANGED,this.localChanged);
+    if (!this.temporary) this.read();
+  }
+  disconnect() {
+    window.removeEventListener("storage",this.storageChanged);
+    window.removeEventListener(CHANGED,this.localChanged);
+  }
+  context(ha) {
+    const id = ha?.user?.id;
+    const key = id ? "alarmmesh:theme:v1:" + id : null;
+    const dark = Boolean(ha?.themes?.darkMode);
+    if (this.key === key && this.dark === dark) return;
+    this.dark = dark;
+    if (this.key !== key) {
+      this.key = key;
+      this.read();
+    } else this.apply();
+  }
+  read() {
+    let saved;
+    this.temporary = false;
+    try { if (this.key) saved = globalThis.localStorage?.getItem(this.key); }
+    catch { this.temporary = true; }
+    this.value = valid(saved) ? saved : DEFAULT_THEME;
+    this.apply();
+  }
+  choose(value) {
+    if (!valid(value)) return;
+    this.value = value;
+    this.temporary = true;
+    if (this.key) {
+      try {
+        globalThis.localStorage.setItem(this.key,value);
+        this.temporary = false;
+      } catch { /* Keep the preview in this panel when browser storage is blocked. */ }
+    }
+    this.apply();
+    if (!this.temporary) window.dispatchEvent(new CustomEvent(CHANGED,{detail:this.key}));
+  }
+  apply() {
+    // Update only the host. A palette change must not rebuild a dialog, lose focus or rebind HA.
+    const host = this.host;
+    const mode = this.dark ? "dark" : "light";
+    const palette = themes[this.value][mode];
+    if (this.applied !== palette) {
+      host.dataset.amTheme = this.value;
+      for (const token of Object.keys(themes.aurora.light)) {
+        const name = "--mesh-" + token;
+        if (this.value === "classic") host.style.removeProperty(name);
+        else host.style.setProperty(name,palette[token]);
+      }
+      this.applied = palette;
+    }
+    const picker = host.shadowRoot?.querySelector(".theme-picker");
+    if (picker) this.updatePicker(picker);
+  }
+  updatePicker(picker) {
+    const nl = picker.lang === "nl";
+    const current = themes[this.value];
+    picker.querySelector(".theme-current").textContent = nl ? current.nl : current.en;
+    picker.querySelector(".theme-disc").style.backgroundColor = current[this.dark ? "dark" : "light"].accent;
+    for (const control of picker.querySelectorAll("input")) control.checked = control.value === this.value;
+    const note = picker.querySelector(".theme-note");
+    note.classList.toggle("warning-text",this.temporary);
+    note.textContent = this.temporary
+      ? (nl ? "Opslaan lukt niet. Deze keuze geldt zolang dit paneel open is." : "Could not save. This choice lasts while the panel stays open.")
+      : (nl ? "Voor jouw account op dit toestel. Licht en donker volgen Home Assistant." : "For your account on this device. Light and dark follow Home Assistant.");
+  }
+}
+
+export function themePicker(preference,nl) {
+  const language = nl ? "nl" : "en";
+  const make = (tag,cls,text) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text) node.textContent = text;
+    return node;
+  };
+  const title = nl ? "Kleurenthema" : "Colour theme";
+  const picker = make("details","theme-picker");
+  picker.lang = language;
+  const summary = make("summary");
+  summary.dataset.sticky = "theme-picker";
+  summary.append(make("span","theme-disc"),make("strong",null,title),make("span","theme-current"));
+  const group = make("fieldset","theme-options");
+  group.setAttribute("aria-label",title);
+  for (const [id,theme] of Object.entries(themes)) {
+    const label = make("label","theme-choice");
+    const control = make("input");
+    control.type = "radio";
+    control.name = "alarmmesh-theme";
+    control.value = id;
+    control.dataset.sticky = "theme-" + id;
+    control.addEventListener("change",()=>{
+      if (control.checked && picker.isConnected) preference.choose(id);
+    });
+    const sample = make("span","theme-sample");
+    sample.dataset.scheme = id;
+    sample.setAttribute("aria-hidden","true");
+    for (const mode of ["light","dark"]) {
+      for (const key of ["bg","surface","accent","ok"]) {
+        sample.style.setProperty("--" + mode + "-" + key,theme[mode][key]);
+      }
+    }
+    sample.append(make("span"),make("span"));
+    const name = make("span","theme-name",theme[language]);
+    if (id === DEFAULT_THEME) name.append(make("small",null,nl ? "Standaard" : "Default"));
+    label.append(sample,control,name);
+    group.append(label);
+  }
+  const note = make("p","theme-note");
+  note.setAttribute("role","status");
+  picker.append(summary,group,note);
+  preference.updatePicker(picker);
+  return picker;
+}

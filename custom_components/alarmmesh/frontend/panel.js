@@ -1,3 +1,4 @@
+import { ThemePreference, themePicker } from "./themes.js?v=0.2.0-beta.18";
 import { startButton, startGuide, guideTitle } from "./getting-started.js?v=0.2.0-beta.18";
 import { checkButton, homeCheck } from "./home-check.js?v=0.2.0-beta.18";
 import { exercise, careView, detectorFloorRoute, practiceChoice } from "./family.js?v=0.2.0-beta.18";
@@ -38,6 +39,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     super();
     this.attachShadow({ mode: "open" });
     this.page = "overview";
+    this.appearance = new ThemePreference(this);
     this.shadowRoot.addEventListener("focusin", event => {
       if (event.target !== this.offscreenRefresh) this.scheduleFocusCheck();
     });
@@ -91,6 +93,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
   set hass(value) {
     const old = this._hass;
     this._hass = value;
+    this.appearance.context(value);
     if(value.user?.id) this.drafts.switchUser(value.user.id);
     if(old?.user?.id && old.user.id!==value.user?.id) {this.clearDraftsForOldUser(old.user.id);this.clearSession();this.closeDialog();}
     if (this.isConnected && (old?.connection !== value.connection || old?.user?.is_admin !== value.user?.is_admin || old?.user?.id !== value.user?.id)) this.bindConnection();
@@ -114,6 +117,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     if (this.data.sources.some(s => s.entity_id === id)) this.openDialog({kind:"source", id});
   }
   connectedCallback() {
+    this.appearance.connect();
     this.readLocation();
     this.resizePanel();
     this.queueResize();
@@ -132,6 +136,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     this.render();
   }
   disconnectedCallback() {
+    this.appearance.disconnect();
     clearTimeout(this.elapsedTimer);
     globalThis.visualViewport?.removeEventListener("resize", this.resizePanel);
     globalThis.visualViewport?.removeEventListener("scroll", this.resizePanel);
@@ -453,7 +458,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0-beta.18";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0-beta.18-r2";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const brand = el("div", undefined, "brand");
@@ -659,7 +664,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       const openMetrics=new Set([...previous.querySelectorAll("details.extra-metrics[open]")].map(node=>node.dataset.area));
       if(openMetrics.size) for(const node of shell.querySelectorAll("details.extra-metrics")) node.open=openMetrics.has(node.dataset.area);
       if (openCare.size) for (const card of shell.querySelectorAll("details.maintenance-device")) card.open = openCare.has(card.dataset.source);
-      for (const selector of [".arrange-readings", ".layout-storage", ".phone-guide", ".house-attention", ".climate-help", ".more-filters", ".reading-help", ".maintenance-delivery", ".reminder-list", ".maintenance-limits", ".activity-limits", ".settings-help", ".phone-settings-summary", ".sounder-history", ".phone-incident-history", ".quiet-sources", ".group-create", ".incident-tools", ".incident-timeline", ".incident-older", ".incident-tools .phone-user-evidence"]) {
+      for (const selector of [".theme-picker", ".arrange-readings", ".layout-storage", ".phone-guide", ".house-attention", ".climate-help", ".more-filters", ".reading-help", ".maintenance-delivery", ".reminder-list", ".maintenance-limits", ".activity-limits", ".settings-help", ".phone-settings-summary", ".sounder-history", ".phone-incident-history", ".quiet-sources", ".group-create", ".incident-tools", ".incident-timeline", ".incident-older", ".incident-tools .phone-user-evidence"]) {
         const before = previous.querySelector(selector), after = shell.querySelector(selector);
         if (before && after) after.open = before.open;
       }
@@ -1487,6 +1492,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
   }
 
   renderSettings(parent) {
+    parent.append(themePicker(this.appearance, this._hass.language?.startsWith("nl")));
     const t=this.t,a=this.data.automation,d=this.data;
     if(!a){
       if (!this.hasLiveAlarm(d)) parent.append(startButton(this));

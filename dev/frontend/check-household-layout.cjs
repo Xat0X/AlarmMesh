@@ -405,7 +405,8 @@ const server=http.createServer((req,res)=>{
    assert.doesNotMatch(await preview.innerText(), /Alexa/);
    const fits = await panel.locator("dialog").evaluate(node => node.scrollWidth <= node.clientWidth + 2 && node.getBoundingClientRect().right <= innerWidth);
    const mode = await panel.locator("dialog").evaluate(node => getComputedStyle(node).backgroundColor);
-   assert.equal(mode, dark ? "rgb(22, 35, 52)" : "rgb(255, 255, 255)");
+   assert.equal(await panel.getAttribute("data-am-theme"),"aurora");
+   assert.equal(mode, dark ? "rgb(23, 30, 54)" : "rgb(255, 255, 255)");
    assert.ok(fits, key + " group editor"); await check("water-group");
    await panel.locator("dialog .phone-profile > summary").click();
    await sound.selectOption("US-EN-Alexa-Water-Detected-Generic.wav");
