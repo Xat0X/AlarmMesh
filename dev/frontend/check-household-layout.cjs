@@ -262,6 +262,25 @@ const server=http.createServer((req,res)=>{
      result.push({key,view:view+"-review"});
      await panel.locator("dialog .dialog-close").click();
    }
+   // Reopen saved simulated bindings without persisting any changes in HA.
+   await panel.evaluate(el => {
+     const next=structuredClone(el.data);
+     next.hazard_groups.find(g=>g.kind==="water").valves=[next.valve_choices[0].binding];
+     next.hazard_groups.find(g=>g.kind==="heat").sirens=[next.sources[0].capability.controls[0]];
+     window.sendMock(next);
+   });
+   for (const [view,label,expected] of [
+     ["water",/Waterkraan sluiten|Close water valve/,/Hoofdkraan/],
+     ["heat",/Sirenes die meeklinken|Sirens that sound together/,/Plafondmelder|Ceiling detector/]
+   ]) {
+     await panel.getByRole("button",{name:label}).click();
+     const dialog=panel.locator("dialog[open]");
+     assert.ok(await dialog.locator('[data-section="outputs"] input').isChecked());
+     await dialog.locator(".hazard-routing button[type=submit]").click();
+     assert.match(await dialog.locator(".group-review").innerText(),expected);
+     await dialog.locator(".dialog-close").click();
+     result.push({key,view:view+"-saved-review"});
+   }
    await page.evaluate(data => window.sendMock(data), compactFixture);
    await panel.evaluate((el, lang) => {
      const data = structuredClone(el.data), nl = lang === "nl";

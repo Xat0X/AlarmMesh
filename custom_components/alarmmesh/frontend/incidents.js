@@ -1,5 +1,5 @@
-import { activeReadings, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.17";
-import { incidentDetail, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=0.2.0-beta.17";
+import { activeReadings, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.18";
+import { incidentDetail, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=0.2.0-beta.18";
 
 export const withIncidents = Base => class extends Base {
   reviewAction(target, operation, label, name, revision = this.data.followup.revision) {
@@ -260,8 +260,10 @@ export const withIncidents = Base => class extends Base {
     } else {
       card.append(el("h2", t[kind + "Title"]),el("h3", [...new Set([row.name,row.area].filter(Boolean))].join(" · ")),el("p",t[kind + "_" + row.status]));
     }
-    const started = el("p", t.hazardOpened + " · " + this.shortTime(row.started,true), "incident-start");
-    if (row.status === "active") started.append(this.elapsed(row.started));
+    const started = el("p", undefined, "incident-start");
+    const startTime = el("time", this.shortTime(row.started,true));
+    if (row.status === "active") startTime.append(this.elapsed(row.started));
+    started.append(icon("clock-outline"),el("span",t.hazardOpened),startTime);
     const say=this._hass.language?.startsWith("nl")?(a,b)=>a:(a,b)=>b;
     const timeline=el("section",undefined,"event-trail");
     timeline.setAttribute("aria-label",t.incidentTimeline);
@@ -317,11 +319,16 @@ export const withIncidents = Base => class extends Base {
         requests.some(r=>r.correlation===e.correlation && r.source===e.source && r.target===e.target)) {
         const label=t.groupSirens+" · "+this.activityResult(e);
         const status=el("p",undefined,"siren-step");status.dataset.state=this.evidenceState(e.result);
-        status.append(el("span",this.sourceName(e.source)+" · "+label),el("time",this.shortTime(e.observed_at,true)));
+        status.append(icon("bullhorn-outline"),el("span",this.sourceName(e.source)+" · "+label),el("time",this.shortTime(e.observed_at,true)));
         step(e.observed_at,status,label);
       }
     }
-    if(row.ended) step(row.ended,el("p",t[kind+"_"+row.status]+" · "+this.formatTime(row.ended)),t[kind+"_"+row.status]);
+    if(row.ended) {
+      const finish=el("p",undefined,"incident-end");
+      const label=t[kind+"_"+row.status];
+      finish.append(icon("clock-outline"),el("span",label),el("time",this.formatTime(row.ended)));
+      step(row.ended,finish,label);
+    }
     const list=el("ol");
     for(const {node} of events.sort((a,b)=>Date.parse(a.at)-Date.parse(b.at))) {
       const li=el("li");li.append(node);list.append(li);

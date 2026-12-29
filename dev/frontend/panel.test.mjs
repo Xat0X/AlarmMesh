@@ -5140,3 +5140,44 @@ test("a deliberate choice refreshes the open whole-home check without another re
   assert.match(dialog.querySelector('[data-name="intended"]').textContent,/1/);
   assert.equal(v.calls.length,1);v.panel.remove();
 });
+
+test("water membership stays reachable while a live alarm replaces the route preview",()=>{
+  for (const active of [false,true]) {
+    const {panel,root,transport,calls}=setup(), data=normal();
+    data.automation={settings:{enabled:false,recipients:[]},recipients:[],scripts:[]};
+    data.water_leak={configured_phones:[],sources:[{key:"sink",name:"Tap",area:"Kitchen",state:"off"}],incidents:[]};
+    data.hazard_groups=[{kind:"water",name:"Leak group",id:"w1",members:["sink"],phones:[]}];
+    if(active) data.result.smoke="SMOKE_REPORTED";
+    transport.callbacks.at(-1)(data);
+    panel.openDialog({kind:"hazardSource",hazard:"water",id:"sink"});
+    const dialog=root.querySelector("dialog[open]");
+    assert.equal(!!dialog.querySelector(".route-map"),!active);
+    const links=[...dialog.querySelectorAll("button")].filter(b=>b.textContent==="Leak group");
+    assert.equal(links.length,1);
+    links[0].click();
+    assert.equal(panel.detail.group.id,"w1");
+    assert.equal(panel.detail.section,"members");
+    assert.deepEqual(calls,[]);
+    panel.remove();
+  }
+});
+
+test("one labelled maintenance button opens exactly the chosen configuration issue",()=>{
+  for (const language of ["nl","en"]) {
+    const {panel,root,transport,calls}=setup(language), data=normal();
+    const item={code:"guide_unknown",source:source.entity_id};
+    data.review={steps:[],issues:[item]};
+    transport.callbacks.at(-1)(data);
+    panel.go("maintenance");
+    const opened=[];
+    panel.issueAction=issue=>opened.push(issue);
+    const button=root.querySelector(".configuration-issues .check-open");
+    assert.equal(button.tagName,"BUTTON");
+    assert.ok(button.getAttribute("aria-label").includes(source.name));
+    assert.deepEqual(opened,[]);
+    button.click();
+    assert.deepEqual(opened,[item]);
+    assert.deepEqual(calls,[]);
+    panel.remove();
+  }
+});

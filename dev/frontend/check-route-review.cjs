@@ -12,7 +12,7 @@ fs.mkdirSync(output,{recursive:true});
   let checks = 0;
   try {
     for(const language of ["nl","en"]) for(const darkMode of [true,false]) for(const width of [320,390,768,1440]) {
-      const page = await browser.newPage({locale:language,viewport:{width,height:820}});
+      const page = await browser.newPage({locale:language,hasTouch:width<700,viewport:{width,height:820}});
       page.setDefaultTimeout(4000);
       const errors = [];
       page.on("pageerror",err=>errors.push(err.message));
@@ -94,7 +94,12 @@ fs.mkdirSync(output,{recursive:true});
         d.hazard_groups[0].phones=[];
         window.push(structuredClone(d));n.go("overview");
       });
-      await panel.locator(".house-attention summary").click();
+      const overview=panel.locator(".house-attention > summary");
+      assert.doesNotMatch(await overview.innerText(),/\d+\/\d+/);
+      await panel.locator(".skip-content").focus();
+      await page.keyboard.press("Enter");
+      assert.ok(await panel.evaluate(n=>n.shadowRoot.activeElement===n.shadowRoot.querySelector("main h1")));
+      if(width<700)await overview.tap(); else await overview.click();
       await panel.locator(".confirm-choice").click();
       await shot("attention");
       await panel.evaluate(n=>{
@@ -104,6 +109,13 @@ fs.mkdirSync(output,{recursive:true});
         window.push(structuredClone(d));n.openDialog({kind:"hazardSource",hazard:"water",id:"sink"});
       });
       await panel.locator(".route-map").waitFor();
+      const dialog=panel.locator("dialog[open]");
+      const name=language==="nl" ? "Lekmelder gootsteen" : "Sink leak sensor";
+      const group=language==="nl" ? "Water beneden" : "Water downstairs";
+      const visible=await dialog.innerText();
+      assert.equal(visible.split(name).length,2);
+      assert.equal(visible.split(group).length,2);
+      assert.equal(await dialog.locator(".route-steps .route-jump").count(),3);
       await shot("route");
       await panel.evaluate(n=>{
         n.closeDialog();delete window.fixture.hazard_groups[0].valves;window.push(structuredClone(window.fixture));n.go("climate");
@@ -116,14 +128,24 @@ fs.mkdirSync(output,{recursive:true});
       await shot("trend");
       await mini.click();
       assert.equal(await panel.locator(".mini-history svg").isVisible(),false);
-      await panel.locator(".arrange-readings summary").click();
+      await panel.locator(".arrange-readings > summary").click();
       await panel.locator(".layout-action[aria-pressed]").first().click();
       assert.equal(await panel.locator(".layout-action[aria-pressed=true]").count(),1);
       await panel.locator(".layout-rows").scrollIntoViewIfNeeded();
       await shot("layout");
+      for(const [section,button] of [[".layout-storage",".layout-sync"],[".layout-reset-box",".layout-reset"]]) {
+        const summary=panel.locator(section+" > summary"), action=panel.locator(button);
+        assert.equal(await action.isVisible(),false);
+        await summary.focus();await page.keyboard.press("Space");
+        assert.ok(await action.isVisible());
+        await summary.click();
+        assert.equal(await action.isVisible(),false);
+      }
       await panel.locator("select[data-sticky=visibility-scope]").selectOption("temperature");
       assert.match(await panel.locator(".batch-toggle").last().textContent(),/1/);
       await panel.locator(".batch-toggle").last().click();
+      assert.ok(await panel.locator(".batch-confirm .batch-save").isVisible());
+      assert.deepEqual(await page.evaluate(()=>window.calls.splice(0)),[]);
       await shot("arrange");
       await panel.evaluate(n=>{n.go("groups");n.openDialog({kind:"hazardRouting",hazard:"water",mode:"group",group:n.data.hazard_groups[0],section:"outputs"});});
       const control=panel.locator('dialog [data-section="outputs"] input');
@@ -145,6 +167,14 @@ fs.mkdirSync(output,{recursive:true});
       });
       await panel.locator(".event-trail").waitFor();
       assert.ok(await panel.locator(".event-trail").innerText().then(s=>s.includes("+5 s")));
+      assert.deepEqual(await panel.locator(".event-trail .valve-step").evaluateAll(steps=>steps.map(s=>s.dataset.state)),["sent","confirmed"]);
+      assert.ok(await panel.locator(".event-trail .phone-step").evaluate(s=>s.dataset.evidence==="accepted"));
+      assert.ok(await panel.locator(".event-trail li p").evaluateAll(rows=>rows.every(r=>{
+        const text=r.querySelector(":scope > :is(span,strong)").getBoundingClientRect();
+        const clock=r.querySelector("time").getBoundingClientRect();
+        const delta=r.querySelector(".elapsed-step")?.getBoundingClientRect();
+        return (clock.top>=text.bottom-1 || clock.left>=text.right-1) && (!delta || delta.left>=clock.right-1);
+      })));
       await shot("water");
       await panel.evaluate(n=>n.go("activity"));
       await panel.locator(".activity-tools .more-filters summary").click();

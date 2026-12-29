@@ -354,3 +354,19 @@ dialog .group-editor .actions .form-error { flex:1 1 270px; margin:0; font-size:
 .shell .group-footer .remove-group:is(:hover,:focus-visible) {color:var(--warn);background:var(--soft)}
 dialog .clear-defaults {justify-self:start;margin-block:6px}
 dialog .clear-defaults + small {display:block;color:var(--muted);margin-bottom:12px;line-height:1.45}
+
+/* Names and destinations lead, editing and removal remain separate. */
+.shell .group-head .group-meta { gap:8px; }
+.shell .group-card .group-footer { align-items:center; gap:4px 8px; }
+.shell .group-card .group-footer .remove-group { margin-inline-start:auto; }
+.shell .group-card .group-expand[aria-expanded=true] { color:var(--accent); background:var(--accent-soft); }
+.shell .group-card .group-head h3 { text-wrap:pretty; }
+.shell .group-card .group-list-head h4 { font-variant-numeric:tabular-nums; }
+dialog .group-review .route-delta { background:var(--raised); border-color:transparent; }
+dialog .group-review .route-delta > div:last-child { padding-bottom:0; }
+dialog .group-review .route-delta p { font-size:var(--label); line-height:1.5; }
+@container groupcard (max-width:440px) {
+  .shell .group-card .group-footer .remove-group { padding:8px; margin-inline-start:auto; }
+  .shell .group-card .group-footer .remove-group span { display:none; }
+  .shell .group-card .group-footer .group-starters { padding-inline:0; }
+}

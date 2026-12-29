@@ -1,8 +1,8 @@
-import { normalSearch, searchTerms, el, icon, button } from "./ui.js?v=0.2.0-beta.17";
+import { normalSearch, searchTerms, el, icon, button } from "./ui.js?v=0.2.0-beta.18";
 
-import { installTools, examples, equipmentEditor, deviceLines, deviceState, feedback, interactive } from "./climate-tools.js?v=0.2.0-beta.17";
+import { installTools, examples, equipmentEditor, deviceLines, deviceState, feedback, interactive } from "./climate-tools.js?v=0.2.0-beta.18";
 
-import { trendButton, roomLabels, displayPrefs, miniHistory } from "./climate-history.js?v=0.2.0-beta.17";
+import { trendButton, roomLabels, displayPrefs, miniHistory } from "./climate-history.js?v=0.2.0-beta.18";
 
 export const climateText = {
   nl: {
@@ -387,7 +387,7 @@ export async function syncLayout(panel,mode,layout=null) {
   }
 }
 
-function personalLayout(panel,box,selected,feedback) {
+function personalLayout(panel,box,selected,feedback,disclosure) {
   const say=lang(panel), prefs=displayPrefs(panel), t=panel.t;
   const rooms=new Map();
   for(const record of selected) {
@@ -442,21 +442,33 @@ function personalLayout(panel,box,selected,feedback) {
   label.append(room);
   room.onchange=()=>{panel.layoutRoom=room.value;show();};
   box.append(label,el("small",say("Favorieten komen eerst. Waarschuwingen blijven voorrang krijgen.","Favourites come first. Warnings retain priority.")),list);
-  if(selected.length<=48 || box.open)show();
-  else box.addEventListener("toggle",()=>{if(box.open && !list.childElementCount)show();});
+  if(selected.length<=48 || disclosure.open)show();
+  else disclosure.addEventListener("toggle",()=>{if(disclosure.open && !list.childElementCount)show();});
   const controls=el("div",undefined,"actions layout-controls");
   const reset=button(say("Persoonlijke indeling herstellen","Reset personal layout"),()=>{
     panel.aliasDraft?.clear();saveDisplay(panel,{},feedback);
   },"button layout-reset");
-  controls.append(reset);
   const load=button(panel.layoutSync?say("Accountindeling herladen","Reload account layout"):say("Synchroniseren met mijn account","Sync with my account"),
     ()=>syncLayout(panel,"load"),"button layout-sync");
+  load.dataset.sticky="layout-sync";
   load.disabled=!!panel.layoutSaving;
   controls.append(load);
   if(panel.layoutSync)controls.append(button(say("Sync stoppen","Stop sync"),()=>syncLayout(panel,"off")));
-  box.append(controls,el("small",panel.layoutSync?
+  const storage=el("details",undefined,"layout-storage");
+  const caption=el("summary",panel.layoutSync ? say("Bewaard in mijn account","Saved in my account")
+    : say("Synchronisatie uit · Alleen dit toestel","Sync off · This device only"));
+  caption.dataset.sticky="layout-storage";
+  caption.prepend(icon(panel.layoutSync ? "account-outline" : "cellphone"));
+  storage.append(caption,el("small",panel.layoutSync?
     say("Wijzigingen worden bewaard in je account. Herlaad op een ander toestel om ze te zien.","Changes are saved to your account. Reload on another device to see them."):
-    say("Alleen op dit toestel. Sync laadt je bestaande accountindeling of bewaart deze als eerste indeling. Herstellen wist namen, volgorde en favorieten.","Local to this device. Sync loads your existing account layout or saves this one initially. Reset clears names, order and favourites.")));
+    say("Sync laadt je accountindeling of slaat deze op als eerste indeling.","Sync loads your account layout or saves this one if it’s your first.")),controls);
+  const resetBox=el("details",undefined,"layout-reset-box");
+  const restore=el("summary",say("Indeling herstellen","Reset layout"));
+  restore.dataset.sticky="layout-restore";
+  resetBox.append(restore,
+    el("small",say("Dit wist je eigen namen, volgorde en favorieten.","This clears your custom names, order and favourites.")),reset);
+  reset.disabled=!!panel.layoutSaving;
+  box.append(storage,resetBox);
   feedback.textContent=panel.layoutNotice || "";
 }
 
@@ -465,7 +477,9 @@ function arrangeReadings(panel,records) {
   const box=el("details",undefined,"arrange-readings");
   const title=el("summary",say("Woning indelen","Organise Home"));
   title.dataset.sticky="arrange-readings";
-  box.append(title,el("p",say("Zichtbaarheid geldt voor alle gebruikers van AlarmMesh. Sensoren en regels blijven werken.",
+  const columns=el("div",undefined,"layout-columns");
+  const shared=el("section"), personal=el("section");
+  shared.append(el("h3",say("Voor iedereen","For everyone")),el("p",say("Zichtbaarheid geldt voor alle gebruikers van AlarmMesh. Sensoren en regels blijven werken.",
     "Visibility applies to everyone in AlarmMesh. Sensors and rules keep working.")));
   const controls=el("div",undefined,"actions"), confirm=el("div",undefined,"batch-confirm"), feedback=el("p");
   feedback.setAttribute("role","status");
@@ -509,7 +523,7 @@ function arrangeReadings(panel,records) {
     controls.append(trigger);
   }
   };scope.onchange=batch;batch();
-  if(selected.length>1000) box.append(el("p",say("Verfijn de selectie tot maximaal 1000 metingen.","Narrow the selection to at most 1,000 readings.")));
+  if(selected.length>1000) shared.append(el("p",say("Verfijn de selectie tot maximaal 1000 metingen.","Narrow the selection to at most 1,000 readings.")));
   const pref=displayPrefs(panel);
   const label=el("label",say("Voorkeursmeting","Preferred reading"));
   const order=el("select");
@@ -519,9 +533,11 @@ function arrangeReadings(panel,records) {
   }
   order.onchange=()=>saveDisplay(panel,{...pref,first:order.value},feedback);
   label.append(order);
-  box.append(metricLabel,controls,confirm,el("h3",say("Mijn indeling","My layout")),label);
-  personalLayout(panel,box,selected,feedback);
-  box.append(feedback);
+  shared.append(metricLabel,controls,confirm);
+  personal.append(el("h3",say("Mijn indeling","My layout")),label);
+  personalLayout(panel,personal,selected,feedback,box);
+  columns.append(shared,personal);
+  box.append(title,columns,feedback);
   return box;
 }
 

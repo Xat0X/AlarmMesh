@@ -1,7 +1,7 @@
-import { startButton } from "./getting-started.js?v=0.2.0-beta.17";
-import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.17";
+import { startButton } from "./getting-started.js?v=0.2.0-beta.18";
+import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.18";
 
-import { roomMetrics, outdoorMetrics, priority } from "./climate-history.js?v=0.2.0-beta.17";
+import { roomMetrics, outdoorMetrics, priority } from "./climate-history.js?v=0.2.0-beta.18";
 
 // Decoration only. Routing and safety indicators always come from HA records.
 const roomSymbols=[
@@ -142,9 +142,15 @@ export const withHome = Base => class extends Base {
     }
     if(!problems.size && !neutral.length && !confirmed.length) return;
     const box=el("details",undefined,"house-attention");
-    const {usable,total}=this.detectorReadings(data);
-    const title=el("summary",say("Woningcontrole","Whole-home check")+" · "+usable+"/"+total+say(" met status"," reporting")+
-      (problems.size?" · "+say("Aandacht nodig","Needs attention"):neutral.length?" · "+neutral.length+say(" zonder gsm"," without a phone"):""));
+    const title=el("summary");
+    box.dataset.review=problems.size ? "attention" : "neutral";
+    title.append(icon(problems.size ? "alert-circle-outline" : "home-search-outline"),
+      el("span",say("Woningcontrole","Whole-home check")));
+    if (problems.size || neutral.length) {
+      const note=problems.size ? say("Aandacht nodig","Needs attention")
+        : neutral.length+say(" zonder gsm"," without a phone");
+      title.append(el("small",note));
+    }
     title.dataset.sticky="home-attention";box.append(title);
     const list=(reason,items,count=items.length)=>{
       const section=el("section",undefined,"check-category");

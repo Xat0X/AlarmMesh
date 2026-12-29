@@ -16,7 +16,7 @@ h1 { font-size:17px; font-weight:650; }
 h1 img { width:36px; height:36px; }
 article,main > p { background:var(--paper); padding:22px; border-radius:16px; border:1px solid var(--line); box-shadow:0 4px 16px #0e222909; }
 article > p:first-child { font-size:14px; font-weight:700; color:var(--accent); margin-bottom:12px; gap:6px; }
-article[data-status=active] { background:linear-gradient(165deg,var(--soft),var(--paper) 60%); border-top:5px solid var(--danger); }
+article[data-status=active] { background:var(--soft); border:2px solid var(--danger); }
 article[data-status=active] > p:first-child, article[data-status=active] h2 ha-icon { color:var(--danger); }
 article p + time { margin-top:12px; }
 h2 { font-size:clamp(26px,5vw,36px); letter-spacing:-.03em; line-height:1.15; }
@@ -32,3 +32,15 @@ a { display:flex; align-items:center; justify-content:center; min-height:52px; b
 article + a { background:var(--accent); color:var(--on-accent); }
 a:hover { text-decoration:underline; }
 a:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+
+main { color-scheme:light; }
+main.dark { color-scheme:dark; }
+article { padding:clamp(16px,4vw,24px); }
+article h2 { text-wrap:balance; }
+article li { font-variant-numeric:tabular-nums; }
+main :is(a,button) { touch-action:manipulation; min-height:44px; }
+@media (max-width:420px) {
+  main { gap:12px; }
+  li strong { font-size:1.125rem; }
+  li span { font-size:1rem; }
+}

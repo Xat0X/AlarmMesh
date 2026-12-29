@@ -4,6 +4,8 @@
 
 ## Woning en Logboek
 
+Met het toetsenbord kom je via **Naar inhoud** rechtstreeks bij de paginatitel. Open een melder om bij een rustige status de ingestelde alarmroute te bekijken. Tik op een groepsnaam om de leden te bekijken of op een bestemming om de bijbehorende instellingen te openen. Bij een actief alarm krijgt het incident voorrang.
+
 Bij een rustige status zie je naast **Status per alarmsoort** hoeveel meetbronnen er per soort zijn, zodra er meerdere soorten zijn. Open de balk voor de details. In één ruimte blijven alle onzekere metingen zichtbaar, ook als er meer dan vijf zijn. Het getal naast een datum in **Logboek** telt de zichtbare resultaten voor die dag op deze pagina.
 
 Duurt het ophalen van de eerste gegevens langer dan twaalf seconden? Je kunt wachten of opnieuw proberen. Een eventuele laatste meting bij verbindingsverlies is historisch. Opnieuw proberen vraagt alleen de actuele gegevens op.
@@ -41,6 +43,8 @@ Open **AlarmMesh** in de zijbalk van Home Assistant. Onderaan een klein scherm v
 - **Woning → Onderhoud** bundelt verbinding, batterij en testinformatie. Open een melder voor de details. Met **Meldingen op telefoon** kies je wie onderhoudsberichten ontvangt. Open **Herinneringen** en kies een rookmelder om een herinnering in te stellen of te wijzigen. Je kunt ook rechtstreeks op een waarschuwing op Woning tikken. Bij het tandwiel vind je toestelondersteuning en de installatiehulp met diagnose.
 
 ## Find a task
+
+Use **Skip to content** to reach the heading from the keyboard. When there is no active alarm, open a detector to inspect its configured route. Select a group for its members or a destination for its settings. Active incidents take priority.
 
 The administration panel follows the width available beside the Home Assistant sidebar. On small panels use the bottom bar. **Groups** opens **Alarm groups**. The gear opens **Settings**. See the [household card](household-alarms.md) for a shared status display.
 
@@ -503,10 +507,10 @@ For maintenance, open **Detectors → a detector → Record maintenance**. Choos
 
 **Binnenklimaat → Woning indelen** heeft twee delen.
 
-- Zichtbaarheid geldt voor iedereen in AlarmMesh. Filter op ruimte en kies bijvoorbeeld alleen temperatuur, luchtvochtigheid of CO₂. Kijk het aantal na voor je bevestigt. Alle gefilterde pagina’s tellen mee tot 1000 metingen. Entiteiten, metingen en regels blijven ongewijzigd.
-- In **Mijn indeling** zet je favorieten met de ster vooraan en rangschik je binnen elke ruimte met de pijlen. Waarschuwingen blijven voorrang krijgen. Open een sensornaam voor een korte naam. **Persoonlijke indeling herstellen** wist namen, favorieten en volgorde. De gedeelde zichtbaarheid blijft behouden.
+- In **Voor iedereen** kies je wat alle gebruikers in Woning zien. Filter op ruimte en kies bijvoorbeeld alleen temperatuur, luchtvochtigheid of CO₂. Kijk het aantal na voor je bevestigt. Alle gefilterde pagina’s tellen mee tot 1000 metingen. Entiteiten, metingen en regels blijven ongewijzigd.
+- In **Mijn indeling** zet je favorieten met de ster vooraan en rangschik je binnen elke ruimte met de pijlen. Waarschuwingen blijven voorrang krijgen. Open een sensornaam voor een korte naam. Open **Indeling herstellen** en kies **Persoonlijke indeling herstellen**. Dit wist namen, favorieten en volgorde. De gedeelde zichtbaarheid blijft behouden.
 
-De persoonlijke indeling staat eerst alleen in je browser. **Synchroniseren met mijn account** laadt je bestaande indeling uit AlarmMesh in Home Assistant. Bij het eerste gebruik wordt je lokale indeling opgeslagen. Kies op elk ander toestel afzonderlijk voor synchronisatie. Open het paneel opnieuw of kies **Accountindeling herladen** om andere wijzigingen te zien. Bij een conflict blijft de al bewaarde versie behouden. **Sync stoppen** behoudt je plaatselijke kopie. Wil je de accountindeling wissen, herstel die dan vóór je de synchronisatie stopt.
+De persoonlijke indeling staat eerst alleen in je browser. Klap **Synchronisatie uit · Alleen dit toestel** open. **Synchroniseren met mijn account** laadt je bestaande indeling uit AlarmMesh in Home Assistant. Bij het eerste gebruik wordt je lokale indeling opgeslagen. Kies op elk ander toestel afzonderlijk voor synchronisatie. Open het paneel opnieuw of kies **Accountindeling herladen** om andere wijzigingen te zien. Bij een conflict blijft de al bewaarde versie behouden. **Sync stoppen** behoudt je plaatselijke kopie. Wil je de accountindeling wissen, herstel die dan vóór je de synchronisatie stopt.
 
 **24 uur** laadt op aanvraag een korte grafiek. **Grafiek** opent de uitgebreide geschiedenis. Een richtingspijl gebruikt drie stijgende of dalende waarden uit dit paneelbezoek, over minstens één minuut binnen een kwartier.
 
@@ -520,11 +524,11 @@ De persoonlijke indeling staat eerst alleen in je browser. **Synchroniseren met 
 
 **Detectors** shows each configured route. Select a group or destination to edit it. A silent drill reviews the current route without sending commands. **Alarm groups** compares destinations, sounds and priorities before saving or deleting. Look for last-phone and lower-priority warnings. Overlapping groups count. An ungrouped leak detector uses default phones. An empty group phone list overrides the defaults. Smoke alerts use shared settings.
 
-**Indoor climate → Organise Home** changes visibility for everyone in AlarmMesh. Choose a room or metric and check the count before confirming. The change covers all filtered pages, up to 1,000 readings. Entities, measurements and rules keep working.
+**Indoor climate → Organise Home → For everyone** controls which readings appear on Home for all AlarmMesh users. Choose a room or metric and check the count before confirming. The change covers all filtered pages, up to 1,000 readings. Entities, measurements and rules keep working.
 
-Use **My layout** to star favourites and move readings within each room. Warnings have priority. Open the sensor name to set a short label. **Reset personal layout** clears names, favourites and order while preserving shared visibility. **24 hours** loads a small chart on demand. **Chart** opens the full history. A trend arrow uses three consecutive rises or falls observed during the current session over at least one minute within fifteen minutes.
+Use **My layout** to star favourites and move readings within each room. Warnings have priority. Open the sensor name to set a short label. Expand **Reset layout**. **Reset personal layout** clears names, favourites and order while preserving shared visibility. **24 hours** loads a small chart on demand. **Chart** opens the full history. A trend arrow uses three consecutive rises or falls observed during the current session over at least one minute within fifteen minutes.
 
-Layouts are local by default. **Sync with my account** loads the existing layout from AlarmMesh in Home Assistant or saves your local layout on first use. Opt in separately on each device. Reopen the panel or reload the account layout to see changes. Conflicting writes are rejected. Stopping sync keeps a local copy. To clear the account layout, reset it before stopping sync.
+Layouts are local by default. Expand **Sync off · This device only**. **Sync with my account** loads the existing layout from AlarmMesh in Home Assistant or saves your local layout on first use. Opt in separately on each device. Reopen the panel or reload the account layout to see changes. Conflicting writes are rejected. Stopping sync keeps a local copy. To clear the account layout, reset it before stopping sync.
 
 **Maintenance → Check water valve** shows the recognised FrankEver FK-BV05 main switch, position reading and saved action. Copy anonymous diagnostics without device names or IDs. Verify the physical position separately.
 

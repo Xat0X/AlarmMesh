@@ -1,5 +1,5 @@
-import { normalSearch, searchTerms, hazardKeys, kindIcons, hazardData, soundEntry, soundGroups, el, icon, button } from "./ui.js?v=0.2.0-beta.17";
-import { TEXT } from "./translations.js?v=0.2.0-beta.17";
+import { normalSearch, searchTerms, hazardKeys, kindIcons, hazardData, soundEntry, soundGroups, el, icon, button } from "./ui.js?v=0.2.0-beta.18";
+import { TEXT } from "./translations.js?v=0.2.0-beta.18";
 
 Object.assign(TEXT.nl, {
   findTask: "Snel zoeken", taskHint: "Taak of naam zoeken", noTasks: "Geen resultaat. Probeer een kortere naam of een alarmsoort.",
@@ -309,7 +309,11 @@ export const withPhones = Base => class extends Base {
     search.type = "search"; search.placeholder = t.phoneFindShort; search.title = t.findPhoneRoute;
     search.setAttribute("aria-label", t.findPhoneRoute);
     search.dataset.sticky = "phones-search"; search.value = this.phoneFilter || "";
-    const hint = el("p", "", "phone-guide"), list = el("div", undefined, "phone-routes");
+    const hint = el("details", undefined, "phone-guide"), list = el("div", undefined, "phone-routes");
+    const guide = el("summary");
+    guide.dataset.sticky="phone-guide";
+    const note = el("p");
+    hint.append(guide,note);
     const empty = el("p", "", "phone-empty"); empty.setAttribute("role", "status");
     const setView = mode => { this.phoneView = mode; draw(); };
     for (const [mode, title] of [["alarm", t.phonesByKind], ["device", t.phonesByDevice]]) {
@@ -332,7 +336,8 @@ export const withPhones = Base => class extends Base {
       prefs.dataset.sticky = "phones-preferences"; (parent.querySelector(".collection-title") || tools).append(prefs);
     }
     if (tools.childElementCount) parent.append(tools);
-    parent.append(hint);
+    const plainHint=el("p",undefined,"phone-guide-text");
+    parent.append(hint,plainHint);
     if (!available.length) {
       const setup = el("div", undefined, "notice phone-setup");
       setup.append(el("strong", t.noCompanionPhones), el("p", t.phoneSetupHelp));
@@ -396,8 +401,12 @@ export const withPhones = Base => class extends Base {
       list.replaceChildren();
       const byPhone = this.phoneView === "device", query = searchTerms(search.value);
       for (const tab of tabs.children) tab.setAttribute("aria-pressed", String((tab.dataset.mode === "device") === byPhone));
-      hint.textContent = routes.length && ids.size ? t[byPhone ? "phoneDeviceGuide" : "phoneGuide"] : "";
-      if(routes.some(route=>route.ungrouped && route.targets.length)) hint.textContent+=" "+t.ct_otherList;
+      const hasDefaults=routes.some(route=>route.ungrouped && route.targets.length);
+      const text=routes.length && ids.size ? t[byPhone ? "phoneDeviceGuide" : "phoneGuide"] : "";
+      hint.hidden=!hasDefaults;
+      guide.textContent=this._hass.language?.startsWith("nl") ? "Hoe werken telefoonmeldingen?" : "How do phone alerts work?";
+      note.textContent=[text,t.ct_otherList].filter(Boolean).join(" ");
+      plainHint.textContent=hasDefaults ? "" : text;
       const phoneWords=new Map([...ids].map(id=>[id,normalSearch(names.get(id)+" "+id)]));
       const routeWords=new Map(routes.map(r=>[r,normalSearch([labelFor(r),r.title,r.note].join(" "))]));
       const matches=(id,route)=>query.every(word=>phoneWords.get(id)?.includes(word) || routeWords.get(route)?.includes(word));

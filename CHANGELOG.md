@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-beta.18 — local candidate
+
+- Home gives active incidents priority and groups frequent tasks in a compact navigation area. Keyboard users can jump directly to the page content.
+- Detector details show the configured route with less repetition. Groups, phone settings, maintenance, incident details and the logbook share clearer labels and controls.
+- Organise Home separates visibility for everyone from personal favourites, ordering and optional account sync. Resetting a layout has its own explanation.
+- Light and dark themes share spacing, focus and status conventions across phone, tablet and desktop. Existing alarm behaviour and opt-in defaults are unchanged.
+
 ## 0.2.0-beta.17 — 2026-12-29
 
 - Whole-home check separates missing destinations from intentional local choices and opens the affected settings directly.

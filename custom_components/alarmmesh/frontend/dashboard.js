@@ -112,8 +112,8 @@ const cardIcon = symbol => {
 };
 // Lovelace hosts these cards in light DOM. Scope every selector to our own card.
 const dashboardStyles = `
-.am-dash { --am-ink:var(--primary-text-color,#172e37); --am-muted:var(--secondary-text-color,#4e666a); --am-surface:var(--ha-card-background,var(--card-background-color,#fff)); --am-line:var(--divider-color,#cfddda); --am-teal:#08675f; --am-alert:#9c2536; --am-warn:#765218; display:block; min-width:0; border:1px solid var(--am-line); border-radius:var(--ha-card-border-radius,16px); background:var(--am-surface); color:var(--am-ink); overflow-wrap:anywhere; }
-.am-dash.am-dark { --am-ink:var(--primary-text-color,#edf5f2); --am-muted:var(--secondary-text-color,#b0c5c6); --am-surface:var(--ha-card-background,var(--card-background-color,#192b32)); --am-line:var(--divider-color,#354b50); --am-teal:#73ddd0; --am-alert:#ffabb2; --am-warn:#f1c178; }
+.am-dash { --am-ink:var(--primary-text-color,#142d40); --am-muted:var(--secondary-text-color,#52677a); --am-surface:var(--ha-card-background,var(--card-background-color,#fff)); --am-line:var(--divider-color,#dfe7ed); --am-teal:#006e6b; --am-alert:#b31d32; --am-warn:#885100; display:block; min-width:0; border:1px solid var(--am-line); border-radius:var(--ha-card-border-radius,16px); background:var(--am-surface); color:var(--am-ink); overflow-wrap:anywhere; }
+.am-dash.am-dark { --am-ink:var(--primary-text-color,#f3f7ff); --am-muted:var(--secondary-text-color,#b4c6db); --am-surface:var(--ha-card-background,var(--card-background-color,#162334)); --am-line:var(--divider-color,#2e4055); --am-teal:#72e3d1; --am-alert:#ff9b9f; --am-warn:#ffd08c; }
 .am-dash { container:household / inline-size; }
 .am-dash[data-tone=alarm] .am-reading[data-state=on] { padding:14px 0; gap:8px 12px; }
 .am-dash .am-reading[data-state=on] strong { font-size:1.1em; }

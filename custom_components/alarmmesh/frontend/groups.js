@@ -1,5 +1,5 @@
-import { normalSearch as searchable, searchTerms, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, el, icon, button } from "./ui.js?v=0.2.0-beta.17";
-import { TEXT } from "./translations.js?v=0.2.0-beta.17";
+import { normalSearch as searchable, searchTerms, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, el, icon, button } from "./ui.js?v=0.2.0-beta.18";
+import { TEXT } from "./translations.js?v=0.2.0-beta.18";
 
 Object.assign(TEXT.nl, {
   groupSearch: "Zoek groep", groupAllKinds: "Alle soorten",
@@ -184,7 +184,8 @@ export const withGroups = Base => class extends Base {
       }), "button remove-group");
       remove.dataset.sticky="remove-group-"+kind+"-"+group.id;
       remove.setAttribute("aria-label",t.groupDelete+" · "+group.name);
-      remove.prepend(icon("trash-can-outline"));
+      remove.title=t.groupDelete;
+      remove.replaceChildren(icon("trash-can-outline"),el("span",t.groupDelete));
       footer.append(remove);
       card.append(footer);
       this.reviewSetting(card,group);
@@ -434,15 +435,20 @@ export const withGroups = Base => class extends Base {
     const step=(title,glyph)=>{
       const section=el("div"), head=el("strong",title);head.prepend(icon(glyph));section.append(head);path.append(section);return section;
     };
-    const source=step(s.name || id,"map-marker-outline");
+    // The title and state above this route identify its source. Keep failures explicit.
     if(smoke?s.identity_changed || !["NO_SMOKE_REPORTED","SMOKE_REPORTED"].includes(s.status):!["on","off"].includes(s.state))
-      source.append(el("small",t.unavailable,"warning-text"));
-    const via=step(t.groupRoute,"source-branch");
-    for(const g of groups) via.append(button(g.name,()=>this.routeEditor(kind,g,"members"),"route-jump"));
+      box.insertBefore(el("p",t.unavailable,"warning-text"),path);
+    const via=step(groups.length ? t.membership : t.groupRoute,"source-branch");
+    for(const g of groups) {
+      const open=button("",()=>this.routeEditor(kind,g,"members"),"route-jump");
+      open.append(el("span",g.name),icon("chevron-right"));
+      via.append(open);
+    }
     if(!groups.length) via.append(el("span",smoke?t.noGroups:t.defaultPhones));
     if(smoke) via.append(button(say("Gedeelde rookmeldingen","Shared smoke alerts"),()=>this.routeEditor(kind),"route-jump"));
     const end=step(say("Bestemmingen","Destinations"),"bell-outline"), linked=new Set();
-    const configured=this.routeSet(kind,id,groups);
+    const phoneDetails=new Map();
+    const configured=this.routeSet(kind,id,groups,phoneDetails);
     if(![...configured.keys()].some(k=>k.startsWith("phone:")))
       end.append(button(say("Geen telefoon ingesteld","No phone configured"),()=>this.routeEditor(kind,groups[0]),"route-jump"));
     for(const [key,text] of configured) {
@@ -468,8 +474,16 @@ export const withGroups = Base => class extends Base {
         const script=this.data.automation?.scripts?.find(a=>a.entity_id===entity && a.identity===identity);
         available=script && script.available!==false;section="scripts";
       }
-      const link=button(text,()=>this.routeEditor(kind,group,section),"route-jump");
-      if(!available) link.append(el("small",t.unavailable,"warning-text"));
+      const link=button("",()=>this.routeEditor(kind,group,section),"route-jump");
+      const info=phoneDetails.get(target);
+      const copy=el("span");
+      if(type==="phone" && info) {
+        copy.append(el("strong",info.name),el("small",info.summary));
+        link.setAttribute("aria-label",available ? text : text+" · "+t.unavailable);
+      } else copy.textContent=text;
+      const symbol={phone:"cellphone",valve:"water-pump",siren:"bullhorn-outline"}[type] || "flash-outline";
+      link.append(icon(symbol),copy,icon("chevron-right"));
+      if(!available) copy.append(el("small",t.unavailable,"warning-text"));
       end.append(link);
     }
     const actions=el("div",undefined,"actions");
@@ -519,7 +533,7 @@ export const withGroups = Base => class extends Base {
     if(box.childElementCount)parent.append(box);
   }
   // Evaluate the complete configuration, including still-present overlapping groups.
-  routeSet(kind,id,groups) {
+  routeSet(kind,id,groups,phoneDetails = null) {
     const smoke=kind==="smoke", out=new Map(), t=this.t;
     const matches=groups.filter(g=>g.members?.includes(id));
     const settings=this.data.automation?.settings;
@@ -527,7 +541,9 @@ export const withGroups = Base => class extends Base {
       : matches.length ? matches.flatMap(g=>g.phones || []) : hazardData(this.data,kind)?.configured_phones || [];
     for(const target of new Set(phones)) {
       const {profile,origin}=this.routeProfile(kind,target,matches);
-      out.set("phone:"+target,[t.phonesTab,this.routingPhoneName(target),this.phoneSummary(profile,origin)].join(" · "));
+      const name=this.routingPhoneName(target), summary=this.phoneSummary(profile,origin);
+      phoneDetails?.set(target,{name,summary});
+      out.set("phone:"+target,[t.phonesTab,name,summary].join(" · "));
     }
     for(const g of matches) {
       if(smoke && !(g.origins || g.members).includes(id)) continue;

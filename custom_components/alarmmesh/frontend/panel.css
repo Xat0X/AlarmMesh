@@ -1,9 +1,9 @@
-@import url("./components.css?v=0.2.0-beta.17");
-@import url("./home.css?v=0.2.0-beta.17");
-@import url("./climate-history.css?v=0.2.0-beta.17");
-@import url("./groups.css?v=0.2.0-beta.17");
-@import url("./phones.css?v=0.2.0-beta.17");
-@import url("./home-check.css?v=0.2.0-beta.17");
+@import url("./components.css?v=0.2.0-beta.18");
+@import url("./home.css?v=0.2.0-beta.18");
+@import url("./climate-history.css?v=0.2.0-beta.18");
+@import url("./groups.css?v=0.2.0-beta.18");
+@import url("./phones.css?v=0.2.0-beta.18");
+@import url("./home-check.css?v=0.2.0-beta.18");
 
 /* The panel gets its own width from HA. Native modal dialogs live in the viewport. */
 :host {
@@ -11,6 +11,8 @@
   font:15px/1.5 var(--ha-font-family-body,"Segoe UI",system-ui,-apple-system,BlinkMacSystemFont,Roboto,sans-serif);
   --unit:4px; --gap:calc(4 * var(--unit)); --pad:calc(5 * var(--unit));
   --radius:16px; --small-radius:11px; --tap:44px;
+  --body:0.9375rem; --label:0.875rem; --meta:0.8125rem;
+  --row-gap:calc(3 * var(--unit)); --inset:clamp(12px,2cqw,20px);
 }
 .shell, dialog{
   --bg:#f3f6f9; --surface:#fff; --raised:#f7f9fb; --soft:#e7edf3;
@@ -24,8 +26,8 @@
   color-scheme:light; color:var(--ink); overflow-wrap:anywhere; text-align:start;
 }
 .shell.dark, dialog.dark{
-  --bg:#0d1521; --surface:#162334; --raised:#1d2d40; --soft:#25384d;
-  --field:#101b2a; --field-line:#71899f; --line:#304358; --line-strong:#536b81;
+  --bg:#0d1521; --surface:#162334; --raised:#1c2b3e; --soft:#24364b;
+  --field:#101b2a; --field-line:#71899f; --line:#2e4055; --line-strong:#536b81;
   --ink:#f3f7ff; --muted:#b4c6db; --accent:#72e3d1; --accent-ink:#073630;
   --accent-soft:#163e43; --focus:#8dc8ff;
   --alarm:#ff9b9f; --alarm-ink:#470515; --alarm-soft:#42232e;
@@ -71,7 +73,34 @@
 :is(.shell, dialog) :is(button,summary) { min-height:var(--tap); overflow-wrap:anywhere; }
 :is(.shell, dialog) summary { cursor:pointer; padding-block:10px; }
 :is(.shell, dialog) button:disabled { opacity:.65; cursor:default; }
-:is(.shell, dialog) .button { border-radius:11px; }
+:is(.shell, dialog) .button { border-radius:var(--small-radius); }
+:is(.shell, dialog) :is(button,summary,a,select) { touch-action:manipulation; }
+:is(.shell, dialog) :is(time,.elapsed,.battery-summary,.reading-value) { font-variant-numeric:tabular-nums; }
+:is(.shell, dialog) :is(h1,h2,h3) { text-wrap:balance; overflow-wrap:anywhere; }
+:is(.shell, dialog) input::placeholder { color:var(--muted); opacity:1; }
+:is(.shell, dialog) :is(button,summary,a,select,textarea,input):focus-visible {
+  outline:3px solid var(--focus); outline-offset:-3px;
+}
+.shell .skip-content {
+  position:absolute; inset-block-start:max(6px,env(safe-area-inset-top)); inset-inline-start:var(--edge);
+  z-index:6; color:var(--accent-ink); background:var(--accent); padding:8px 16px;
+  border:0; border-radius:var(--small-radius); font:inherit; font-weight:650;
+}
+.shell .skip-content:not(:focus) { clip-path:inset(50%); pointer-events:none; width:1px; min-height:1px; height:1px; padding:0; overflow:hidden; }
+.shell .skip-content:focus-visible { outline-color:var(--accent-ink); }
+.shell .workspace :is(.settings-task,.settings-help,.device-filters,.phone-tools,.activity-tools,.group-filter) {
+  border-radius:var(--radius);
+}
+.shell .workspace :is(.settings-task,.notice,.activity-limits,.maintenance-limits) > p {
+  max-inline-size:70ch; text-wrap:pretty;
+}
+@container alarmmesh (max-width:699px) {
+  /* No automatic zoom when focusing a field on mobile. */
+  .shell .workspace main :is(input:not([type=checkbox],[type=radio]),select,textarea) { font-size:max(1rem,16px); }
+}
+@media (max-width:699px) {
+  dialog :is(input:not([type=checkbox],[type=radio]),select,textarea) { font-size:max(1rem,16px); }
+}
 :is(.shell, dialog) .form-error { color:var(--alarm); }
 :is(.shell, dialog) .form-error:empty { display:none; }
 .shell .resume-editor { margin-block:0 12px; display:flex; gap:8px; align-items:center; }
@@ -163,7 +192,11 @@ dialog:has(> .recovery-smoke) { scroll-padding-top:calc(16dvh + 96px); }
   }
 }
 @media (prefers-reduced-motion:no-preference) {
-  :is(button,summary) { transition:background-color .15s, border-color .15s, box-shadow .15s; }
+  .nav-item:active ha-icon, .shell .overview-task:active > ha-icon:first-child { transform:scale(.92); }
+  .nav-item ha-icon, .shell .overview-task > ha-icon:first-child { transition:transform .14s ease-out; }
+  .shell :is(.layout-storage,.layout-reset-box,.phone-guide,.house-attention,.quiet-sources) > summary::after {
+    transition:transform .16s ease-out;
+  }
   dialog[open] { animation:appear .14s ease-out; }
   .shell[data-transport=loading] main > .notice[role=status]::before { animation:loading 1s linear infinite; }
   @keyframes appear { from { opacity:.2; transform:translateY(5px); } }
@@ -315,10 +348,12 @@ dialog .trial-review small { display:block; margin-top:4px; color:var(--muted); 
   width:21px; height:21px; --mdc-icon-size:21px;
 }
 .shell .settings-grid [data-setting=phones] {
-  background:linear-gradient(116deg,var(--accent-soft),transparent 74%),var(--surface);
-  border-color:color-mix(in srgb,var(--accent) 32%,var(--line));
+  background:var(--surface); border-color:var(--line);
 }
-.shell [data-setting=phones] h2 ha-icon { background:var(--surface); }
+.shell .settings-grid .settings-task > p { line-height:1.5; margin-block:8px; color:var(--muted); font-size:var(--label); }
+.shell .settings-grid .settings-task > p.warning-text { color:var(--warn); }
+.shell .settings-grid .settings-task :is(.settings-actions,.phone-settings-summary) { margin-top:var(--row-gap); }
+.shell .settings-grid .settings-task .settings-actions { gap:8px; }
 .settings-actions { margin-block:12px 0; }
 .shell .settings-grid .settings-task > p:last-child { margin-bottom:0; }
 .shell .settings-task > details { margin:0; padding:0; border-top:1px solid var(--line); }
@@ -719,7 +754,7 @@ dialog :is(label,legend) { line-height:1.45; }
   padding:14px;border:1px solid var(--line);border-radius:var(--small-radius);background:var(--accent-soft);
 }
 .ct-receipt {gap:4px;padding:10px 12px;font-size:.94rem}
-.ct-receipt:not([data-state="confirmed"]):not([data-state="sent"]) {background:var(--surface);border-inline-start:3px solid var(--warn)}
+.ct-receipt:not([data-state="confirmed"]):not([data-state="sent"]) {background:var(--warn-soft);border:1px solid var(--warn)}
 .ct-receipt small,.ct-examples small,.ct-equipment small,.ct-sample > small {color:var(--muted);font-size:.92rem;line-height:1.45}
 .ct-actions {display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
 .ct-actions .button {justify-content:center;text-align:center;min-height:44px;min-width:0;flex:1 1 9rem;white-space:normal;line-height:1.3;padding:10px;overflow-wrap:anywhere}
@@ -1241,7 +1276,12 @@ dialog .care-plan .request-confirmation .button { margin:4px 6px 4px 0; }
   background:var(--raised);border-radius:8px;color:var(--ink);
 }
 .shell .type-counts ha-icon {width:17px;height:17px;--mdc-icon-size:17px;color:var(--accent)}
-.shell .home-rooms .floor-links:has(> :only-child) {width:auto;margin-inline-start:auto}
+.shell .home-rooms .floor-links { width:auto; margin-inline-start:auto; }
+.shell .home-rooms .section-head { align-items:center; flex-wrap:wrap; }
+.shell .home-rooms .section-head h2 { flex:0 1 auto; }
+.shell .home-rooms .floor-grid { gap:var(--row-gap); }
+.shell .home-rooms .floor-card:has(.tile-list) + .floor-card:has(.tile-list) { padding-block-start:4px; }
+.shell .home-rooms .floor-card:only-child { margin-block-start:0; }
 .shell .home-rooms .floor-rooms > .all-rooms-link {
   display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
   border-radius:0;border-top:1px solid var(--line);background:var(--raised);
@@ -1256,7 +1296,21 @@ dialog .care-plan .request-confirmation .button { margin:4px 6px 4px 0; }
 .shell .activity-list .activity-row time {
   align-self:start;line-height:1.55;color:var(--muted);letter-spacing:.015em;
 }
-.shell .activity-list .activity-row .event-copy {line-height:1.4}
+.shell .activity-list .activity-row .event-copy { line-height:1.4; min-width:0; }
+.shell .activity-list .activity-row .event-copy strong { text-wrap:pretty; }
+.shell .activity-list button.activity-row { padding-block:12px; }
+.shell .activity-list button.activity-row time { font-size:var(--meta); letter-spacing:0; white-space:nowrap; }
+.shell .filtered-devices .source-entry .source-name strong { text-wrap:pretty; }
+.shell .filtered-devices .source-entry .source-route { font-weight:600; }
+.shell .workspace :is(.activity-tools,.device-filters,.phone-tools,.group-filter) {
+  box-shadow:none; padding:var(--row-gap); gap:10px;
+}
+.shell .workspace :is(.activity-tools,.device-filters,.phone-tools,.group-filter) :is(input[type=search],select) {
+  border-radius:var(--small-radius); min-height:var(--tap);
+}
+@container alarmmesh (max-width:370px) {
+  .shell .workspace :is(.activity-tools,.device-filters,.phone-tools,.group-filter) { padding:8px; gap:8px; }
+}
 .shell .activity-list .activity-row .event-copy small {font-size:13px;color:var(--muted)}
 .shell .activity-list .activity-row[data-category=recovery] > ha-icon:first-child {
   background:var(--accent-soft);color:var(--ok);border-color:transparent;
@@ -1278,7 +1332,27 @@ dialog .care-plan .request-confirmation .button { margin:4px 6px 4px 0; }
   min-width:0;max-width:100%;overflow-wrap:anywhere;line-height:1.45;color:var(--ink);
   background:var(--raised);border:1px solid var(--line);border-radius:14px;padding:12px 16px;
 }
-:is(.shell,dialog) .house-attention {margin:10px 12px}
+.shell .status-board .house-attention {
+  margin:0; padding:0 var(--inset); border:0; border-radius:0; background:var(--surface);
+  border-block-end:1px solid var(--line);
+}
+.shell .status-board .house-attention:last-child { border-radius:0 0 var(--radius) var(--radius); }
+.shell .status-board .house-attention > summary {
+  display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; padding:10px 24px 10px 0;
+  position:relative; font-size:var(--label); color:var(--ink); min-height:48px;
+}
+.shell .house-attention > summary ha-icon { --mdc-icon-size:20px; width:20px; color:var(--accent); }
+.shell .house-attention > summary small {
+  margin:0 0 0 auto; font-size:var(--meta); color:var(--muted); font-weight:550;
+}
+.shell .house-attention[data-review=attention] > summary :is(ha-icon,small) { color:var(--warn); }
+.shell .status-board .house-attention[open] { padding-block-end:12px; }
+.shell .status-board .house-attention[open] > summary { color:var(--accent); }
+.shell .status-board .check-category { padding-block:8px; }
+.shell .status-board .check-category strong { font-size:var(--label); }
+.shell .house-attention + .quiet-sources { border-top:0; }
+.shell .status-board .quiet-sources > summary { padding-inline:var(--inset) calc(var(--inset) + 22px); font-size:var(--label); }
+.shell .status-board .quiet-sources > summary::after { inset-inline-end:var(--inset); }
 :is(.shell,dialog) .arrange-readings {margin-block:8px 14px}
 :is(.shell,dialog) :is(.house-attention,.arrange-readings,.valve-guide) {padding-block:0}
 :is(.shell,dialog) :is(.house-attention,.arrange-readings,.valve-guide)>summary {
@@ -1340,28 +1414,57 @@ dialog .care-plan .request-confirmation .button { margin:4px 6px 4px 0; }
 .shell .check-category .attention-link span {color:var(--accent);text-align:start}
 .shell .check-category .button {font-size:.92rem}
 .shell .house-attention small,.shell .arrange-readings small {display:block;color:var(--muted);max-width:70ch;margin:6px 0}
-dialog .route-map {margin-block:15px;padding:14px;background:var(--raised);border:1px solid var(--line);border-radius:var(--radius);container-type:inline-size}
-dialog .route-map h3 {margin:0 0 10px}
-dialog .route-steps {display:grid;grid-template-columns:1fr 1fr 1.55fr;gap:16px}
-dialog .route-steps>div {min-width:0;display:flex;flex-direction:column;position:relative;gap:4px}
-dialog .route-steps strong {display:flex;align-items:center;gap:7px;line-height:1.35;font-size:.96rem}
-dialog .route-steps strong ha-icon {color:var(--accent);--mdc-icon-size:20px;flex-shrink:0}
-dialog .route-steps>div+div::before {content:"";position:absolute;inset-inline-start:-13px;top:7px;width:6px;height:6px;transform:rotate(45deg);border-block-start:2px solid var(--muted);border-inline-end:2px solid var(--muted)}
-dialog .route-jump {background:var(--surface);color:var(--accent);border:1px solid var(--line);border-radius:10px;min-height:44px;text-align:start;padding:7px 10px;overflow-wrap:anywhere;font:inherit;font-size:.93rem;cursor:pointer}
-dialog .route-jump:hover {border-color:var(--accent)}
-dialog .route-jump small, dialog .route-map>small {display:block;margin-top:5px}
-dialog .route-map>small {color:var(--muted)}
-dialog .route-map .actions:empty {display:none}
-@container (max-width:510px) {
-  dialog .route-steps {grid-template-columns:1fr;gap:14px;padding-inline-start:13px;border-inline-start:2px solid var(--line)}
-  dialog .route-steps>div+div::before {height:8px;width:8px;border:0;border-radius:50%;background:var(--accent);inset-inline-start:-18px;top:6px}
+/* The detector is the route origin. Keep the route readable without framing it twice. */
+dialog[data-view=hazardSource] .source-entry { background:none; border:0; border-radius:0; overflow:visible; }
+dialog[data-view=hazardSource] .co-reading {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:0;
+}
+dialog[data-view=hazardSource] .co-reading > strong { flex:1 1 50%; min-width:0; font-size:var(--body); }
+dialog[data-view=hazardSource] .co-reading .button { margin:0; align-self:stretch; flex:1 1 148px; }
+dialog[data-view=hazardSource] .co-reading .source-route { background:var(--accent-soft); color:var(--accent); border-color:transparent; }
+dialog .route-map { margin-block:20px; padding-block:16px; border-block:1px solid var(--line); container-type:inline-size; }
+dialog .route-map h3 { margin:0 0 var(--row-gap); font-size:1.0625rem; }
+dialog .route-steps { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.35fr); gap:var(--gap); }
+dialog .route-steps > div { min-width:0; display:flex; flex-direction:column; gap:6px; }
+dialog .route-steps > div > strong {
+  display:flex; align-items:center; gap:7px; color:var(--muted); font-size:var(--label); font-weight:600;
+}
+dialog .route-map ha-icon { color:var(--accent); --mdc-icon-size:19px; width:19px; flex:none; }
+dialog .route-jump {
+  display:flex; align-items:center; gap:9px; background:var(--raised); color:var(--ink);
+  border:1px solid var(--line); border-radius:var(--small-radius); min-height:var(--tap); text-align:start;
+  padding:9px 12px; overflow-wrap:anywhere; font:inherit; font-size:var(--body); cursor:pointer;
+}
+dialog .route-jump:hover { border-color:var(--accent); }
+dialog .route-jump > span { flex:1; min-width:0; }
+dialog .route-jump > ha-icon:last-child { margin-inline-start:auto; }
+dialog .route-jump:not(:has(ha-icon))::after {
+  content:""; flex:none; width:7px; height:7px; border:solid var(--accent); border-width:2px 2px 0 0;
+  transform:rotate(45deg); margin-inline: auto 5px;
+}
+dialog .route-jump small, dialog .route-map > small {
+  display:block; font-size:var(--meta); line-height:1.45; color:var(--muted);
+}
+dialog .route-jump small.warning-text { color:var(--warn); font-weight:650; }
+dialog .route-map > small { margin-block-start:10px; }
+dialog .route-map .actions:empty { display:none; }
+@container (max-width:480px) {
+  dialog .route-steps { grid-template-columns:minmax(0,1fr); gap:var(--row-gap); }
 }
 :is(.shell,dialog) .valve-diagnosis h4 {margin:12px 0 4px;border-top:1px solid var(--line);padding-top:12px}
 :is(.shell,dialog) .valve-diagnosis dl {display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}
 :is(.shell,dialog) .valve-diagnosis dd {margin:0;font-weight:600}
 :is(.shell,dialog) .copy-report {display:flex;gap:8px;margin-block:10px;font-size:.92rem}
 :is(.shell,dialog) .copy-report+small textarea {display:block;width:100%;box-sizing:border-box}
-.shell .arrange-readings h3 {padding-top:12px;border-top:1px solid var(--line)}
+.shell .layout-columns { display:grid; gap:var(--pad); margin-block:4px 8px; }
+.shell .layout-columns > section { min-width:0; }
+.shell .layout-columns h3 { margin:0; font-size:1rem; }
+.shell .layout-columns p { color:var(--muted); font-size:var(--label); max-width:50ch; }
+.shell .layout-columns > section + section { padding-block-start:var(--pad); border-block-start:1px solid var(--line); }
+@container alarmmesh (min-width:780px) {
+  .shell .layout-columns { grid-template-columns:minmax(0,2fr) minmax(0,3fr); }
+  .shell .layout-columns > section + section { border-block:0; padding-block-start:0; border-inline-start:1px solid var(--line); padding-inline-start:var(--pad); }
+}
 .shell .layout-rows {margin-block:8px;max-width:42rem;max-height:22rem;overflow:auto;overscroll-behavior:contain}
 .shell .layout-rows>div {padding:6px 3px;border-top:1px solid var(--line);gap:3px}
 .shell .layout-rows span {flex:1 1 4rem;font-weight:600;min-width:0;overflow-wrap:anywhere}
@@ -1371,8 +1474,37 @@ dialog .route-map .actions:empty {display:none}
 .shell .layout-action:disabled {opacity:.5;cursor:default}
 .shell .mini-history:not(:empty) {margin-top:8px;color:var(--muted)}
 .shell .mini-history svg {display:block;width:100%;height:46px;color:var(--accent);background:var(--raised);border-radius:6px}
-.shell .event-trail .elapsed-step {display:inline-block;font-variant-numeric:tabular-nums;padding:1px 6px;border-radius:6px;color:var(--ink);background:var(--soft)}
-.shell .event-trail :is(.phone-step,.valve-step,.siren-step) {display:flex;flex-wrap:wrap;align-items:center;gap:5px 9px}
+/* Each reading keeps its own icon, explanation and timestamp at every width. */
+.shell .notice .event-trail {
+  container-type:inline-size; padding:14px 0 0; border:0; border-top:1px solid var(--line);
+  background:none; border-radius:0;
+}
+.shell .event-trail ol { padding-inline-start:6px; margin-block:12px; }
+.shell .event-trail li { padding-block:8px; }
+.shell .event-trail li::before { top:14px; background:var(--muted); box-shadow:0 0 0 3px var(--surface); }
+.shell .event-trail li:last-child { border-image:linear-gradient(to bottom,var(--line) 18px,transparent 18px) 1; }
+.shell .event-trail :is(.incident-start,.incident-end,.phone-step,.valve-step,.siren-step) {
+  margin:0; padding:0; display:grid; align-items:start; gap:3px 8px;
+  grid-template-columns:20px minmax(0,1fr) auto auto; font-size:var(--body); line-height:1.45;
+}
+.shell .event-trail li :is(strong,span) { min-width:0; }
+.shell .event-trail p > ha-icon { --mdc-icon-size:19px; width:19px; color:var(--muted); }
+.shell .event-trail p > time { grid-column:3; font-variant-numeric:tabular-nums; font-size:var(--meta); }
+.shell .event-trail p > .elapsed-step {
+  grid-column:4; margin:0; padding-inline:6px; font-size:var(--meta); font-variant-numeric:tabular-nums;
+  border-radius:5px; background:var(--soft); color:var(--ink);
+}
+.shell .event-trail .valve-step[data-state=confirmed] :is(ha-icon,strong) { color:var(--ok); }
+.shell .event-trail p:is([data-state=failed],[data-evidence=failed]) :is(ha-icon,strong,span) { color:var(--alarm); }
+.shell .event-trail > small { margin-block:8px; line-height:1.5; max-inline-size:68ch; }
+@container (max-width:510px) {
+  .shell .event-trail :is(.incident-start,.incident-end,.phone-step,.valve-step,.siren-step) {
+    grid-template-columns:20px auto minmax(0,1fr);
+  }
+  .shell .event-trail p > :is(strong,span) { grid-column:2 / -1; }
+  .shell .event-trail p > time { grid-column:2; grid-row:2; }
+  .shell .event-trail p > .elapsed-step { grid-column:3; grid-row:2; justify-self:start; }
+}
 .shell .event-trail li>small {display:block;color:var(--muted)}
 .shell .event-trail li[data-evidence=failed]::before,.shell .event-trail li:has([data-state=failed],[data-evidence=failed])::before {background:var(--alarm)}
 .shell .event-trail li[data-evidence=unknown]::before,.shell .event-trail li:has([data-state=unknown],[data-evidence=unknown])::before {background:var(--muted)}
@@ -1385,3 +1517,36 @@ dialog .route-map .actions:empty {display:none}
 .shell .layout-controls button {height:auto}
 .shell .layout-rows span,.shell .mini-history {font-size:.95rem}
 :is(.shell,dialog) .route-delta[hidden] {display:none}
+
+/* Secondary disclosures and device-specific maintenance links. */
+.shell :is(.layout-storage,.layout-reset-box,.phone-guide) { margin:0; border:0; padding:0; }
+.shell :is(.layout-storage,.layout-reset-box) { border-top:1px solid var(--line); max-width:42rem; }
+.shell :is(.layout-storage,.layout-reset-box,.phone-guide) > summary {
+  position:relative; display:flex; align-items:center; gap:8px; list-style:none; padding:9px 28px 9px 0;
+  font-size:var(--label); line-height:1.4; font-weight:550; color:var(--ink);
+}
+.shell .layout-reset-box > summary { color:var(--muted); }
+.shell :is(.layout-storage,.layout-reset-box,.phone-guide,.house-attention) > summary::after {
+  content:""; position:absolute; inset-inline-end:4px; top:calc(50% - 6px);
+  width:8px; height:8px; border:solid currentColor; border-width:0 2px 2px 0;
+  transform:rotate(45deg); color:var(--muted);
+}
+.shell :is(.layout-storage,.layout-reset-box,.phone-guide,.house-attention)[open] > summary::after {
+  transform:translateY(4px) rotate(225deg);
+}
+.shell :is(.layout-storage,.layout-reset-box,.phone-guide,.house-attention) > summary::before { content:none; }
+.shell :is(.layout-storage,.layout-reset-box,.phone-guide,.house-attention) > summary::-webkit-details-marker { display:none; }
+.shell .arrange-readings .layout-storage ha-icon { --mdc-icon-size:19px; width:19px; color:var(--accent); }
+.shell .arrange-readings .layout-reset { margin-block-end:12px; }
+.shell .arrange-readings .layout-rows { padding-inline-end:4px; }
+.shell .arrange-readings .layout-rows small { line-height:1.4; }
+.shell .configuration-issues .check-item { display:block; padding:0; margin:0; }
+.shell .configuration-issues .check-open {
+  display:grid; grid-template-columns:20px minmax(0,1fr) 18px; align-items:center; gap:12px;
+  padding:10px 4px; border:0; text-align:start; width:100%; background:none; color:var(--ink);
+  font-size:var(--label); line-height:1.4; border-radius:var(--small-radius);
+}
+.shell .configuration-issues .check-open:hover { background:var(--raised); }
+.shell .check-open small { color:var(--muted); display:block; font-size:var(--meta); }
+.shell .configuration-issues .check-open ha-icon { color:var(--accent); width:18px; --mdc-icon-size:18px; }
+.shell .configuration-issues h2 { margin-bottom:8px; }

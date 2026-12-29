@@ -1,4 +1,4 @@
-import { matchesTerms, searchTerms, hazardKeys, hazardIcons, stateRank, kindIcons, stateIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.17";
+import { matchesTerms, searchTerms, hazardKeys, hazardIcons, stateRank, kindIcons, stateIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.18";
 
 export function batteryReading(source) {
   const health=source.identity_changed ? null : source.capability?.details?.maintenance;
@@ -33,10 +33,13 @@ export const withDevices = Base => class extends Base {
   hazardDetails(parent, source, kind) {
     const t = this.t;
     const groups = (this.data.hazard_groups || []).filter(g => g.kind === kind && g.members.includes(source.key));
-    parent.append(el("h3", t.membership));
-    if (!groups.length) parent.append(el("p", t.noGroups));
-    for (const group of groups) parent.append(button(group.name,
-      () => this.openDialog({kind:"hazardRouting", mode:"group", hazard:kind, group, section:"members"})));
+    // With no live incident the group links in routeMap already open the same editor.
+    if (!groups.length || this.hasLiveAlarm(this.data)) {
+      parent.append(el("h3", t.membership));
+      if (!groups.length) parent.append(el("p", t.noGroups));
+      for (const group of groups) parent.append(button(group.name,
+        () => this.openDialog({kind:"hazardRouting", mode:"group", hazard:kind, group, section:"members"})));
+    }
     const technical = el("details", undefined, "advanced-options detector-technical");
     technical.append(el("summary", t.technicalDetails));
     for (const [label, value] of [[t.floor,source.floor?.name], [t.room,source.area], [t.provider, t[source.provider] || source.provider],
@@ -60,7 +63,7 @@ export const withDevices = Base => class extends Base {
       this.sourceList(parent, group.smoke, group.other);
     }
   }
-  sourceList(parent, sources, other = []) {
+  sourceList(parent, sources, other = [], singleDetail = false) {
     const list = el("div", undefined, "source-list");
     const compact = parent.classList.contains("filtered-devices");
     const entries = new Map();
@@ -118,7 +121,8 @@ export const withDevices = Base => class extends Base {
       const label = [...new Set([source.name || this.t[kind + "Unnamed"], source.area || this.t.noRoom])].join(" · ");
       reading.dataset.state = source.state;
       reading.dataset.kind = kind;
-      const title = el("strong", compact ? undefined : label);
+      const place = [source.area || this.t.noRoom, source.floor?.name].filter(Boolean).join(" · ");
+      const title = el("strong", compact ? undefined : singleDetail ? place : label);
       if (compact) {
         const copy = el("span", source.name || this.t[kind + "Unnamed"]);
         copy.append(el("small", [source.area || this.t.noRoom, this.t[kind + "Title"]].join(" · ")));
@@ -405,7 +409,12 @@ export const withDevices = Base => class extends Base {
     for (const issue of issues || []) {
       const name = data.sources.find(s => s.entity_id === issue.source)?.name || data.groups.find(g => g.id === issue.group)?.name || issue.target || issue.source || "AlarmMesh";
       const row = el("div", undefined, "check-item"); row.dataset.issue = issue.code;
-      row.append(icon("information-outline"), el("span", `${name}: ${t[issue.code] || t.error}`), button(t.reviewAssignment, () => this.issueAction(issue)));
+      const open = button("", () => this.issueAction(issue), "check-open");
+      const copy = el("span");
+      copy.append(el("strong", name), el("small", t[issue.code] || t.error));
+      open.setAttribute("aria-label", [t.reviewAssignment, name, t[issue.code] || t.error].join(" · "));
+      open.append(icon("information-outline"), copy, icon("chevron-right"));
+      row.append(open);
       config.append(row);
     }
     if (issues?.length) parent.append(config);

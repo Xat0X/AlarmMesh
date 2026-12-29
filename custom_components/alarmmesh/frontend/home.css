@@ -281,3 +281,51 @@ dialog[data-view=startGuide] { width:min(660px,calc(100vw - 28px)); scroll-paddi
   .start-actions .button { padding:10px; }
   .start-steps { margin:12px 0 16px; }
 }
+
+/* Keep the status distinct from navigation. Quick actions share one surface. */
+.shell .status-board { border:1px solid var(--line); }
+.shell .status-board[data-state=alarm] { border-color:var(--alarm); }
+.shell .status-board .situation-copy h2 { text-wrap:balance; line-height:1.18; letter-spacing:-.025em; }
+.shell .status-board .browse-detectors { font-size:var(--label); font-weight:550; }
+.shell .status-board .priority-incident .incident-open { color:var(--ink); }
+.shell .status-board .priority-incident .incident-open ha-icon { color:var(--alarm); }
+.shell .overview-layout:not(:has(.priority-list)) .overview-tasks {
+  gap:0; border-radius:var(--radius); background:var(--surface); border:1px solid var(--line);
+  box-shadow:var(--shadow); padding:4px;
+}
+.shell .overview-layout:not(:has(.priority-list)) .overview-task {
+  position:relative; border:0; border-radius:var(--small-radius); background:transparent;
+  box-shadow:none; padding:8px 4px; min-height:60px; gap:5px; font-size:var(--meta);
+}
+.shell .overview-layout:not(:has(.priority-list)) .overview-task + .overview-task::before {
+  content:""; position:absolute; inset:20% auto 20% 0; width:1px; background:var(--line);
+}
+.shell .overview-layout:not(:has(.priority-list)) .overview-task:hover { background:var(--raised); }
+.shell .overview-task strong { font-weight:620; }
+.shell .overview-task > span { min-width:0; }
+@container alarmmesh (min-width:560px) {
+  .shell .overview-layout:not(:has(.priority-list)) .overview-task { gap:10px; font-size:var(--body); }
+}
+@container alarmmesh (min-width:900px) {
+  .shell .overview-layout:not(:has(.priority-list)) .overview-tasks {
+    flex-direction:column; max-height:none; height:auto; min-height:100%; align-content:stretch;
+  }
+  .shell .overview-layout:not(:has(.priority-list)) .overview-task {
+    display:grid; grid-template-columns:38px minmax(0,1fr) 18px; text-align:start;
+    gap:12px; padding:10px var(--inset); min-height:64px; flex:1 0 auto;
+  }
+  .shell .overview-layout:not(:has(.priority-list)) .overview-task + .overview-task::before {
+    inset:0 var(--inset) auto var(--inset); width:auto; height:1px;
+  }
+  .shell .overview-layout:not(:has(.priority-list)) .overview-task > ha-icon:first-child {
+    width:38px; height:38px; border-radius:var(--small-radius); --mdc-icon-size:21px;
+  }
+  .shell .overview-task > ha-icon:last-child { display:block; width:18px; --mdc-icon-size:18px; color:var(--muted); }
+  .shell .overview-layout:not(:has(.priority-list)) .overview-task small {
+    display:block; font-size:var(--meta); color:var(--muted); max-width:none; line-height:1.4; margin-top:2px;
+  }
+  .shell .overview-layout:not(:has(.priority-list)) .house-shortcuts { align-self:stretch; }
+  .shell .overview-layout:has(.status-board details[open],.home-care,.hero-missing) .house-shortcuts { align-self:start; }
+  .shell .overview-layout:not(:has(.priority-list)) .status-board { display:flex; flex-direction:column; align-self:stretch; }
+  .shell .overview-layout .status-board .status-lead { flex:1 0 auto; }
+}
