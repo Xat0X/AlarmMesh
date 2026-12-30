@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-beta.21 — 2026-12-30
+
+- Choose **Full route** to see a silent smoke drill at a glance, or **Step by step** to follow the source, siren start requests, phone notifications and any extra actions. Pause, go back, skip ahead or replay without sending commands.
+- Follow the same guided view in other silent drills. An unavailable receiver stays visible without an animated signal. The sequence illustrates the route and does not predict timing or confirm activation.
+- Keep the current destination in view on small screens. With reduced motion enabled, the guide starts with manual navigation.
+- Highlight a newly pinned room and route changes in the group review. Active alarms still take priority over practice.
+
 ## 0.2.0-beta.20 — 2026-12-30
 
 - Keep all four mobile navigation buttons visible when the available screen space changes, including after closing the keyboard, switching views or rotating the phone.

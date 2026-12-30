@@ -467,8 +467,9 @@ async function matrix(browser,lang,theme,width){
     if(startup) await page.addStyleTag({content:"body{padding-top:36px}alarmmesh-panel{--safe-bottom:30px}"});
     await page.evaluate(setup,{lang,dark:theme==="dark",mdi,haPalette:options.palette==="ha",snapshots:{usual:household(lang),large:household(lang,90),empty:household(lang,0),small:household(lang,3)}});
     await page.locator("alarmmesh-panel main").waitFor();
-    if(options["mobile-cleanup"]) {
-      await require("./check-mobile-cleanup.cjs")(page,out,key,width,row=>{
+    if(options["mobile-cleanup"] || options["practice-guide"]) {
+      const exercise = options["practice-guide"] ? require("./check-practice-guide.cjs") : require("./check-mobile-cleanup.cjs");
+      await exercise(page,out,key,width,row=>{
         checks.push({key,...row});
         if(!row.ok){console.log(key,row);failures.push({key,...row});}
       });

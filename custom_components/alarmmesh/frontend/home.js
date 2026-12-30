@@ -1,7 +1,7 @@
-import { startButton } from "./getting-started.js?v=0.2.0-beta.20";
-import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.20";
+import { startButton } from "./getting-started.js?v=0.2.0-beta.21";
+import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.21";
 
-import { roomMetrics, outdoorMetrics, priority } from "./climate-history.js?v=0.2.0-beta.20";
+import { roomMetrics, outdoorMetrics, priority } from "./climate-history.js?v=0.2.0-beta.21";
 
 // Decoration only. Routing and safety indicators always come from HA records.
 const roomSymbols=[
@@ -686,6 +686,7 @@ export const withHome = Base => class extends Base {
                 else prefs.pins.add(room.id);
                 prefs.update();
                 const current=[...this.shadowRoot.querySelectorAll(".pin-room")].find(b=>b.dataset.sticky===pin.dataset.sticky);
+                if (prefs.pins.has(room.id)) current?.classList.add("just-pinned");
                 current?.scrollIntoView?.({block:"nearest"});
               },"pin-room");
               pin.setAttribute("aria-label",t.pinRoom+" · "+room.name);

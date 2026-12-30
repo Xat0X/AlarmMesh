@@ -1695,6 +1695,85 @@ test("setup has one group entry and retains separate linked-sound and script ass
  assert.deepEqual(v.calls,[]);v.panel.remove();
 });
 
+test("silent practice distinguishes instant overview from timed steps, pause and replay", async t => {
+  const v=setup("nl"), model=normal();
+  t.after(()=>v.panel.remove());
+  t.mock.timers.enable({apis:["setTimeout"]});
+  v.transport.callbacks.at(-1)(model);
+  v.panel._hass.callWS = async m => {
+    v.calls.push(m);
+    return {readonly:true,revision:0,targets:[],phones:[
+      {target:"mobile_app_sim",name:"Gezin",selected:true,eligible:true,reason:"preview_eligible"}
+    ],groups:[{group:"test",scripts:[{phase:"start",order:1,name:"Licht",eligible:true,reason:"preview_eligible"}]}]};
+  };
+  v.panel.openDialog({kind:"route",id:source.entity_id});
+  await tick();
+  const select = selector => v.root.querySelector(".exercise "+selector);
+  const state = () => select(".floor-route-map").dataset.step;
+  const click = name => select('[data-guide="'+name+'"]').click();
+  select(".exercise-controls button").click();
+  t.mock.timers.tick(10000);
+  assert.equal(state(),"all");
+  assert.ok(select(".guide-stage").hidden);
+  click("play");
+  assert.equal(state(),"source");
+  t.mock.timers.tick(4200);
+  assert.equal(state(),"phone");
+  assert.match(select(".guide-stage").textContent,/Gezin/);
+  click("play");
+  t.mock.timers.tick(10000);
+  assert.equal(state(),"phone");
+  click("play");
+  t.mock.timers.tick(4200);
+  assert.equal(state(),"action");
+  assert.match(select(".guide-stage").textContent,/Licht/);
+  assert.ok(select('details[data-branch="action"].guide-current'));
+  t.mock.timers.tick(4200);
+  assert.equal(state(),"all");
+  assert.match(select(".guide-stage").textContent,/niets verstuurd/);
+  click("play");
+  click("next");
+  click("previous");
+  t.mock.timers.tick(10000);
+  assert.equal(state(),"source");
+  click("all");
+  assert.equal(state(),"all");
+  click("play");
+  v.transport.event("disconnected");
+  t.mock.timers.tick(10000);
+  assert.equal(select(".route-guide"),null);
+  assert.deepEqual(v.calls.map(m=>m.type),["alarmmesh/route"]);
+});
+
+test("an unreachable sounder is explained without an animated connection",async t=>{
+  const v=setup(),model=normal();
+  t.after(()=>v.panel.remove());
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const receiver={...source,entity_id:"binary_sensor.missing",name:"Attic",status:"UNREACHABLE"};
+  model.sources.push(receiver);
+  v.transport.callbacks.at(-1)(model);
+  v.panel._hass.callWS=async m=>{
+    v.calls.push(m);
+    return {readonly:true,revision:0,targets:[{source:receiver.entity_id,target:"siren.attic",eligible:false,
+      via:[{group:"g",eligible:false,reason:"control_unavailable"}]}],phones:[],groups:[]};
+  };
+  v.panel.openDialog({kind:"route",id:source.entity_id});
+  await tick();
+  const drill=v.root.querySelector(".exercise");
+  drill.querySelector(".exercise-controls button:last-child").click();
+  t.mock.timers.tick(4200);
+  assert.equal(drill.querySelector(".floor-route-map").dataset.step,"skipped");
+  assert.ok(drill.querySelector(".route-warning.guide-current"));
+  assert.equal(drill.querySelector(".guide-hop"),null);
+  assert.equal(drill.querySelector("alarmmesh-floor-routes").links.length,0);
+  model.result.smoke="SMOKE_REPORTED";model.sources[0].status="SMOKE_REPORTED";
+  v.transport.callbacks.at(-1)(model);
+  t.mock.timers.tick(10000);
+  assert.equal(v.root.querySelector(".route-guide"),null);
+  assert.equal(v.panel.page,"incidents");
+  assert.deepEqual(v.calls.map(m=>m.type),["alarmmesh/route"]);
+});
+
 test("practice disconnect drops its branches and resumes only on request; live smoke interrupts",async()=>{
   const v=setup(), model=normal();
   const second={...source,entity_id:"binary_sensor.hall",name:"Hall"};
@@ -5238,7 +5317,7 @@ test("theme changes survive blocked storage in the panel and expose the limitati
 });
 
 test("a palette update reaches the same account on other cards and tabs until disconnected",async () => {
-  const {ThemePreference}=await import("../../custom_components/alarmmesh/frontend/themes.js?v=0.2.0-beta.20");
+  const {ThemePreference}=await import("../../custom_components/alarmmesh/frontend/themes.js?v=0.2.0-beta.21");
   const prior = globalThis.localStorage;
   const store = new Map();
   globalThis.localStorage={getItem:key=>store.get(key),setItem:(key,value)=>store.set(key,value)};
@@ -5263,7 +5342,7 @@ test("a palette update reaches the same account on other cards and tabs until di
 });
 
 test("beta19 route replacement preserves settings and rejects conflicting phone profiles",async()=>{
-  const {replacementSteps}=await import("../../custom_components/alarmmesh/frontend/phones.js?v=0.2.0-beta.20");
+  const {replacementSteps}=await import("../../custom_components/alarmmesh/frontend/phones.js?v=0.2.0-beta.21");
   const d=normal(),old="mobile_app_old",next="mobile_app_new";
   d.automation={settings:{enabled:false,revision:7,recovery:false,recipients:[{service:old,enabled:true,profile:{platform:"ios",identity:"a",sound:"wind"}}]},phone_metadata:{[next]:{platform:"ios",identity:"b"}}};
   d.water_leak={configured_phones:[old],sources:[]};
@@ -5282,7 +5361,7 @@ test("beta19 route replacement preserves settings and rejects conflicting phone 
   assert.equal(replacementSteps(d,"phone",old,next,false).at(-1).blocked,true);
 });
 test("beta19 detector review keeps history and separates text from group transfer",async()=>{
-  const {replacementSteps}=await import("../../custom_components/alarmmesh/frontend/phones.js?v=0.2.0-beta.20");
+  const {replacementSteps}=await import("../../custom_components/alarmmesh/frontend/phones.js?v=0.2.0-beta.21");
   const d=normal();d.alert_texts={revision:2};
   d.water_leak={incidents:[{source:"a"}],sources:[{key:"a",alert_text:{text:"test",current:true}},{key:"b",state:"off"}]};
   d.hazard_groups=[{kind:"water",id:"g",name:"Water",members:["a"],phones:[],valves:[{target:"valve.sim"}]}];
@@ -5293,7 +5372,7 @@ test("beta19 detector review keeps history and separates text from group transfe
   assert.equal(replacementSteps(d,"water","a","bad",false)[0].blocked,true);
 });
 test("beta19 rule overlap accounts for midnight, disabled actions and adjacent windows",async()=>{
-  const {overlaps}=await import("../../custom_components/alarmmesh/frontend/climate.js?v=0.2.0-beta.20");
+  const {overlaps}=await import("../../custom_components/alarmmesh/frontend/climate.js?v=0.2.0-beta.21");
   const rule={enabled:true,source:"first",device:{id:"fan"},from:"21:00",until:"05:00"};
   const rows=["04:00","05:00","12:00"].map(from=>({rule:{...rule,source:from,from,until:"13:00"}}));
   assert.equal(overlaps(rule,rows).length,1);assert.equal(overlaps({...rule,enabled:false},rows).length,0);

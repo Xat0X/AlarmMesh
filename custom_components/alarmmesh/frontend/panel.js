@@ -1,21 +1,21 @@
-import { ThemePreference, themePicker } from "./themes.js?v=0.2.0-beta.20";
-import { startButton, startGuide, guideTitle } from "./getting-started.js?v=0.2.0-beta.20";
-import { checkButton, homeCheck } from "./home-check.js?v=0.2.0-beta.20";
-import { exercise, careView, detectorFloorRoute, practiceChoice } from "./family.js?v=0.2.0-beta.20";
-import { trendDialog, displayPrefs, historyText, openTrend, patchReadings, observeMetrics } from "./climate-history.js?v=0.2.0-beta.20";
-import { climateText, syncLayout, renderClimate, unavailableReadings, climateDialog, addDetectorDialog, climateChoices, waterGuide, climateIndex, openReading } from "./climate.js?v=0.2.0-beta.20";
-import { TEXT } from "./translations.js?v=0.2.0-beta.20";
-import { deviceReportView } from "./device-reports.js?v=0.2.0-beta.20";
-import { Drafts } from "./drafts.js?v=0.2.0-beta.20";
+import { ThemePreference, themePicker } from "./themes.js?v=0.2.0-beta.21";
+import { startButton, startGuide, guideTitle } from "./getting-started.js?v=0.2.0-beta.21";
+import { checkButton, homeCheck } from "./home-check.js?v=0.2.0-beta.21";
+import { exercise, careView, detectorFloorRoute, practiceChoice } from "./family.js?v=0.2.0-beta.21";
+import { trendDialog, displayPrefs, historyText, openTrend, patchReadings, observeMetrics } from "./climate-history.js?v=0.2.0-beta.21";
+import { climateText, syncLayout, renderClimate, unavailableReadings, climateDialog, addDetectorDialog, climateChoices, waterGuide, climateIndex, openReading } from "./climate.js?v=0.2.0-beta.21";
+import { TEXT } from "./translations.js?v=0.2.0-beta.21";
+import { deviceReportView } from "./device-reports.js?v=0.2.0-beta.21";
+import { Drafts } from "./drafts.js?v=0.2.0-beta.21";
 
-import { normalSearch, searchTerms, elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, kindIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.20";
-import { withGroups } from "./groups.js?v=0.2.0-beta.20";
-import { withPhones } from "./phones.js?v=0.2.0-beta.20";
+import { normalSearch, searchTerms, elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, kindIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.21";
+import { withGroups } from "./groups.js?v=0.2.0-beta.21";
+import { withPhones } from "./phones.js?v=0.2.0-beta.21";
 
-import { withHome } from "./home.js?v=0.2.0-beta.20";
-import { withDevices } from "./devices.js?v=0.2.0-beta.20";
-import { withActivity } from "./activity.js?v=0.2.0-beta.20";
-import { withIncidents } from "./incidents.js?v=0.2.0-beta.20";
+import { withHome } from "./home.js?v=0.2.0-beta.21";
+import { withDevices } from "./devices.js?v=0.2.0-beta.21";
+import { withActivity } from "./activity.js?v=0.2.0-beta.21";
+import { withIncidents } from "./incidents.js?v=0.2.0-beta.21";
 Object.assign(TEXT.nl, climateText.nl, historyText.nl, {openMaintenance:"Bekijk onderhoud", waitingForReading:"Nog geen actuele gegevens van Home Assistant. Je kunt wachten of opnieuw proberen."});
 Object.assign(TEXT.en, climateText.en, historyText.en, {openMaintenance:"View maintenance", waitingForReading:"Still waiting for live data from Home Assistant. You can wait or retry."});
 const mainPages = [
@@ -243,7 +243,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
         // Heartbeats must not recreate a focused field, a long list or a live region.
         const snapshot = data.available ? JSON.stringify(data) : null;
         if (this.data && snapshot && snapshot === this.lastSnapshot && this.data === this.lastRenderedData &&
-            (!this.detail || ["source","alertText","hazardSource","room","hazardRouting","edit","settings","trend","find","startGuide"].includes(this.detail.kind))) return;
+            (!this.detail || ["source","alertText","hazardSource","room","hazardRouting","edit","settings","trend","find","startGuide","coDrill"].includes(this.detail.kind))) return;
         observeMetrics(this,data);
         if (patchReadings(this,data)) {
           this.lastSnapshot = snapshot;
@@ -300,7 +300,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
           this.updateDialogAlarms();
         }
         // A live sensor update must not reset an open chart or its keyboard cursor.
-        if(this.detail?.kind==="trend" && this.detail.stillCurrent?.()) return;
+        if(["trend","coDrill"].includes(this.detail?.kind) && this.detail.stillCurrent?.()) return;
         if (this.detail && ((this.detail.kind==="climate" && this.detail.preview) || !["climate", "hazardRouting", "edit", "delete", "settings", "maintenance", "test", "reminder", "copy", "route", "recovery", "alarmsettings", "homeCheck", "phoneObservation", "care", "deviceReport"].includes(this.detail.kind))) this.renderDialog();
       }, { type: "alarmmesh/subscribe" }, { resubscribe: false });
       if (generation !== this.generation || !this.isConnected) unsubscribe()?.catch?.(() => {});
@@ -502,7 +502,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0-beta.20";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0-beta.21";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const brand = el("div", undefined, "brand");
@@ -670,7 +670,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
 
       if (!data.sources.length && !otherSources(data).length && !["overview", "devices", "maintenance", "settings", "climate", "rooms"].includes(this.page) && !(this.page === "activity" && data.climate?.rules.length)) main.append(el("p", t.empty, "notice"), button(t.choose, () => this.choose(), "button primary"));
     }
-    const panelVersion="0.2.0-beta.20";
+    const panelVersion="0.2.0-beta.21";
     const backend=this.data?.panel_version;
     if(backend && backend!==panelVersion) {
       const banner=el("div",undefined,"notice panel-update");
@@ -1340,14 +1340,25 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       const kind = detail.hazard || "co";
       const src = hazardData(this.data, kind)?.sources.find(s => s.key === detail.id);
       if (src) {
-        detectorFloorRoute(this,dialog,src,null,kind);
         const routes = (this.data.hazard_groups || []).filter(g => g.kind === kind && g.members.includes(src.key));
-        this.showGroupAction(dialog, this.groupAction(kind), routes);
+        const action = this.groupAction(kind);
+        const configured = this.groupActionNames(action, routes);
+        detectorFloorRoute(this,dialog,src,null,kind,configured);
+        this.showGroupAction(dialog, action, routes, configured);
+        // Keep playback and focus across unrelated readings, never across routing changes.
+        const context = data => JSON.stringify([data.entry_id, hazardData(data,kind), data.hazard_groups,
+          data.automation?.recipients, kind === "heat" && data.sources, kind === "water" && data.valve_choices,
+          this.practiceChoices().length, this._hass.language]);
+        const original = context(this.data);
+        detail.stillCurrent = () => this.data?.available && dialog.querySelector(".route-guide") && original === context(this.data);
       }
       else dialog.append(el("p",t.unavailable));
     }
     else if(detail.kind==="care"){const source=this.data.sources.find(s=>s.entity_id===detail.id);if(source)careView(this,dialog,source,true);}
-    else if (detail.kind === "route") this.routeForm(dialog,detail);
+    else if (detail.kind === "route") {
+      dialog.append(el("h2",t.silentDrill));
+      this.routeForm(dialog,detail);
+    }
     else if (detail.kind === "alarmsettings") this.alarmSettingsForm(dialog,detail);
     else if (detail.kind === "phoneObservation") this.phoneObservationForm(dialog,detail);
     else if (detail.kind === "recovery") this.recoveryForm(dialog,detail);

@@ -167,22 +167,6 @@ dialog:has(.exercise) {
 }
 dialog:has(.exercise) > button:first-child { position: relative; z-index: 1; }
 .exercise { overflow-wrap: anywhere; }
-.exercise .exercise-label {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 650;
-}
-.exercise-label::before {
-  content: "";
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  border: 2px solid currentColor;
-}
 .exercise .exercise-origin {
   clear: both;
   display: flex;
@@ -327,6 +311,90 @@ alarmmesh-floor-routes > svg > path { fill:none; stroke:var(--teal); stroke-widt
 .practice-warning > span { font-size:.88rem; padding:2px 6px; border-radius:5px; background:var(--warn-soft); color:var(--warn) }
 .route-warning > ha-icon,.route-warning strong:last-child { color:var(--warn) }
 .route-warning strong:last-child { font-size:.9rem; margin-top:4px }
+/* A drill can be read in full, or followed one destination type at a time. */
+.is-practice { container-type:inline-size }
+.exercise .exercise-controls .button, .is-practice .guide-controls .button {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px;
+  min-width:0; max-width:100%; overflow-wrap:anywhere; font-weight:600;
+}
+.exercise .practice-modes .button { flex:1 1 144px; padding-inline:10px }
+.exercise-controls .button ha-icon, .guide-controls ha-icon { --mdc-icon-size:19px;width:19px }
+.route-guide { margin-block:8px 14px }
+.guide-controls { display:flex; flex-wrap:wrap; align-items:center; gap:6px }
+.is-practice .guide-controls .button { padding:8px 12px; font-size:var(--label); }
+.is-practice .guide-controls .button[hidden] { display:none }
+.guide-controls .button:disabled {cursor:default}
+.guide-controls [data-guide="all"] { margin-inline-start:auto; border-color:transparent; color:var(--accent); background:none }
+.guide-controls [data-guide="play"] {color:var(--accent); background:var(--accent-soft); border-color:transparent}
+.guide-controls [data-guide="next"] ha-icon {order:1}
+.guide-progress:not([hidden]) {display:flex;gap:4px;margin-top:12px}
+.guide-progress span {height:4px;flex:1;background:var(--line);border-radius:4px}
+.guide-progress [data-reached=true] {background:var(--accent)}
+.guide-stage:not([hidden]) {
+  display:flex; gap:12px; align-items:center; padding:14px 0 12px; border-bottom:1px solid var(--line);
+  overflow-wrap:anywhere; line-height:1.45;
+}
+.guide-stage small { color:var(--accent); font-weight:600; font-variant-numeric:tabular-nums }
+.guide-stage strong {display:block;font-size:1.05rem}
+.guide-stage span {color:var(--muted);font-size:var(--label)}
+.guide-hop {display:flex;align-items:center;gap:5px;color:var(--accent);flex:none}
+.guide-hop i {position:relative;width:28px;height:2px;background:currentColor}
+.guide-hop i::before {content:"";position:absolute;right:0;top:-3px;width:6px;height:6px;
+  border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)}
+.guide-symbol {display:grid;place-items:center;flex:none;width:42px;height:42px;position:relative;
+  border-radius:50%;color:var(--accent);background:var(--accent-soft)}
+.is-practice:is([data-step=skipped],[data-step=off]) .guide-symbol {color:var(--warn);background:var(--warn-soft)}
+.is-practice .route-card.guide-current:not(.route-warning),
+.exercise > details.guide-current {border-color:var(--accent);background:var(--accent-soft)}
+.is-practice .route-card.guide-current:not(.route-warning) > ha-icon {color:var(--accent)}
+.is-practice .route-card.route-warning.guide-current {border-color:var(--warn);background:var(--warn-soft)}
+.is-practice alarmmesh-floor-routes > svg > path[data-branch] {display:none}
+.is-practice alarmmesh-floor-routes > svg > path.guide-current {
+  display:block; stroke:var(--accent);stroke-width:2.5;stroke-dasharray:1;stroke-dashoffset:0;
+}
+@container (max-width:510px) {
+  .guide-controls {display:grid;grid-template-columns:44px minmax(0,1fr) 44px auto}
+  .guide-controls:has([data-guide="all"][hidden]) {display:flex}
+  .is-practice .guide-controls .button {padding-inline:6px}
+  .guide-controls button:is([data-guide="previous"],[data-guide="next"]) span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .guide-controls button:is([data-guide="previous"],[data-guide="next"]) {width:44px}
+  .guide-hop {--mdc-icon-size:20px}
+}
+@container (min-width:256px) and (max-width:305px) {
+  .guide-controls [data-guide="all"] span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .guide-controls [data-guide="all"] {width:44px}
+}
+@container (max-width:255px) {
+  .guide-controls {grid-template-columns:44px minmax(0,1fr) 44px}
+  .guide-controls [data-guide="all"] {grid-column:1/-1;width:100%}
+  .guide-stage:not([hidden]) {flex-direction:column;align-items:flex-start}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .is-practice .route-card {transition:background-color .18s ease-out,border-color .18s ease-out}
+  .is-practice alarmmesh-floor-routes > svg > path.guide-current {animation:route-trace .74s ease-out both}
+  .guide-hop i::after {
+    content:"";position:absolute;left:0;top:-3px;width:8px;height:8px;border-radius:50%;
+    background:currentColor;box-shadow:0 0 6px currentColor;animation:route-hop .74s ease-out both;
+  }
+  @keyframes route-hop {
+    from {transform:translateX(-3px);opacity:0}
+    20%,75% {opacity:1}
+    to {transform:translateX(24px);opacity:0}
+  }
+  .is-practice[data-step=source] .guide-symbol::after {
+    content:""; position:absolute; inset:3px; border:2px solid currentColor; border-radius:50%;
+    animation:route-signal .85s ease-out 2 both;
+  }
+  .is-practice[data-playback=paused]:not(.manual-step) .guide-hop i::after,
+  .is-practice[data-playback=paused]:not(.manual-step) alarmmesh-floor-routes > svg > path.guide-current,
+  .is-practice[data-playback=paused] .guide-symbol::after {animation-play-state:paused}
+  @keyframes route-trace { from {stroke-dashoffset:1} to {stroke-dashoffset:0} }
+  @keyframes route-signal { from {transform:scale(.85);opacity:.85} to {transform:scale(1.48);opacity:0} }
+  .shell .pin-room.just-pinned ha-icon {animation:room-pin .24s ease-out}
+  @keyframes room-pin {from {transform:scale(.6) rotate(-18deg)} to {transform:scale(1) rotate(0)}}
+  dialog .group-review .route-delta {animation:review-route .48s ease-out}
+  @keyframes review-route {from {background-color:var(--accent-soft)}}
+}
 .route-evidence { display:grid; gap:3px; margin-block:5px; line-height:1.4 }
 .route-evidence strong { font-size:.9rem; padding:3px 8px; border-radius:6px; justify-self:start; background:var(--warn-soft); color:var(--warn) }
 .route-evidence[data-state=confirmed] strong { background:var(--ok-soft); color:var(--ok) }

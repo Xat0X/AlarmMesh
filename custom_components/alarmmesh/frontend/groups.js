@@ -1,5 +1,5 @@
-import { normalSearch as searchable, searchTerms, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, el, icon, button } from "./ui.js?v=0.2.0-beta.20";
-import { TEXT } from "./translations.js?v=0.2.0-beta.20";
+import { normalSearch as searchable, searchTerms, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, el, icon, button } from "./ui.js?v=0.2.0-beta.21";
+import { TEXT } from "./translations.js?v=0.2.0-beta.21";
 
 Object.assign(TEXT.nl, {
   groupSearch: "Zoek groep", groupAllKinds: "Alle soorten",
@@ -764,14 +764,17 @@ export const withGroups = Base => class extends Base {
         short:[...new Set([c.name,c.area].filter(Boolean))].join(" · ") || c.binding.target,
         name:[...new Set([c.name,c.area,c.binding.target,c.binding.position && "FK-BV05 · "+c.binding.position,Number.isFinite(c.position)?c.position+"%":null].filter(Boolean))].join(" · ")}))};
   }
-  showGroupAction(parent, action, routes) {
-    if (!action) return;
+  groupActionNames(action, routes) {
+    if (!action) return [];
     const names = new Map();
     for (const route of routes) for (const binding of route[action.field] || []) {
       const match = action.choices.find(c => sameTarget(c.binding,binding));
       names.set(binding.target, match?.name || binding.target + " · " + this.t.unavailable);
     }
-    parent.append(el("p", action.title + " · " + ([...names.values()].join(", ") || this.t.actionOff)));
+    return [...names.values()];
+  }
+  showGroupAction(parent, action, routes, names = this.groupActionNames(action, routes)) {
+    if (action) parent.append(el("p", action.title + " · " + (names.join(", ") || this.t.actionOff)));
   }
   hazardRoutingForm(dialog, detail) {
     const t = this.t, data = this.data, kind = detail.hazard, group = detail.group;
