@@ -1,8 +1,8 @@
-import { normalSearch, searchTerms, el, icon, button } from "./ui.js?v=0.2.0-beta.22";
+import { normalSearch, searchTerms, el, icon, button } from "./ui.js?v=0.2.0-beta.23";
 
-import { installTools, examples, equipmentEditor, deviceLines, deviceState, feedback, interactive } from "./climate-tools.js?v=0.2.0-beta.22";
+import { installTools, examples, equipmentEditor, deviceLines, deviceState, feedback, interactive } from "./climate-tools.js?v=0.2.0-beta.23";
 
-import { trendButton, roomLabels, displayPrefs, miniHistory } from "./climate-history.js?v=0.2.0-beta.22";
+import { trendButton, roomLabels, displayPrefs, miniHistory } from "./climate-history.js?v=0.2.0-beta.23";
 
 export const climateText = {
   nl: {

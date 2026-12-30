@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0-beta.23 — 2026-12-30
+
+- Refresh the AlarmMesh icon and wordmarks, both language tours, installer guidance and in-panel help. Add illustrated examples of silent practice, climate and whole-home checks.
+- Simulate loss of one or more phones, sirens or valves across the home. Compare each detector’s remaining destinations and open the original route.
+- Review dependencies, including a single shared phone, unavailable destinations, conflicting profiles and missing test records. Intentional choices stay separate.
+- Open **Why this alert?** from a detector or phone to see the effective settings and how overlapping groups affect delivery requests.
+- Revisit a changed drill even when the number of phones stays the same. New local records compare phone choices, sound, priority, sirens, valves and extra actions.
+- Practise two alarm types or two water leaks together. Clear either detector first to check which requests remain relevant.
+- **Water valves** keeps the latest reported position, earlier closure reports and linked leak detectors together. A request alone cannot establish closure.
+- Navigate back to the same selection and scroll position. Active alarms take priority. Linked sound and climate actions remain off by default.
+
 ## 0.2.0-beta.22 — 2026-12-30
 
 - Follow a silent drill on your own floors. Open a room for the detector details or switch to **List** without restarting the walkthrough.

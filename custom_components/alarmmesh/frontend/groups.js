@@ -1,5 +1,5 @@
-import { normalSearch as searchable, searchTerms, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, el, icon, button } from "./ui.js?v=0.2.0-beta.22";
-import { TEXT } from "./translations.js?v=0.2.0-beta.22";
+import { normalSearch as searchable, searchTerms, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, el, icon, button } from "./ui.js?v=0.2.0-beta.23";
+import { TEXT } from "./translations.js?v=0.2.0-beta.23";
 
 Object.assign(TEXT.nl, {
   groupSearch: "Zoek groep", groupAllKinds: "Alle soorten",
@@ -54,6 +54,12 @@ export const withGroups = Base => class extends Base {
     const kinds = Object.keys(hazardKeys).filter(kind => hazardData(data, kind)?.sources.length);
     if (data.sources.length) kinds.unshift("smoke");
     const groups = [...data.groups, ...(data.hazard_groups || [])];
+    if(!this.hasLiveAlarm(data) && (data.valve_choices?.length || data.valve_diagnostics?.length || groups.some(g=>g.valves?.length)) && kinds.length){
+      const water=button(this._hass.language?.startsWith("nl")?"Waterkranen":"Water valves",()=>
+        this.openDialog({kind:"homeCheck",review:{mode:"valves"}}),"button review-button");
+      water.prepend(icon("water-pump"));water.dataset.sticky="water-status";
+      collectionTitle.append(water);
+    }
     if (!kinds.length && !groups.length) return;
     if (kinds.length) {
       const create = el("div", undefined, "group-choices");
@@ -491,6 +497,9 @@ export const withGroups = Base => class extends Base {
       if(!linked.has(g.id) && (smoke || this.groupAction(kind))) actions.append(button(g.name+" · "+(smoke?t.groupSirens:kind==="water"?t.groupValve:t.groupSirens),
         ()=>this.routeEditor(kind,g,smoke?"linking":"outputs")));
     }
+    if(phoneDetails.size || this.data.automation?.recipients?.length) actions.append(button(say("Waarom deze melding?","Why this alert?"),()=>
+      this.openDialog({kind:"homeCheck",review:{mode:"why",detector:kind+":"+id},
+        backToCheck:smoke?{kind:"source",id}:{kind:"hazardSource",hazard:kind,id}})));
     box.append(actions,el("small",say("Controleer de actuele bereikbaarheid met een stille oefening.","Use a silent drill to check current availability.")));
     parent.append(box);
   }
@@ -622,6 +631,7 @@ export const withGroups = Base => class extends Base {
     if(!this.data.valve_diagnostics?.length)help.append(el("small",say(
       "Geen FrankEver FK-BV05 herkend via Zigbee2MQTT.","No FrankEver FK-BV05 recognised via Zigbee2MQTT.")));
     this.valveDiagnosis(help);
+
     parent.append(help);
   }
   reviewGroup(form, title, rows, preview, confirm, trigger, impact) {

@@ -1,6 +1,8 @@
 # Set up alarms for your household
 
-[English overview](../README.md) · [Nederlandse rondleiding](../README.nl.md) · [Installation](installation.md)
+[English guide](help.md) · [Nederlandse hulp](help.nl.md) · [Installation](installation.md) · [Incidents](#following-up-an-incident) · [Household setup](#set-up-the-household) · [Room cards](#choosing-readings-for-home) · [Indoor climate](#indoor-climate) · [Device control](#direct-device-control)
+
+For a first check, pick a detector in **Home → Silent practice**. Next, try **Whole home → Simulate an outage** with your main phone selected. You can see which detectors lose their phone route without disconnecting the phone. For one detector use **Maintenance → Whole-home check**. [Walk through the example](help.md#check-what-happens-if-a-phone-is-offline)
 
 AlarmMesh monitors the seven alarm types below. Silent practice shows the route for the selected detector. The administrator dashboard card gives each active incident its own link and identifies sources that have lost contact, including during another alarm.
 

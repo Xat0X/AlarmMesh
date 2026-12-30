@@ -1,22 +1,17 @@
-# Incidenten, meldingen, acties en zelftests (lokale ontwikkeling)
+# Incidenten, meldingen, acties en zelftests
 
-De actuele functionele afwerking en pakket-/updatecontrole staan in de
-[afrondingsreview](finish-review.md). Onderstaande eerdere meetresultaten blijven
-gedateerd bewijs en vervangen de nieuwe controle niet.
+[Wegwijs in AlarmMesh](help.nl.md) · [English](help.md) · [Telefoons](phone-alerts.md) · [Logboek](activity-reminders.md)
 
-De aanvraagreview van 2026-11-14 is verwerkt. De eerdere 412-testuitkomst blijft
-historisch bewijs; de [actuele resultaten na correctie](#actuele-controleresultaten)
-gelden voor de aangepaste werkboom. Visuele acceptatie is nog niet uitgevoerd.
+Tik op het actieve alarm in **Woning** voor de melder, ruimte, tijd en acties. Open elk incident afzonderlijk. Een lek blijft actief zolang de melder geen droogmelding doorgeeft. Na herstel kun je een herinnering sluiten. Het logboek blijft bewaard.
 
-Deze uitbreiding staat alleen in de werkboom boven `b2f3d719a86cffb0a533fa5650dce624fd2275f2`.
-Er is niets gepubliceerd of op een echte installatie uitgevoerd. Nieuwe
-meldingen en scriptacties staan uit. Bestaande expliciete koppelkeuzes blijven
-behouden; bijwerken schakelt geen nieuwe uitvoer in.
+Met **Stille oefening** controleer je de ingestelde route zonder opdrachten. Een telefoon- of toesteltest vraagt een aparte bevestiging en kan geluid maken. Een verwerkte aanvraag bevestigt op zichzelf geen ontvangst of fysiek resultaat.
+
+Hieronder staan de stappen voor rookmelders en extra acties. De gedateerde testresultaten verderop documenteren eerdere ontwikkelversies.
 
 ## Beginnen in het paneel
 
 1. Selecteer bestaande rookbronnen via de integratieopties. Controleer eerst
-   rookmelding en bronbeschikbaarheid in **Overzicht**. `complete` betekent
+   de rookmelding en beschikbaarheid in **Woning**. `complete` betekent
    bruikbare HA-statuswaarden, geen heartbeat of fysieke gezondheidscontrole.
 2. Open **Groepen**. Kies leden en afzonderlijk welke leden een incident mogen
    starten. Zonder expliciete bronbeperking blijven bestaande groepen alle leden
@@ -26,7 +21,7 @@ behouden; bijwerken schakelt geen nieuwe uitvoer in.
    bevestiging. Verschillende providers mogen in dezelfde groep voorkomen;
    modelnaam alleen is nooit bedieningsbevoegdheid. Bosch-broadcast moet al uit
    staan; AlarmMesh verandert geen apparaatvoorwaarde.
-4. Voor meldingen: open **Instellingen > Meldingen**. Kies uit werkelijk
+4. Open **Woning → Telefoons** voor meldingen. Kies uit werkelijk
    geregistreerde Companion-diensten, zet de bedoelde ontvangers aan en bevestig
    de selectie. Ontbrekende opgeslagen ontvangers blijven zichtbaar. Voorbeeldtitel
    en bericht staan in het formulier. Een testknop vraagt afzonderlijk bevestiging
@@ -38,7 +33,7 @@ behouden; bijwerken schakelt geen nieuwe uitvoer in.
    telefoonbezorging blijft onbevestigd. Bij een eigen timeout of verloren antwoord
    toont AlarmMesh een onbekende uitkomst, zonder opnieuw te versturen. Zie de
    [meldingshulp en actuele controle](notification-review.md).
-5. Voor acties: bewerk een groep, kies **Acties bij incident**, voeg bestaande
+5. Bewerk voor extra acties een rookgroep, kies **Acties bij incident**, voeg bestaande
    HA-scripts voor begin en/of bevestigd herstel toe en stel hun volgorde in.
    Bevestig de exacte configuratie. Een test van een script vraagt opnieuw
    afzonderlijke bevestiging. Een script heeft zijn eigen gevolgen; AlarmMesh

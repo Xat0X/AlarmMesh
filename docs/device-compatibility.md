@@ -1,5 +1,9 @@
 # Device support and evidence
 
+[Quick guide](help.md) · [Nederlandse hulp](help.nl.md) · [Choose an input](device-research.md) · [Check a siren](linked-sounding.md)
+
+Start in **Detectors** with the exact device and connection. Separate what the device can report from what it can do remotely. A detector can have a valid alarm input without offering remote sound, stop, battery readings or a built-in self-test. Open **What works on my device?** to record observations per function. Review the share preview before copying anything.
+
 Find an exact model, its connection, alarm input and limitations in the [device and function lookup](device-research.md). It covers smoke, CO, leaks, heat and high water across six Home Assistant connections.
 
 AlarmMesh continues to read any explicitly selected, valid Home Assistant

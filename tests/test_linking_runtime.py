@@ -1749,6 +1749,7 @@ async def test_shared_heat_smoke_target(hass, devices, first, clear_first, resta
     drill = hazard_route(panel, "heat", key)
     assert drill["targets"] == route["targets"] and drill["readonly"]
     assert "apply_sound" in drill["phones"][0]
+    assert route["phones"] == drill["phones"]
     (receiver,) = route["targets"]
     assert receiver["eligible"] and len(receiver["via"]) == 2
     (phone,) = route["phones"]

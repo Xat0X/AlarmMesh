@@ -370,7 +370,7 @@ def whole_home_preview(panel) -> dict:
         routing_revision=panel.entry.options.get("routing_revision", 0),
         settings_revision=panel.effects.settings.revision,
         hazards=[
-            _hazard_preview(panel, kind, engine, key, available)
+            _hazard_preview(panel, kind, engine, key, available, details=True)
             for kind, engine in panel.hazards.items()
             for key in engine.keys
         ],

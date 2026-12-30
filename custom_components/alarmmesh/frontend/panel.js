@@ -1,21 +1,21 @@
-import { ThemePreference, themePicker } from "./themes.js?v=0.2.0-beta.22";
-import { startButton, startGuide, guideTitle } from "./getting-started.js?v=0.2.0-beta.22";
-import { checkButton, homeCheck } from "./home-check.js?v=0.2.0-beta.22";
-import { exercise, careView, hazardExercise, practiceChoice } from "./family.js?v=0.2.0-beta.22";
-import { trendDialog, displayPrefs, historyText, openTrend, patchReadings, observeMetrics } from "./climate-history.js?v=0.2.0-beta.22";
-import { climateText, syncLayout, renderClimate, unavailableReadings, climateDialog, addDetectorDialog, climateChoices, waterGuide, climateIndex, openReading } from "./climate.js?v=0.2.0-beta.22";
-import { TEXT } from "./translations.js?v=0.2.0-beta.22";
-import { deviceReportView } from "./device-reports.js?v=0.2.0-beta.22";
-import { Drafts } from "./drafts.js?v=0.2.0-beta.22";
+import { ThemePreference, themePicker } from "./themes.js?v=0.2.0-beta.23";
+import { startButton, startGuide, guideTitle } from "./getting-started.js?v=0.2.0-beta.23";
+import { checkButton, homeCheck } from "./home-check.js?v=0.2.0-beta.23";
+import { exercise, careView, hazardExercise, practiceChoice } from "./family.js?v=0.2.0-beta.23";
+import { trendDialog, displayPrefs, historyText, openTrend, patchReadings, observeMetrics } from "./climate-history.js?v=0.2.0-beta.23";
+import { climateText, syncLayout, renderClimate, unavailableReadings, climateDialog, addDetectorDialog, climateChoices, waterGuide, climateIndex, openReading } from "./climate.js?v=0.2.0-beta.23";
+import { TEXT } from "./translations.js?v=0.2.0-beta.23";
+import { deviceReportView } from "./device-reports.js?v=0.2.0-beta.23";
+import { Drafts } from "./drafts.js?v=0.2.0-beta.23";
 
-import { normalSearch, searchTerms, elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, kindIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.22";
-import { withGroups } from "./groups.js?v=0.2.0-beta.22";
-import { withPhones } from "./phones.js?v=0.2.0-beta.22";
+import { normalSearch, searchTerms, elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, kindIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.23";
+import { withGroups } from "./groups.js?v=0.2.0-beta.23";
+import { withPhones } from "./phones.js?v=0.2.0-beta.23";
 
-import { withHome } from "./home.js?v=0.2.0-beta.22";
-import { withDevices } from "./devices.js?v=0.2.0-beta.22";
-import { withActivity } from "./activity.js?v=0.2.0-beta.22";
-import { withIncidents } from "./incidents.js?v=0.2.0-beta.22";
+import { withHome } from "./home.js?v=0.2.0-beta.23";
+import { withDevices } from "./devices.js?v=0.2.0-beta.23";
+import { withActivity } from "./activity.js?v=0.2.0-beta.23";
+import { withIncidents } from "./incidents.js?v=0.2.0-beta.23";
 Object.assign(TEXT.nl, climateText.nl, historyText.nl, {openMaintenance:"Bekijk onderhoud", waitingForReading:"Nog geen actuele gegevens van Home Assistant. Je kunt wachten of opnieuw proberen."});
 Object.assign(TEXT.en, climateText.en, historyText.en, {openMaintenance:"View maintenance", waitingForReading:"Still waiting for live data from Home Assistant. You can wait or retry."});
 const mainPages = [
@@ -266,7 +266,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
         // Heartbeats must not recreate a focused field, a long list or a live region.
         const snapshot = data.available ? JSON.stringify(data) : null;
         if (this.data && snapshot && snapshot === this.lastSnapshot && this.data === this.lastRenderedData &&
-            (!this.detail || ["source","alertText","hazardSource","room","hazardRouting","edit","settings","trend","find","startGuide","coDrill"].includes(this.detail.kind))) return;
+            (!this.detail || ["source","alertText","hazardSource","room","hazardRouting","edit","settings","trend","find","startGuide","coDrill","homeCheck"].includes(this.detail.kind))) return;
         observeMetrics(this,data);
         if (patchReadings(this,data)) {
           this.lastSnapshot = snapshot;
@@ -358,10 +358,16 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       this.climatePage=null;
       this.compactReadings=false;
     }
+    const current=this.shadowRoot.querySelector(".shell");
+    this.pageOffsets??=new Map();
+    if(current && current.dataset.view!==page && this.data)
+      this.pageOffsets.set(current.dataset.view,current.querySelector("main")?.scrollTop||0);
+    const top=current?.dataset.view!==page && page!=="incidents" && this.data && !this.hasLiveAlarm(this.data) ?
+      this.pageOffsets.get(page)||0:0;
     this.closeDialog(); this.page = page; this.render();
     this.queueResize();
     const main = this.shadowRoot.querySelector("main");
-    if (main) main.scrollTop = 0;
+    if (main) main.scrollTop = top;
     main?.querySelector("h1")?.focus({preventScroll:true});
     // Mobile owns its scroll area. Moving the outer HA page shifts both bars.
     if (main && globalThis.getComputedStyle?.(main).overflowY !== "auto") {
@@ -525,11 +531,11 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0-beta.22";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0-beta.23";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const brand = el("div", undefined, "brand");
-    const image = el("img"); image.src = "/alarmmesh-brand/icon.png"; image.alt = ""; image.width = image.height = 34;
+    const image = el("img"); image.src = "/alarmmesh-brand/icon.png?v=aurora"; image.alt = ""; image.width = image.height = 34;
     brand.append(image, el("strong", "AlarmMesh"));
     const nav = el("nav", undefined, "house-tabs"); nav.setAttribute("aria-label", "AlarmMesh");
     for (const [page, symbol] of mainPages) {
@@ -693,7 +699,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
 
       if (!data.sources.length && !otherSources(data).length && !["overview", "devices", "maintenance", "settings", "climate", "rooms"].includes(this.page) && !(this.page === "activity" && data.climate?.rules.length)) main.append(el("p", t.empty, "notice"), button(t.choose, () => this.choose(), "button primary"));
     }
-    const panelVersion="0.2.0-beta.22";
+    const panelVersion="0.2.0-beta.23";
     const backend=this.data?.panel_version;
     if(backend && backend!==panelVersion) {
       const banner=el("div",undefined,"notice panel-update");
@@ -822,7 +828,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     this.openDefaults=null;
     this.compactReadings=false;
     this.practices = [];
-    this.replacement19=null;this.practiceKey=null;
+    this.replacement19=null;this.practiceKey=null;this.pageOffsets?.clear();
     this.climateFilters = {};
     this.climatePage = null;
     for (const filters of [this.deviceFilters, this.activityFilters]) {
@@ -1681,7 +1687,11 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     if (house.contains(first)) grid.prepend(house);
     else grid.append(house);
     parent.append(grid);
-    const help=el('details',undefined,'advanced-options settings-help');help.append(el('summary',t.installationAndHelp));this.renderSetupGuide(help);
+    const help=el('details',undefined,'advanced-options settings-help');
+    help.append(el('summary',t.installationAndHelp));
+    if (!this.hasLiveAlarm(d)) help.append(el('p',t.setupHelpRoutes));
+    if (d.climate?.sensors?.length) help.append(el('p',t.setupHelpClimate));
+    this.renderSetupGuide(help);
     help.append(button(t.diagnostics,()=>this.go('diagnostics')));parent.append(help);
     for (const control of parent.querySelectorAll("button,summary")) {
       if (control.dataset.sticky || !control.textContent) continue;

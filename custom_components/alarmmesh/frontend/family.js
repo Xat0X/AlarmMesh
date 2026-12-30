@@ -1,7 +1,7 @@
 ﻿/* Family-facing views. The drill reads route assessments; its clock and sources
  * belong exclusively to the open dialog. */
-import { practiceModel, scenario, connectionsFor, extraConnections, preparePractice, remainingSteps, phoneExample } from "./practice.js?v=0.2.0-beta.22";
-import { hazardData } from "./ui.js?v=0.2.0-beta.22";
+import { practiceModel, scenario, connectionsFor, extraConnections, preparePractice, remainingSteps, phoneExample } from "./practice.js?v=0.2.0-beta.23";
+import { hazardData, otherSources } from "./ui.js?v=0.2.0-beta.23";
 const node = (tag, text) => {
   const element = document.createElement(tag);
   if (text != null) element.textContent = text;
@@ -169,6 +169,7 @@ function practiceGuide(panel, wrapper, diagram, options) {
     previous.disabled = index === 0;
     label(next,index===steps.length-1 ? "check" : "chevron-right",index===steps.length-1 ? say("Afronden","Finish") : say("Volgende","Next"));
     rail.hidden = !step;
+    for(const [i,part] of [...rail.children].entries()) part.dataset.current=String(i===index);
     stage.hidden = !step && !ended;
     stage.replaceChildren();
     if (step) {
@@ -562,6 +563,9 @@ export function hazardExercise(panel,host,source,kind,configured,detail) {
           "The simulated leak has ended. There is no request to reopen the valve.") : panel.t.practiceOnly),again);
       again.focus();
     }));
+    if (selected.length===1 && (panel.data.sources.length || otherSources(panel.data).some(r=>r.kind!==kind)))
+      section.append(action(say("Combineer met een ander alarm","Combine with another alarm"),()=>
+        panel.openDialog({kind:"homeCheck",review:{mode:"combined",a:kind+":"+selected[0]},backToCheck:{kind:"coDrill",hazard:kind,id:source.key,backToCheck:detail.backToCheck,practiceRow:detail.practiceRow}})));
     section.append(controls);
   }
   async function refresh(initial=false) {
@@ -696,6 +700,9 @@ export function exercise(panel, host, detail, initial) {
       }));
     }
     if (phase) map.append(controls);
+    if(phase && sources.size===1 && otherSources(panel.data).length)
+      map.append(action(say("Combineer met een ander alarm","Combine with another alarm"),()=>
+        panel.openDialog({kind:"homeCheck",review:{mode:"combined",a:"smoke:"+ids[0]},backToCheck:{kind:"route",id:detail.id,backToCheck:detail.backToCheck,practiceRow:detail.practiceRow}})));
     const remaining = panel.data.sources.filter(source => !sources.has(source.entity_id));
     if (phase && sources.size === 1 && remaining.length) {
       const chooser = node("details");

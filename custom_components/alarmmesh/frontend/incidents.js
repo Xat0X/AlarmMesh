@@ -1,5 +1,6 @@
-import { activeReadings, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.22";
-import { incidentDetail, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=0.2.0-beta.22";
+import { valveMeter } from "./review.js?v=0.2.0-beta.23";
+import { activeReadings, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.23";
+import { incidentDetail, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=0.2.0-beta.23";
 
 export const withIncidents = Base => class extends Base {
   reviewAction(target, operation, label, name, revision = this.data.followup.revision) {
@@ -367,7 +368,11 @@ export const withIncidents = Base => class extends Base {
       // A present-day reading is separate from the last recorded event.
       const current=this.data.valve_choices?.find(v=>binding.identity && binding.position &&
         v.binding.target===binding.target && v.binding.identity===binding.identity && v.binding.position===binding.position);
-      if(row.status==="active" && Number.isFinite(current?.position) && current.position>=0 && current.position<=100) {
+      if(row.status==="active" && (!current || current.reported_state || current.position==null)) {
+        const meter=valveMeter(this,binding,valve.events);
+        meter.children[1].prepend(el("strong",name));
+        now.push(meter);
+      } else if(row.status==="active" && Number.isFinite(current?.position) && current.position>=0 && current.position<=100) {
         const reading=el("small",name+" · "+say("Huidige stand","Current position")+" "+current.position+"%","valve-percent");
         const gauge=el("meter");
         gauge.min=0; gauge.max=100; gauge.value=current.position;

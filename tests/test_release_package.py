@@ -40,6 +40,7 @@ def test_package_rejects_unreviewed_files(files: dict[str, bytes], extra: str) -
         "frontend/themes.js",
         "frontend/themes.css",
         "frontend/practice.js",
+        "frontend/review.js",
         "frontend/practice.css",
     ],
 )

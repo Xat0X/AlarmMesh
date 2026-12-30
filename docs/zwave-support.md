@@ -1,5 +1,9 @@
 # Z-Wave JS smoke sources
 
+[Quick guide](help.md) · [Nederlandse hulp](help.nl.md) · [Z-Wave model lookup](device-research/zwave.md)
+
+After selecting the smoke input, check its room under **Home → Get started**. Open **Silent practice** to check the phone route. If the detector only reports smoke, it can still take part as an alarm source.
+
 AlarmMesh uses existing Home Assistant Z-Wave JS smoke binary sensors. Add a detector in HA first, then select its smoke entity in AlarmMesh integration options. No additional AlarmMesh dependencies, MQTT bridge, controller connection, inclusion or network changes are needed.
 
 Support is based on the original device class supplied by HA, not a product name. This covers models for which HA actually exposes a smoke binary sensor, including unknown models. It is not a claim that every Z-Wave product or feature works. CO, heat, test/diagnostic and manually relabelled non-smoke entities cannot become smoke sources. Old invalid selections remain unknown instead of producing a smoke incident.

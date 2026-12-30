@@ -1,5 +1,5 @@
-import { normalSearch, searchTerms, otherSources, hazardKeys, kindIcons, hazardData, soundEntry, soundGroups, el, icon, button } from "./ui.js?v=0.2.0-beta.22";
-import { TEXT } from "./translations.js?v=0.2.0-beta.22";
+import { normalSearch, searchTerms, otherSources, hazardKeys, kindIcons, hazardData, soundEntry, soundGroups, el, icon, button } from "./ui.js?v=0.2.0-beta.23";
+import { TEXT } from "./translations.js?v=0.2.0-beta.23";
 
 Object.assign(TEXT.nl, {
   findTask: "Snel zoeken", taskHint: "Taak of naam zoeken", noTasks: "Geen resultaat. Probeer een kortere naam of een alarmsoort.",
@@ -589,6 +589,12 @@ export const withPhones = Base => class extends Base {
           const shown = routes.filter(r => (canChoose || r.targets.includes(id)) && matches(id,r));
           if (!shown.length && (routes.length || !matches(id))) continue;
           const box = section("device", names.get(id));
+          if(!this.hasLiveAlarm(d)) {
+            const why=button(this._hass.language?.startsWith("nl")?"Waarom deze melding?":"Why this alert?",
+              ()=>this.openDialog({kind:"homeCheck",review:{mode:"why",phone:id}}),"button explain-phone");
+            why.dataset.sticky="why-"+id;
+            why.prepend(icon("source-branch"));why.append(icon("chevron-right"));box.append(why);
+          }
           if (!canChoose) box.append(el("p", t.recipient_unavailable, "phone-unused"));
           else if (!routes.some(r => r.targets.includes(id))) box.append(el("p", t.phoneRoutesEmpty, "phone-unused"));
           const grid = el("div", undefined, "phone-grid");

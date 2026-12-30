@@ -53,3 +53,94 @@ dialog .hc-note { display:flex; align-items:center; gap:10px; color:var(--muted)
 @media (max-width:600px) {
   dialog[data-view=homeCheck] { width:100%; max-width:100%; padding-inline:14px; }
 }
+
+/* Follow-up checks keep one scroll owner (the dialog) and a single column of results. */
+dialog .hc-note[hidden] {display:none}
+.review-launch,.review-head,.hc-output .review-button,.review-results h4,.explain-phone,.review-tools h4 {
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap
+}
+.review-launch {border-block:1px solid var(--line);padding-block:10px}
+.review-launch .review-button {background:transparent;color:var(--accent);border-color:transparent}
+.review-launch .review-button:hover {background:var(--accent-soft)}
+@container(min-width:541px) {
+  .review-launch {display:grid;grid-template-columns:repeat(auto-fit,minmax(134px,1fr));align-items:stretch}
+  .review-launch .review-button {display:flex;flex-direction:column;justify-content:center;flex-wrap:nowrap;
+    padding:10px 6px;line-height:1.35;white-space:normal;overflow-wrap:anywhere;gap:6px;background:var(--raised)}
+  .review-launch .review-button:hover {background:var(--accent-soft)}
+}
+/* Distribute the last pair on small tablets. Four actions fit in one row. */
+@container(min-width:541px) and (max-width:701px) {
+  .review-launch {display:flex;align-items:stretch}
+  .review-launch .review-button {flex:1 1 calc(25% - 6px);min-width:0}
+  .review-launch:has(> :nth-child(5)) .review-button {flex-basis:calc(33.333% - 6px)}
+}
+.review-head {justify-content:space-between}
+.review-tools,.review-results,.review-field {display:grid;gap:12px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.review-tools p {color:var(--muted);font-size:var(--label)}
+.review-results,.review-tools {gap:10px}
+.review-results h4 {margin:8px 0 0}
+.review-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.review-field {font-size:var(--label);color:var(--muted);gap:5px}
+.review-field select {width:100%;height:auto;min-height:46px;min-width:0;max-width:100%;padding:10px;
+  font:inherit;font-weight:600;color:var(--ink);background:var(--field);border-radius:12px;border:1px solid var(--field-line)}
+.review-tools .practice-choices {margin:0;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr))}
+.review-tools .practice-choices span,.review-line>div {display:grid;min-width:0;gap:3px}
+.review-tools .practice-choices input[type=checkbox] {width:20px;min-height:20px;padding:0}
+.review-line {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px 12px;
+  min-width:0;padding:14px 4px;overflow-wrap:anywhere;line-height:1.4;border-bottom:1px solid var(--line);font-size:var(--label)}
+.review-line:last-child {border-bottom:0}
+.review-line ha-icon,.review-state,.review-results h4 ha-icon,.explain-phone {color:var(--accent)}
+.review-line small {color:var(--muted);font-size:.875rem}
+.review-warn :is(ha-icon,.review-state),.review-warn>div>strong:first-child {color:var(--warn)}
+.review-tools .review-button {justify-content:center;max-width:100%}
+.review-line>.review-edit {display:flex;flex-wrap:wrap;max-width:15rem;gap:6px;min-width:0}
+.review-line .review-edit button {white-space:normal;overflow-wrap:anywhere}
+.review-table {border-collapse:separate;border-spacing:0;width:100%;font-size:var(--label);font-variant-numeric:tabular-nums}
+.review-table td,.review-table th {text-align:end;padding:10px 12px;border-bottom:1px solid var(--line)}
+.review-table th {font-weight:500;color:var(--muted)}
+.review-table td {font-weight:650}
+.review-table tr:first-child {background:var(--raised)}
+.review-table th:first-child {text-align:start}
+.review-valve {grid-template-columns:auto minmax(0,1fr);background:var(--raised);border:1px solid var(--line);border-radius:14px;padding:13px}
+.review-valve:last-child {border-bottom:1px solid var(--line)}
+.review-valve .valve-mark {display:grid;place-items:center;position:relative;width:44px;height:44px;
+  border:2px solid currentColor;border-radius:50%;color:var(--accent);background:var(--accent-soft)}
+.valve-mark span {width:30px;height:7px;background:currentColor;border-radius:4px;transform:rotate(var(--valve-angle,45deg))}
+.review-warn .valve-mark {color:var(--warn);background:var(--warn-soft)}
+.review-valve:is(.review-warn,[data-position=opening],[data-position=closing]) .valve-mark span {display:none}
+.review-warn .valve-mark::after {content:"?";font-size:1.3rem;font-weight:700}
+.review-valve[data-position=opening] .valve-mark::after {content:"↗"}
+.review-valve[data-position=closing] .valve-mark::after {content:"↘"}
+.practice-change {display:block}
+.shell .phone-kind .explain-phone {font-size:var(--label);min-height:44px;width:calc(100% - 24px);margin:0 12px 9px;
+  padding:8px 10px;display:grid;grid-template-columns:18px minmax(0,1fr) 18px;gap:8px;
+  color:var(--accent);background:var(--accent-soft);border-color:transparent;text-align:start;white-space:normal}
+.shell .phone-kind .explain-phone:hover {border-color:var(--accent)}
+.explain-phone ha-icon {--mdc-icon-size:18px}
+@container(max-width:540px) {
+  .review-pair {grid-template-columns:minmax(0,1fr)}
+  .review-launch {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  .review-launch .review-button {background:var(--raised);justify-content:flex-start;line-height:1.3;font-size:.85rem;padding:8px;text-align:start;display:grid;grid-template-columns:auto minmax(0,1fr)}
+  .review-launch .review-button:last-child:nth-child(odd) {grid-column:1/-1}
+  .review-line {grid-template-columns:auto minmax(0,1fr);padding-block:10px}
+  .review-line>.review-button,.review-line>.review-edit {grid-column:2;justify-self:start}
+  .review-table th,.review-table td {padding:8px 4px}
+}
+@container(max-width:320px) {
+  .review-launch {grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .review-valve:not(.review-warn) .valve-mark span {animation:valve-read .32s ease-out}
+  .review-results .review-state {animation:reveal-outcome .18s ease-out}
+}
+@keyframes valve-read {from {transform:rotate(calc(var(--valve-angle,45deg) - 12deg));opacity:.6}}
+@keyframes reveal-outcome {from {opacity:.7}}
+.is-practice .guide-progress [data-current=true] {outline:1px solid var(--ink);outline-offset:2px}
+.is-practice .guide-progress span {border-radius:6px}
+@media (max-width:600px) {
+  .is-practice .guide-progress:not([hidden]) {gap:7px;margin:9px 3px}
+  .exercise .exercise-origin {padding:10px;gap:9px}
+  .exercise .exercise-origin>ha-icon {--mdc-icon-size:22px;min-width:34px;width:34px;height:34px;padding:5px}
+  .is-practice .guide-controls .button {min-height:44px;padding-inline:9px}
+  .is-practice .guide-stage:not([hidden]) {padding:9px 10px;gap:7px}
+}

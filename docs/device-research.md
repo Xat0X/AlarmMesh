@@ -1,5 +1,9 @@
 # Find a detector and its AlarmMesh functions
 
+[Quick guide](help.md) · [Nederlandse hulp](help.nl.md) · [Installation](installation.md) · [Capability guide](device-compatibility.md)
+
+**Missing from the list?** Check the detector in its source integration first. In AlarmMesh, choose **Detectors → Add detector**. Use **Add custom alarm input** to check an existing alarm signal. The wizard explains unsuitable inputs. For CO₂, humidity or temperature open **Detectors → Climate**. The device research below describes the models reviewed on the stated date.
+
 Look up the **model and the integration that owns it in Home Assistant**. The first table takes you to the individual device records. Each record describes the input to select, any extra functions that have evidence, and which questions remain open. Research snapshot, 4 December 2026.
 
 | Your connection | What the lookup covers |

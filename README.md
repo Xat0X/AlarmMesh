@@ -1,49 +1,66 @@
-# <img src="https://raw.githubusercontent.com/Xat0X/AlarmMesh/main/custom_components/alarmmesh/brand/icon.png" width="36" alt=""> AlarmMesh for Home Assistant
+# <img src="https://raw.githubusercontent.com/Xat0X/AlarmMesh/0.2.0-beta.23/custom_components/alarmmesh/brand/icon.png" width="44" alt=""> AlarmMesh for Home Assistant
 
-**Which detector went off, where is it, and who gets the alert?**
+**If the dishwasher leaks tonight, who gets the alert? What if their phone is offline?**
 
-A leak under the dishwasher and a heat alarm upstairs need different responses. AlarmMesh keeps both incidents visible, opens the right one when you tap a notification, and lets you check who would hear about each one **before anything happens**.
+AlarmMesh is a free, open-source integration that brings your fire and water detectors into one view. Choose the people who need to know, then follow the route from the kitchen sensor to their phones without waking anyone. You can do this across brands without building a separate automation for every detector.
 
-[Install AlarmMesh](https://my.home-assistant.io/redirect/hacs_repository/?owner=Xat0X&repository=AlarmMesh&category=integration) · [Nederlandse rondleiding](https://github.com/Xat0X/AlarmMesh/blob/main/README.nl.md) · [Check your detector](https://github.com/Xat0X/AlarmMesh/blob/main/docs/device-research.md) · [Releases](https://github.com/Xat0X/AlarmMesh/releases)
+[Install with HACS or Marketplace](https://my.home-assistant.io/redirect/hacs_repository/?owner=Xat0X&repository=AlarmMesh&category=integration) · [Quick guide](https://github.com/Xat0X/AlarmMesh/blob/0.2.0-beta.23/docs/help.md) · [Check your device](https://github.com/Xat0X/AlarmMesh/blob/0.2.0-beta.23/docs/device-research.md) · [Nederlands](https://github.com/Xat0X/AlarmMesh/blob/0.2.0-beta.23/README.nl.md)
 
-![AlarmMesh Home in dark mode. Fifteen detectors are reporting across three floors, with shortcuts to Silent practice, Phones and Maintenance.](https://raw.githubusercontent.com/Xat0X/AlarmMesh/main/assets/screenshots/overview.png)
+![Home shows 15 detectors on three floors. Each room has its own readings, with shortcuts to Silent practice, Phones and Maintenance.](https://raw.githubusercontent.com/Xat0X/AlarmMesh/0.2.0-beta.23/assets/screenshots/overview.png)
 
-*A simulated home with 15 detectors across three floors. Select a room to see its readings.*
+*Home on a desktop, using the Aurora theme. All examples use simulated homes. This tour covers the 0.2 series. [Check which features your release includes](https://github.com/Xat0X/AlarmMesh/releases).*
 
-## Try one detector first
+## What changes for your household?
 
-1. **Start with a device you already use.** You need Home Assistant 2026.10.4 or newer, administrator access and a supported alarm input. Set it up in its own integration first. A single leak sensor is enough.
-2. **Install AlarmMesh** from Marketplace or HACS. Restart Home Assistant, then open **Settings → Devices & services → Add integration → AlarmMesh**. Select the input under its alarm type. [Installation and updates](https://github.com/Xat0X/AlarmMesh/blob/main/docs/installation.md)
-3. **Open Home → Silent practice.** Choose the detector. Follow the route to see which phones, sirens or actions would take part and which are off. This walkthrough sends no messages or commands.
+**Before anything happens**, open **Home → Silent practice**. Pick a detector and see who would get the alert, which sirens could join in and which actions would be skipped. Follow the route step by step or see it all at once. No phone, siren, valve or script is activated.
 
-You can start with monitoring alone. Linked sirens and automatic water shutoff are off by default.
+**When an alarm comes in**, the room and detector take priority. Tap the notification to open that incident. If the dryer reports heat while the dishwasher reports a leak, you can follow both separately.
 
-## Follow an alarm through the house
+**Afterwards**, search the **Logbook**. See when the leak was reported, what Home Assistant was asked to do and when the sensor reported dry. A sensor going offline cannot clear a leak. An accepted request alone cannot tell you that someone heard an alert or that a valve closed.
 
-<img src="https://raw.githubusercontent.com/Xat0X/AlarmMesh/main/assets/screenshots/silent-practice.png" width="31%" alt="Silent practice shows two phones for a simulated heat alarm in the laundry room."> <img src="https://raw.githubusercontent.com/Xat0X/AlarmMesh/main/assets/screenshots/incident.png" width="31%" alt="Home shows two separate incidents, heat in the laundry room and a leak in the kitchen."> <img src="https://raw.githubusercontent.com/Xat0X/AlarmMesh/main/assets/screenshots/logbook.png" width="31%" alt="Logbook shows when the dishwasher sensor reported a leak and when it reported dry.">
+<img src="https://raw.githubusercontent.com/Xat0X/AlarmMesh/0.2.0-beta.23/assets/screenshots/silent-practice.png" width="31%" alt="Silent practice traces a dryer heat alarm to two phones."> <img src="https://raw.githubusercontent.com/Xat0X/AlarmMesh/0.2.0-beta.23/assets/screenshots/incident.png" width="31%" alt="Two separate incidents in the laundry room and kitchen."> <img src="https://raw.githubusercontent.com/Xat0X/AlarmMesh/0.2.0-beta.23/assets/screenshots/logbook.png" width="31%" alt="The logbook shows when the dishwasher sensor reported wet and dry.">
 
-**Before an alarm**, check the route with your household. **During an alarm**, open the detector, room and time from the alert. **Afterwards**, use the Logbook to find the original report, any actions Home Assistant requested and the feedback it received. An accepted command does not prove a phone rang or a valve closed.
+## Would anyone still get an alert?
 
-## Make it fit your home
+In one example home, **nine detectors have a phone route. All nine depend on the same phone.** Open **Silent practice → Whole home → Simulate an outage** and select that phone. The number of detectors with a phone route drops from nine to zero. The actual settings stay in place.
 
-- **One view across brands.** Browse by floor, room or detector for smoke, carbon monoxide (CO), heat, combustible gas, leaks, high water and manual help buttons. Missing readings stay visible. A sensor going offline does not clear a leak.
-- **Different recipients for different situations.** Send a utility room leak to the people who can respond. Choose phones per group for non-smoke alarms and defaults for ungrouped detectors. All smoke groups share one phone list.
-- **Recognizable notifications.** Add a short line such as “Behind the washing machine, next to the drain.” Preview it, hide room names on the lock screen and choose iPhone sounds or Android notification channels. **Test sound** sends a real test to the chosen Companion App phone only after confirmation. Permissions and phone settings affect delivery and sound.
-- **Optional device actions.** Let supported sirens sound together for smoke or heat, run selected Home Assistant scripts for smoke, or ask a compatible water valve to close on a leak. AlarmMesh never reopens the valve on recovery.
-- **Everyday upkeep.** Check battery reports and unavailable detectors, schedule reminders and record maintenance. Give household members a dashboard card that respects their Home Assistant access.
+Use **Dependencies** to find shared destinations, **Why this alert?** to trace a recipient back to a group or default, and **Two alarms** to see what still needs the same siren or valve after one incident clears. Revisit changed routes after replacing a phone. [See the illustrated walkthrough](https://github.com/Xat0X/AlarmMesh/blob/0.2.0-beta.23/docs/help.md#check-what-happens-if-a-phone-is-offline)
 
-## Will my devices work?
+## Choose what you need
 
-Start with the exact **model and connection**. Zigbee2MQTT, ZHA, Matter and Z-Wave JS can expose different controls. Reading an alarm, starting a siren and stopping it are separate capabilities. For example, AlarmMesh can read a supported Matter smoke alarm without offering remote siren control.
+### Home and detectors
 
-For a **Nous E12** on Zigbee2MQTT, open **Settings → Devices & services → AlarmMesh → Configure → Carbon monoxide (CO) detectors** and choose the alarm input. If your model is missing, check the [selection guide and custom inputs](https://github.com/Xat0X/AlarmMesh/blob/main/docs/device-research.md) before creating a custom alarm input.
+- **Home** groups rooms by floor. Pin favourite rooms on each floor, switch between cards and a compact list, or search for a room, device or task. Missing readings stay visible.
+- Open **Detectors** for smoke, heat, carbon monoxide (CO), combustible gas, leaks, high water and manual alarm buttons. The custom input wizard checks your signal and explains any limitations.
+- **Maintenance** brings together battery reports, connection problems, reminders and device checks. Record observations per function. Supported self-tests require separate confirmation.
 
-**AlarmMesh supplements certified alarms.** A clear reading only describes what Home Assistant currently reports. Devices, networks and notifications can fail. Keep certified alarms in service and never rely on AlarmMesh alone for safety.
+### Phones, sirens and valves
 
-## Explore further
+- **Alarm groups** let you review the route before saving. Smoke groups share one phone list. Other alarm types use group recipients or defaults for ungrouped detectors. A phone in overlapping groups gets one request per incident.
+- In **Phones**, review settings by phone or alarm. Add a location hint such as “Behind the dishwasher, on the left.” Choose the priority, iPhone sound or Android channel and speech options. Preview messages and hide private details. **Test sound** sends a real, potentially loud test to one phone after confirmation.
+- Link compatible sirens for smoke or heat, run selected scripts for smoke, or request closure of a supported water valve on a leak. In **Water valves**, compare the latest reported position with earlier feedback. Recovery never reopens a valve.
 
-[Household setup](https://github.com/Xat0X/AlarmMesh/blob/main/docs/household-alarms.md) · [Panel guide (NL/EN)](https://github.com/Xat0X/AlarmMesh/blob/main/docs/panel.md) · [Phone settings (NL)](https://github.com/Xat0X/AlarmMesh/blob/main/docs/phone-alerts.md) · [Smoke detector catalog](https://github.com/Xat0X/AlarmMesh/blob/main/docs/device-catalog.md) · [Linked sirens](https://github.com/Xat0X/AlarmMesh/blob/main/docs/linked-sounding.md) · [Troubleshooting](https://github.com/Xat0X/AlarmMesh/blob/main/docs/troubleshooting.md)
+### Indoor climate and dashboards
 
-[Report an issue](https://github.com/Xat0X/AlarmMesh/issues) · [Changelog](https://github.com/Xat0X/AlarmMesh/blob/main/CHANGELOG.md) · [Contribute](https://github.com/Xat0X/AlarmMesh/blob/main/docs/development.md) · [MIT license](https://github.com/Xat0X/AlarmMesh/blob/main/LICENSE)
+- **Detectors → Climate** shows CO₂, temperature, humidity, PM1, PM2.5, PM10, VOC/TVOC and VOC or NOx indices where available. View trends, choose readings for Home, practise rules and optionally notify a phone, run a script or control a compatible fan, dehumidifier or AC.
+- Use the **Household** dashboard card for selected detectors or the administrator card for incidents. The panel works in English and Dutch on phones, tablets and desktops, with four themes, light and dark modes and reduced motion.
+
+**CO and CO₂ serve different purposes.** A CO alarm belongs with safety detectors. CO₂ is an indoor climate reading. Hiding a reading on Home leaves the sensor and its rules running.
+
+### When something changes
+
+Replace a phone or detector one step at a time, compare room readings over up to 30 days and check expected actions against recorded results in an incident report. [See how to follow up](https://github.com/Xat0X/AlarmMesh/blob/0.2.0-beta.23/docs/help.md#after-a-change-at-home)
+
+## Start with one detector
+
+1. **Check the input.** Use an administrator account on Home Assistant 2026.10.4 or newer. First connect the detector through its existing integration. Zigbee2MQTT, ZHA, Matter, Z-Wave JS and other supported inputs vary by model and connection. A detector may report an alarm without allowing remote siren control.
+2. **Install AlarmMesh.** Find it in HACS or Marketplace where available. Restart Home Assistant, then open **Settings → Devices & services → Add integration → AlarmMesh**. Select the alarm input. To explore climate alone, leave the lists empty and choose **Start with indoor climate only**.
+3. **Open Home → Get started** in the AlarmMesh sidebar panel. Check the room, choose recipients if needed and run **Silent practice**. Linked sounding, automatic valve closure and climate actions are off by default. You can use AlarmMesh just to follow reports.
+
+[Install and update](https://github.com/Xat0X/AlarmMesh/blob/0.2.0-beta.23/docs/installation.md) · [Panel guide](https://github.com/Xat0X/AlarmMesh/blob/0.2.0-beta.23/docs/panel.md) · [Household, dashboard and climate](https://github.com/Xat0X/AlarmMesh/blob/0.2.0-beta.23/docs/household-alarms.md) · [Sirens](https://github.com/Xat0X/AlarmMesh/blob/0.2.0-beta.23/docs/linked-sounding.md) · [Troubleshooting](https://github.com/Xat0X/AlarmMesh/blob/0.2.0-beta.23/docs/troubleshooting.md)
+
+**Keep certified alarms in service.** AlarmMesh depends on the readings Home Assistant receives. Devices, connections and notifications can fail. Never rely on AlarmMesh alone for safety.
+
+[Report an issue](https://github.com/Xat0X/AlarmMesh/issues) · [Changelog](https://github.com/Xat0X/AlarmMesh/blob/0.2.0-beta.23/CHANGELOG.md) · [Contribute](https://github.com/Xat0X/AlarmMesh/blob/0.2.0-beta.23/docs/development.md) · [MIT license](https://github.com/Xat0X/AlarmMesh/blob/0.2.0-beta.23/LICENSE)
 
 Created with ❤️ by [Xat0X](https://github.com/Xat0X).

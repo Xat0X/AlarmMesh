@@ -1,71 +1,33 @@
-# AlarmMesh branding
+# AlarmMesh artwork
 
-The SVG and PNG files in this directory are the user-supplied artwork,
-preserved byte for byte. These replace the earlier generated design concepts.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="alarmmesh-logo-dark.png">
+  <img src="alarmmesh-logo-light.png" alt="AlarmMesh" width="390">
+</picture>
 
-- `alarmmesh-icon.svg` and the square PNG exports: application/integration icon.
-- `alarmmesh-favicon.svg` and its small PNG exports: simplified favicon.
-- `alarmmesh-logo-light.*`: dark lettering for light backgrounds.
-- `alarmmesh-logo-dark.*`: white lettering for dark backgrounds.
+The mint roof and six connections surround a detector. The mark stays the same for fire, water and indoor climate. Use the square icon in compact views and the full name when space allows. The simplified favicon keeps solid nodes at small sizes.
 
-## Home Assistant assets
+[English tour](../../README.md) · [Nederlandse rondleiding](../../README.nl.md) · [Icon](alarmmesh-icon.svg) · [Light background](alarmmesh-logo-light.svg) · [Dark background](alarmmesh-logo-dark.svg)
 
-`custom_components/alarmmesh/brand/` contains the packaged images:
+## Artwork and exports
 
-| File | Source | Size |
+| Use | Artwork | PNG sizes |
 | --- | --- | --- |
-| `icon.png` | icon-256 PNG, unchanged | 256 x 256 |
-| `icon@2x.png` | icon-512 PNG, unchanged | 512 x 512 |
-| `logo.png` / `logo@2x.png` | light logo PNG | height 256 / 512 |
-| `dark_logo.png` / `dark_logo@2x.png` | dark logo PNG | height 256 / 512 |
+| App, panel, dashboards and incident links | `alarmmesh-icon.svg` | 128, 180, 192, 256, 512 and 1024 px |
+| Browser tab | `alarmmesh-favicon.svg` | 16, 32, 48 and 64 px |
+| Light background | `alarmmesh-logo-light.svg` | 2064 × 512 px |
+| Dark background | `alarmmesh-logo-dark.svg` | 2064 × 512 px |
 
-Only the packaged logos have their transparent outer margin trimmed and are
-resized proportionally with Lanczos sampling. The artwork and wording remain
-unchanged. The same icon works on both backgrounds, so no duplicate dark icon
-is needed. Favicons are retained for future web use; no frontend is added.
+The six transparent [Home Assistant images](../../custom_components/alarmmesh/brand) ship in the integration. The square files are `icon.png` (256 px) and `icon@2x.png` (512 px). The two wordmarks use `logo.png` and `dark_logo.png` at 1032 × 256 px and their `@2x` variants at 2064 × 512 px. Only the installed files belong in the ZIP.
 
-Home Assistant supports local brand images since 2026.3:
-https://contributors.home-assistant.io/core/integrations/brands/
+## Rebuild locally
 
-The supplied tagline describes the brand direction. The current integration
-still provides read-only smoke and source-availability summaries; these images
-do not add alarm interconnection, siren control, or notifications.
+Edit the vector paths and colours in [branding.cjs](../../dev/frontend/branding.cjs). The outlined letters need no installed font. From the repository root, use Playwright with its Chromium browser installed. If Playwright lives outside the default Node module path, set `ALARMMESH_PLAYWRIGHT` to its local module directory.
 
-Adding these files locally does not update an existing Home Assistant install.
-Delivery through an integration update and verification in its UI remain separate.
-
-## Reproduction and review (2026-11-12)
-
-No original SVG/PNG or packaged image was changed for this review. The two icons
-are byte-identical copies of `alarmmesh-icon-256.png` and `alarmmesh-icon-512.png`.
-Both original logo PNGs are 2080 x 520 RGBA. Their alpha bounding box is
-`(40, 40, 1771, 480)`. For each theme, crop to that box, resize the crop with
-Lanczos to height 256 or 512, and round the proportional width. This yields
-1007 x 256 and 2014 x 512. An in-memory Pillow reproduction matched every
-packaged logo pixel; the originals remain the source of truth.
-
-Equivalent recipe, using Pillow already present in the existing HA development
-environment (illustration only; no generation is needed for a normal checkout):
-
-```python
-from PIL import Image
-
-with Image.open("assets/branding/alarmmesh-logo-light.png") as source:
-    cropped = source.crop(source.getchannel("A").getbbox())
-    height = 256  # 512 for @2x; use the dark source for dark_logo variants
-    width = round(cropped.width * height / cropped.height)
-    packaged = cropped.resize((width, height), Image.Resampling.LANCZOS)
+```sh
+node dev/frontend/branding.cjs
 ```
 
-The current [official image rules](https://contributors.home-assistant.io/core/integrations/brands/)
-were checked on 2026-11-12. The six filenames, dimensions, landscape proportions,
-transparency and trimmed bounds pass the packaging tests. The single icon is
-used on both backgrounds. README uses relative `<picture>` sources for the
-supplied light/dark logos and descriptive fallback alt text; no remote image,
-font or script is added.
+This regenerates the four SVGs and every PNG above. Review both colour variants at full and toolbar size. When the icon changes, update the cache key in the panel, dashboard and phone incident view together. [Brand tests](../../tests/test_branding.py) check dimensions, transparency and the files Home Assistant serves.
 
-`tests/test_branding.py` checks actual authenticated HA fixture responses against
-the local PNG bytes with placeholders disabled. This proves technical serving on
-the pinned baseline, not visually correct rendering in a signed-in UI. The new
-light/dark HA UI inspection is **NOT PERFORMED**, because browser controls were
-blocked; see [review results](../../docs/review-results.md).
+The project uses the English README for the installer listing. Its public image links in this pre-release use the release tag so the screenshots and help match the installed version. The installed icon comes from the package. External catalog artwork can refresh separately.

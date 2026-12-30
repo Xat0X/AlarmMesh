@@ -1,8 +1,75 @@
-import { normalSearch, searchTerms, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.22";
+import { normalSearch, searchTerms, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.23";
 
-import { trendButton } from "./climate-history.js?v=0.2.0-beta.22";
+import { trendButton } from "./climate-history.js?v=0.2.0-beta.23";
 
 const PAGE_SIZE = 100;
+
+// Compare opaque, per-record marks only. Device names, recipients, messages and
+// script names never enter history. Existing records keep their count comparison.
+function marks(panel,kind,id,seed) {
+  const d=panel.data, smoke=kind==="smoke", settings=d.automation?.settings;
+  const groups=(smoke?d.groups:d.hazard_groups||[]).filter(g=>(smoke||g.kind===kind)&&g.members.includes(id));
+  const result=new Map();
+  function mark(value) {
+    let a=seed|0,b=(seed^0x9e3779b9)|0;
+    for(const c of JSON.stringify(value)){
+      a=Math.imul(a,31)+c.codePointAt(0)|0;
+      b=Math.imul(b^c.codePointAt(0),16777619);
+    }
+    return (a>>>0).toString(36)+"."+(b>>>0).toString(36);
+  }
+  const sources=hazardData(d,kind);
+  const phones=smoke ? settings?.enabled ? settings.recipients.filter(p=>p.enabled).map(p=>p.service):[] :
+    groups.length?groups.flatMap(g=>g.phones||[]):sources?.sources.find(s=>s.key===id)?.phones??sources?.configured_phones??[];
+  for(const p of new Set(phones)){
+    const profile=panel.routeProfile(kind,p,groups).profile;
+    const token=mark(p);
+    result.set("p"+token,["p",token,mark([profile?.platform,profile?.sound,profile?.sound_source,profile?.volume]),Number(!!profile?.critical)]);
+  }
+  for(const g of groups) {
+    if(smoke && !(g.origins||g.members).includes(id)) continue;
+    const bindings=smoke?(g.linking?.enabled?g.linking.bindings:[]):g.sirens||[];
+    for(const [k,list] of [["s",bindings],["v",g.valves||[]]])for(const entry of list) {
+      if(k==="s" && entry.source===id) continue;
+      const key=mark([entry.target,entry.identity,entry.position,entry.source]);
+      result.set(k+key,[k,key]);
+    }
+    if(g.actions?.enabled) for(const phase of ["start","recovery"]) for(const entry of g.actions[phase]||[]) {
+      const key=mark([g.id,phase,entry.entity_id,entry.identity]);
+      result.set("a"+key,["a",key]);
+    }
+  }
+  return [...result.values()];
+}
+
+function validComparison(entry) {
+  const token=v=>typeof v==="string" && /^[a-z0-9]{1,7}\.[a-z0-9]{1,7}$/.test(v);
+  return Number.isInteger(entry?.seed) && entry.seed>=0 && entry.seed<=4294967295 &&
+    Array.isArray(entry.items) && entry.items.length<=256 && entry.items.every(r=>Array.isArray(r) && token(r[1]) &&
+      (r[0]==="p" ? r.length===4 && token(r[2]) && [0,1].includes(r[3]) : r.length===2 && ["s","v","a"].includes(r[0])));
+}
+function comparePractice(panel,previous,row,say) {
+  if(!previous) return [];
+  const before=previous.items, after=marks(panel,row.kind,row.id,previous.seed);
+  const changes=[];
+  const names={p:say("Telefoon","Phone"),s:say("Sirene","Siren"),v:say("Waterkraan","Valve"),a:say("Extra actie","Extra action")};
+  const find=(set,r)=>set.find(a=>a[0]===r[0]&&a[1]===r[1]);
+  const priority=n=>n?say("Kritiek","Critical"):say("Standaard","Standard");
+  for(const [k,label] of Object.entries(names)) {
+    const n=after.filter(r=>r[0]===k&&!find(before,r)).length;
+    const m=before.filter(r=>r[0]===k&&!find(after,r)).length;
+    if(n) changes.push(label+say(" toegevoegd"," added")+(n>1?" × "+n:""));
+    if(m) changes.push(label+say(" verwijderd"," removed")+(m>1?" × "+m:""));
+  }
+  for(const item of after) if(item[0]==="p") {
+    const old=find(before,item);
+    if(!old)continue;
+    if(old[2]!==item[2]) changes.push(say("Geluid of volume gewijzigd","Sound or volume changed"));
+    if(old[3]!==item[3]) changes.push(say("Prioriteit","Priority")+" · "+priority(old[3])+" → "+priority(item[3]));
+  }
+  return changes;
+}
+
 
 // Page the filtered results, never the shared history used by incident links.
 function logPages(panel, name) {
@@ -157,6 +224,7 @@ export const withActivity = Base => class extends Base {
         if(s)this.practices.push({category:"practice",kind:"practice",groups:[],source:row.source,result:row.result,
           observed_at:row.observed_at,plan:row.plan,
           stage:["completed","viewed"].includes(row.stage)?row.stage:"opened",
+          comparison:validComparison(row.comparison)?row.comparison:undefined,
           counts:Array.isArray(row.counts)&&row.counts.length===3&&row.counts.every(n=>Number.isSafeInteger(n)&&n>=0)?row.counts:undefined,name:s.name,area:s.area||s.area_name});
       }
       if(data.rows?.length!==this.practices.length&&data.rows)this.storePractices();
@@ -165,7 +233,7 @@ export const withActivity = Base => class extends Base {
   storePractices(){
     try{
       if(!this.practiceKey)throw Error();
-      const rows=this.practices.map(({source,result,plan,observed_at,stage,counts})=>({source,result,plan,observed_at,stage,counts}));
+      const rows=this.practices.map(({source,result,plan,observed_at,stage,counts,comparison})=>({source,result,plan,observed_at,stage,counts,comparison}));
       localStorage.setItem(this.practiceKey,JSON.stringify({remind:this.practiceReminder,rows}));
       this.practiceLocal=false;
     }catch{this.practiceLocal=true;}
@@ -185,7 +253,8 @@ export const withActivity = Base => class extends Base {
       const list=el("div");
       for(const r of rows){
         const recent=previous.get(r.key), last=completed.get(r.key)||recent;
-        const different=last&&last.plan!==this.practicePlan(r.kind,r.id);
+        const changes=comparePractice(this,last?.comparison,r,say);
+        const different=last && (changes.length || last.plan!==this.practicePlan(r.kind,r.id));
         const again=this.practiceReminder&&last&&Date.now()-Date.parse(last.observed_at)>=30*86400000;
         if(different)changed++;
         if(again)due++;
@@ -198,9 +267,19 @@ export const withActivity = Base => class extends Base {
             labels[i]+" "+last.counts[i]+" → "+count).filter(Boolean);
           if(delta.length) copy.append(el("small",delta.join(" · ")));
         }
-        if(different)copy.append(el("small",say("Route gewijzigd","Route changed"),"warning-text"));
+        if(different) {
+          copy.append(el("small",say("Route gewijzigd","Route changed"),"warning-text"));
+          for(const change of changes) copy.append(el("small",change,"practice-change"));
+        }
         if(again)copy.append(el("small",say("Opnieuw oefenen","Review due"),"warning-text"));
-        row.append(copy,button(this.t.silentDrill,()=>this.openDialog(r.smoke?{kind:"route",id:r.id}:{kind:"coDrill",hazard:r.kind,id:r.id}),"button"));list.append(row);
+        const replay=button(different?say("Gewijzigde route oefenen","Practise changed route"):this.t.silentDrill,()=>{
+          const check=this.detail?.kind==="homeCheck"?this.detail:null;
+          const backToCheck=check?{kind:"homeCheck",history:true,filter:check.filter,search:check.search,
+            opened:check.opened,returnTop:parent.closest("dialog")?.scrollTop,returnControl:"repeat-"+r.key}:null;
+          this.openDialog({...(r.smoke?{kind:"route",id:r.id}:{kind:"coDrill",hazard:r.kind,id:r.id}),backToCheck});
+        });
+        replay.dataset.review="repeat-"+r.key;
+        row.append(copy,replay);list.append(row);
       }
       const label=el("label",say("Toon hier na 30 dagen een herinnering","Show a reminder here after 30 days")),cb=el("input");
       cb.type="checkbox";cb.checked=!!this.practiceReminder;
@@ -212,9 +291,10 @@ export const withActivity = Base => class extends Base {
         },"button"));
     };
     box.ontoggle=()=>{if(box.open)render();};
-    render();parent.append(box);
+    render();if(this.detail?.history)box.open=true;parent.append(box);
   }
   recordPractice(detail) {
+    if(detail.practiceRow && this.practices?.includes(detail.practiceRow))return;
     const kind = detail.kind === "route" ? "smoke" : detail.hazard || "co";
     const source = kind === "smoke" ? this.data.sources.find(s => s.entity_id === detail.id)
       : hazardData(this.data,kind)?.sources.find(s => s.key === detail.id);
@@ -223,6 +303,9 @@ export const withActivity = Base => class extends Base {
     this.practices.unshift({category:"practice", kind:"practice", source:detail.id, result:kind,
       groups:source.groups || [], observed_at:new Date().toISOString(), name:source.name, area:source.area || source.area_name});
     detail.practiceRow=this.practices[0];
+    const seed=globalThis.crypto?.getRandomValues?.(new Uint32Array(1))?.[0];
+    const comparison={seed,items:marks(this,kind,detail.id,seed)};
+    if(validComparison(comparison))detail.practiceRow.comparison=comparison;
     Object.assign(detail.practiceRow,{stage:"opened",plan:this.practicePlan(kind,detail.id),counts:this.practiceCounts(kind,detail.id)});
     this.practices=this.practices.filter(r=>Date.now()-Date.parse(r.observed_at)<90*86400000).slice(0,100);
     this.storePractices();

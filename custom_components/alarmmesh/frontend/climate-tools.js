@@ -1,4 +1,4 @@
-import { el, icon, button } from "./ui.js?v=0.2.0-beta.22";
+import { el, icon, button } from "./ui.js?v=0.2.0-beta.23";
 
 // All examples are editable drafts. They never select an output or enable actions.
 const labels = {

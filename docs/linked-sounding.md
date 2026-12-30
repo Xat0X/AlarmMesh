@@ -1,15 +1,12 @@
-# Optional linked sounding — 0.1.0-beta.2
+# Let compatible sirens sound together
 
-This extension is included in the opt-in **0.1.0-beta.2** test release. The two
-read-only overviews and their status rules remain unchanged. Existing and new
-groups default to **linking off**, including groups upgraded from beta.1. Nothing was installed on a real system and no
-physical detector was commanded or tested.
+[Quick guide](help.md) · [Nederlands](meeklinken-en-stoppen.md) · [Smoke and heat groups](panel.md#hitte-en-rook--heat-and-smoke) · [Device profiles](device-compatibility.md)
 
-Before installing/updating, preserve a suitable HA backup. Leave linking off
-during the installation review; physical activation requires a separate test. An older build cannot read
-the new group payload; rollback requires the matching pre-update configuration
-backup, not merely replacing Python files. No rollback/installer acceptance for
-this new feature is claimed.
+A detector in the kitchen can report smoke even when it cannot sound remotely. A different, compatible siren upstairs may be able to join in. **Linked sounding is off by default.** Each group identifies its alarm sources and the sirens it may request.
+
+First open **Home → Silent practice** and select the source. Inspect unavailable or skipped destinations. In **Whole home → Two alarms**, try smoke and heat together to see whether a second incident still needs the same siren. Practice sends no commands.
+
+For a real incident, distinguish a requested start, reported activation and physical sound. Remote stop support varies by device. Stopping a linked tone never clears a detector’s own local alarm. The dated tables below describe earlier software checks.
 
 ## Configure deliberately
 
@@ -19,7 +16,7 @@ control. **Detection only** can still be a smoke source. **Setting needed** or
 enough: the source and control must share verified registry/device metadata,
 with the required action, options and features present.
 
-In **Groups**, choose at least two selected sources. Enable **Sound together**
+For a smoke group, open **Alarm groups** and choose at least two selected sources. Enable **Sound together**
 (Dutch: **Samen laten afgaan**) and explicitly choose the proposed control for
 each intended target. A source without a control can remain a member. Save first
 opens a preview of the exact source-to-target pairs, stopping limitations and
@@ -28,7 +25,7 @@ Cancelling changes nothing. Every save rechecks admin rights, current identity,
 capabilities and the edit revision; failed disk writes do not activate changes.
 AlarmMesh never enables a device prerequisite itself.
 
-## Current development after beta.2
+## Choosing a device profile
 
 The [device support guide](device-compatibility.md) records the expanded catalog,
 new MQTT/ZHA routes, read-only details, current checks and upstream gaps. It

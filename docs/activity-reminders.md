@@ -1,12 +1,12 @@
-# Activity, reminders and faster organization
+# Logbook and reminders
 
-Local work on beta.6, base `5ce5ee1410c9893d26374a6de0872a4eb3e2651a`.
-The release version, smoke rules, source options and overview identities are unchanged.
+[Quick guide](help.md) · [Nederlandse hulp](help.nl.md) · [Maintenance](maintenance-tools.md) · [Incident follow-up](household-alarms.md#following-up-an-incident)
+
+Use the Logbook to answer three questions. What did the detector report? Which actions were requested? What feedback arrived? An accepted request alone cannot establish that the phone rang or a valve closed. The dated review below records the earlier beta.6 implementation.
 
 ## Activity
 
-Open **Activity / Activiteit** from Overview or Incident details. Newest observations
-appear first. Combine detector, group, category, event type and result filters.
+Open **Logbook / Logboek** from the navigation bar. The newest 100 events appear first by date. Search the retained history or use **Older events** to move back. Combine detector, group, category, event type and result filters.
 Open an event for its source/context, time **observed by AlarmMesh**, request or
 incident correlation, and links to the existing detector/group/incident views.
 Closing details retains the filters and the underlying reading position.
@@ -20,7 +20,7 @@ HA does not establish sound, phone delivery or external script effects. An expli
 device-test result does not establish physical smoke detection.
 
 For a selected HEIMAN HS1SA-E-PLUS or S1-M connected through Zigbee2MQTT,
-**Activity → Self-test** records the detector name and time when its registered
+**Logbook → Self-test** records the detector name and time when its registered
 **Test** sensor changes from off to on outside an AlarmMesh request. You can
 start the test in Home Assistant or on the device if its button reports this
 transition. The entry records observed test activity. A pass result and the

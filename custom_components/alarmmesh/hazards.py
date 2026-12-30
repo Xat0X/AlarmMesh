@@ -536,6 +536,13 @@ def valve_choices(hass, issues=None, candidates=None):
                 "name": entity.name or state.name,
                 "area": area.name if area else None,
                 "binding": binding,
+                "reported_state": state.state,
+                "assumed": bool(state.attributes.get("assumed_state")),
+                "reported_at": (
+                    hass.states.get(binding["position"])
+                    if "position" in binding
+                    else state
+                ).last_updated.isoformat(),
                 "position": float(hass.states.get(binding["position"]).state)
                 if "position" in binding
                 else state.attributes.get("current_position"),

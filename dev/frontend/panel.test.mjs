@@ -505,6 +505,24 @@ test("setup guide handles empty sources and only navigates to existing configura
   assert.equal(panel.page, "groups"); assert.deepEqual(calls, []); panel.remove();
 });
 
+test("installation help distinguishes silent practice, smoke settings and climate in both languages", () => {
+  for (const language of ["en", "nl"]) {
+    const { panel, root, transport, calls } = setup(language);
+    const data = phoneData();
+    data.climate = {revision:0, rules:[], sensors:[{source:"sim", name:"Room", metric:"temperature", unit:"°C", value:20}]};
+    transport.callbacks.at(-1)(data);
+    panel.go("settings");
+    const help = root.querySelector(".settings-help");
+    assert.ok(help);
+    help.open = true;
+    const labels = language === "nl" ? ["Stille oefening", "Melders → Klimaat", "rookmelders"]
+      : ["Silent practice", "Detectors → Climate", "smoke detectors"];
+    for (const label of labels) assert.ok(help.textContent.includes(label), label);
+    assert.deepEqual(calls, []);
+    panel.remove();
+  }
+});
+
 test("group check explains off and activation-only without offering a sounder action", () => {
   const { panel, root, transport, calls } = setup("nl");
   transport.callbacks.at(-1)(guidedGroupData());
@@ -5328,7 +5346,7 @@ test("theme changes survive blocked storage in the panel and expose the limitati
 });
 
 test("a palette update reaches the same account on other cards and tabs until disconnected",async () => {
-  const {ThemePreference}=await import("../../custom_components/alarmmesh/frontend/themes.js?v=0.2.0-beta.22");
+  const {ThemePreference}=await import("../../custom_components/alarmmesh/frontend/themes.js?v=0.2.0-beta.23");
   const prior = globalThis.localStorage;
   const store = new Map();
   globalThis.localStorage={getItem:key=>store.get(key),setItem:(key,value)=>store.set(key,value)};
@@ -5353,7 +5371,7 @@ test("a palette update reaches the same account on other cards and tabs until di
 });
 
 test("beta19 route replacement preserves settings and rejects conflicting phone profiles",async()=>{
-  const {replacementSteps}=await import("../../custom_components/alarmmesh/frontend/phones.js?v=0.2.0-beta.22");
+  const {replacementSteps}=await import("../../custom_components/alarmmesh/frontend/phones.js?v=0.2.0-beta.23");
   const d=normal(),old="mobile_app_old",next="mobile_app_new";
   d.automation={settings:{enabled:false,revision:7,recovery:false,recipients:[{service:old,enabled:true,profile:{platform:"ios",identity:"a",sound:"wind"}}]},phone_metadata:{[next]:{platform:"ios",identity:"b"}}};
   d.water_leak={configured_phones:[old],sources:[]};
@@ -5372,7 +5390,7 @@ test("beta19 route replacement preserves settings and rejects conflicting phone 
   assert.equal(replacementSteps(d,"phone",old,next,false).at(-1).blocked,true);
 });
 test("beta19 detector review keeps history and separates text from group transfer",async()=>{
-  const {replacementSteps}=await import("../../custom_components/alarmmesh/frontend/phones.js?v=0.2.0-beta.22");
+  const {replacementSteps}=await import("../../custom_components/alarmmesh/frontend/phones.js?v=0.2.0-beta.23");
   const d=normal();d.alert_texts={revision:2};
   d.water_leak={incidents:[{source:"a"}],sources:[{key:"a",alert_text:{text:"test",current:true}},{key:"b",state:"off"}]};
   d.hazard_groups=[{kind:"water",id:"g",name:"Water",members:["a"],phones:[],valves:[{target:"valve.sim"}]}];
@@ -5383,7 +5401,7 @@ test("beta19 detector review keeps history and separates text from group transfe
   assert.equal(replacementSteps(d,"water","a","bad",false)[0].blocked,true);
 });
 test("beta19 rule overlap accounts for midnight, disabled actions and adjacent windows",async()=>{
-  const {overlaps}=await import("../../custom_components/alarmmesh/frontend/climate.js?v=0.2.0-beta.22");
+  const {overlaps}=await import("../../custom_components/alarmmesh/frontend/climate.js?v=0.2.0-beta.23");
   const rule={enabled:true,source:"first",device:{id:"fan"},from:"21:00",until:"05:00"};
   const rows=["04:00","05:00","12:00"].map(from=>({rule:{...rule,source:from,from,until:"13:00"}}));
   assert.equal(overlaps(rule,rows).length,1);assert.equal(overlaps({...rule,enabled:false},rows).length,0);
@@ -5639,4 +5657,185 @@ test("beta22 motion choice belongs to the local account and never syncs via HA",
   login("B");assert.equal(panel.dataset.motion,"auto");
   login("A");assert.equal(panel.dataset.motion,"off");
   assert.deepEqual(calls,[]);
+});
+
+const {outageImpact,parallelPlan,valveReading}=await import("../../custom_components/alarmmesh/frontend/review.js?v=0.2.0-beta.23");
+const enabledOutput=(category,target)=>({category,target,label:target,eligible:true,reason:"preview_eligible"});
+const practiceInput=(kind,id,outputs)=>({key:kind+":"+id,kind,id,outputs,usable:true});
+test("whole-home outage compares only initially eligible channels and leaves the input alone",()=>{
+  const p=enabledOutput("phone","shared"),s=enabledOutput("siren","shared"),v=enabledOutput("valve","v");
+  const rows=[practiceInput("smoke","a",[p,s,enabledOutput("phone","second")]),
+    practiceInput("water","b",[p,v]),practiceInput("level","c",[{...p,eligible:false}])];
+  const before=structuredClone(rows);
+  const x=outageImpact(rows,new Set(["phone:shared","valve:v"]));
+  assert.deepEqual(x.totals.get("phone"),[2,1]);
+  assert.deepEqual(x.totals.get("valve"),[1,0]);
+  assert.deepEqual(x.totals.get("siren"),[1,1]);
+  assert.deepEqual(x.affected.map(a=>a.empty),[["phone","valve"],[]]);
+  assert.deepEqual(rows,before);
+  assert.equal(outageImpact(rows,new Set()).affected.length,0);
+});
+for(const pair of [["smoke","heat"],["smoke","co"],["level","water"],["water","water"]]) {
+  test("two independent alarms and both recovery orders · "+pair.join(" + "),()=>{
+    const rows=pair.map((kind,i)=>practiceInput(kind,"id"+i,[enabledOutput("phone","family"),
+      ...(["smoke","heat"].includes(kind)?[enabledOutput("siren","common")]:[]),
+      ...(kind==="water"?[enabledOutput("valve","main")]:[])]));
+    for(const order of [rows,[...rows].reverse()]){
+      const recovered=new Set(), plan=()=>parallelPlan(rows,recovered);
+      const phoneCount=()=>plan().items.filter(o=>o.category==="phone"&&o.needed.length).length;
+      assert.equal(phoneCount(),2);
+      const shared=()=>plan().items.filter(o=>o.category!=="phone");
+      assert.equal(shared().length,1);
+      recovered.add(order[0].key);
+      assert.equal(phoneCount(),1);
+      assert.deepEqual(plan().active,[order[1]]);
+      assert.equal(shared()[0].needed.length,Number(order[1].kind==="smoke"||order[1].kind==="heat"||order[1].kind==="water"));
+      recovered.add(order[1].key);
+      assert.equal(phoneCount(),0);
+      assert.ok(plan().items.every(i=>!i.needed.length));
+    }
+  });
+}
+test("a local alarm origin is not an extra sounder and a blocked valve stays blocked",()=>{
+  const a=practiceInput("smoke","hall",[]),b=practiceInput("heat","dryer",[
+    {...enabledOutput("siren","buzzer"),source:"hall"},{...enabledOutput("valve","tap"),eligible:false}]);
+  const x=parallelPlan([a,b],new Set());
+  assert.equal(x.items.length,0);
+  assert.ok(x.skipped[0].source);
+  assert.equal(x.skipped.length,2);
+  assert.equal(parallelPlan([a,b],new Set([a.key])).items.length,0);
+});
+test("valve display requires matching measured feedback and never invents percentages",()=>{
+  const valve=(reported_state,position,assumed=false,fk=false)=>valveReading({reported_state,position,assumed,binding:fk?{position:"sensor.pos"}:{}});
+  assert.equal(valveReading(null).state,"unknown");
+  assert.deepEqual(valve("closed",null),{state:"closed",position:null});
+  assert.equal(valve("closed",0,true).state,"unknown");
+  assert.equal(valve("open",67).state,"partial");
+  assert.equal(valve("open",100).state,"open");
+  assert.equal(valve("closed",10).state,"conflict");
+  assert.equal(valve("off",0,false,true).state,"closed");
+  assert.equal(valve("on",0,false,true).state,"conflict");
+  for(const p of [null,NaN,-1,125,"0"]) assert.equal(valve("off",p,false,true).state,"unknown");
+});
+test("practice change log separates replacement, sound and urgency without storing identifiers",t=>{
+  const prior=globalThis.localStorage,store=new Map();
+  globalThis.localStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
+  const v=setup(),d=normal(),p=v.panel;
+  t.after(()=>{p.remove();globalThis.localStorage=prior;});
+  p._hass.user.id="one";
+  const settings={enabled:true,recipients:[{service:"mobile_app_private",enabled:true,profile:{platform:"ios",critical:true,sound:"private.caf"}}]};
+  d.automation={settings,recipients:[]};
+  v.transport.callbacks.at(-1)(d);
+  const detail={kind:"route",id:source.entity_id};
+  p.recordPractice(detail);p.markPractice(detail,"completed");
+  p.practiceKey=null;p.loadPractices();
+  const review=()=>{
+    const parent=document.createElement("section");
+    p.practiceReview(parent,[{key:"smoke:"+detail.id,id:detail.id,kind:"smoke",name:"Detector",smoke:true}]);
+    return parent.textContent;
+  };
+  settings.recipients[0].profile={platform:"ios",critical:false,sound:"other.caf"};
+  assert.match(review(),/Sound or volume changed.*Critical → Standard/);
+  settings.recipients[0].service="mobile_app_other";
+  assert.match(review(),/Phone added.*Phone removed.*Practise changed route/);
+  assert.doesNotMatch([...store.values()].join(""),/mobile_app|private|other.caf/);
+  assert.deepEqual(v.calls,[]);
+});
+test("simulated outage in a whole-home check survives numeric updates and stops for a live alarm",async()=>{
+  const v=setup("nl"),d=normal(),target="mobile_app_home";
+  d.climate={rules:[],sensors:Array.from({length:500},(_,i)=>({source:"s"+i,metric:"temperature",value:20,home_visible:false}))};
+  const snapshot=installCheck(v,d);
+  snapshot.rows[0].phones=[{selected:true,enabled:true,target,eligible:true,reason:"preview_eligible"}];
+  v.panel.openDialog({kind:"homeCheck",review:{mode:"outages"}});await tick();
+  const choice=v.root.querySelector(".practice-choices input");
+  assert.ok(choice,v.root.querySelector("dialog").textContent);
+  choice.checked=true; choice.dispatchEvent(new Event("change"));
+  assert.match(v.root.querySelector(".review-results").textContent,/Geen telefoon/);
+  const fresh=structuredClone(d);
+  fresh.climate.sensors[199].value=21;
+  v.transport.callbacks.at(-1)(fresh);
+  assert.equal(v.root.querySelector(".practice-choices input"),choice);
+  assert.equal(choice.checked,true);
+  fresh.result.smoke=fresh.sources[0].status="SMOKE_REPORTED";
+  v.transport.callbacks.at(-1)(fresh);
+  assert.equal(v.panel.page,"incidents");
+  assert.equal(v.root.querySelector(".practice-choices"),null);
+  assert.deepEqual(v.calls,[{type:"alarmmesh/alarm_settings",whole_home:true}]);
+  v.panel.remove();
+});
+test("whole-home dependencies exclude deliberate choices and offer every missing phone separately",async()=>{
+  const v=setup(),d=normal();
+  const snapshot=installCheck(v,d);
+  snapshot.rows[0].phones=["a","b"].map(x=>({selected:true,enabled:true,target:"mobile_app_"+x,eligible:false,reason:"recipient_unavailable"}));
+  v.panel.openDialog({kind:"homeCheck"});await tick();
+  const buttons=[...v.root.querySelectorAll(".attention19 button")].filter(b=>b.textContent.includes("Replace missing phone"));
+  assert.equal(buttons.length,2);
+  buttons[1].click();assert.equal(v.panel.replacement19.old,"mobile_app_b");
+  v.panel.noPhoneChoices={["smoke:"+source.entity_id]:true};
+  snapshot.rows[0].phones=[];
+  v.panel.openDialog({kind:"homeCheck",review:{mode:"findings"}});await tick();
+  assert.doesNotMatch(v.root.querySelector("dialog").textContent,/No phone selected/);
+  v.panel.remove();
+});
+
+test("phone explanation honours effective profiles across groups and names both editors",async t=>{
+  const v=setup(),d=normal(),target="mobile_app_kitchen";
+  t.after(()=>v.panel.remove());
+  d.water_leak={configured_phones:["mobile_app_other"],incidents:[],sources:[{key:"sink",name:"Basin",state:"off"}]};
+  d.automation={settings:{recipients:[]},recipients:[{service:target,name:"Kitchen"},{service:"mobile_app_other",name:"Extra"}]};
+  d.hazard_groups=["A","B"].map((id,i)=>({kind:"water",name:"Group "+id,id,members:["sink"],phones:[target],
+    phone_profiles:{[target]:{platform:"android",critical:i===1}}}));
+  const snap=installCheck(v,d);
+  snap.hazards[0].groups=[{id:"A"},{id:"B"}];
+  snap.hazards[0].phones=[{...enabledOutput("phone",target),profile:{platform:"android",critical:true},apply_sound:true}];
+  v.panel.openDialog({kind:"homeCheck",review:{mode:"why",detector:"water:sink"}});await tick();
+  const output=v.root.querySelector("dialog").textContent;
+  assert.match(output,/One alert across overlapping groups/);
+  assert.match(output,/alarm_stream/);
+  assert.match(output,/Group recipients replace the default list/);
+  assert.equal(v.root.querySelectorAll(".review-edit button").length,4);
+  v.panel.openDialog({kind:"homeCheck",review:{mode:"findings"}});await tick();
+  assert.match(v.root.querySelector("dialog").textContent,/Different group profiles/);
+  assert.ok(v.calls.every(c=>c.type==="alarmmesh/alarm_settings"&&c.whole_home));
+});
+test("water review keeps a changed identity apart from the saved valve and lists uncertain feedback",async t=>{
+  const v=setup(),d=normal(),binding={target:"valve.main",identity:"old"};
+  t.after(()=>v.panel.remove());
+  d.water_leak={incidents:[],sources:[{key:"sink",name:"Basin",state:"off"}]};
+  d.hazard_groups=[{kind:"water",id:"a",name:"Leaks",members:["sink"],valves:[binding],phones:[]}];
+  d.valve_choices=[{name:"New valve",binding:{...binding,identity:"new"},position:0,reported_state:"closed"}];
+  const snap=installCheck(v,d);
+  snap.hazards[0].groups=[{id:"a"}];
+  snap.hazards[0].valves=[{target:binding.target,name:"Main",reason:"valve_unavailable",eligible:false}];
+  v.panel.openDialog({kind:"homeCheck",review:{mode:"valves"}});await tick();
+  const boxes=v.root.querySelectorAll(".review-results");
+  assert.equal(boxes.length,2);
+  assert.match(boxes[0].textContent,/Position unknown.*Basin.*Check the saved valve/);
+  assert.doesNotMatch(boxes[0].textContent,/Reported closed/);
+  assert.match(boxes[1].textContent,/New valve.*Reported closed.*No linked detectors/);
+  assert.equal(boxes[1].querySelectorAll("button").length,0);
+  assert.deepEqual(v.calls,[{type:"alarmmesh/alarm_settings",whole_home:true}]);
+});
+test("group and ordinary profile test evidence never implies delivery",async t=>{
+  const v=setup(),d=normal(),target="mobile_app_room",profile={platform:"android",critical:false};
+  t.after(()=>v.panel.remove());
+  d.phone_evidence={requests:[{target,profile,attempted:true,current:true,status:"accepted"}]};
+  const snap=installCheck(v,d);
+  snap.rows[0].phones=[{selected:true,enabled:true,...enabledOutput("phone",target),profile}];
+  const open=async()=>{v.panel.openDialog({kind:"homeCheck",review:{mode:"findings"}});await tick();return v.root.querySelector("dialog").textContent;};
+  assert.doesNotMatch(await open(),/No matching test request|delivered/);
+  snap.rows[0].phones[0].profile={...profile,critical:true};
+  assert.match(await open(),/No matching test request/);
+  snap.rows[0].phones[0].profile=profile;
+  d.phone_evidence.requests[0].current=false;
+  assert.match(await open(),/No matching test request/);
+});
+test("a repeat visit never adds a second history record for the same drill",()=>{
+  const v=setup(),d=normal(),p=v.panel;
+  v.transport.callbacks.at(-1)(d);
+  const a={kind:"route",id:source.entity_id};
+  p.recordPractice(a);
+  p.recordPractice({...a});
+  assert.equal(p.practices.length,1);
+  p.remove();
 });

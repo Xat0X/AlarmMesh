@@ -1,4 +1,4 @@
-import { el, button, icon } from "./ui.js?v=0.2.0-beta.22";
+import { el, button, icon } from "./ui.js?v=0.2.0-beta.23";
 
 export const historyText = {
   nl: {
@@ -93,8 +93,8 @@ export function roomLabels(t, sensors, compact=false) {
 // missing reading, action, alarm, rule or metadata change needs a full render.
 export function patchReadings(panel,next) {
   const prior=panel.data;
-  if(!prior || !next.available || prior!==panel.lastRenderedData || panel.detail ||
-     !["overview","activity","rooms","settings"].includes(panel.page) || panel.hasLiveAlarm(next)) return false;
+  if(!prior || !next.available || prior!==panel.lastRenderedData || (panel.detail && !["homeCheck","route","coDrill"].includes(panel.detail.kind)) ||
+     !["overview","activity","rooms","settings","groups","phones"].includes(panel.page) || panel.hasLiveAlarm(next)) return false;
   const before=prior.climate?.sensors, after=next.climate?.sensors;
   if(!before?.length || before.length!==after?.length) return false;
   const remainder=data=>JSON.stringify({...data,climate:{...data.climate,sensors:undefined}});

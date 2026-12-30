@@ -985,6 +985,14 @@ async def test_simultaneous_leaks_share_one_valve(hass, factory, outcome):
         ("open", False, "preview_eligible"),
     ):
         hass.states.async_set(target, state, {**attrs, "assumed_state": assumed})
+        if state != "unavailable":
+            (reading,) = valve_choices(hass)
+            assert reading["reported_state"] == state
+            assert reading["assumed"] is assumed
+            assert (
+                reading["reported_at"]
+                == hass.states.get(target).last_updated.isoformat()
+            )
         preview = whole_home_preview(panel)
         assert preview["readonly"] and not preview["rows"]
         assert len(preview["hazards"]) == 2
@@ -1094,6 +1102,7 @@ async def test_fk_close_only_paired_feedback(hass, factory, mode):
     hass.states.async_set(pos, "0" if mode == "stale" else "80", attrs)
     (choice,) = valve_choices(hass)
     binding = choice["binding"]
+    assert choice["reported_at"] == hass.states.get(pos).last_updated.isoformat()
     assert (
         report()["eligible"]
         and report()["percent"] == (0 if mode == "stale" else 80)

@@ -1,6 +1,10 @@
 # AlarmMesh panel
 
-[Verken de voorbeeldwoning](../README.nl.md) · [English quick guide](#find-a-task) · [Install AlarmMesh](installation.md)
+[Wegwijs met voorbeelden](help.nl.md) · [Illustrated guide](help.md) · [Install AlarmMesh](installation.md)
+
+**Nederlands** · [Begin met één melder](#snel-aan-de-slag-met-alarmmesh) · [Oefenen](#je-alarmroute-oefenen) · [Uitval](#wat-blijft-er-werken-bij-uitval) · [Incident](#een-incident-opvolgen) · [Telefoons](phone-alerts.md) · [Onderhoud](maintenance-tools.md)
+
+**English** · [Find a task](#find-a-task) · [Offline devices](#what-happens-if-a-device-goes-offline) · [Incidents](#incident-details) · [Climate and dashboards](household-alarms.md) · [Troubleshooting](troubleshooting.md)
 
 ## Kleurenthema
 
@@ -9,6 +13,18 @@ Ga naar **Instellingen → Kleurenthema en beweging** en tik op een voorbeeld. J
 De keuze geldt voor je Home Assistant-account in deze browser of app, ook op de AlarmMesh-dashboardkaarten en de incidentpagina van een melding. Via **Instellingen → Woning indelen** kun je het thema aan je account koppelen. Kies op het andere toestel **Haal accountthema op**. De overige keuzes blijven lokaal. Als lokale opslag geblokkeerd is, geldt de keuze zolang het paneel open blijft. Je woningindeling en alarmregels blijven ongewijzigd.
 
 Bij **Beweging** volgt **Automatisch** je systeeminstelling. Met **Verminderd** verdwijnen de animaties en bedien je de oefening stap voor stap. **Uit** schakelt ook overgangen uit. Deze keuze blijft op je toestel.
+
+## Wat blijft er werken bij uitval?
+
+Open **Woning → Stille oefening → Hele woning**. De woningcontrole rekent met de ingestelde routes. Je oefening geeft geen opdrachten aan telefoons, sirenes of kranen.
+
+- Kies **Uitval simuleren** en vink bijvoorbeeld de gezinstelefoon aan. De tabel telt de melders die nog minstens één bestemming van elk type hebben. Open **Route** voor de oorspronkelijke instellingen. Met **Terug** kom je bij dezelfde selectie.
+- **Afhankelijkheden** toont onder meer welke melders op één telefoon vertrouwen. Je ziet ook onbereikbare doelen, conflicterende profielen en ontbrekende testgegevens. Een bewaarde testaanvraag bevestigt geen ontvangst.
+- **Waarom deze melding?** toont per telefoon welke groep of standaardkeuze geldt, met prioriteit en geluid of Android-kanaal. Vanuit de melder zie je alle telefoons. Een telefoon die in twee groepen van hetzelfde incident voorkomt, krijgt één aanvraag.
+- Kies **Twee alarmen** voor bijvoorbeeld rook en hitte, of twee lekken. Laat één melder herstellen. Je ziet welke gedeelde sirene of kraan nog nodig is. Twee aparte incidenten kunnen elk een melding geven op dezelfde telefoon.
+- Open **Waterkranen** hier of onder **Alarmgroepen**. Een eerdere bevestiging staat apart van de laatste stand die Home Assistant doorgeeft. Bij ontbrekende of tegenstrijdige informatie blijft de stand onzeker. AlarmMesh opent een kraan nooit automatisch bij herstel.
+
+Na een volledig doorlopen oefening kun je in **Stille oefeningen** zien wat er sindsdien veranderde, ook bij een telefoonwissel. Kies **Gewijzigde route oefenen** om die melder opnieuw te bekijken. Nieuwe oefeningen bewaren lokale vergelijkingswaarden per bestemming, zonder telefoonnamen of meldingsteksten. Bij oudere oefeningen blijft de vergelijking op basis van de eerder bewaarde gegevens beschikbaar.
 
 ## Je alarmroute oefenen
 
@@ -46,7 +62,7 @@ Alleen beheerders kunnen deze keuzes aanpassen. Ze blijven na een herstart bewaa
 
 Open **AlarmMesh** in de zijbalk van Home Assistant. Onderaan een klein scherm vind je **Woning**, **Melders**, **Groepen** en **Logboek**. Op grotere schermen heet Groepen **Alarmgroepen**. Het tandwiel brengt je naar Instellingen.
 
-- Wissel bovenaan **Melders** tussen **Alle melders** en **Per ruimte**. Bij **Alarmgroepen** kun je op dezelfde plek naar **Telefoons** en terug.
+- Wissel bovenaan **Melders** tussen **Alle melders** en **Per ruimte**. Bij beschikbare klimaatmetingen zie je **Per melder**, **Per ruimte** en **Klimaat**. Bij **Alarmgroepen** kun je op dezelfde plek naar **Telefoons** en terug.
 - Bij **Melders** en **Logboek** staan de zoekbalk en filters boven de resultaten. Kies **Filters wissen** bij het aantal resultaten om de volledige lijst terug te zien.
 - **Melders → Per ruimte** en **Woning** gebruiken dezelfde kamerkaarten per verdieping. Tik op een kamer voor de melders of de klimaatmetingen en op een meetwaarde voor de grafiek. Kamers zonder verdieping staan onderaan.
 - Kies **Compact** voor een lijst of **Kaarten** voor tegels. Met de ster zet je een kamer vooraan op haar verdieping. Kamers met een melder die aandacht vraagt of een lopende klimaatregel gaan voor. De weergave en sterren blijven per account en installatie in deze browser bewaard als lokale opslag beschikbaar is.
@@ -84,6 +100,17 @@ The administration panel follows the width available beside the Home Assistant s
 - **Incident details** opens an alarm during group editing. **Continue editing** returns to the interrupted form in this panel for the same account. Review any changed choices. Closing the panel or signing out ends the in-memory interruption.
 
 Under **Settings → Colour theme and motion**, **Automatic** follows your system. **Reduced** removes animation and starts the walkthrough in manual mode. **Off** also removes transitions. Motion preferences stay on this device.
+
+### What happens if a device goes offline?
+
+Go to **Home → Silent practice → Whole home**. These previews send no commands. **Simulate an outage** removes one or more destinations in the preview. The table counts detectors with at least one route to a phone, siren or valve. **Route** opens the original configuration. **Back** restores your selection.
+
+- **Dependencies** highlights reliance on one phone, unreachable destinations, conflicting preferences and missing test records. A test request cannot prove delivery.
+- **Why this alert?** shows how groups and defaults affect the selected phone, including urgency and sound or Android channel. Open it from a detector to compare its recipients.
+- **Two alarms** lets you pair different alarm types or practise two leaks. Clear either one first. A shared siren or valve may still be needed by the other incident. Each incident has its own phone requests.
+- **Water valves** shows linked detectors and the latest reported position separately from previous closure reports. Recovery never reopens a valve. You can also reach this view from **Alarm groups**.
+
+**Practise changed route** opens the detector again. New drill entries use local comparison values to distinguish replacements, sound or volume, priority, sirens, valves and extra actions. These values omit recipient names and message text. Older drills retain their previous comparison.
 
 ## Read the panel at a glance
 
@@ -169,7 +196,7 @@ Open **Detectors**, select a detector and fill in **Text on phone**. Smoke
 detectors show the field in their detail view; CO, water and other readings have
 a **Text on phone** button on their card. The live preview shows the alert the
 phone receives for an active alarm from that detector, including the effect of
-**Hide names and rooms**. See [phone alerts](phone-alerts.md#eigen-tekst-per-melder).
+**Hide names and rooms**. See [phone alerts](phone-alerts.md#eigen-tekst-en-privacy).
 
 ## Panel screens
 
@@ -179,7 +206,7 @@ filters and group copies](activity-reminders.md).
 The [maintenance guide](maintenance-tools.md) covers reminders, previews and diagnostic reports. Automatic maintenance notifications are off by default.
 
 - **Home** starts with **Add detector** and device support when no detector is selected.
-  Once configured, **Set up and check** is collapsed. The detector count opens the list of detectors.
+  Choose **Get started** to review one detector. The detector count opens the list of detectors.
   Open a floor to see its detectors or choose a room to inspect individual readings.
   **Readings by alarm type** shows the available measurements. Active incidents and
   detectors needing attention link directly to their details.
@@ -310,7 +337,7 @@ for model/provider conditions, reproducible evidence and the separate review URL
 
 ## Guided setup and group troubleshooting
 
-Open **Set up and check / Instellen en controleren** on Home or Settings.
+Use **Home → Get started** for any alarm type. For the smoke checklist, open **Settings → Installation and technical help → Set up and check**. In Dutch use **Instellingen → Installatie en technische hulp → Instellen en controleren**.
 The guide has five task entries: detectors, HA rooms, groups and actions, phone
 alerts, and problem review. Groups have one destination, with separate server-derived
 assessments for linked sounding and scripts inside that entry. No backend state
@@ -528,13 +555,13 @@ Open **Home → Silent practice** or **Detectors → a detector → What happens
 
 Smoke alerts carry the incident's relative HA URL in both mobile notification fields. Opening it requires the usual panel permissions. Incident observations follow the activity history limit of 30 days and 1,000 entries. A missing reference opens an explanation. [Companion notification links](https://companion.home-assistant.io/docs/notifications/notifications-basic/#opening-a-url)
 
-In a UI-managed dashboard, register `/alarmmesh-assets/dashboard.js?v=0.2.0-beta.22` once as a **JavaScript module** under **Settings → Dashboards → Resources** (advanced mode). Then **Edit dashboard → Add card → AlarmMesh**. For a manual card, use `type: custom:alarmmesh-family-card`. In YAML-managed dashboards declare the same URL under `lovelace.resources` with `type: module`. The card uses the panel's administrator permissions. [Home Assistant custom dashboard cards](https://developers.home-assistant.io/docs/frontend/custom-ui/custom-card/)
+In a UI-managed dashboard, register `/alarmmesh-assets/dashboard.js?v=0.2.0-beta.23` once as a **JavaScript module** under **Settings → Dashboards → Resources** (advanced mode). Then **Edit dashboard → Add card → AlarmMesh**. For a manual card, use `type: custom:alarmmesh-family-card`. In YAML-managed dashboards declare the same URL under `lovelace.resources` with `type: module`. The card uses the panel's administrator permissions. [Home Assistant custom dashboard cards](https://developers.home-assistant.io/docs/frontend/custom-ui/custom-card/)
 
 For maintenance, open **Detectors → a detector → Record maintenance**. Choose a date and the type of entry. After a lost reply, use **Check saved entry**. The journal retains the latest 500 entries per integration and binds each to the registered detector identity. The [five-minute family tour and local evidence](family-review.md) cover all four tasks.
 
 ## Woningcontrole en wijzigingen / Home checks and changes
 
-**Woning → Woningcontrole** groepeert ontbrekende gegevens, onbereikbare bestemmingen en keuzes zonder telefoon. Tik op een melder of groep om de relevante instelling te openen. **Bewust zonder telefoon** onthoudt je keuze in deze browser voor deze gebruiker. Je kunt ze intrekken. Bij een gewijzigde route vraagt AlarmMesh opnieuw aandacht. Deze keuze wijzigt geen meldingen en verbergt geen storing. Een actief alarm krijgt voorrang.
+**Onderhoud → Woningcontrole** groepeert ontbrekende gegevens, onbereikbare bestemmingen en keuzes zonder telefoon. Tik op een melder of groep om de relevante instelling te openen. **Bewust zonder telefoon** onthoudt je keuze in deze browser voor deze gebruiker. Je kunt ze intrekken. Bij een gewijzigde route vraagt AlarmMesh opnieuw aandacht. Deze keuze wijzigt geen meldingen en verbergt geen storing. Een actief alarm krijgt voorrang.
 
 **Melders** toont de ingestelde route per melder. Tik op de groep of bestemming om die aan te passen. Met **Stille oefening** controleer je de actuele gegevens zonder iets te versturen. **Alarmgroepen** vergelijkt de bestemmingen vóór en na bewaren of verwijderen. Bekijk ook de waarschuwing als de laatste telefoon wegvalt of de prioriteit daalt. Overlappende groepen tellen mee. Een watermelder buiten alle groepen gebruikt de standaardtelefoons. Een groep met een lege telefoonlijst overschrijft die standaard. Rookmeldingen gebruiken de gedeelde instellingen.
 
@@ -553,7 +580,7 @@ De persoonlijke indeling staat eerst alleen in je browser. Klap **Synchronisatie
 
 ### Home checks and personal layouts
 
-**Home → Whole-home check** groups problems and phone suggestions. Select the affected item to review it. **Intentionally no phone** records a reversible preference for this browser and user. A changed route brings the suggestion back. Alerts and faults remain unaffected. Live incidents take priority.
+**Maintenance → Whole-home check** groups problems and phone suggestions. Select the affected item to review it. **Intentionally no phone** records a reversible preference for this browser and user. A changed route brings the suggestion back. Alerts and faults remain unaffected. Live incidents take priority.
 
 **Detectors** shows each configured route. Select a group or destination to edit it. A silent drill reviews the current route without sending commands. **Alarm groups** compares destinations, sounds and priorities before saving or deleting. Look for last-phone and lower-priority warnings. Overlapping groups count. An ungrouped leak detector uses default phones. An empty group phone list overrides the defaults. Smoke alerts use shared settings.
 
@@ -660,7 +687,7 @@ only in this local simulator. Choose `binary_sensor.wasruimte_smoke` or
 Inspect **Logbook**. The valve remains closed after recovery.
 
 
-## Woning en opvolging in bèta 19
+## Woning indelen en toestellen vervangen
 
 - **Instellingen → Woning indelen** toont direct een voorbeeld. Kies Compact, Standaard of Ruim. Verplaats verdiepingen met de pijltjes, markeer kamers met de ster en kies tot drie snelkoppelingen. Een actief alarm houdt voorrang.
 - **Woningcontrole → Volgende stappen** bundelt ontbrekende telefoons, oudere telefoontests, onderhoud en eerdere onbevestigde kraanopdrachten. Een oudere test zegt niets over de huidige bereikbaarheid. Stille oefeningen bewaren in deze browser de bronverwijzing, de soort, het tijdstip en een vergelijkingsgetal voor de route. De datum is het moment waarop je het voorbeeld opende.
@@ -668,7 +695,7 @@ Inspect **Logbook**. The valve remains closed after recovery.
 - Open een incident en bekijk **Bij alarm · verwacht en vastgelegd**. Het privérapport kan namen en technische verwijzingen bevatten. Deel bij voorkeur de anonieme vergelijking. Een aanvaarde opdracht bewijst geen ontvangst of fysieke werking. Bij oudere of verlopen gegevens kan bewijs ontbreken.
 - **Binnenklimaat → Grafiek** toont 24 uur, 7 of 30 dagen op aanvraag. Klap **Dagcijfers en kamers vergelijken** uit voor een tweede sensor van dezelfde meetsoort en eenheid. Het gemiddelde telt beschikbare meetpunten even zwaar. De bewaarde periode hangt af van Recorder. De eerste en laatste dag kunnen onvolledig zijn. Een verborgen meting kan nog steeds een regel hebben. Een waarschuwing voor overlappende uren wijzigt geen regels.
 
-## Home and follow-up in beta 19
+## Arrange Home and replace devices
 
 - **Settings → Arrange Home** provides a live preview. Choose Compact, Standard or Spacious, move floors, star rooms and select up to three shortcuts. Active alarms take priority.
 - **Whole-home check → Next steps** collects missing phones, older phone tests, maintenance and past unconfirmed valve requests. An older test does not establish current reachability. Local drill entries contain a detector reference, type, preview time and a route comparison value.

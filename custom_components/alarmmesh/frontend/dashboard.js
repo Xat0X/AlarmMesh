@@ -1,4 +1,4 @@
-import { ThemePreference } from "./themes.js?v=0.2.0-beta.22";
+import { ThemePreference } from "./themes.js?v=0.2.0-beta.23";
 /* The same authenticated snapshot as the admin panel. Drop it on disconnect,
  * user changes or unload, including when an older subscription resolves late. */
 class FamilyCard extends HTMLElement {
@@ -156,7 +156,7 @@ function dashboardFrame(ha, title, tone) {
   card.className = ha?.themes?.darkMode ? "am-dash am-dark" : "am-dash";
   card.dataset.tone = tone;
   body.className = "am-body"; heading.className = "am-title";
-  brand.src = "/alarmmesh-brand/icon.png"; brand.alt = ""; heading.prepend(brand);
+  brand.src = "/alarmmesh-brand/icon.png?v=aurora"; brand.alt = ""; heading.prepend(brand);
   body.append(heading); card.append(node("style", dashboardStyles), body);
   return {card, body};
 }

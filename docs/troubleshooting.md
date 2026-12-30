@@ -1,5 +1,21 @@
 # Troubleshooting AlarmMesh
 
+[Illustrated guide](help.md) · [Nederlandse hulp](help.nl.md) · [Installation](installation.md) · [Device lookup](device-research.md)
+
+### Why is the leak still active?
+
+Look at the exact alarm input in Home Assistant. An unavailable sensor has not reported dry. Once the source reports dry, check whether you are seeing a recovery reminder. **Review incidents → Close incident** dismisses a recovered reminder only. It never resets an active sensor or reopens a valve. [Incident states](household-alarms.md#following-up-an-incident)
+
+### Why is a phone missing or listed twice?
+
+In **Home → Phones**, open **Why this alert?**. Smoke uses one shared list. For other types, check the selected groups before changing default phones. An empty group list can be intentional. One phone appearing in several groups receives one request per incident. Two simultaneous incidents can produce two requests.
+
+Use **Silent practice → Whole home → Dependencies** to check for unavailable targets or replaced phones. Simulate an outage before editing any settings. A test request in the log cannot confirm delivery.
+
+### A climate sensor disappeared from Home
+
+Under **Detectors → Climate**, clear search and filters, then check **Hidden**. Switching **On Home** off hides a reading for all viewers. Existing rules still run. If it is unavailable in Home Assistant too, review the original sensor. [Climate help](household-alarms.md#indoor-climate)
+
 ### My panel looks different from the screenshots
 
 The [walkthrough](../README.md) follows the code on GitHub. Your installed version and the width of your screen can affect what you see. If you have just updated, restart Home Assistant and reload the app or browser. On narrow screens the tabs move to the bottom and **Alarm groups** is called **Groups**. See [installation and updates](installation.md).
@@ -11,14 +27,15 @@ overview entities, not a device. Do not use test buttons, sirens or real-source
 state overrides to troubleshoot AlarmMesh. See [installation](installation.md)
 for installer actions and [the passive pilot](read-only-pilot.md) for observation.
 
-In the panel, open **Set up and check** on **Home**, then open a group to
-see its **Configuration check**. This reads current configuration and source
+Open **Home → Get started** for a detector. For the smoke checklist, use
+**Settings → Installation and technical help → Set up and check**.
+Open a smoke group for its **Configuration check**. This reads current configuration and source
 values without changing assignments, enabling linking or sending sounder commands.
 The guide and check are available in English and Dutch.
 
 | What you see | Meaning and next step |
 | --- | --- |
-| A source is absent from the selector | It must be an existing `binary_sensor` with device class `smoke`. Inspect its entity details and the upstream integration. AlarmMesh's own overview cannot be a source. A temporarily unavailable detector can remain valid if its smoke identity is still in HA's metadata. Do not change a different kind of sensor's class just to make it selectable. |
+| A smoke source is absent from the smoke selector | For the standard smoke list, choose an existing `binary_sensor` with device class `smoke`. Inspect its entity details and the upstream integration. AlarmMesh's own overview cannot be a source. A temporarily unavailable detector can remain valid if its smoke identity is still in HA's metadata. Do not change a different kind of sensor's class just to make it selectable. |
 | A source was renamed or deleted | Selection stores fixed IDs. The old ID becomes missing; AlarmMesh does not follow the new ID automatically. Open **Configure**, replace the old selection with the intended smoke entity and save. |
 | Smoke overview is `unavailable` | Without an active smoke report, some selected source information is unknown, unavailable or missing, or no sources are configured. This is an indeterminate result, not an explicit no-smoke report. Inspect the selected sources and the availability overview. |
 | Source availability is `incomplete` | At least one selected source lacks a usable current `on`/`off` value. Active smoke from another source still takes priority. Inspect HA source availability; do not infer physical health or recent radio traffic from a cached state. |
@@ -60,7 +77,7 @@ check. On lost connection the panel clears current status and closes details.
 The configuration check adds no retry, test, mute or stop action.
 
 
-## Optional incident outputs in the working tree
+## Phone requests, scripts and self-tests
 
 If a saved phone receiver is missing, check that the corresponding Companion
 `notify.mobile_app_*` service still exists in HA; disable the obsolete receiver and

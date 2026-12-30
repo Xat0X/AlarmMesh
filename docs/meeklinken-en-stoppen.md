@@ -1,5 +1,13 @@
 # Welke rookmelders kunnen meeklinken en stoppen?
 
+[Nederlandse hulp](help.nl.md) · [English guide](linked-sounding.md) · [Rook en hitte](panel.md#hitte-en-rook--heat-and-smoke)
+
+Open **Woning → Stille oefening** en kies de melder die het alarm zou starten. Kijk welke sirenes een opdracht zouden krijgen en welke worden overgeslagen. In **Hele woning → Twee alarmen** kun je bekijken of een andere melding dezelfde sirene nog nodig heeft. Er gaat niets af.
+
+Meeklinken staat standaard uit. Een melder kan rook doorgeven zonder dat AlarmMesh zijn sirene kan starten of stoppen. Stoppen gaat alleen over ondersteund meeklinken. Een zelfstandig lokaal alarm blijft bij de melder zelf.
+
+## Achtergrond bij de toestelprofielen
+
 Onderzoek van 19 november 2026 bij de praktijktest op bèta 15. De gebruiker hoorde meerdere melders opnieuw afgaan. Het tijdstip en de afzender van een eventuele tweede opdracht zijn onbekend. De onderstaande mogelijkheden zijn ontleend aan apparaatdocumentatie, de code en tests met gesimuleerde apparaten.
 
 ## Meeklinken stoppen met één druk

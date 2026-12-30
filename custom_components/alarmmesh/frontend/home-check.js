@@ -1,5 +1,7 @@
-import { el, icon, button, kindIcons, otherSources, matchesTerms, searchTerms } from "./ui.js?v=0.2.0-beta.22";
-import { batteryReading } from "./devices.js?v=0.2.0-beta.22";
+import { el, icon, button, kindIcons, otherSources, matchesTerms, searchTerms } from "./ui.js?v=0.2.0-beta.23";
+import { batteryReading } from "./devices.js?v=0.2.0-beta.23";
+
+import { reviewTools } from "./review.js?v=0.2.0-beta.23";
 
 const language = panel => panel._hass.language?.startsWith("nl") ? (nl,en) => nl : (nl,en) => en;
 const title = panel => language(panel)("Woningcontrole","Whole-home check");
@@ -159,7 +161,7 @@ function showRoute(panel, row, detail) {
   if (!phones.length) body.append(el("p",say("Voor deze melder is geen telefoon gekozen.","No phone is selected for this detector.")));
   const actions = el("div",undefined,"hc-actions");
   const open = target=>panel.openDialog({...target,backToCheck:{
-    kind:"homeCheck",filter:detail.filter,search:detail.search,opened:detail.opened,returnKey:key,
+    kind:"homeCheck",filter:detail.filter,search:detail.search,opened:detail.opened,returnKey:key,review:detail.review,backToCheck:detail.backToCheck,returnTop:card.closest("dialog")?.scrollTop,
   }});
   const action = (label,target)=>actions.append(button(label,()=>open(target)));
   action(row.usable ? t.inspectDetector : say("Melder controleren","Check detector"),
@@ -172,6 +174,7 @@ function showRoute(panel, row, detail) {
       (issue?.category==="phone" || !issue ? "phones" : "outputs");
     action(say("Groep","Group")+" · "+group.name,smoke ? {kind:"edit",group,section} : {kind:"hazardRouting",mode:"group",hazard:kind,group,section});
   }
+  if(phones.length || panel.data.automation?.recipients?.length) action(say("Waarom deze melding?","Why this alert?"),{kind:"homeCheck",review:{mode:"why",detector:key}});
   action(say("Bekijk route","View route"),smoke ? {kind:"route",id} : {kind:"coDrill",hazard:kind,id});
   if(row.missing) {
     actions.append(panel.choiceControl(row.s,()=>{
@@ -187,6 +190,14 @@ function showRoute(panel, row, detail) {
 
 function renderCheck(panel, output, detail, rows) {
   const say = language(panel), {t,data} = panel;
+  if (detail.review?.mode==="inspect") {
+    const row=rows.find(r=>r.key===detail.review.key);
+    if(!row) {output.append(el("p",t.previewStale));return;}
+    detail.opened.add(row.key);
+    output.append(el("h3",say("Ingestelde route zonder simulatie","Configured route without simulation")),showRoute(panel,row,detail));
+    return;
+  }
+  if(detail.review && rows.length && reviewTools(panel,output,rows,detail)) return;
   const stats = el("div",undefined,"hc-stats");
   const targets = rows.flatMap(r=>r.outputs);
   const number = (category,eligible)=>new Set(targets.filter(o=>o.category===category &&
@@ -206,13 +217,14 @@ function renderCheck(panel, output, detail, rows) {
   metric("battery-alert-variant-outline",measured.length ? ratio(low,measured.length) : "—",
     measured.length ? say("Batterij laag","Low battery") : say("Geen batterijgegevens","No battery data"));
   output.append(stats);
+  if(rows.length) reviewTools(panel,output,rows,detail);
   const attention=el("details",undefined,"review19 attention19");
   const suggestions=[];
   function suggest(count,text,action){
     if(count)suggestions.push(button(text+" · "+count,action,"button"));
   }
   const go=page=>()=>panel.go(page);
-  const reviewPhone=()=>{panel.replacement19={mode:"phone",old:[...missing][0],expanded:true};panel.go("settings");};
+  const reviewPhone=id=>{panel.replacement19={mode:"phone",old:id,expanded:true};panel.go("settings");};
   suggest(rows.filter(r=>r.missing&&!r.intended).length,say("Kies een telefoon","Select a phone"),go("phones"));
   const used=new Set(targets.filter(o=>o.category==="phone"&&!o.inactive).map(o=>o.target));
   for(const item of data.reminders?.items||[])if(item.enabled)used.add(item.recipient);
@@ -224,7 +236,7 @@ function renderCheck(panel, output, detail, rows) {
     return latest&&(!latest.current||Date.now()-Date.parse(latest.started)>14*86400000);
   });
   const missing=new Set(targets.filter(o=>o.category==="phone"&&o.failed).map(o=>o.target));
-  suggest(missing.size,say("Ontbrekende telefoon vervangen","Replace missing phone"),reviewPhone);
+  for(const id of missing) suggest(1,say("Ontbrekende telefoon vervangen","Replace missing phone")+" · "+panel.routingPhoneName(id),()=>reviewPhone(id));
   suggest(aging.length,say("Telefoontest ouder dan 14 dagen of ander profiel","Phone test over 14 days old or profile changed"),go("phones"));
   suggest(data.automation?.settings?.recipients?.filter(p=>!p.enabled&&!used.has(p.service)).length,say("Ongebruikte rookprofielen nakijken","Review unused smoke profiles"),go("phones"));
   const outage=data.maintenance?.issues?.filter(i=>i.active&&i.kind==="unavailable"&&i.reason==="maintenance_current")||[];
@@ -314,6 +326,7 @@ export function homeCheck(panel,dialog,detail) {
   const message = el("p",say("Elke melder wordt apart bekeken. Er wordt niets verstuurd of ingeschakeld.",
     "Each detector is considered separately. Nothing is sent or activated."),"hc-note");
   message.prepend(icon("volume-off"));
+  if(detail.review) message.hidden=true;
   dialog.append(el("h2",title(panel)),message,output);
   detail.filter ??= "all"; detail.search ??= ""; detail.opened ??= new Set();
   let serial = 0, signature;
@@ -321,7 +334,7 @@ export function homeCheck(panel,dialog,detail) {
     const d = panel.data;
     if (!d || panel.detail!==detail) return;
     const next = JSON.stringify([d.entry_id,d.revision,d.routing_revision,d.sources,otherSources(d),d.groups,
-      d.hazard_groups,d.automation,d.review,d.valve_choices,panel._hass.language]);
+      d.hazard_groups,d.automation,d.review,d.valve_choices,d.valve_diagnostics,d.phone_preferences,d.phone_evidence,d.maintenance,d.reminders,d.water_leak?.incidents,panel._hass.language]);
     if (!force && signature===next) return;
     signature=next;
     const id=++serial;
@@ -330,7 +343,9 @@ export function homeCheck(panel,dialog,detail) {
     const active=panel.shadowRoot.activeElement;
     const focus=active && output.contains(active) ? [active.closest(".hc-card")?.dataset.key,
       active.dataset.name,active.tagName,active.textContent,active.selectionStart] : null;
-    const scroll=dialog.scrollTop;
+    const scroll=detail.returnTop??dialog.scrollTop;
+    const restore=detail.returnControl??active?.dataset.review;
+    const expanded=[...output.querySelectorAll("details[open] > summary")].map(s=>s.textContent);
     output.setAttribute("aria-busy","true");
     const loading=el("p",say("Routes controleren…","Checking routes…"));
     loading.setAttribute("role","status");
@@ -359,12 +374,15 @@ export function homeCheck(panel,dialog,detail) {
           node.tagName===tag && node.closest(".hc-card")?.dataset.key===key &&
           (filter ? node.dataset.name===filter : tag!=="BUTTON" || text===node.textContent));
         target?.focus({preventScroll:true});
-        if (target && tag==="INPUT") target.setSelectionRange(pos,pos);
+        if (target && tag==="INPUT" && pos!=null) target.setSelectionRange(pos,pos);
       }
+      for(const s of output.querySelectorAll("details>summary")) if(expanded.includes(s.textContent))s.parentNode.open=true;
+      if(restore) [...output.querySelectorAll("[data-review]")].find(n=>n.dataset.review===restore)?.focus({preventScroll:true});
       dialog.scrollTop=scroll;
+      delete detail.returnTop;delete detail.returnControl;
       if (detail.returnKey) {
         const card=[...output.querySelectorAll(".hc-card")].find(node=>node.dataset.key===detail.returnKey);
-        if (card && !card.hidden) card.querySelector("summary").focus();
+        if (card && !card.hidden) card.querySelector("summary").focus({preventScroll:true});
         delete detail.returnKey;
       }
     } catch {

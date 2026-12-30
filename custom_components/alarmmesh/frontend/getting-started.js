@@ -1,4 +1,4 @@
-import { button, el, hazardData, icon, kindIcons, otherSources, matchesTerms, searchTerms } from "./ui.js?v=0.2.0-beta.22";
+import { button, el, hazardData, icon, kindIcons, otherSources, matchesTerms, searchTerms } from "./ui.js?v=0.2.0-beta.23";
 
 const labels = {
   smoke: ["Rookmelders", "Smoke detectors"],
@@ -157,15 +157,15 @@ export function startGuide(panel,dialog,detail) {
       if (all.length) previous(say("Mijn melders","My detectors"),{category:null,selected:null});
       if (data.climate?.sensors?.length) {
         const climate=choice("home-thermometer-outline",t.climate,
-          say("Metingen en klimaatregels staan apart.","Measurements and climate rules are separate."),()=>{
+          say("Bekijk metingen per ruimte. Je kiest zelf of je een regel toevoegt.","See readings by room. You decide whether to add a rule."),()=>{
             panel.openClimate();
           });
         body.append(climate);
       }
     } else {
       heading(say("Met welke melder wil je beginnen?","Which detector would you like to set up?"),
-        say("Bekijk de meldingen en acties voor één melder. Je kunt later altijd terugkomen.",
-            "Review alerts and actions for one detector. You can come back at any time."));
+        say("Kies één melder. Je ziet wie een melding zou krijgen en welke acties bij die melder horen.",
+            "Pick a detector to see who would get an alert and which actions are linked to it."));
       const search=el("input");search.type="search";
       search.placeholder=say("Zoek op melder of ruimte","Search by detector or room");
       search.setAttribute("aria-label",search.placeholder);

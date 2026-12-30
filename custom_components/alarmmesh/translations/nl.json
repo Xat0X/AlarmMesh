@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Melders kiezen",
-        "description": "Volg rookmeldingen en de status van melders. Kies hier de melders die je volgt. In AlarmMesh kies je onder Groepen de telefoons voor elke waterlek- of CO-groep en onder Instellingen de standaardtelefoons per alarmsoort. Meeklinken, telefoonmeldingen bij rook en extra acties zijn optioneel en staan standaard uit. Je beheert ze in het AlarmMesh-paneel. Zelftests vereisen ondersteunde apparaten en afzonderlijke bevestiging. Een vrijmelding is geen veiligheidsgarantie.",
+        "description": "Kies de melders die je al in Home Assistant gebruikt. Eén waterlekmelder volstaat. Open Woning → Aan de slag in het AlarmMesh-paneel om te zien wie een melding zou krijgen. Bekijk rookmeldingen en de status van melders per ruimte. Alleen Binnenklimaat gebruiken? Laat de melderlijsten leeg en kies die optie hieronder. Meeklinken, telefoonmeldingen bij rook, klimaatacties en extra acties zijn optioneel en staan standaard uit. Zelftests vereisen ondersteunde apparaten en afzonderlijke bevestiging. Een rustige meting is geen veiligheidsgarantie.",
         "data": {
           "source_entity_ids": "Rookmelders",
           "co_sources": "Koolmonoxidemelders (CO)",
@@ -164,7 +164,7 @@
     "step": {
       "init": {
         "title": "Gekozen melders aanpassen",
-        "description": "Volg rookmeldingen en de status van melders. Kies hier de melders die je volgt. In AlarmMesh kies je onder Groepen de telefoons voor elke waterlek- of CO-groep en onder Instellingen de standaardtelefoons per alarmsoort. Meeklinken, telefoonmeldingen bij rook en extra acties zijn optioneel en staan standaard uit. Je beheert ze in het AlarmMesh-paneel. Zelftests vereisen ondersteunde apparaten en afzonderlijke bevestiging. Een vrijmelding is geen veiligheidsgarantie.",
+        "description": "Kies de melders die je al in Home Assistant gebruikt. Laat de melders die je wilt blijven volgen aangevinkt. Open Woning → Aan de slag in het AlarmMesh-paneel om te zien wie een melding zou krijgen. Bekijk rookmeldingen en de status van melders per ruimte. Meeklinken, telefoonmeldingen bij rook, klimaatacties en extra acties zijn optioneel en staan standaard uit. Zelftests vereisen ondersteunde apparaten en afzonderlijke bevestiging. Een rustige meting is geen veiligheidsgarantie.",
         "data": {
           "source_entity_ids": "Rookmelders",
           "co_sources": "Koolmonoxidemelders (CO)",

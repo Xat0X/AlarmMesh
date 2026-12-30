@@ -28,7 +28,7 @@ for(const theme of themes)assert(["light","dark"].includes(theme),"Unknown theme
 for(const width of widths)assert(Number.isSafeInteger(width)&&width>0,"Invalid width");
 const defaults = "home,devices,detector,groups,water,heat,smoke,phones,sound,logbook,maintenance,settings,practice,active,incident,phoneincident,alarmedit,family,empty,faults,small,large";
 const screens=(options.screens||defaults).split(",");
-const extras="themechooser,audition,find,devicephones,android,phonepreview,rooms,catalog,support,diagnostics,lowbattery,otheronly,nogroups,nophones,valve,valvelog,largegroups,editor,care,privacy,heatdetails,activity,flat,nofloor,unassigned,studio,single,phoneoff,grouproute,scrollalarm";
+const extras="climatetour,homereadings,themechooser,audition,find,devicephones,android,phonepreview,rooms,catalog,support,diagnostics,lowbattery,otheronly,nogroups,nophones,valve,valvelog,largegroups,editor,care,privacy,heatdetails,activity,flat,nofloor,unassigned,studio,single,phoneoff,grouproute,scrollalarm";
 const known=new Set((defaults+","+extras).split(","));
 for(const view of screens)assert(known.has(view),"Unknown screen "+view);
 const failures = [], results = [], checks = [];
@@ -195,8 +195,23 @@ async function display(view) {
     for(const group of data.hazard_groups)group.phones=[];
     data.phone_preferences.inherited={};
   }
+  if (view === "climatetour" || view === "homereadings") {
+    const nl = panel._hass.language.startsWith("nl");
+    const rooms = [...new Map(data.sources.map(s=>[s.area_id,s])).values()].filter(s=>s.area_id);
+    const readings = [
+      ["temperature", "°C", nl ? "Temperatuur" : "Temperature", [21, 20, 22, 19]],
+      ["humidity", "%", nl ? "Luchtvochtigheid" : "Humidity", [48, 52, 47, 51]],
+      ["co2", "ppm", "CO₂", [765, 712, 631, 828]],
+    ];
+    data.climate = {rules:[], revision:0, sensors:rooms.slice(0,4).flatMap((room,i)=>
+      readings.map(([metric,unit,label,values])=>({
+        source:"sim_"+metric+i, entity:"sensor.sim_"+metric+i,
+        name:room.area_name+" "+label, value:values[i], metric, unit,
+        status:"current", home_visible:true, area_id:room.area_id, area:room.area_name, floor:room.floor,
+      })))};
+  }
   send(data);
-  const routes={themechooser:"settings",scrollalarm:"devices",grouproute:"groups",phoneoff:"phones",catalog:"catalog",support:"matterHelp",diagnostics:"diagnostics",rooms:"rooms",care:"maintenance",privacy:"phones",editor:"groups",heatdetails:"devices",activity:"activity",valvelog:"activity",nogroups:"groups",largegroups:"groups",nophones:"phones",devices:"devices",detector:"devices",large:"devices",groups:"groups",water:"groups",heat:"groups",smoke:"groups",phones:"phones",sound:"phones",phonepreview:"phones",devicephones:"phones",android:"phones",alarmedit:"groups",settings:"settings",maintenance:"maintenance",logbook:"activity"};
+  const routes={climatetour:"climate",themechooser:"settings",scrollalarm:"devices",grouproute:"groups",phoneoff:"phones",catalog:"catalog",support:"matterHelp",diagnostics:"diagnostics",rooms:"rooms",care:"maintenance",privacy:"phones",editor:"groups",heatdetails:"devices",activity:"activity",valvelog:"activity",nogroups:"groups",largegroups:"groups",nophones:"phones",devices:"devices",detector:"devices",large:"devices",groups:"groups",water:"groups",heat:"groups",smoke:"groups",phones:"phones",sound:"phones",phonepreview:"phones",devicephones:"phones",android:"phones",alarmedit:"groups",settings:"settings",maintenance:"maintenance",logbook:"activity"};
   await panel.go(routes[view]||"overview");
   switch(view){
     case "themechooser":panel.shadowRoot.querySelector(".theme-picker").open=true;break;
@@ -478,8 +493,8 @@ async function matrix(browser,lang,theme,width){
     if(startup) await page.addStyleTag({content:"body{padding-top:36px}alarmmesh-panel{--safe-bottom:30px}"});
     await page.evaluate(setup,{lang,dark:theme==="dark",mdi,haPalette:options.palette==="ha",snapshots:{usual:household(lang),large:household(lang,90),empty:household(lang,0),small:household(lang,3)}});
     await page.locator("alarmmesh-panel main").waitFor();
-    if(options["mobile-cleanup"] || options["practice-guide"]) {
-      const exercise = options["practice-guide"] ? require("./check-practice-guide.cjs") : require("./check-mobile-cleanup.cjs");
+    if(options["mobile-cleanup"] || options["practice-guide"] || options.review23) {
+      const exercise = options.review23 ? require("./check-review.cjs") : options["practice-guide"] ? require("./check-practice-guide.cjs") : require("./check-mobile-cleanup.cjs");
       await exercise(page,out,key,width,row=>{
         checks.push({key,...row});
         if(!row.ok){console.log(key,row);failures.push({key,...row});}

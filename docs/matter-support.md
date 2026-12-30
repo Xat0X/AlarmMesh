@@ -1,6 +1,8 @@
-# Matter support — local review, 2026-11-16
+# Matter smoke detectors
 
-This unpublished working tree extends beta.7 (`8522584942b136f5c919525c5d0040e7e4bf2c0e`).
+[Quick guide](help.md) · [Nederlandse hulp](help.nl.md) · [Matter model lookup](device-research/matter.md)
+
+Open **Settings → Set up Matter** in AlarmMesh for help with the available inputs. Confirm the room and detector in **Home → Get started**. Use **Silent practice** to review the resulting route. The technical evidence below comes from the November 2026 simulator review.
 Use the existing HA Matter integration first, then select its smoke entity in
 AlarmMesh. AlarmMesh is not a Matter controller, commissioning tool or Thread
 Border Router. It neither reads network credentials nor sends cluster commands.

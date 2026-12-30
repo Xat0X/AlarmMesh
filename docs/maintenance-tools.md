@@ -1,4 +1,10 @@
-# Maintenance messages, action examples and diagnosis
+# Maintenance and reminders · Onderhoud en herinneringen
+
+[Nederlandse hulp](help.nl.md) · [English guide](help.md) · [Logbook](activity-reminders.md) · [Troubleshooting](troubleshooting.md)
+
+**Woning → Onderhoud** brengt ontbrekende statussen, batterijen en controleherinneringen samen. Open een melder om na te gaan wat hij zelf doorgeeft. Een afgehandelde herinnering registreert dat je de herinnering bekeek. Er start geen zelftest. Via **Woningcontrole** zie je ook welke telefoonroutes wegvallen als een toestel onbereikbaar is.
+
+Open **Home → Maintenance** to examine battery reports, missing readings and reminders. Select a detector to inspect its latest information. Acknowledging a reminder records that you reviewed it. It does not run a self-test. Use **Whole-home check** to see how an unavailable destination affects other detectors.
 
 ## Onderhoudsmeldingen instellen
 

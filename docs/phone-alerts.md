@@ -1,6 +1,10 @@
 # Telefoonmeldingen
 
-[Terug naar de rondleiding](../README.nl.md) · [Geluid testen](#testen-en-uitkomsten-begrijpen) · [Eigen tekst en privacy](#eigen-tekst-en-privacy)
+[Wegwijs in AlarmMesh](help.nl.md) · [English](help.md) · [Geluid testen](#testen-en-uitkomsten-begrijpen) · [Eigen tekst en privacy](#eigen-tekst-en-privacy)
+
+Open **Waarom deze melding?** bij een telefoon om te zien welke groep of standaardkeuze geldt, met de bijbehorende prioriteit en het geluid of Android-kanaal. Komt een telefoon in twee groepen van hetzelfde incident voor, dan krijgt hij één aanvraag. Twee verschillende incidenten kunnen elk een aanvraag sturen.
+
+Na een telefoonwissel kun je in **Woningcontrole → Stille oefeningen** zien welke routes veranderden. [Bekijk ook wat er gebeurt bij uitval](help.nl.md#wat-als-die-telefoon-uitvalt).
 
 Met **Stille oefening** bekijk je wie een melding zou krijgen. De oefening stuurt niets.
 Met **Geluid testen** kun je na bevestiging één echte testmelding naar de gekozen telefoon sturen.
