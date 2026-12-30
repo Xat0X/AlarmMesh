@@ -38,7 +38,7 @@ module.exports=async function checkVisibility(page,panel,capture,fits,width,lang
   const home=()=>page.evaluate(()=>document.querySelector("alarmmesh-panel").go("overview"));
   const toggle=id=>panel.locator('[data-sticky="visibility-'+id+'"]');
   const metric=id=>panel.locator('[data-sticky="trend-'+id+'"]');
-  const manage=panel.locator(".choose-readings");
+  const manage=panel.locator(".home-climate");
   await manage.waitFor();
   await page.evaluate(()=>{
     const f=window.fixture;
@@ -121,7 +121,8 @@ module.exports=async function checkVisibility(page,panel,capture,fits,width,lang
   });
   assert.equal(await panel.locator(".floor-card,.climate-card").count(),0);
   await manage.waitFor();
-  await panel.locator(".climate-link").click();
+  assert.equal(await panel.locator(".climate-link").count(),0);
+  await manage.click();
   assert.equal(await panel.locator('[data-hidden-home="true"]').count(),9);
   assert((await page.evaluate(()=>window.visibilityCalls)).every(m=>m.type==="alarmmesh/climate_visibility"));
 };

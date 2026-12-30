@@ -5238,7 +5238,7 @@ test("theme changes survive blocked storage in the panel and expose the limitati
 });
 
 test("a palette update reaches the same account on other cards and tabs until disconnected",async () => {
-  const {ThemePreference}=await import("../../custom_components/alarmmesh/frontend/themes.js?v=0.2.0-beta.19");
+  const {ThemePreference}=await import("../../custom_components/alarmmesh/frontend/themes.js?v=0.2.0-beta.20");
   const prior = globalThis.localStorage;
   const store = new Map();
   globalThis.localStorage={getItem:key=>store.get(key),setItem:(key,value)=>store.set(key,value)};
@@ -5263,7 +5263,7 @@ test("a palette update reaches the same account on other cards and tabs until di
 });
 
 test("beta19 route replacement preserves settings and rejects conflicting phone profiles",async()=>{
-  const {replacementSteps}=await import("../../custom_components/alarmmesh/frontend/phones.js?v=0.2.0-beta.19");
+  const {replacementSteps}=await import("../../custom_components/alarmmesh/frontend/phones.js?v=0.2.0-beta.20");
   const d=normal(),old="mobile_app_old",next="mobile_app_new";
   d.automation={settings:{enabled:false,revision:7,recovery:false,recipients:[{service:old,enabled:true,profile:{platform:"ios",identity:"a",sound:"wind"}}]},phone_metadata:{[next]:{platform:"ios",identity:"b"}}};
   d.water_leak={configured_phones:[old],sources:[]};
@@ -5282,7 +5282,7 @@ test("beta19 route replacement preserves settings and rejects conflicting phone 
   assert.equal(replacementSteps(d,"phone",old,next,false).at(-1).blocked,true);
 });
 test("beta19 detector review keeps history and separates text from group transfer",async()=>{
-  const {replacementSteps}=await import("../../custom_components/alarmmesh/frontend/phones.js?v=0.2.0-beta.19");
+  const {replacementSteps}=await import("../../custom_components/alarmmesh/frontend/phones.js?v=0.2.0-beta.20");
   const d=normal();d.alert_texts={revision:2};
   d.water_leak={incidents:[{source:"a"}],sources:[{key:"a",alert_text:{text:"test",current:true}},{key:"b",state:"off"}]};
   d.hazard_groups=[{kind:"water",id:"g",name:"Water",members:["a"],phones:[],valves:[{target:"valve.sim"}]}];
@@ -5293,7 +5293,7 @@ test("beta19 detector review keeps history and separates text from group transfe
   assert.equal(replacementSteps(d,"water","a","bad",false)[0].blocked,true);
 });
 test("beta19 rule overlap accounts for midnight, disabled actions and adjacent windows",async()=>{
-  const {overlaps}=await import("../../custom_components/alarmmesh/frontend/climate.js?v=0.2.0-beta.19");
+  const {overlaps}=await import("../../custom_components/alarmmesh/frontend/climate.js?v=0.2.0-beta.20");
   const rule={enabled:true,source:"first",device:{id:"fan"},from:"21:00",until:"05:00"};
   const rows=["04:00","05:00","12:00"].map(from=>({rule:{...rule,source:from,from,until:"13:00"}}));
   assert.equal(overlaps(rule,rows).length,1);assert.equal(overlaps({...rule,enabled:false},rows).length,0);
@@ -5361,4 +5361,76 @@ test("beta19 optional account colour sync uses the user's revision and never ech
   item={theme:"classic",revision:5};
   v.panel.appearance.choose("aurora");await tick();
   assert.equal(item.theme,"classic");assert.equal(v.panel.appearance.sync,false);
+});
+
+test("one unfiltered climate entry per view, including a pinned Home shortcut", async () => {
+  for (const language of ["nl","en"]) {
+    const {panel,root,transport,calls}=setup(language), data=featureData();
+    data.climate=roomFixture().climate;
+    data.climate.sensors[0].value=null;
+    data.climate.sensors[0].status="unavailable";
+    transport.callbacks.at(-1)(data);
+    const entries=()=>root.querySelectorAll('.home-climate,[data-task="climate"],.climate-link,[data-page="climate"]').length;
+    assert.equal(entries(),1);
+    panel.roomPreferences().tasks=["climate"];
+    panel.render();
+    assert.equal(entries(),1);
+    assert.ok(root.querySelector('[data-task="climate"]'));
+    for (const view of ["overview","devices","rooms","settings"]) {
+      await panel.go(view);
+      if(view!=="settings") assert.equal(entries(),1);
+      const link=root.querySelector('[data-task="climate"],[data-page="climate"],[data-setting="climate"] button');
+      if(view==="devices" || view==="rooms"){
+        assert.equal(link.querySelector(".climate-missing").textContent,"1");
+        assert.match(link.getAttribute("aria-label"),/Niet beschikbaar|Unavailable/);
+      }
+      panel.climateFilters={room:"unknown",state:"issue"};
+      panel.climatePage={key:"old",offset:24};
+      link.click();
+      assert.equal(panel.page,"climate");
+      assert.deepEqual(panel.climateFilters,{});
+      assert.equal(panel.climatePage.offset,0);
+      assert.equal(root.querySelectorAll(".climate-card").length,7);
+      assert.match(root.querySelector(".reading-chooser strong").textContent,/6 (van|of) 7/);
+      assert.match(root.querySelector(".arrange-readings summary").textContent,/Metingen indelen|Arrange readings/);
+    }
+    assert.deepEqual(calls,[]);
+    panel.remove();
+  }
+});
+
+test("Home rule summary filters to rules and keeps the general climate link separate", () => {
+  const {panel,root,transport,calls}=setup(), data=roomFixture();
+  data.climate.rules=[{rule:{source:"inside",metric:"temperature",enabled:false,phones:[],minutes:5,above:26,below:24},unit:"°C",active:false,missing:[]}];
+  transport.callbacks.at(-1)(data);
+  assert.ok(root.querySelector(".home-climate"));
+  const rules=root.querySelector(".climate-link");
+  assert.match(rules.textContent,/Climate rules/);
+  rules.click();
+  assert.equal(panel.climateFilters.state,"watch");
+  assert.equal(root.querySelectorAll(".climate-card").length,1);
+  root.querySelector('.climate-toggle[data-mode=""]').click();
+  assert.equal(root.querySelectorAll(".climate-card").length,7);
+  assert.deepEqual(calls,[]);
+  panel.remove();
+});
+
+test("no redundant detector totals until filtering, and a distinct ungrouped option", () => {
+  for (const language of ["nl","en"]) {
+    const {panel,root,transport,calls}=setup(language);
+    transport.callbacks.at(-1)(roomFixture());
+    panel.go("devices");
+    const filters=root.querySelector(".filter-summary");
+    assert.ok(filters.hidden);
+    assert.equal(root.querySelector('[name="device-by"] option').textContent,language==="nl"?"Geen":"None");
+    const query=root.querySelector('[name="device-name"]');
+    query.value="missing-test-device";
+    query.dispatchEvent(new Event("input"));
+    assert.equal(filters.hidden,false);
+    assert.match(filters.querySelector(".collection-count").textContent,/0 (van|of) 1/);
+    root.querySelector(".reset-filters").click();
+    assert.ok(root.querySelector(".filter-summary").hidden);
+    assert.deepEqual(calls,[]);
+    panel.remove();
+  }
 });

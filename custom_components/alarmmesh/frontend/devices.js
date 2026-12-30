@@ -1,4 +1,4 @@
-import { matchesTerms, searchTerms, hazardKeys, hazardIcons, stateRank, kindIcons, stateIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.19";
+import { matchesTerms, searchTerms, hazardKeys, hazardIcons, stateRank, kindIcons, stateIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.20";
 
 export function batteryReading(source) {
   const health=source.identity_changed ? null : source.capability?.details?.maintenance;
@@ -241,7 +241,8 @@ export const withDevices = Base => class extends Base {
     const bar=el("div",undefined,"filter-bar device-filters"), results=el("section",undefined,"filtered-devices");
     const count = el("p", "", "collection-count"); count.setAttribute("role", "status");
     const {total, usable} = this.detectorReadings(data);
-    const readingSummary = el("p", t.readingCount.replace("{total}",total).replace("{usable}",usable), "detector-reading-summary");
+    const report = usable === total ? (total === 1 ? t.oneDetectorReporting : t.allDetectorsReporting) : t.readingCount;
+    const readingSummary = el("p", report.replace("{total}",total).replace("{usable}",usable), "detector-reading-summary");
     readingSummary.prepend(icon(usable === total ? "check-circle-outline" : "alert-circle-outline"));
     if (usable < total) readingSummary.classList.add("warning-text");
     parent.append(readingSummary);
@@ -284,6 +285,8 @@ export const withDevices = Base => class extends Base {
           && (!f.status || status === f.status);
       });
       const shown = new Set([...rows.map(s => s.device_id || s.entity_id), ...filtered.map(s => s.device_id || s.key)]).size;
+      // The unfiltered total is already in the reporting summary above the list.
+      summary.row.hidden = !Object.values(f).some(Boolean);
       count.textContent = t.detectorMatches.replace("{shown}", shown).replace("{total}", total);
       if (rows.length || filtered.length) this.groupedSources(results, rows, filtered, f.by);
       else {
@@ -292,14 +295,14 @@ export const withDevices = Base => class extends Base {
         results.append(empty);
       }
     };
-    const field=(label,key,choices)=>this.filterField(bar,label,`device-${key}`,f[key],choices,value=>{ f[key]=value; draw(); });
+    const field=(label,key,choices,emptyLabel)=>this.filterField(bar,label,`device-${key}`,f[key],choices,value=>{ f[key]=value; draw(); },emptyLabel);
     const rooms = new Map(data.rooms.map(r => [r.id || "none", r.name || t.noRoom]));
     for (const s of other) rooms.set(s.area_id || "none", s.area || t.noRoom);
     // Offer only the detector types this home has, so a water sensor never sits under a smoke choice.
     const smokeChoice = data.sources.length ? [["smoke",t.smokeKind]] : [];
     field(t.findDetector,"name");
     field(t.detectorKind,"kind",[...smokeChoice,...Object.keys(hazardKeys).filter(k => hazardData(data,k)?.sources.length).map(k => [k,t[k+"Title"]])]);
-    field(t.groupBy,"by",[["floor",t.byFloor],["room",t.byRoom],["kind",t.byKind]]);
+    field(t.groupBy,"by",[["floor",t.byFloor],["room",t.byRoom],["kind",t.byKind]],t.noGrouping);
     const floors = new Map([...data.sources, ...other].map(s => [s.floor?.id || "none", s.floor?.name || t.unassignedFloor]));
     field(t.floor,"floor",[...floors]);
     field(t.room,"room",[...rooms]);

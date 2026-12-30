@@ -201,7 +201,7 @@ const assert = require("node:assert/strict");
       assert.equal(await panel.locator(".room-metric").count(),2);
       assert.equal(await panel.locator(".floor-link").count(),0);
       assert.equal(await panel.locator(".climate-card").count(),0);
-      await panel.locator(".choose-readings").click();
+      await panel.locator(".home-climate").click();
       assert.equal(await panel.locator(".open-chart").count(),2);
       await panel.locator(".open-chart").first().click();
       await graph.locator(".dialog-close").click();

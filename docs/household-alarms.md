@@ -69,8 +69,12 @@ temperatures are recognised by name or entity ID, never by value. Expand
 Active or pending readings stay in the room. These display choices send
 no commands to devices.
 
-Select **Choose readings** above the floor list, under **Detectors** or in
-**Settings → Indoor climate**. You can also open **Detectors → Climate**.
+Open **Climate** on Home or **Detectors → Climate**. If you have pinned
+**Indoor climate** to Home, use that shortcut. The number beside the warning
+icon on the Climate tab counts unavailable readings. **On Home** controls
+visibility for everyone. Use **Arrange readings** for bulk changes and
+personal ordering, or **Settings → Arrange Home** to change the floor order
+and shortcuts.
 Use **Compact list** to scan many readings at once. Switch back to **Full cards**
 for charts, rules and practice. The counter shows how many readings appear
 on Home across all rooms, even when you filter the list.

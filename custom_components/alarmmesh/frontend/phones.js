@@ -1,5 +1,5 @@
-import { normalSearch, searchTerms, otherSources, hazardKeys, kindIcons, hazardData, soundEntry, soundGroups, el, icon, button } from "./ui.js?v=0.2.0-beta.19";
-import { TEXT } from "./translations.js?v=0.2.0-beta.19";
+import { normalSearch, searchTerms, otherSources, hazardKeys, kindIcons, hazardData, soundEntry, soundGroups, el, icon, button } from "./ui.js?v=0.2.0-beta.20";
+import { TEXT } from "./translations.js?v=0.2.0-beta.20";
 
 Object.assign(TEXT.nl, {
   findTask: "Snel zoeken", taskHint: "Taak of naam zoeken", noTasks: "Geen resultaat. Probeer een kortere naam of een alarmsoort.",
@@ -10,7 +10,7 @@ Object.assign(TEXT.nl, {
   soundConsent: "Eén proef. Een opname kan als een echt alarm klinken.",
   voiceConsent: "Deze telefoon leest één voorbeeldzin voor met de Android-stem. Je alarmmeldingen blijven ongewijzigd.",
   sound_test_blocked: "Tijdens een actief alarm kun je geen geluid testen.",
-  soundDone: "Terug naar geluid", confirmSound: "Test op deze telefoon", loudTrial: "Kan ook in stille modus luid klinken.",
+  cancelSoundTest: "Test annuleren", soundDone: "Terug naar geluid", confirmSound: "Test op deze telefoon", loudTrial: "Kan ook in stille modus luid klinken.",
   phoneActions: "Meer telefoonopties", savedTest: "Opgeslagen rookmelding testen",
   sound_guest_bath: "Daisy · Lek bij gastenbadkamer",
   sound_master_bath: "Daisy · Lek bij grote badkamer",
@@ -55,7 +55,7 @@ Object.assign(TEXT.en, {
   soundConsent: "One test. A recording can sound like a real alarm.",
   voiceConsent: "This phone will read one sample sentence using the Android voice. Your alerts stay unchanged.",
   sound_test_blocked: "Sound tests are unavailable during an active alarm.",
-  soundDone: "Back to sound", confirmSound: "Test on this phone", loudTrial: "May sound loudly even in silent mode.",
+  cancelSoundTest: "Cancel test", soundDone: "Back to sound", confirmSound: "Test on this phone", loudTrial: "May sound loudly even in silent mode.",
   phoneActions: "More phone options", savedTest: "Test saved smoke notification",
   sound_guest_bath: "Daisy · Guest Bath leak",
   sound_master_bath: "Daisy · Master Bath leak",

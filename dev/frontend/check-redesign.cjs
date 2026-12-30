@@ -8,7 +8,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
-const { chromium } = require(process.env.ALARMMESH_PLAYWRIGHT || "playwright");
+const { chromium, webkit } = require(process.env.ALARMMESH_PLAYWRIGHT || "playwright");
 const household = require("./redesign-fixtures.cjs");
 const options = Object.fromEntries(process.argv.slice(2).map(s => s.replace(/^--/,"").split("=")));
 const stage = options.stage || "after";
@@ -467,6 +467,14 @@ async function matrix(browser,lang,theme,width){
     if(startup) await page.addStyleTag({content:"body{padding-top:36px}alarmmesh-panel{--safe-bottom:30px}"});
     await page.evaluate(setup,{lang,dark:theme==="dark",mdi,haPalette:options.palette==="ha",snapshots:{usual:household(lang),large:household(lang,90),empty:household(lang,0),small:household(lang,3)}});
     await page.locator("alarmmesh-panel main").waitFor();
+    if(options["mobile-cleanup"]) {
+      await require("./check-mobile-cleanup.cjs")(page,out,key,width,row=>{
+        checks.push({key,...row});
+        if(!row.ok){console.log(key,row);failures.push({key,...row});}
+      });
+      assert.deepEqual(errors,[]);
+      return;
+    }
     if(options.guided19){
       const host=page.locator("alarmmesh-panel");
       const screenshot=async(selector,name)=>{
@@ -680,7 +688,8 @@ async function matrix(browser,lang,theme,width){
 
 (async()=>{
   assert(fs.existsSync(path.join(source,"frontend/panel.js")), "Missing frontend. Extract the baseline tag under config/beta26/review/snapshot first.");
-  const browser=await chromium.launch({executablePath:process.env.ALARMMESH_CHROMIUM||undefined,headless:true,args:["--disable-background-networking"]});
+  const browser=options.webkit ? await webkit.launch({headless:true}) :
+    await chromium.launch({executablePath:process.env.ALARMMESH_CHROMIUM||undefined,headless:true,args:["--disable-background-networking"]});
   try {
     for(const lang of langs)for(const theme of themes)for(const width of widths) {
       console.log(stage,lang,theme,width);

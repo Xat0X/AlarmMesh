@@ -1,4 +1,4 @@
-import { ThemePreference } from "./themes.js?v=0.2.0-beta.19";
+import { ThemePreference } from "./themes.js?v=0.2.0-beta.20";
 /* The same authenticated snapshot as the admin panel. Drop it on disconnect,
  * user changes or unload, including when an older subscription resolves late. */
 class FamilyCard extends HTMLElement {

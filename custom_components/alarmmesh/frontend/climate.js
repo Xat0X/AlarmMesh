@@ -1,14 +1,14 @@
-import { normalSearch, searchTerms, el, icon, button } from "./ui.js?v=0.2.0-beta.19";
+import { normalSearch, searchTerms, el, icon, button } from "./ui.js?v=0.2.0-beta.20";
 
-import { installTools, examples, equipmentEditor, deviceLines, deviceState, feedback, interactive } from "./climate-tools.js?v=0.2.0-beta.19";
+import { installTools, examples, equipmentEditor, deviceLines, deviceState, feedback, interactive } from "./climate-tools.js?v=0.2.0-beta.20";
 
-import { trendButton, roomLabels, displayPrefs, miniHistory } from "./climate-history.js?v=0.2.0-beta.19";
+import { trendButton, roomLabels, displayPrefs, miniHistory } from "./climate-history.js?v=0.2.0-beta.20";
 
 export const climateText = {
   nl: {
     homeShown:"Op Woning", homeHidden:"Verborgen", homeToggle:"Toon op Woning",
-    homeInside:"Binnen", homeOutside:"Buiten", homeChoose:"Kies metingen",
-    homeNone:"Alle metingen zijn verborgen op Woning. Kies Binnenklimaat om ze weer te tonen.",
+    homeInside:"Binnen", homeOutside:"Buiten", climateRulesLink:"Klimaatregels",
+    homeNone:"Alle metingen zijn verborgen op Woning. Open Klimaat om ze weer te tonen.",
     homeHint:"Kies welke metingen op Woning staan. Sensoren en regels blijven werken.",
     homeSaveError:"Weergave niet opgeslagen. Probeer het opnieuw.",
     homeReadError:"Weergavekeuzes niet beschikbaar. Alle metingen worden getoond.",
@@ -56,8 +56,7 @@ export const climateText = {
     climateTemp:"Temperatuur",
     climateMetric:"Meting",
     climateSearch:"Zoek ruimte of sensor",
-    climateReadings:"Metingen",
-    climateWatchCount:"Gevolgd",
+    homeVisibility:"{shown} van {total} op Woning",
     climateBelowError:"Kies een herstelgrens boven de startgrens.",
     climateAboveError:"Kies een herstelgrens onder de startgrens.",
     climateReset:"Herstelgrens",
@@ -101,8 +100,8 @@ export const climateText = {
   },
   en: {
     homeShown:"On Home", homeHidden:"Hidden", homeToggle:"Show on Home",
-    homeInside:"Indoor", homeOutside:"Outdoor", homeChoose:"Choose readings",
-    homeNone:"All readings are hidden on Home. Open Indoor climate to show them again.",
+    homeInside:"Indoor", homeOutside:"Outdoor", climateRulesLink:"Climate rules",
+    homeNone:"All readings are hidden on Home. Open Climate to show them again.",
     homeHint:"Choose which readings appear on Home. Sensors and rules keep working.",
     homeSaveError:"Could not save visibility. Please try again.",
     homeReadError:"Visibility settings unavailable. Showing all readings.",
@@ -150,8 +149,7 @@ export const climateText = {
     climateTemp:"Temperature",
     climateMetric:"Reading",
     climateSearch:"Find a room or sensor",
-    climateReadings:"Readings",
-    climateWatchCount:"Monitored",
+    homeVisibility:"{shown} of {total} on Home",
     climateBelowError:"Set recovery above the trigger threshold.",
     climateAboveError:"Set recovery below the trigger threshold.",
     climateReset:"Recovery threshold",
@@ -332,7 +330,7 @@ export function addDetectorDialog(panel,dialog) {
     ["shield-home-outline",t.climateSafety,t.climateAddSafety,()=>{panel.closeDialog();panel.choose();}],
     ["water-outline",t.cxWater,t.cxWaterRoute,()=>panel.openDialog({kind:"waterGuide"})],
     ["home-thermometer-outline",t.climate,data.climate?.sensors.length?t.climateAdd:t.climateNoSensor,()=>{
-      panel.climateFilters={}; panel.go("climate");
+      panel.openClimate();
     }],
   ]) {
     const option=button("",open,"climate-choice");
@@ -475,7 +473,7 @@ function personalLayout(panel,box,selected,feedback,disclosure) {
 function arrangeReadings(panel,records) {
   const say=lang(panel), t=panel.t;
   const box=el("details",undefined,"arrange-readings");
-  const title=el("summary",say("Woning indelen","Organise Home"));
+  const title=el("summary",say("Metingen indelen","Arrange readings"));
   title.dataset.sticky="arrange-readings";
   const columns=el("div",undefined,"layout-columns");
   const shared=el("section"), personal=el("section");
@@ -615,6 +613,12 @@ function visibilityToggle(panel,card,sensor,title) {
   return control;
 }
 
+export function unavailableReadings(climate) {
+  const sources = new Set(climate.sensors.map(sensor => sensor.source));
+  return climate.sensors.filter(sensor => sensor.value == null).length +
+    climate.rules.filter(({rule}) => !sources.has(rule.source)).length;
+}
+
 export function renderClimate(panel, main, compact=false) {
   const {t,data}=panel, climate=data.climate;
   if (!climate || (compact && !climate.rules.length && !climate.sensors.length && !climate.error)) return;
@@ -623,9 +627,12 @@ export function renderClimate(panel, main, compact=false) {
   const rules=new Map(climate.rules.map(row=>[row.rule.source,row]));
   const keys=[...new Set([...rules.keys(), ...sensors.keys()])];
   if(compact) {
-    const jump=button("",()=>{panel.climateFilters={};panel.go("climate");},"climate-link");
-    jump.append(icon("home-thermometer-outline"),el("strong",t.climate));
     const visibleRules=[...rules].filter(([key])=>sensors.get(key)?.home_visible!==false);
+    const hasShortcut = main.querySelector('.home-climate, [data-task="climate"]');
+    if (hasShortcut && !visibleRules.length) return;
+    const rulesOnly = Boolean(hasShortcut);
+    const jump=button("",()=>panel.openClimate(rulesOnly ? {state:"watch"} : {}),"climate-link");
+    jump.append(icon("home-thermometer-outline"),el("strong",rulesOnly?t.climateRulesLink:t.climate));
     const readings=visibleRules.sort((a,b)=>Number(b[1].active)-Number(a[1].active)).slice(0,3).map(([key,row])=>{
       const s=sensors.get(key);
       return titleFor(t,s,row)+" · "+(mismatched(s,row)?t.climateTargets:valueText(t,s))+(row.active?" · "+t.climateAbove:"");
@@ -655,7 +662,11 @@ export function renderClimate(panel, main, compact=false) {
   if(sensors.size) {
     const text=el("div");
     const visible=climate.sensors.filter(s=>s.home_visible!==false).length;
-    text.append(el("strong",t.homeChoose+" · "+visible+" / "+sensors.size),el("small",t.ct_chooseHint));
+    text.append(el("strong",t.homeVisibility.replace("{shown}",visible).replace("{total}",sensors.size)));
+    const missing = unavailableReadings(climate);
+    const totals = el("small",t.cxRule+" · "+rules.size);
+    if (missing) totals.append(el("span","  ·  "+t.climateAsleep+" · "+missing,"warning-text"));
+    text.append(totals);
     const mode=button("",()=>{
       panel.compactReadings=!panel.compactReadings;
       syncMode();
@@ -666,7 +677,7 @@ export function renderClimate(panel, main, compact=false) {
       main.classList.toggle("compact-readings",!!panel.compactReadings);
     };
     syncMode();
-    chooser.append(text,mode);
+    chooser.append(text,mode,el("small",t.ct_chooseHint,"visibility-note"));
     main.append(chooser);
   }
   const records=climateIndex(t,climate);
@@ -746,17 +757,17 @@ export function renderClimate(panel, main, compact=false) {
       draw(next);
       count.tabIndex=-1;count.focus({preventScroll:true});count.scrollIntoView({block:"center"});
     };
-    const pages=()=>{
+    const pages=position=>{
       const nav=el("div",undefined,"climate-pages");
       for(const [text,next] of [[t.cxPrev,offset-pageSize],[t.cxNext,end]]) {
         const action=button(text,()=>turn(next));
         action.disabled=next<0 || next>=matches.length;
-        action.dataset.sticky="climate-page-"+next;
+        action.dataset.sticky="climate-page-"+position+"-"+next;
         nav.append(action);
       }
       return nav;
     };
-    if(matches.length>pageSize) results.append(pages());
+    if(matches.length>pageSize) results.append(pages("top"));
     let index=0;
     for(const {items} of sorted) {
       const part=items.slice(Math.max(0,offset-index),Math.max(0,end-index));
@@ -822,7 +833,7 @@ export function renderClimate(panel, main, compact=false) {
       }
       section.append(heading,grid);results.append(section);
     }
-    if(matches.length>pageSize) results.append(pages());
+    if(matches.length>pageSize) results.append(pages("bottom"));
   };
   if(showTools) {
     const bar=el("div",undefined,"filter-bar climate-filters");

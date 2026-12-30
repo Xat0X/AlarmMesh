@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0-beta.20 — 2026-12-30
+
+- Keep all four mobile navigation buttons visible when the available screen space changes, including after closing the keyboard, switching views or rotating the phone.
+- Preserve the reader's scroll position when a status update refreshes a list after scrolling past the search box.
+- Open Climate from Home or the Climate tab in Detectors. Unavailable readings appear as a count on the tab. A pinned Home shortcut replaces the extra link next to floors.
+- Check how many readings appear on Home, arrange readings separately from floors, and open configured climate rules in a filtered view.
+- Simplify detector counts, clarify ungrouped lists and distinguish cancelling a sound test from closing the editor.
+
 ## 0.2.0-beta.19 — 2026-12-30
 
 - Whole-home check groups follow-up tasks and links to the affected controls.

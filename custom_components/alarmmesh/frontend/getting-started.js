@@ -1,4 +1,4 @@
-import { button, el, hazardData, icon, kindIcons, otherSources, matchesTerms, searchTerms } from "./ui.js?v=0.2.0-beta.19";
+import { button, el, hazardData, icon, kindIcons, otherSources, matchesTerms, searchTerms } from "./ui.js?v=0.2.0-beta.20";
 
 const labels = {
   smoke: ["Rookmelders", "Smoke detectors"],
@@ -158,7 +158,7 @@ export function startGuide(panel,dialog,detail) {
       if (data.climate?.sensors?.length) {
         const climate=choice("home-thermometer-outline",t.climate,
           say("Metingen en klimaatregels staan apart.","Measurements and climate rules are separate."),()=>{
-            panel.climateFilters={};panel.climatePage=null;panel.go("climate");
+            panel.openClimate();
           });
         body.append(climate);
       }

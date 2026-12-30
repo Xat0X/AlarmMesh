@@ -1,4 +1,4 @@
-import { el, icon, button } from "./ui.js?v=0.2.0-beta.19";
+import { el, icon, button } from "./ui.js?v=0.2.0-beta.20";
 
 // All examples are editable drafts. They never select an output or enable actions.
 const labels = {
@@ -33,7 +33,7 @@ const labels = {
   groupOnly:["Alleen de groep en de bijbehorende instellingen worden verwijderd. De melders blijven in Home Assistant.","Only the group and its settings will be removed. Detectors stay in Home Assistant."],
   compact:["Compacte lijst","Compact list"],
   full:["Volledige kaarten","Full cards"],
-  chooseHint:["Gebruik de schakelaar op elke kaart. Verborgen metingen blijven actief voor je regels.","Use the switch on each card. Hidden readings still work in your rules."],
+  chooseHint:["Verbergen geldt voor iedereen. Regels blijven werken.","Hiding a reading affects everyone. Rules keep working."],
   versions:["Paneel en integratie hebben verschillende versies. Herstart Home Assistant na een update en herlaad dit venster.","Panel and integration versions differ. Restart Home Assistant after updating, then reload this window."],
   reload:["Paneel herladen","Reload panel"],
   direct:["Apparaat bedienen","Control a device"],

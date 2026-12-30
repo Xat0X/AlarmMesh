@@ -1,10 +1,10 @@
-@import url("./components.css?v=0.2.0-beta.19");
-@import url("./home.css?v=0.2.0-beta.19");
-@import url("./climate-history.css?v=0.2.0-beta.19");
-@import url("./groups.css?v=0.2.0-beta.19");
-@import url("./phones.css?v=0.2.0-beta.19");
-@import url("./home-check.css?v=0.2.0-beta.19");
-@import url("./themes.css?v=0.2.0-beta.19");
+@import url("./components.css?v=0.2.0-beta.20");
+@import url("./home.css?v=0.2.0-beta.20");
+@import url("./climate-history.css?v=0.2.0-beta.20");
+@import url("./groups.css?v=0.2.0-beta.20");
+@import url("./phones.css?v=0.2.0-beta.20");
+@import url("./home-check.css?v=0.2.0-beta.20");
+@import url("./themes.css?v=0.2.0-beta.20");
 
 /* The panel gets its own width from HA. Native modal dialogs live in the viewport. */
 :host {
@@ -122,7 +122,7 @@
   /* Give the bar its own track. It never floats over an input or a final action. */
   .workspace {
     grid-template-rows:auto minmax(0,1fr) auto; min-height:0;
-    height:max(0px,calc(min(100dvh,var(--visible-height,100dvh)) + var(--visible-top,0px) - var(--panel-inset,0px)));
+    height:max(0px,calc(min(100dvh,var(--panel-bottom,100dvh)) - var(--panel-inset,0px)));
     padding-top:max(0px,calc(var(--visible-top,0px) - var(--panel-inset,0px)));
     --left:max(var(--edge),var(--safe-left,env(safe-area-inset-left)));
     --right:max(var(--edge),var(--safe-right,env(safe-area-inset-right)));
@@ -131,7 +131,7 @@
     grid-row:2; position:relative; min-height:0; overflow:auto; overscroll-behavior-y:contain;
     padding-inline:var(--left) var(--right); scroll-padding-block:10px;
   }
-  .workspace > header { min-height:52px; border-bottom:1px solid var(--line); gap:5px; padding: max(4px,calc(var(--safe-top,env(safe-area-inset-top)) - var(--panel-inset,0px))) var(--right) 4px var(--left); }
+  .workspace > header { min-height:52px; border-bottom:1px solid var(--line); gap:5px; padding: max(4px,calc(var(--safe-top,env(safe-area-inset-top)) - max(0px,var(--panel-inset,0px)))) var(--right) 4px var(--left); }
   .brand { font-size:18px; gap:6px; }
   .brand img { width:28px; height:28px; }
   .home-name { font-size:12px; max-width:25%; }
@@ -511,6 +511,18 @@ dialog .trial-review small { display:block; margin-top:4px; color:var(--muted); 
 }
 .shell .device-filters .more-filters[open] > summary { grid-column:1/-1; }
 .shell .filter-summary { display:flex; align-items:center; justify-content:space-between; gap:4px; flex-wrap:wrap; margin:0 0 8px; }
+.shell .filter-summary[hidden] { display:none; }
+.shell .climate-missing {
+  display:inline-flex; align-items:center; gap:3px; padding:2px 5px;
+  background:var(--warn-soft); color:var(--warn); font-size:var(--meta);
+  font-variant-numeric:tabular-nums; border-radius:var(--small-radius);
+}
+@container alarmmesh (max-width:470px) {
+  .shell .detector-views .button:has(.climate-missing) > ha-icon { display:none; }
+}
+.shell .detector-views .button .climate-missing ha-icon {
+  display:inline-flex; --mdc-icon-size:15px; width:15px; height:15px;
+}
 .shell .filter-summary .collection-count { margin:0; color:var(--muted); font-size:14px; }
 .shell .reset-filters[hidden], .shell .group-reset[hidden] { display:none; }
 .shell .filter-summary .reset-filters:not([hidden]), .shell .group-filter .group-reset:not([hidden]) {
@@ -671,9 +683,15 @@ dialog :is(label,legend) { line-height:1.45; }
 .climate-value{font-size:1.75rem;color:var(--accent);font-variant-numeric:tabular-nums}
 .climate-card[data-active=true] .climate-value{color:var(--warn)}
 .climate-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:8px}
-.climate-link{display:flex;align-items:center;text-align:start;gap:12px;flex-wrap:wrap;width:100%;margin-block:var(--gap);padding:16px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
-.climate-link span{flex:1 1 11rem;min-width:0;color:var(--muted);overflow-wrap:anywhere}
-.climate-link ha-icon{color:var(--accent)}
+.climate-link {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center;
+  text-align:start; gap:4px 12px; width:100%; margin-block:var(--gap); padding:var(--inset);
+  border:1px solid var(--line); border-radius:var(--radius); background:var(--surface);
+  color:var(--ink); font:inherit; cursor:pointer;
+}
+.climate-link span {grid-column:2; color:var(--muted); font-size:var(--label); overflow-wrap:anywhere}
+.climate-link ha-icon {grid-row:1/3; color:var(--accent)}
+.climate-link ha-icon:last-child {grid-column:3}
 .climate-editor,.climate-field,.climate-review{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0}
 .climate-bounds{grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr))}
 .climate-editor .check[hidden]{display:none}
@@ -835,8 +853,8 @@ dialog :is(label,legend) { line-height:1.45; }
 /* Home visibility is independent of the reading, rule and action status. */
 .shell .floor-links {display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap}
 .shell .floor-overview .section-head {flex-wrap:wrap;gap:0 12px}
-.shell .choose-readings {display:inline-flex;align-items:center;gap:6px}
-.shell .choose-readings ha-icon {--mdc-icon-size:18px}
+.shell .home-climate {display:inline-flex;align-items:center;gap:6px}
+.shell .home-climate ha-icon {--mdc-icon-size:18px}
 .shell .reading-head {display:flex;flex-wrap:wrap;gap:0 8px;align-items:center;justify-content:space-between;width:100%;min-width:0}
 .shell .reading-head h3 {flex:1 1 7rem;min-width:0;font-size:1rem;gap:6px}
 .shell .reading-head h3 ha-icon {--mdc-icon-size:19px}
@@ -889,10 +907,13 @@ dialog :is(label,legend) { line-height:1.45; }
   display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
   gap:8px 16px;padding:12px 16px;margin-block:12px;background:var(--soft);border-radius:14px;
 }
-.shell .reading-chooser > div {flex:1 1 17rem;min-width:0}
+.shell .reading-chooser {column-gap:10px; row-gap:4px; padding:var(--inset)}
+.shell .reading-chooser > div {flex:1 1 11rem;min-width:0;font-variant-numeric:tabular-nums}
+.shell .reading-chooser .visibility-note {flex-basis:100%}
+.shell .reading-chooser .button {gap:5px;padding-inline:10px;font-size:var(--label)}
 .shell .reading-chooser small {display:block;color:var(--muted);line-height:1.45;margin-top:3px}
-.shell .reading-chooser .button,.shell .choose-readings {min-height:44px;background:var(--surface);color:var(--accent);border:1px solid currentColor}
-.shell .choose-readings:hover,.shell .reading-chooser .button:hover {background:var(--soft)}
+.shell .reading-chooser .button,.shell .home-climate {min-height:44px;background:var(--surface);color:var(--accent);border:1px solid currentColor}
+.shell .home-climate:hover,.shell .reading-chooser .button:hover {background:var(--soft)}
 .shell .climate-cue[hidden],dialog .ct-equipment .climate-field[hidden] {display:none}
 .shell .compact-readings .climate-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:8px}
 .shell .compact-readings .climate-card {padding:8px 14px;gap:4px;justify-content:start}
@@ -963,7 +984,7 @@ dialog .ct-equipment select {min-width:0;max-width:100%}
 .shell .home-rooms {display:block;min-width:0}
 .shell .home-rooms .section-head {gap:4px 12px;margin:0 0 10px}
 .shell .home-rooms .floor-links {gap:4px 10px}
-.shell .home-rooms :is(.room-mode,.choose-readings,.all-rooms-link) {
+.shell .home-rooms :is(.room-mode,.home-climate,.all-rooms-link) {
   display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 10px;
   min-height:44px;border-radius:12px;font-size:14px;font-weight:600;
 }
@@ -1067,7 +1088,7 @@ dialog .ct-equipment select {min-width:0;max-width:100%}
   .shell .home-rooms .floor-grid {gap:12px}
   .shell .home-rooms .floor-card .tile-list:not([hidden]) {gap:8px}
   .shell .home-rooms .floor-links {gap:3px 6px;width:100%}
-  .shell .home-rooms :is(.room-mode,.choose-readings,.all-rooms-link) {padding-inline:7px;font-size:13px}
+  .shell .home-rooms :is(.room-mode,.home-climate,.all-rooms-link) {padding-inline:7px;font-size:13px}
   .shell .home-rooms .floor-links ha-icon {--mdc-icon-size:17px;width:17px}
   .shell .home-rooms .floor-head small {font-size:12px}
   .shell .home-rooms .floor-head :is(h2,h3),.shell .home-rooms .floor-link {font-size:15px}

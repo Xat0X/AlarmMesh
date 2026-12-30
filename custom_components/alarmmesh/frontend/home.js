@@ -1,7 +1,7 @@
-import { startButton } from "./getting-started.js?v=0.2.0-beta.19";
-import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.19";
+import { startButton } from "./getting-started.js?v=0.2.0-beta.20";
+import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.20";
 
-import { roomMetrics, outdoorMetrics, priority } from "./climate-history.js?v=0.2.0-beta.19";
+import { roomMetrics, outdoorMetrics, priority } from "./climate-history.js?v=0.2.0-beta.20";
 
 // Decoration only. Routing and safety indicators always come from HA records.
 const roomSymbols=[
@@ -428,7 +428,7 @@ export const withHome = Base => class extends Base {
       ["maintenance", "wrench-outline", t.maintenance, t.careShortcutHint, () => this.go("maintenance")],
       ["check","home-search-outline",nl?"Woningcontrole":"Whole-home check",t.practiceHint,()=>this.openDialog({kind:"homeCheck"})],
       ["activity","history",t.logTab,t.findHistory,()=>this.go("activity")],
-      ["climate","home-thermometer-outline",nl?"Binnenklimaat":"Indoor climate",t.readingsHere,()=>this.go("climate")]
+      ["climate","home-thermometer-outline",t.climate,t.readingsHere,()=>this.openClimate()]
     ];
     if(all)return options;
     return this.roomPreferences().tasks.map(key=>options.find(o=>o[0]===key)).filter(Boolean);
@@ -537,9 +537,7 @@ export const withHome = Base => class extends Base {
     return prefs;
   }
   roomClimate(id) {
-    this.climateFilters={room:id || "none"};
-    this.climatePage=null;
-    this.go("climate");
+    this.openClimate({room:id || "none"});
   }
   floorOverview(parent, groups, directory=false) {
     const t = this.t;
@@ -569,7 +567,10 @@ export const withHome = Base => class extends Base {
       mode.prepend(icon(prefs.compact?"view-grid-outline":"format-list-bulleted"));
       links.append(mode);
     }
-    if(this.data.climate?.sensors.length) links.append(this.readingPicker());
+    // The room directory already has a Climate tab. Respect a pinned Home shortcut.
+    if (!directory && this.data.climate?.sensors.length && !parent.querySelector('[data-task="climate"]')) {
+      links.append(this.climateShortcut());
+    }
     if(!directory && !onlyClimate) links.append(button(t.allRooms,()=>this.go("rooms"),"all-rooms-link"));
     section.append(this.section(heading,links));
     if(outdoor) section.append(outdoor);

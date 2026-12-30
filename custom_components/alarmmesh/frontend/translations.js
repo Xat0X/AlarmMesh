@@ -1287,13 +1287,13 @@ Object.assign(TEXT.en, {
 
 Object.assign(TEXT.nl, {
   groupSingular: "groep", groupActionsOn: "groep met extra acties aan", phoneChosen: "telefoon gekozen",
-  detectorView: "Melders weergeven", allDetectors: "Alle melders", byRoom: "Per ruimte", allRooms: "Alle ruimtes",
+  detectorView: "Melders weergeven", byDetector: "Per melder", allDetectors: "Alle melders", byRoom: "Per ruimte", allRooms: "Alle ruimtes",
   overviewActions: "Alarm bekijken en oefenen", alarmSettingsHint: "Bekijk wie een melding krijgt en welke melders meeklinken.",
   practiceHint: "Kies een melder en bekijk wie bij dat alarm een melding krijgt.", historyHint: "Bekijk eerdere meldingen en acties."
 });
 Object.assign(TEXT.en, {
   groupSingular: "group", groupActionsOn: "group with extra actions enabled", phoneChosen: "phone selected",
-  detectorView: "Detector view", allDetectors: "All detectors", byRoom: "By room", allRooms: "All rooms",
+  detectorView: "Detector view", byDetector: "By detector", allDetectors: "All detectors", byRoom: "By room", allRooms: "All rooms",
   overviewActions: "Alarm routes and practice", alarmSettingsHint: "See who gets notified and which detectors can sound together.",
   practiceHint: "Choose a detector and see who would receive its alert.", historyHint: "Review earlier reports and actions."
 });
@@ -1863,7 +1863,7 @@ Object.assign(TEXT.en, {
 
 Object.assign(TEXT.nl, {
   resumeEditor:"Verder met bewerken", addDetector:"Melder toevoegen", setupHelp:"Toevoegen en kiezen in Home Assistant",
-  floor:"Verdieping", groupBy:"Groepeer op", byKind:"Per alarmsoort", searchHistory:"Zoek in het logboek",
+  floor:"Verdieping", groupBy:"Groepering", noGrouping:"Geen", byKind:"Per alarmsoort", searchHistory:"Zoek in het logboek",
   heatQuiet:"Geen hittealarm", gasQuiet:"Geen gasalarm", manualQuiet:"Niet geactiveerd", levelQuiet:"Geen niveaualarm",
   coQuiet:"Geen CO gemeld", waterQuiet:"Droog gemeld", linkedKinds:"Mogelijkheden", localPractice:"Oefening in dit venster",
   localPracticeNote:"Lokaal oefenvoorbeeld. AlarmMesh stuurde geen opdracht of melding.",
@@ -1873,7 +1873,7 @@ Object.assign(TEXT.nl, {
 });
 Object.assign(TEXT.en, {
   resumeEditor:"Continue editing", addDetector:"Add detector", setupHelp:"Add and select in Home Assistant",
-  floor:"Floor", groupBy:"Group by", byKind:"By alarm type", searchHistory:"Search the logbook",
+  floor:"Floor", groupBy:"Grouping", noGrouping:"None", byKind:"By alarm type", searchHistory:"Search the logbook",
   heatQuiet:"No heat alarm", gasQuiet:"No gas alarm", manualQuiet:"Not triggered", levelQuiet:"No level alarm",
   coQuiet:"No CO reported", waterQuiet:"Dry", linkedKinds:"Capabilities", localPractice:"Practice in this window",
   localPracticeNote:"Local practice preview. AlarmMesh sent no commands or notifications.",
