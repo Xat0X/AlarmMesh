@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.19 — local candidate
+## 0.2.0-beta.19 — 2026-12-30
 
 - Whole-home check groups follow-up tasks and links to the affected controls.
 - Review phone and detector replacements one change at a time, with explicit confirmation and compatibility checks.
