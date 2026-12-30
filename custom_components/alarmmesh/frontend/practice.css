@@ -1,0 +1,126 @@
+/* The map and the list share a single accessible route and a single set of links. */
+.practice-toolbar {display:flex;gap:4px;padding:4px;background:var(--soft);border-radius:12px;width:fit-content;max-width:100%}
+.practice-toolbar .button {display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;
+  min-height:44px;background:transparent;color:var(--muted);border:1px solid transparent;padding:8px 12px}
+.practice-toolbar .button[aria-pressed=true] {border-color:var(--line-strong);color:var(--accent);background:var(--surface)}
+.practice-toolbar ha-icon,.practice-if ha-icon,.drill-phone ha-icon {--mdc-icon-size:19px;flex-shrink:0}
+.is-practice :is(.practice-if,.practice-examples) {margin-top:10px;padding-block:0;border-block:1px solid var(--line);overflow-wrap:anywhere}
+.is-practice :is(.practice-if,.practice-examples) summary {min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--accent)}
+.is-practice .practice-if summary small {color:var(--warn)}
+.practice-if p {color:var(--muted);font-size:var(--label);margin:4px 0 10px}
+.practice-choices {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(204px,100%),1fr));gap:6px;margin-block:8px 12px}
+.practice-choices label {display:flex;gap:8px;align-items:center;background:var(--raised);border:1px solid var(--line);
+  padding:8px 10px;border-radius:10px;min-height:46px;font-size:var(--label);cursor:pointer}
+.practice-choices label:has(:checked) {background:var(--warn-soft);color:var(--warn);border-color:currentColor}
+.practice-choices input[type=checkbox] {width:18px;height:18px;min-height:18px;margin:0;flex-shrink:0;accent-color:var(--warn)}
+.practice-remaining {display:grid;gap:5px;margin-bottom:8px;color:var(--muted);font-size:var(--label)}
+.practice-remaining strong {color:var(--ink)}
+.practice-if > button {margin-bottom:12px}
+.practice-room,.is-practice[data-view=house] .practice-list-area,.is-practice[data-view=house] .practice-sender {display:none}
+.is-practice[data-view] .route-floor {padding:10px 0 10px 28px}
+.is-practice[data-view] .route-card {background:var(--raised);min-height:54px}
+.is-practice[data-view=house] .route-floor {display:grid;align-content:start;gap:6px}
+.is-practice[data-view=house] .route-floor h4 {display:flex;align-items:center;gap:7px;margin:0}
+.is-practice[data-view=house] .route-card {border-radius:12px;padding:10px 12px;margin:0;gap:12px}
+.is-practice[data-view=house] .route-card > ha-icon {display:grid;place-items:center;flex:none;width:38px;height:38px;
+  --mdc-icon-size:21px;border-radius:10px;color:var(--accent);background:var(--accent-soft)}
+.is-practice[data-view=house] .practice-room {display:block;font-size:1rem}
+.is-practice[data-view=house] .practice-room + strong {font-weight:500;font-size:var(--label);color:var(--muted)}
+.is-practice[data-view] .route-card.guide-current {border-color:var(--accent);background:var(--accent-soft)}
+.is-practice[data-view] .route-card.guide-current > ha-icon {background:var(--surface)}
+.is-practice[data-view] .route-card.route-warning {border-inline-start-color:var(--warn);background:var(--warn-soft)}
+.is-practice[data-view] .route-card.route-warning > ha-icon {color:var(--warn);background:transparent}
+.is-practice[data-view] .route-card.route-warning.guide-current {border-color:var(--warn)}
+.is-practice .guide-stage > div:last-child {min-width:0;flex:1}
+.is-practice[data-step=phone] .guide-stage {align-items:start}
+.is-practice[data-step=phone] .practice-examples {display:none}
+.drill-phone {margin:10px 0;max-width:100%;width:360px;display:grid;gap:8px}
+.drill-phone > div {padding:14px;display:grid;gap:5px;background:var(--soft);color:var(--ink);border-radius:15px;
+  overflow-wrap:anywhere;border:1px solid var(--line);font-size:var(--label);min-width:0}
+.drill-phone > div strong {display:flex;align-items:center;gap:7px;color:var(--accent);font-size:var(--label);margin:0 0 5px}
+.drill-phone > div span {white-space:pre-line;color:var(--ink)}
+.drill-phone > div small {color:var(--muted);font-weight:400;line-height:1.45}
+.drill-phone > div small:first-of-type {border-top:1px solid var(--line);margin-top:6px;padding-top:8px}
+.drill-phone select {width:100%;min-width:0}
+@container(max-width:440px) {
+  .practice-toolbar {width:100%}
+  .practice-toolbar .button {flex:1;padding-inline:5px;flex-wrap:wrap}
+  .is-practice[data-view] .route-card {padding:9px;gap:8px}
+  .is-practice[data-view=house] .route-card > ha-icon {width:28px;height:32px;--mdc-icon-size:18px}
+  .is-practice[data-step=phone] .guide-stage {display:block}
+  .is-practice[data-step=phone] .guide-hop {display:none}
+  .is-practice .guide-stage {padding:8px 0}
+}
+.event-trail .valve-journey {display:flex;flex-wrap:wrap;list-style:none;padding:0;gap:8px;margin-block:12px}
+.event-trail .valve-journey > div {display:flex;align-items:center;gap:6px;flex:1 1 124px;padding:8px 0;
+  border:0;border-top:3px solid var(--line);min-width:0}
+.event-trail .valve-journey small {overflow-wrap:anywhere;color:var(--ink)}
+.event-trail .valve-journey ha-icon {--mdc-icon-size:18px;color:var(--accent)}
+.event-trail .valve-journey [data-outcome=reported] {border-color:var(--ok)}
+.event-trail .valve-journey [data-outcome=uncertain] {border-color:var(--warn)}
+.event-trail .valve-journey [data-outcome=uncertain] ha-icon {color:var(--warn)}
+.valve-percent {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.valve-percent meter {width:min(136px,100%)}
+.shell .theme-picker .motion-choice {display:grid;gap:7px;border-top:1px solid var(--line);
+  padding:14px var(--inset) var(--inset);margin:0;color:var(--ink);font-weight:600}
+.motion-choice select {width:min(100%,320px);min-height:44px}
+.motion-choice small {color:var(--muted);font-weight:400;font-size:var(--label)}
+@keyframes an-update {from {box-shadow:inset 4px 0 var(--accent);background-color:var(--accent-soft)}}
+@keyframes linked-signal {50% {box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 23%,transparent)}}
+@keyframes chart-trace {from {stroke-dashoffset:1}}
+@keyframes phone-arrival {from {transform:translateY(5px);opacity:.75}}
+@media(prefers-reduced-motion:no-preference) {
+  .shell .updated-once,.group-review .delta-new,.theme-picker .motion-choice.saved-once,
+  .theme-picker .theme-note.saved-once {animation:an-update .6s ease-out}
+  .is-practice[data-playback=playing] .route-card.guide-current:not(.route-warning) > ha-icon {animation:linked-signal .7s ease-out 2}
+  .guide-stage .drill-phone > div {animation:phone-arrival .24s ease-out}
+  .trend-trace {stroke-dasharray:1;animation:chart-trace .56s ease-out both}
+}
+:host([data-motion=reduced]) *, :host([data-motion=reduced]) *::after,:host([data-motion=reduced]) *::before,
+:host([data-motion=off]) *, :host([data-motion=off]) *::after,:host([data-motion=off]) *::before {
+  animation:none!important;scroll-behavior:auto!important
+}
+:host([data-motion=off]) *,:host([data-motion=off]) *::before,:host([data-motion=off]) *::after {transition:none!important}
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after {animation:none!important;scroll-behavior:auto!important}
+}
+/* Compact floor cards keep the room prominent and reveal the device on request. */
+.practice-level {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(204px,100%),1fr));gap:18px 12px;
+  padding:12px 0 12px 28px;min-width:0}
+.practice-level + .practice-level {border-top:1px solid var(--line)}
+.practice-level h4 {display:flex;align-items:center;gap:7px;grid-column:1/-1;color:var(--muted);
+  font-size:var(--label);margin:0 0 -7px;--mdc-icon-size:18px}
+.practice-level .route-card {position:relative;min-width:0}
+.practice-level .route-card > div {width:100%}
+.practice-level .route-card .practice-room {display:flex;align-items:center;gap:5px}
+.practice-level .practice-room::after {content:"";flex:none;width:6px;height:6px;margin-inline-start:auto;
+  border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-right:4px}
+.practice-level [aria-expanded=true] .practice-room::after {transform:rotate(225deg)}
+.practice-level [aria-expanded=false] :is(.practice-room + strong,small) {display:none}
+.practice-level .route-card[role=button] {cursor:pointer;min-height:60px}
+.practice-level .route-card[role=button][aria-expanded=true] {border-color:var(--line-strong)}
+.practice-level .route-card[role=button]:focus-visible {outline:3px solid var(--focus);outline-offset:2px}
+.practice-level .route-card.guide-current .practice-room {color:var(--accent)}
+.practice-level .route-warning.guide-current .practice-room {color:var(--warn)}
+.is-practice[data-view] > h3 {font-size:1rem}
+.is-practice[data-view=house] .practice-sender {display:none}
+.is-practice[data-view=house] .practice-level [aria-expanded=true] .practice-sender {display:block}
+.is-practice[data-step=phone] .guide-stage .guide-caption {display:none}
+.is-practice[data-view] .route-card > div {min-width:0}
+@container(min-width:500px) {
+  .is-practice[data-view] > h3 {display:inline-flex;align-items:center;min-height:52px;margin:0}
+  .is-practice[data-view] > .practice-toolbar {float:right}
+  .is-practice[data-view] > .practice-if,.is-practice[data-view] > .route-guide {clear:both}
+}
+@container(max-width:499px) {
+  .is-practice[data-view] > h3 {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .is-practice[data-view] > .practice-toolbar {width:100%}
+  .is-practice[data-view] .practice-toolbar .button {flex:1}
+}
+@media(max-width:540px) {
+  .exercise:has(.practice-toolbar) .exercise-origin {padding:4px 0;background:none;border:0;gap:8px;align-items:flex-start}
+  .exercise:has(.practice-toolbar) .exercise-origin h2 {font-size:1.04rem;line-height:1.35}
+  .exercise:has(.practice-toolbar) .exercise-origin > ha-icon {display:none}
+  .exercise:has(.practice-toolbar) .exercise-origin p {font-size:var(--meta)}
+  .exercise:has(.practice-toolbar) .floor-route-map {margin-block:8px}
+}

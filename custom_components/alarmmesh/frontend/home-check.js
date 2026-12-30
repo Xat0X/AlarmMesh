@@ -1,5 +1,5 @@
-import { el, icon, button, kindIcons, otherSources, matchesTerms, searchTerms } from "./ui.js?v=0.2.0-beta.21";
-import { batteryReading } from "./devices.js?v=0.2.0-beta.21";
+import { el, icon, button, kindIcons, otherSources, matchesTerms, searchTerms } from "./ui.js?v=0.2.0-beta.22";
+import { batteryReading } from "./devices.js?v=0.2.0-beta.22";
 
 const language = panel => panel._hass.language?.startsWith("nl") ? (nl,en) => nl : (nl,en) => en;
 const title = panel => language(panel)("Woningcontrole","Whole-home check");
@@ -18,7 +18,7 @@ export function checkButton(panel, practice = false) {
 
 // A disabled choice is informational. Only a configured route that cannot run needs attention.
 function routes(panel, snapshot) {
-  const {data,t} = panel, say = language(panel);
+  const {data} = panel;
   const sources = [...data.sources.map(s => ({...s,kind:"smoke",key:s.entity_id})), ...otherSources(data)];
   const index = new Map(sources.map(s => [keyOf(s.kind,s.key),s]));
   const rows = [...snapshot.rows.map(r => ({...r,kind:"smoke"})), ...snapshot.hazards];
@@ -27,72 +27,85 @@ function routes(panel, snapshot) {
     const {kind,source:id} = row, key = keyOf(kind,id), s = index.get(key);
     if (!s || (row.kind==="smoke" ? s.status !== row.status : s.state !== row.state)) throw Error("changed");
     index.delete(key);
-    const smoke = kind === "smoke", usable = panel.sourceState(s) === "ok";
-    const name = s.name || id, room = s.area_name || s.area || t.noRoom;
-    const type = smoke ? say("Rook","Smoke") : t[kind+"Title"];
-    const battery = batteryReading(s);
-    const reasons = [], outputs = [];
-    if (!usable) reasons.push(s.identity_changed ? t.source_identity_changed :
-      (smoke ? t[s.status] : s.state === "unknown" ? t.unknown : t.unavailable) || t.guide_unknown);
-    if (row.paused) reasons.push(say("Uitvoering onderbroken","Execution paused"));
-    if (battery.low) reasons.push(say("Lage batterij","Low battery"));
-    const labels = {
-      recipient_unavailable:say("Telefoon niet beschikbaar","Phone unavailable"),
-      preview_source_not_clear:say("Geen ruststand gemeld","No idle state reported"),
-      script_changed:say("Script ontbreekt of is gewijzigd","Script missing or changed"),
-      disabled:say("Uit","Off"), valve_already_closed:say("Al dicht gemeld","Reported closed"),
-      valve_unavailable:say("Kraan ontbreekt of is gewijzigd","Valve unavailable or changed"),
-      valve_unconfirmed:say("Dichtstand onzeker","Closed state uncertain"),
-      preview_origin_blocked:say("Kan deze route niet starten","Cannot start this route"),
-      preview_after_recovery:say("Bij herstel","On recovery"),
-      preview_eligible:say("Bij alarm","On alarm"),
-    };
-    function add(category, target, label, route, groupId, inactive=false) {
-      const reason = inactive ? "disabled" : route.reason;
-      const eligible = !inactive && route.eligible && usable && !row.paused;
-      const failed = !inactive && !route.eligible && reason !== "valve_already_closed";
-      const text = route.eligible && !inactive && !eligible ? say("Route geblokkeerd","Route blocked") :
-        labels[reason] || t[reason] || t.guide_unknown;
-      outputs.push({category,target,label,eligible,failed,text,groupId,inactive,reason});
-    }
-    const groupList = smoke ? data.groups : data.hazard_groups || [];
-    const groups = row.groups.map(g=>groupList.find(item=>item.id===g.id)).filter(Boolean);
-    for (const phone of row.phones) {
-      if (smoke && !phone.selected) continue;
-      const group = !smoke && groups.find(g=>g.phones.includes(phone.target));
-      add("phone",phone.target,panel.routingPhoneName(phone.target),phone,group?.id,smoke && !phone.enabled);
-    }
-    for (const receiver of row.targets) {
-      if (smoke && receiver.source === id) continue;
-      const enabled = receiver.via.filter(v=>v.reason !== "disabled" &&
-        (!smoke || groups.find(g=>g.id===v.group)?.origins?.includes(id) !== false));
-      if (!enabled.length && !receiver.via.some(v=>v.reason==="disabled")) continue;
-      const via = enabled.find(v=>v.reason==="preview_eligible") || enabled[0] || receiver.via[0];
-      add("siren",receiver.target,panel.sourceName(receiver.source,true) || receiver.target,
-        {...receiver,reason:via.reason},via.group,!enabled.length);
-    }
-    for (const valve of row.valves || []) {
-      const group = groups.find(g=>g.valves?.some(b=>b.target===valve.target));
-      add("valve",valve.target,valve.name,valve,group?.id);
-    }
-    for (const g of row.groups) for (const script of g.scripts || []) {
-      const group = groups.find(item=>item.id===g.id);
-      if (group?.origins && !group.origins.includes(id)) continue;
-      add("script",script.target,[script.name,group?.name].filter(Boolean).join(" · "),
-        script,g.id,script.reason==="disabled");
-    }
-    const phones = outputs.filter(o=>o.category==="phone"), routed = phones.filter(o=>o.eligible);
-    const attention = reasons.length>0 || outputs.some(o=>o.failed);
-    const advice = [];
-    if (!usable) advice.push(say("Controleer de bron en de laatste status in Home Assistant.","Check the source and its latest state in Home Assistant."));
-    if (battery.low) advice.push(say("Bekijk de batterijmelding bij de melder.","Review the detector’s battery report."));
-    if (phones.some(o=>o.failed)) advice.push(say("Controleer de gekozen telefoon en de Companion-app.","Check the selected phone and Companion app."));
-    if (outputs.some(o=>o.failed && o.category!=="phone")) advice.push(say("Controleer het doel in de alarmgroep.","Check the destination in the alarm group."));
-    return {key,kind,id,name,room,type,battery,usable,smoke,outputs,groups,reasons,attention,s,
-      intended:!phones.length && !!panel.noPhoneChoices?.[kind+":"+id],
-      advice,routed,phones,missing:!phones.length,paused:row.paused};
+    return assessRoute(panel,row,s);
   });
   return result.sort((a,b)=>Number(b.attention)-Number(a.attention));
+}
+
+// Shared by the whole-home review and the individual silent drill.
+export function assessRoute(panel, row, s) {
+  const {kind,source:id} = row, key = keyOf(kind,id);
+  const {data,t} = panel, say = language(panel);
+  const smoke = kind === "smoke", usable = panel.sourceState(s) === "ok";
+  const name = s.name || id, room = s.area_name || s.area || t.noRoom;
+  const type = smoke ? say("Rook","Smoke") : t[kind+"Title"];
+  const battery = batteryReading(s);
+  const reasons = [], outputs = [];
+  if (!usable) reasons.push(s.identity_changed ? t.source_identity_changed :
+    (smoke ? t[s.status] : s.state === "unknown" ? t.unknown : t.unavailable) || t.guide_unknown);
+  if (row.paused) reasons.push(say("Uitvoering onderbroken","Execution paused"));
+  if (battery.low) reasons.push(say("Lage batterij","Low battery"));
+  const labels = {
+    recipient_unavailable:say("Telefoon niet beschikbaar","Phone unavailable"),
+    preview_source_not_clear:say("Geen ruststand gemeld","No idle state reported"),
+    script_changed:say("Script ontbreekt of is gewijzigd","Script missing or changed"),
+    disabled:say("Uit","Off"), valve_already_closed:say("Al dicht gemeld","Reported closed"),
+    valve_unavailable:say("Kraan ontbreekt of is gewijzigd","Valve unavailable or changed"),
+    valve_unconfirmed:say("Dichtstand onzeker","Closed state uncertain"),
+    preview_origin_blocked:say("Kan deze route niet starten","Cannot start this route"),
+    preview_after_recovery:say("Bij herstel","On recovery"),
+    preview_eligible:say("Bij alarm","On alarm"),
+  };
+  function add(category, target, label, route, groupId, inactive=false) {
+    const reason = inactive ? "disabled" : route.reason;
+    const eligible = !inactive && route.eligible && usable && !row.paused;
+    const failed = !inactive && !route.eligible && reason !== "valve_already_closed";
+    const text = route.eligible && !inactive && !eligible ? say("Route geblokkeerd","Route blocked") :
+      labels[reason] || t[reason] || t.guide_unknown;
+    outputs.push({category,target,label,eligible,failed,text,groupId,inactive,reason,
+      source:route.source,phase:route.phase,profile:route.profile,applySound:route.apply_sound,
+      via:route.via,order:route.order});
+  }
+  const groupList = smoke ? data.groups : data.hazard_groups || [];
+  const groups = (row.groups || []).map(g=>groupList.find(item=>item.id===g.id)).filter(Boolean);
+  for (const phone of row.phones) {
+    if (smoke && !phone.selected) continue;
+    const group = !smoke && groups.find(g=>g.phones?.includes(phone.target));
+    add("phone",phone.target,phone.name || panel.routingPhoneName(phone.target),phone,group?.id,smoke && phone.enabled === false);
+  }
+  for (const receiver of row.targets) {
+    if (smoke && receiver.source === id) continue;
+    const enabled = receiver.via.filter(v=>v.reason !== "disabled" &&
+      (!smoke || groups.find(g=>g.id===v.group)?.origins?.includes(id) !== false));
+    if (!enabled.length && !receiver.via.some(v=>v.reason==="disabled")) continue;
+    const via = enabled.find(v=>v.reason==="preview_eligible") || enabled[0] || receiver.via[0];
+    add("siren",receiver.target,panel.sourceName(receiver.source,true) || receiver.target,
+      {...receiver,reason:via.reason},via.group,!enabled.length);
+    const sensor = data.sources.find(s=>s.entity_id===receiver.source);
+    const warning = {UNREACHABLE:say("Melder onbereikbaar","Detector unavailable"),
+      UNKNOWN:say("Status onbekend","Status unknown"),MISSING:say("Melder ontbreekt","Detector missing")}[sensor?.status];
+    if (warning && !receiver.eligible && enabled.length) outputs.at(-1).text = warning;
+  }
+  for (const valve of row.valves || []) {
+    const group = groups.find(g=>g.valves?.some(b=>b.target===valve.target));
+    add("valve",valve.target,valve.name,valve,group?.id);
+  }
+  for (const g of row.groups || []) for (const script of g.scripts || []) {
+    const group = groups.find(item=>item.id===g.id);
+    if (group?.origins && !group.origins.includes(id)) continue;
+    add("script",script.target,[script.name,group?.name].filter(Boolean).join(" · "),
+      script,g.id,script.reason==="disabled");
+  }
+  const phones = outputs.filter(o=>o.category==="phone"), routed = phones.filter(o=>o.eligible);
+  const attention = reasons.length>0 || outputs.some(o=>o.failed);
+  const advice = [];
+  if (!usable) advice.push(say("Controleer de bron en de laatste status in Home Assistant.","Check the source and its latest state in Home Assistant."));
+  if (battery.low) advice.push(say("Bekijk de batterijmelding bij de melder.","Review the detector’s battery report."));
+  if (phones.some(o=>o.failed)) advice.push(say("Controleer de gekozen telefoon en de Companion-app.","Check the selected phone and Companion app."));
+  if (outputs.some(o=>o.failed && o.category!=="phone")) advice.push(say("Controleer het doel in de alarmgroep.","Check the destination in the alarm group."));
+  return {key,kind,id,name,room,type,battery,usable,smoke,outputs,groups,reasons,attention,s,
+    intended:!phones.length && !!panel.noPhoneChoices?.[kind+":"+id],
+    advice,routed,phones,missing:!phones.length,paused:row.paused};
 }
 
 function showRoute(panel, row, detail) {

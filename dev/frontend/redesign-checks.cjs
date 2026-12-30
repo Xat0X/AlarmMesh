@@ -109,6 +109,7 @@ module.exports = async function exercise(page, display, performanceChecks, candi
       await local('[data-sticky="task-drill"]').click();
       await dialog.getByRole("button").filter({hasText:name}).first().click();
       if(kind==="smoke")await dialog.locator(".exercise").waitFor();
+      else if(candidate) await dialog.locator(".hazard-exercise .route-guide").waitFor();
       assert((await dialog.innerText()).includes(name),"Practice lacks "+kind+" source");
       assert.deepEqual(await page.evaluate(()=>window.writes),[]);
       if(kind!=="manual") await page.keyboard.press("Escape");

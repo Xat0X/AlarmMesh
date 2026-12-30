@@ -39,6 +39,8 @@ def test_package_rejects_unreviewed_files(files: dict[str, bytes], extra: str) -
         "frontend/climate.js",
         "frontend/themes.js",
         "frontend/themes.css",
+        "frontend/practice.js",
+        "frontend/practice.css",
     ],
 )
 def test_package_rejects_missing_runtime_file(

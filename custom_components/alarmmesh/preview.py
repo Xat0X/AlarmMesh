@@ -227,6 +227,7 @@ def alarm_settings(panel) -> dict:
             {
                 "source": source,
                 "status": panel.runtime.source_statuses[source].name,
+                "paused": route["paused"],
                 "targets": route["targets"],
                 "phones": [
                     {**phone, "profile": stored[phone["target"]].get("profile")}
@@ -246,7 +247,8 @@ def alarm_settings(panel) -> dict:
     return {"readonly": True, "rows": rows, "revision": panel.groups.revision}
 
 
-def _phone_preview(panel, kind, key, target, available):
+def _phone_preview(panel, kind, key, target, available, *, details=False):
+    info = {}
     reason = "recipient_unavailable"
     if target in available:
         try:
@@ -259,10 +261,13 @@ def _phone_preview(panel, kind, key, target, available):
                 panel.effects.phone_profile(target),
             )
             build_plan(panel.hass, target, profile, {}, apply_sound=sound)
+            if details:
+                info.update(profile=profile, apply_sound=sound)
             reason = "preview_eligible"
         except ProfileError as err:
             reason = str(err)
     return {
+        **info,
         "target": target,
         "eligible": reason == "preview_eligible",
         "reason": reason,
@@ -295,7 +300,7 @@ def _valve_preview(hass, target, binding):
     }
 
 
-def _hazard_preview(panel, kind, engine, key, available):
+def _hazard_preview(panel, kind, engine, key, available, *, details=False):
     options = panel.entry.options
     groups = groups_for_source(options, kind, key)
     targets = {}
@@ -326,7 +331,7 @@ def _hazard_preview(panel, kind, engine, key, available):
         ),
         "groups": [{"id": group["id"]} for group in groups],
         "phones": [
-            _phone_preview(panel, kind, key, target, available)
+            _phone_preview(panel, kind, key, target, available, details=details)
             for target in routed_phones(options, kind, key)
         ],
         "targets": list(targets.values()),
@@ -336,6 +341,23 @@ def _hazard_preview(panel, kind, engine, key, available):
         ]
         if kind == "water"
         else [],
+    }
+
+
+def hazard_route(panel, kind: str, source: str) -> dict:
+    """Assess one detector with the same gates as the whole-home review."""
+    engine = panel.hazards.get(kind)
+    if engine is None or source not in engine.keys:
+        raise AutomationError("invalid_preview")
+    available = {row["service"] for row in recipients(panel.hass)}
+    row = _hazard_preview(panel, kind, engine, source, available, details=True)
+    return {
+        **row,
+        "readonly": True,
+        "entry_id": panel.entry.entry_id,
+        "revision": panel.groups.revision,
+        "routing_revision": panel.entry.options.get("routing_revision", 0),
+        "settings_revision": panel.effects.settings.revision,
     }
 
 

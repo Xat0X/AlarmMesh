@@ -1,4 +1,4 @@
-import { el, button, icon } from "./ui.js?v=0.2.0-beta.21";
+import { el, button, icon } from "./ui.js?v=0.2.0-beta.22";
 
 export const historyText = {
   nl: {
@@ -348,7 +348,7 @@ export function miniHistory(panel,s) {
       const split=i===0 || gap || at-points[i-1][0]>7200000;
       path+=(split?"M":"L")+x+" "+y+(split?"l0.2 0":"");
     }
-    svg.append(svgNode("path",{d:path,stroke:"currentColor","stroke-width":2,"stroke-linecap":"round",fill:"none"}));
+    svg.append(svgNode("path",{d:path,class:"trend-trace",pathLength:1,stroke:"currentColor","stroke-width":2,"stroke-linecap":"round",fill:"none"}));
     result.replaceChildren(svg,el("small",t.dayTrend+" · "+t.lowerStat+" "+number(panel,minimum)+" · "+t.upperStat+" "+number(panel,maximum)+" "+unit));
     control.setAttribute("aria-expanded","true");
 
@@ -391,7 +391,7 @@ function drawTrend(panel,parent,s,data,detail,stamp) {
   });
   const cursor=svgNode("line",{y1:0,y2:188,class:"cursor"});
   const dot=svgNode("circle",{r:6,class:"sample"});
-  svg.append(svgNode("path",{d:path,class:"series"}),cursor,dot);
+  svg.append(svgNode("path",{d:path,class:"series trend-trace",pathLength:1}),cursor,dot);
   const readout=el("output",undefined,"trend-selection");
   const slider=el("input",undefined,"trend-slider");
   slider.type="range";slider.min="0";slider.max=String(points.length-1);slider.step="1";

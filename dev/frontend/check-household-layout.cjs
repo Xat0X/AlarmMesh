@@ -38,7 +38,20 @@ const server=http.createServer((req,res)=>{
   await page.evaluate(async({lang,dark})=>{
     await import("/alarmmesh-assets/panel.js");const panel=document.createElement("alarmmesh-panel");window.panel=panel;
     const conn={addEventListener(){},removeEventListener(){},async subscribeMessage(cb){window.sendMock=cb;return ()=>{};}};
-    panel.hass={language:lang,user:{is_admin:true,id:"fixture"},themes:{darkMode:dark},connection:conn,callWS(){throw Error("Unexpected service call");}};
+    panel.hass={language:lang,user:{is_admin:true,id:"fixture"},themes:{darkMode:dark},connection:conn,callWS(m){
+      if(m.type==="alarmmesh/route") {
+        if(m.kind==="water") {
+        const snap=window.panel.data;
+        const src=snap.water_leak.sources.find(s=>s.key===m.source);
+        return {readonly:true,kind:m.kind,source:m.source,state:src.state,revision:snap.revision,
+          entry_id:snap.entry_id,routing_revision:snap.routing_revision??0,settings_revision:snap.automation?.settings?.revision??0,
+          groups:(src.groups||[]).map(id=>({id})),phones:(src.phones||snap.water_leak.configured_phones||[]).map(target=>({
+            target,eligible:true,reason:"preview_eligible"})),targets:[],valves:[{target:"valve.main",name:"Main",eligible:true,reason:"preview_eligible"}],
+          notification_preview:{title:"Water",message:"Simulated leak"}};
+      }
+      }
+      throw Error("Unexpected service call");
+    }};
     document.body.append(panel);
     const hallway=lang==="nl"?"Overloop":"Upstairs landing";
     const sources=[{entity_id:"binary_sensor.demo",name:lang==="nl"?"Plafondmelder":"Ceiling detector",area_name:hallway,area_id:"hall",status:"SMOKE_REPORTED",ha_state:"on",groups:[]}];

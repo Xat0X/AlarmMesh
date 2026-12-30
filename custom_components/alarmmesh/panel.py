@@ -60,7 +60,13 @@ from .maintenance import Maintenance
 from .matter import MatterSources
 from .notification_profiles import check_profile, inherited_profile, sound_matches_kind
 from .phone_evidence import PhoneEvidence
-from .preview import alarm_settings, group_preview, source_preview, whole_home_preview
+from .preview import (
+    alarm_settings,
+    group_preview,
+    hazard_route,
+    source_preview,
+    whole_home_preview,
+)
 from .recovery import recover_groups, recovery_plan
 from .reminders import Reminders
 from .runtime import (
@@ -357,14 +363,14 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=0.2.0-beta.21",
+            module_url=f"{ASSET_URL}/panel.js?v=0.2.0-beta.22",
             require_admin=True,
         )
         await panel_custom.async_register_panel(
             self.hass,
             "alarmmesh-incident",
             "alarmmesh-phone-incident",
-            module_url=f"{ASSET_URL}/phone-incident.js?v=0.2.0-beta.21",
+            module_url=f"{ASSET_URL}/phone-incident.js?v=0.2.0-beta.22",
             require_admin=False,
         )
         self.hub.controller = self
@@ -1506,6 +1512,7 @@ async def ws_matter_review(hass, connection, msg):
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "alarmmesh/route",
+        vol.Optional("kind"): vol.In(KINDS),
         vol.Required("source"): str,
         vol.Optional("other_sources"): vol.All([str], vol.Length(max=1)),
     }
@@ -1521,7 +1528,34 @@ def ws_route(hass, connection, msg):
         others = msg.get("other_sources", [])
         if any(s not in controller.runtime.source_entity_ids for s in others):
             raise AutomationError("invalid_preview")
-        result = source_preview(controller, msg["source"], others)
+        if "kind" in msg:
+            if others:
+                raise AutomationError("invalid_preview")
+            kind, source = msg["kind"], msg["source"]
+            result = hazard_route(controller, kind, source)
+            result["notification_preview"] = alert_text_preview(
+                controller,
+                kind,
+                source,
+                controller.alert_texts.text(controller, kind, source),
+            )
+        else:
+            result = source_preview(controller, msg["source"], others)
+            result["notification_preview"]["private"] = bool(
+                controller.entry.options.get("private_alerts")
+            )
+            if others:
+                result["combined_preview"] = controller.effects.message(
+                    {
+                        "origins": [msg["source"], *others],
+                        "phase": "start",
+                        "id": "preview",
+                    },
+                    example=True,
+                )
+                result["combined_preview"]["private"] = result["notification_preview"][
+                    "private"
+                ]
     except AutomationError as err:
         connection.send_error(msg["id"], str(err), str(err))
         return

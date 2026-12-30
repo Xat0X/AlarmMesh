@@ -1,6 +1,6 @@
-import { normalSearch, searchTerms, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.21";
+import { normalSearch, searchTerms, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.22";
 
-import { trendButton } from "./climate-history.js?v=0.2.0-beta.21";
+import { trendButton } from "./climate-history.js?v=0.2.0-beta.22";
 
 const PAGE_SIZE = 100;
 
@@ -105,11 +105,38 @@ export const withActivity = Base => class extends Base {
     const data=smoke?null:hazardData(d,kind);
     const phones=smoke?a?.recipients?.map(p=>[p.service,p.enabled,a.enabled,p.profile])||[]:
       (data?.sources.find(s=>s.key===id)?.phones||data?.configured_phones||[]).map(p=>[p,d.phone_preferences?.profiles?.[kind]?.[p]]);
-    // Only a change indicator leaves memory. No recipient lists, scripts or messages in local storage.
+    // Store a change indicator and totals. No recipient lists, scripts or messages in local storage.
     const parts=[phones.map(p=>JSON.stringify(p)).sort(),groups.map(g=>JSON.stringify([g.id,g.phones,g.phone_profiles,g.origins,g.linking,g.actions,g.valves,g.sirens])).sort()];
+    if (smoke && a?.recovery) parts.push("recovery");
+    if (d.phone_preferences?.private_alerts) parts.push("private");
     let value=0;
     for(const c of JSON.stringify(parts))value=Math.imul(value,31)+c.charCodeAt(0)|0;
     return value;
+  }
+  practiceCounts(kind,id) {
+    const d=this.data, smoke=kind==="smoke", settings=d.automation?.settings;
+    const groups=(smoke?d.groups:d.hazard_groups||[]).filter(g=>(smoke||g.kind===kind) && g.members.includes(id));
+    const data=hazardData(d,kind);
+    const phones=smoke ? (settings?.enabled ? settings.recipients?.filter(p=>p.enabled).map(p=>p.service) : []) :
+      data?.sources.find(s=>s.key===id)?.phones ?? data?.configured_phones;
+    const sirens=groups.flatMap(g=>smoke ?
+      (g.linking?.enabled && (g.origins||g.members).includes(id) ? g.linking.bindings.filter(b=>b.source!==id) : []) :
+      g.sirens || []);
+    return [new Set(phones).size,new Set(sirens.map(b=>b.target)).size,
+      new Set(groups.flatMap(g=>(g.valves||[]).map(b=>b.target))).size];
+  }
+  practiceStatus(row) {
+    const nl=this._hass.language?.startsWith("nl");
+    if (row?.stage==="completed") return nl?"Alle stappen doorlopen":"Walkthrough complete";
+    if (row?.stage==="viewed") return nl?"Route bekeken":"Route viewed";
+    return row ? (nl?"Geopend":"Opened") : (nl?"Nog niet bekeken":"Not yet previewed");
+  }
+  markPractice(detail,stage) {
+    const row=detail.practiceRow;
+    if (!row || !this.practices?.includes(row) || row.stage==="completed" ||
+        row.plan!==this.practicePlan(row.result,row.source) || row.stage===stage) return;
+    row.stage=stage;
+    this.storePractices();
   }
   loadPractices(){
     const user=this._hass?.user?.id, entry=this.data?.entry_id;
@@ -128,7 +155,9 @@ export const withActivity = Base => class extends Base {
         const s=row.result==="smoke"?this.data.sources.find(s=>s.entity_id===row.source):
           hazardData(this.data,row.result)?.sources.find(s=>s.key===row.source);
         if(s)this.practices.push({category:"practice",kind:"practice",groups:[],source:row.source,result:row.result,
-          observed_at:row.observed_at,plan:row.plan,name:s.name,area:s.area||s.area_name});
+          observed_at:row.observed_at,plan:row.plan,
+          stage:["completed","viewed"].includes(row.stage)?row.stage:"opened",
+          counts:Array.isArray(row.counts)&&row.counts.length===3&&row.counts.every(n=>Number.isSafeInteger(n)&&n>=0)?row.counts:undefined,name:s.name,area:s.area||s.area_name});
       }
       if(data.rows?.length!==this.practices.length&&data.rows)this.storePractices();
     }catch{this.practiceLocal=true;}
@@ -136,7 +165,7 @@ export const withActivity = Base => class extends Base {
   storePractices(){
     try{
       if(!this.practiceKey)throw Error();
-      const rows=this.practices.map(({source,result,plan,observed_at})=>({source,result,plan,observed_at}));
+      const rows=this.practices.map(({source,result,plan,observed_at,stage,counts})=>({source,result,plan,observed_at,stage,counts}));
       localStorage.setItem(this.practiceKey,JSON.stringify({remind:this.practiceReminder,rows}));
       this.practiceLocal=false;
     }catch{this.practiceLocal=true;}
@@ -145,19 +174,32 @@ export const withActivity = Base => class extends Base {
     const say=this._hass.language?.startsWith("nl")?(a,b)=>a:(a,b)=>b;
     const box=el("details",undefined,"review19 practice19");
     const previous=new Map();
-    for(const r of this.practices||[])if(!previous.has(r.result+":"+r.source))previous.set(r.result+":"+r.source,r);
+    const completed=new Map();
+    for(const r of this.practices||[]) {
+      const key=r.result+":"+r.source;
+      if(!previous.has(key))previous.set(key,r);
+      if(r.stage==="completed"&&!completed.has(key))completed.set(key,r);
+    }
     const render=()=>{
       let changed=0,due=0;
       const list=el("div");
       for(const r of rows){
-        const last=previous.get(r.key);
+        const recent=previous.get(r.key), last=completed.get(r.key)||recent;
         const different=last&&last.plan!==this.practicePlan(r.kind,r.id);
         const again=this.practiceReminder&&last&&Date.now()-Date.parse(last.observed_at)>=30*86400000;
         if(different)changed++;
         if(again)due++;
         const row=el("div",undefined,"daily19"),copy=el("span");
-        copy.append(el("strong",r.name),el("small",last?this.formatTime(last.observed_at):say("Nog niet bekeken","Not yet previewed")));
-        if(different||again)copy.append(el("small",different?say("Route gewijzigd","Route changed"):say("Opnieuw oefenen","Review due"),"warning-text"));
+        copy.append(el("strong",r.name),el("small",[this.practiceStatus(recent), recent && this.formatTime(recent.observed_at)].filter(Boolean).join(" · ")));
+        if(last!==recent) copy.append(el("small",this.practiceStatus(last)+" · "+this.formatTime(last.observed_at)));
+        if(different && last.counts) {
+          const labels=[say("Telefoons","Phones"),say("Sirenes","Sirens"),say("Waterkranen","Valves")];
+          const delta=this.practiceCounts(r.kind,r.id).map((count,i)=>count===last.counts[i] ? "" :
+            labels[i]+" "+last.counts[i]+" → "+count).filter(Boolean);
+          if(delta.length) copy.append(el("small",delta.join(" · ")));
+        }
+        if(different)copy.append(el("small",say("Route gewijzigd","Route changed"),"warning-text"));
+        if(again)copy.append(el("small",say("Opnieuw oefenen","Review due"),"warning-text"));
         row.append(copy,button(this.t.silentDrill,()=>this.openDialog(r.smoke?{kind:"route",id:r.id}:{kind:"coDrill",hazard:r.kind,id:r.id}),"button"));list.append(row);
       }
       const label=el("label",say("Toon hier na 30 dagen een herinnering","Show a reminder here after 30 days")),cb=el("input");
@@ -166,7 +208,7 @@ export const withActivity = Base => class extends Base {
       box.replaceChildren(el("summary",[say("Stille oefeningen","Silent drills"),changed?say("Gewijzigd","Changed")+" "+changed:"",due?say("Te herhalen","Due")+" "+due:""].filter(Boolean).join(" · ")),
         el("small",this.practiceLocal?say("Alleen dit bezoek","This visit only"):say("Op dit toestel · maximaal 100 geopende voorbeelden, 90 dagen. Geen bewijs van werking.","On this device · up to 100 previews opened, 90 days. No proof of operation.")),label,list,
         button(say("Oefenhistoriek wissen","Clear practice history"),()=>{
-          this.practices=[];previous.clear();this.storePractices();render();
+          this.practices=[];previous.clear();completed.clear();this.storePractices();render();
         },"button"));
     };
     box.ontoggle=()=>{if(box.open)render();};
@@ -180,7 +222,8 @@ export const withActivity = Base => class extends Base {
     this.loadPractices();
     this.practices.unshift({category:"practice", kind:"practice", source:detail.id, result:kind,
       groups:source.groups || [], observed_at:new Date().toISOString(), name:source.name, area:source.area || source.area_name});
-    this.practices[0].plan=this.practicePlan(kind,detail.id);
+    detail.practiceRow=this.practices[0];
+    Object.assign(detail.practiceRow,{stage:"opened",plan:this.practicePlan(kind,detail.id),counts:this.practiceCounts(kind,detail.id)});
     this.practices=this.practices.filter(r=>Date.now()-Date.parse(r.observed_at)<90*86400000).slice(0,100);
     this.storePractices();
   }
@@ -334,6 +377,7 @@ export const withActivity = Base => class extends Base {
         const location = row.hazard || row.kind === "practice" ? [...new Set([row.name, row.area, row.target].filter(Boolean))].join(" · ") || sourceName(row.source)
           : row.source ? sourceName(row.source) : row.groups.map(id => groups.get(id) || id).join(", ");
         if (location) copy.append(el("small", location));
+        if (row.kind==="practice") copy.append(el("small",this.practiceStatus(row)));
         if(row.category==="climate" && row.target) {
           const label=this.data.climate?.equipment?.find(d=>d.id===row.target)?.name
             || this.data.automation?.scripts?.find(s=>s.entity_id===row.target)?.name
@@ -381,6 +425,7 @@ export const withActivity = Base => class extends Base {
   activityDetail(parent,row) {
     const t=this.t; parent.append(el("h2",this.activityKind(row.kind) || t.activity),el("p",this.activityResult(row)));
     if (row.kind === "practice") {
+      parent.append(el("strong",this.practiceStatus(row)));
       parent.append(el("p", [row.name, row.area, this.formatTime(row.observed_at)].filter(Boolean).join(" · ")), el("p", (this.practiceLocal?(this._hass.language?.startsWith("nl")?"Alleen zichtbaar tijdens dit bezoek. ":"Only visible during this visit. "):"")+t.localPracticeNote));
       return;
     }

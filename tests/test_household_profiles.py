@@ -975,7 +975,7 @@ async def test_simultaneous_leaks_share_one_valve(hass, factory, outcome):
             "valves": [choice["binding"]],
         },
     )
-    from custom_components.alarmmesh.preview import whole_home_preview
+    from custom_components.alarmmesh.preview import hazard_route, whole_home_preview
 
     panel = entry.runtime_data.panel
     for state, assumed, reason in (
@@ -990,6 +990,8 @@ async def test_simultaneous_leaks_share_one_valve(hass, factory, outcome):
         assert len(preview["hazards"]) == 2
         for route in preview["hazards"]:
             assert not route["phones"] and not route["paused"]
+            drill = hazard_route(panel, "water", route["source"])
+            assert drill["readonly"] and drill["valves"] == route["valves"]
             (valve,) = route["valves"]
             assert valve["reason"] == reason
             assert valve["eligible"] == (state == "open")

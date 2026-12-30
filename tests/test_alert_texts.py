@@ -338,6 +338,19 @@ async def test_preview_shows_what_the_phone_receives(hass, devices, hass_ws_clie
         "private": True,
         "opens_incident": True,
     }
+    for kind, source in [("water", leak.id), ("smoke", smoke.entity_id)]:
+        request = {"type": "alarmmesh/route", "source": source}
+        if kind != "smoke":
+            request["kind"] = kind
+        await client.send_json_auto_id(request)
+        drill = (await client.receive_json())["result"]
+        assert drill["readonly"] and drill["notification_preview"]["private"]
+        assert "Wasruimte" not in str(drill["notification_preview"])
+        assert "Landing" not in str(drill["notification_preview"])
+    await client.send_json_auto_id(
+        {"type": "alarmmesh/route", "kind": "co", "source": leak.id}
+    )
+    assert (await client.receive_json())["error"]["code"] == "invalid_preview"
     long = await preview("water", leak.id, "x" * (MAX_LENGTH + 1))
     assert long["error"]["code"] == "alert_text_too_long"
     unknown = await preview("co", leak.id, "x")

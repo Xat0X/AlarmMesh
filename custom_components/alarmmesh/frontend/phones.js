@@ -1,5 +1,5 @@
-import { normalSearch, searchTerms, otherSources, hazardKeys, kindIcons, hazardData, soundEntry, soundGroups, el, icon, button } from "./ui.js?v=0.2.0-beta.21";
-import { TEXT } from "./translations.js?v=0.2.0-beta.21";
+import { normalSearch, searchTerms, otherSources, hazardKeys, kindIcons, hazardData, soundEntry, soundGroups, el, icon, button } from "./ui.js?v=0.2.0-beta.22";
+import { TEXT } from "./translations.js?v=0.2.0-beta.22";
 
 Object.assign(TEXT.nl, {
   findTask: "Snel zoeken", taskHint: "Taak of naam zoeken", noTasks: "Geen resultaat. Probeer een kortere naam of een alarmsoort.",

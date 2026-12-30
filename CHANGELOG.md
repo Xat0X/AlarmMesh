@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0-beta.22 — 2026-12-30
+
+- Follow a silent drill on your own floors. Open a room for the detector details or switch to **List** without restarting the walkthrough.
+- Try **What if something goes offline?** to remove a source, phone, siren or valve from the exercise. Add a second detector of the same kind to see shared destinations and separate incidents. These changes last only in the open drill.
+- Individual drills and the whole-home check use the same route assessment across all seven alarm types. The phone preview includes the reason, text, urgency and sound or channel when available. Privacy preferences still apply.
+- Water incidents show a close request separately from position feedback. The current FK-BV05 percentage appears only with a matching position source. Recovery never reopens a valve.
+- Review opened, viewed and completed drills and changes in destination counts on this device. Choose automatic, reduced or disabled motion in **Settings → Colour theme and motion**.
+- Linked sound and climate actions remain off by default. A drill sends no commands or notifications. Physical operation and phone delivery require separate checks.
+
 ## 0.2.0-beta.21 — 2026-12-30
 
 - Choose **Full route** to see a silent smoke drill at a glance, or **Step by step** to follow the source, siren start requests, phone notifications and any extra actions. Pause, go back, skip ahead or replay without sending commands.

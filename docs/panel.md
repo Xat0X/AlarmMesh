@@ -4,9 +4,24 @@
 
 ## Kleurenthema
 
-Ga naar **Instellingen → Kleurenthema** en tik op een voorbeeld. Je ziet de verandering meteen. Kies **Poollicht** (standaard), **Duin & den**, **Grafiet & goud** of **Klassiek** voor de vertrouwde blauwgroene kleuren. Home Assistant bepaalt of je de lichte of donkere variant ziet. Alarmen en waarschuwingen houden hun eigen kleuren en tekst.
+Ga naar **Instellingen → Kleurenthema en beweging** en tik op een voorbeeld. Je ziet de verandering meteen. Kies **Poollicht** (standaard), **Duin & den**, **Grafiet & goud** of **Klassiek** voor de vertrouwde blauwgroene kleuren. Home Assistant bepaalt of je de lichte of donkere variant ziet. Alarmen en waarschuwingen houden hun eigen kleuren en tekst.
 
 De keuze geldt voor je Home Assistant-account in deze browser of app, ook op de AlarmMesh-dashboardkaarten en de incidentpagina van een melding. Via **Instellingen → Woning indelen** kun je het thema aan je account koppelen. Kies op het andere toestel **Haal accountthema op**. De overige keuzes blijven lokaal. Als lokale opslag geblokkeerd is, geldt de keuze zolang het paneel open blijft. Je woningindeling en alarmregels blijven ongewijzigd.
+
+Bij **Beweging** volgt **Automatisch** je systeeminstelling. Met **Verminderd** verdwijnen de animaties en bedien je de oefening stap voor stap. **Uit** schakelt ook overgangen uit. Deze keuze blijft op je toestel.
+
+## Je alarmroute oefenen
+
+Kies **Woning → Stille oefening** en een melder. Bij rook opent **Hele route** de lijst en start **Stap voor stap** op de woningkaart. Bij de andere alarmsoorten zie je de route meteen. Wissel met **Woning** en **Lijst** van weergave. Tik op een kamer om de naam van de melder en de route te zien. Je kunt pauzeren, teruggaan en de laatste stap afronden.
+
+- **Wat als iets uitvalt?** laat een bron, telefoon, sirene of kraan wegvallen. Vink bijvoorbeeld je enige telefoon aan. Je ziet welke andere acties nog mogelijk zijn. **Uitval wissen** herstelt het voorbeeld. Home Assistant houdt dezelfde instellingen.
+- Voeg eventueel een tweede oefenmelder van dezelfde soort toe. Laat daarna één melding herstellen. Twee lekkages kunnen één kraan delen. Per incident kan wel een aparte melding naar dezelfde telefoon gaan.
+- Bekijk het voorbeeld per telefoon. Tekst, geluid of kanaal en prioriteit volgen de beschikbare instellingen. De keuze om privégegevens te verbergen geldt ook voor de melding in de oefening.
+- In het Logboek van een waterincident zie je wat de kraan heeft teruggemeld. Een verstuurde opdracht bewijst nog geen sluiting. Een actuele positie staat los van de eerdere gebeurtenissen. AlarmMesh opent de kraan nooit bij herstel.
+
+**Woningcontrole → Stille oefeningen** onderscheidt geopend, route bekeken en alle stappen doorlopen. De laatste volledige oefening zonder gesimuleerde uitval is het vergelijkingspunt. Tot die tijd zie je de laatste geopende oefening. Een gewijzigde route kan bijvoorbeeld één telefoon minder hebben. Via dit scherm kun je de historiek wissen of een herinnering na 30 dagen aanzetten. De historiek bevat maximaal 100 voorbeelden gedurende 90 dagen per account en integratie op dit toestel. Als opslag niet lukt, blijft ze alleen dit bezoek zichtbaar.
+
+Een oefening verstuurt geen meldingen of opdrachten. De volgorde dient als uitleg. Een echt alarm krijgt voorrang. Een afgeronde oefening bewijst geen werking van de apparaten.
 
 ## Woning en Logboek
 
@@ -44,13 +59,13 @@ Open **AlarmMesh** in de zijbalk van Home Assistant. Onderaan een klein scherm v
 - Kies **Melders → Melder toevoegen → Veiligheidsmelders** en open **Configureren** in Home Assistant. Kies je toestel of voeg een eigen alarmingang toe. Zoek in AlarmMesh op naam, ruimte of verdieping. Met **Groepering** kies je verdieping, ruimte of alarmsoort. Kies **Geen** voor één lijst. Open een melder om te zien wat die ondersteunt. Via **Tekst op telefoon** pas je de eigen woorden aan.
 - **Alarmgroepen** toont per kaart de melders, telefoons en acties. Tik op een onderdeel om het te wijzigen. Met de pijl omlaag of **Route** bekijk je de volledige route. **Alarmgroepen → Nieuwe groep** biedt de alarmsoorten van de gekozen melders. Geef de groep een naam en kies melders en telefoons. Kies alleen gewenste acties. Controleer de route vóór het bewaren. Bij rook is de telefoonlijst gedeeld. Wie acties mag starten en welke sirenes meeklinken zijn aparte keuzes. De sectieknoppen bovenaan springen naar de juiste keuze. De zoekopdracht beperkt ook *Kies getoonde*. Een actie of sirene wordt nooit door zo’n bulkkeuze geactiveerd.
 - **Woning → Telefoons** toont de keuzes **Per alarm** en **Per telefoon**. Tik bij een alarm op een telefoon of bij een telefoon op een alarm. Daar pas je de ontvanger, het geluid en de prioriteit aan. **Ontvangers** opent de hele lijst. Alleen kijken schakelt niets in. De voorbeelden volgen de actuele privacykeuze. Zie de [telefoongids](phone-alerts.md).
-- **Woning → Stille oefening** toont de verwachte route. Bij meerdere melders kies je eerst de bron. Kies bij een rookmelder **Hele route** voor het overzicht of **Stap voor stap** voor uitleg per bestemming. Je kunt pauzeren, teruggaan en opnieuw afspelen. Bij verminderde beweging kies je zelf de volgende stap. De volgorde is alleen ter uitleg. Er wordt niets naar apparaten gestuurd. Het **Logboek** toont lokaal maximaal 100 geopende voorbeelden van de laatste 90 dagen. Bij geblokkeerde opslag blijven ze alleen dit bezoek zichtbaar. In **Woningcontrole → Stille oefeningen** zie je per melder de laatste oefening en gewijzigde routes. Je kunt de historiek wissen of na 30 dagen een herinnering in dat overzicht laten tonen.
+- **[Woning → Stille oefening](#je-alarmroute-oefenen)** laat zien wie een melding zou krijgen en wat er bij uitval overblijft.
 - **Logboek** toont de 100 recentste gebeurtenissen. Tik onderaan op **Oudere gebeurtenissen** of bovenaan op **Nieuwere gebeurtenissen**. Zoeken en filteren werkt over de hele bewaarde geschiedenis. De aparte lijst met rookmeldingen en sireneopdrachten verschijnt als je die openklapt.
 - **Woning → Onderhoud** bundelt verbinding, batterij en testinformatie. Open een melder voor de details. Met **Meldingen op telefoon** kies je wie onderhoudsberichten ontvangt. Open **Herinneringen** en kies een rookmelder om een herinnering in te stellen of te wijzigen. Je kunt ook rechtstreeks op een waarschuwing op Woning tikken. Bij het tandwiel vind je toestelondersteuning en de installatiehulp met diagnose.
 
 ## Find a task
 
-Open **Settings → Colour theme** and tap a preview to apply **Aurora** (default), **Dune & Pine**, **Graphite & Gold** or **Classic** (the original teal palette). Home Assistant controls light and dark mode. Alarm and warning colours and labels stay consistent.
+Open **Settings → Colour theme and motion** and tap a preview to apply **Aurora** (default), **Dune & Pine**, **Graphite & Gold** or **Classic** (the original teal palette). Home Assistant controls light and dark mode. Alarm and warning colours and labels stay consistent.
 
 The panel, dashboard cards and phone incident view share the choice for your Home Assistant account in this browser or app. To opt in across devices, open **Settings → Arrange Home → Save and sync**. On the other device choose **Load account theme**. The layout stays local. If storage is blocked, the choice lasts while the panel stays open. It leaves your layout and alarm rules unchanged.
 
@@ -67,6 +82,8 @@ The administration panel follows the width available beside the Home Assistant s
 - **Home → Maintenance** puts battery, fault, connectivity and test information together. Expand a detector for details. **Settings** also links to device support.
 - **Logbook** shows the newest 100 events first, grouped by date. Use **Older events** and **Newer events** to move through the results. Search and filters cover the full retained history. The separate smoke and sounder history loads when expanded and counts starts across the entire selected period, even when only one page is visible. A request accepted by Home Assistant does not confirm delivery to a phone or the physical result of a command.
 - **Incident details** opens an alarm during group editing. **Continue editing** returns to the interrupted form in this panel for the same account. Review any changed choices. Closing the panel or signing out ends the in-memory interruption.
+
+Under **Settings → Colour theme and motion**, **Automatic** follows your system. **Reduced** removes animation and starts the walkthrough in manual mode. **Off** also removes transitions. Motion preferences stay on this device.
 
 ## Read the panel at a glance
 
@@ -99,7 +116,13 @@ is labelled separately. Missing or unrelated feedback leaves activation
 unconfirmed. A reported state cannot establish that the siren was audible.
 The map keeps the start result visible when a later stop is recorded.
 
-In **Home → Silent practice**, choose a smoke detector and select **Full route** to see all destinations immediately. **Step by step** highlights each part of the preview. Pause, go back or replay at any time. With reduced motion enabled, advance manually. The order illustrates the route and does not predict actual timing. The dotted lines lead from the simulated source to the detectors and phones selected by your settings. Add a second practice detector to see where routes meet. For a water leak or CO exercise, choose a detector here or start **Silent practice** beside its name in **Groups**. The map shows the phones for that detector’s groups, or the default phones if it has no group. The exercise runs on screen. Any active alarm takes priority.
+For a guided smoke drill choose **Home → Silent practice → Step by step**. Choose **Full route** to start with the list. Other kinds open directly on the route. Switch between **Home** and **List** at any step. Open a room to inspect the detector. You can pause, go back or finish manually.
+
+Open **What if something goes offline?** and select a detector, phone, siren or valve. **Reset outages** or closing the drill clears these choices. They only affect this preview. A second detector of the same kind lets you follow shared routes and simulate recovery one source at a time. Two leak incidents can share a close request and still send separate phone notifications.
+
+Select a phone to read its example and see the route, urgency, sound or channel where available. Private alerts keep personal text out of the example. For a water incident, the timeline separates the request from recorded position feedback. An active incident can also show the latest percentage from the matching position source. Recovery leaves the valve alone.
+
+**Whole-home check → Silent drills** distinguishes opened, viewed and completed previews. A single-source walkthrough completed without a simulated outage provides the comparison baseline. Until then, the latest opening is used. A change in the number of phones, sirens or valves appears beside the detector. Optional 30-day reminders are local. A completed walkthrough cannot confirm device operation.
 
 Open an incident from the overview or from its phone alert to follow the recorded route. Start requests, siren feedback and phone notification results come from that incident's records. The phone result shows what Home Assistant processed. Older incidents can have incomplete route history.
 
@@ -505,7 +528,7 @@ Open **Home → Silent practice** or **Detectors → a detector → What happens
 
 Smoke alerts carry the incident's relative HA URL in both mobile notification fields. Opening it requires the usual panel permissions. Incident observations follow the activity history limit of 30 days and 1,000 entries. A missing reference opens an explanation. [Companion notification links](https://companion.home-assistant.io/docs/notifications/notifications-basic/#opening-a-url)
 
-In a UI-managed dashboard, register `/alarmmesh-assets/dashboard.js?v=0.2.0-beta.21` once as a **JavaScript module** under **Settings → Dashboards → Resources** (advanced mode). Then **Edit dashboard → Add card → AlarmMesh**. For a manual card, use `type: custom:alarmmesh-family-card`. In YAML-managed dashboards declare the same URL under `lovelace.resources` with `type: module`. The card uses the panel's administrator permissions. [Home Assistant custom dashboard cards](https://developers.home-assistant.io/docs/frontend/custom-ui/custom-card/)
+In a UI-managed dashboard, register `/alarmmesh-assets/dashboard.js?v=0.2.0-beta.22` once as a **JavaScript module** under **Settings → Dashboards → Resources** (advanced mode). Then **Edit dashboard → Add card → AlarmMesh**. For a manual card, use `type: custom:alarmmesh-family-card`. In YAML-managed dashboards declare the same URL under `lovelace.resources` with `type: module`. The card uses the panel's administrator permissions. [Home Assistant custom dashboard cards](https://developers.home-assistant.io/docs/frontend/custom-ui/custom-card/)
 
 For maintenance, open **Detectors → a detector → Record maintenance**. Choose a date and the type of entry. After a lost reply, use **Check saved entry**. The journal retains the latest 500 entries per integration and binds each to the registered detector identity. The [five-minute family tour and local evidence](family-review.md) cover all four tasks.
 

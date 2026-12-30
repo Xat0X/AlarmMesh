@@ -1,5 +1,5 @@
-import { activeReadings, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.21";
-import { incidentDetail, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=0.2.0-beta.21";
+import { activeReadings, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.22";
+import { incidentDetail, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=0.2.0-beta.22";
 
 export const withIncidents = Base => class extends Base {
   reviewAction(target, operation, label, name, revision = this.data.followup.revision) {
@@ -332,14 +332,49 @@ export const withIncidents = Base => class extends Base {
     for(const valve of valves) {
       const {binding}=valve, name=this.valveLabel(binding);
       recorded.push(["valve",binding.target,valve.events.map(e=>t[e.result]||t.guide_unknown)]);
-      const current=this.data.valve_choices?.find(v=>v.binding.target===binding.target && v.binding.identity===binding.identity);
       const heading=el("h3",name);
       heading.prepend(icon("water-pump"));
       timeline.append(heading);
       if(name!==binding.target) timeline.append(el("small",binding.target));
       if(valve.incident && valve.incident!==row.id) timeline.append(el("p",t.valveShared));
-      if(row.status==="active" && Number.isFinite(current?.position))
-        now.push(el("small",name+" · "+say("Huidige stand","Current position")+" "+current.position+"%"));
+      const latest=valve.events.at(-1)?.result;
+      const waiting=latest==="valve_sent" && row.status==="active";
+      const confirmed=["valve_already_closed","valve_confirmed"].includes(latest);
+      const label=waiting ? say("Sluitopdracht verstuurd · wacht op de stand","Close request sent · waiting for position") :
+        latest==="valve_sent" || !latest ? t.valve_unconfirmed : t[latest] || t.guide_unknown;
+      // The line reports recorded events only. An unavailable or skipped
+      // request never acquires an invented "sent" stage.
+      const sent=valve.events.some(e=>e.result==="valve_sent");
+      const progress=el("div",undefined,"valve-journey");
+      progress.setAttribute("role","list");
+      progress.setAttribute("aria-label",name);
+      const point=(symbol,text,state)=>{
+        const item=el("div");
+        item.setAttribute("role","listitem");
+        item.dataset.outcome=state;
+        item.append(icon(symbol),el("small",text));
+        progress.append(item);
+      };
+      point("water-alert",say("Lek gemeld","Leak reported"),"recorded");
+      if(sent) point("send-outline",say("Opdracht verstuurd","Request sent"),"recorded");
+      if(confirmed) point("check-circle-outline",latest==="valve_already_closed" ?
+        say("Al dicht","Already closed"):say("Dicht gemeld","Reported closed"),"reported");
+      else if(waiting) point("clock-outline",say("Wacht op stand","Awaiting position"),"waiting");
+      else point("alert-outline",label,"uncertain");
+      if(row.ended) point("water-off",t[kind+"_"+row.status]||t.guide_unknown,"recorded");
+      timeline.append(progress);
+      if(row.ended) timeline.append(el("small",say("Geen automatische heropening bij herstel.","No automatic reopening on recovery.")));
+      // A present-day reading is separate from the last recorded event.
+      const current=this.data.valve_choices?.find(v=>binding.identity && binding.position &&
+        v.binding.target===binding.target && v.binding.identity===binding.identity && v.binding.position===binding.position);
+      if(row.status==="active" && Number.isFinite(current?.position) && current.position>=0 && current.position<=100) {
+        const reading=el("small",name+" · "+say("Huidige stand","Current position")+" "+current.position+"%","valve-percent");
+        const gauge=el("meter");
+        gauge.min=0; gauge.max=100; gauge.value=current.position;
+        gauge.setAttribute("aria-label",reading.textContent);
+        reading.append(gauge);
+        now.push(reading);
+      }
       for(const event of valve.events) {
         const status=el("p",undefined,"valve-step");
         const done=["valve_confirmed","valve_already_closed"].includes(event.result);

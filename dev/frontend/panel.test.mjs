@@ -5064,6 +5064,17 @@ test("water timeline distinguishes acceptance, a sent command and later position
   assert.deepEqual([...list.querySelectorAll(".valve-step,.phone-step")].map(r=>r.dataset.state || "phone"),["sent","phone","confirmed"]);
   assert.match(list.textContent,/Accepted by Home Assistant/);
   assert.match(root.querySelector(".event-trail").textContent,/Current position 0%/);
+  const journey=()=>root.querySelector(".valve-journey");
+  assert.match(journey().textContent,/Leak reported.*Request sent.*Reported closed/);
+  water.valves[0].events.pop();
+  data.valve_choices=[{binding:{...binding,position:"sensor.replaced"},name:"Main",position:0}];
+  transport.callbacks.at(-1)(data);
+  assert.match(journey().textContent,/Awaiting position/);
+  assert.equal(root.querySelector(".valve-percent"),null);
+  water.valves[0].events.push({observed_at:at(5),result:"valve_unconfirmed"});
+  transport.callbacks.at(-1)(data);
+  assert.ok(journey().querySelector('[data-outcome="uncertain"]'));
+  assert.doesNotMatch(journey().textContent,/Reported closed/);
   assert.deepEqual(calls,[]);panel.remove();
 });
 
@@ -5317,7 +5328,7 @@ test("theme changes survive blocked storage in the panel and expose the limitati
 });
 
 test("a palette update reaches the same account on other cards and tabs until disconnected",async () => {
-  const {ThemePreference}=await import("../../custom_components/alarmmesh/frontend/themes.js?v=0.2.0-beta.21");
+  const {ThemePreference}=await import("../../custom_components/alarmmesh/frontend/themes.js?v=0.2.0-beta.22");
   const prior = globalThis.localStorage;
   const store = new Map();
   globalThis.localStorage={getItem:key=>store.get(key),setItem:(key,value)=>store.set(key,value)};
@@ -5342,7 +5353,7 @@ test("a palette update reaches the same account on other cards and tabs until di
 });
 
 test("beta19 route replacement preserves settings and rejects conflicting phone profiles",async()=>{
-  const {replacementSteps}=await import("../../custom_components/alarmmesh/frontend/phones.js?v=0.2.0-beta.21");
+  const {replacementSteps}=await import("../../custom_components/alarmmesh/frontend/phones.js?v=0.2.0-beta.22");
   const d=normal(),old="mobile_app_old",next="mobile_app_new";
   d.automation={settings:{enabled:false,revision:7,recovery:false,recipients:[{service:old,enabled:true,profile:{platform:"ios",identity:"a",sound:"wind"}}]},phone_metadata:{[next]:{platform:"ios",identity:"b"}}};
   d.water_leak={configured_phones:[old],sources:[]};
@@ -5361,7 +5372,7 @@ test("beta19 route replacement preserves settings and rejects conflicting phone 
   assert.equal(replacementSteps(d,"phone",old,next,false).at(-1).blocked,true);
 });
 test("beta19 detector review keeps history and separates text from group transfer",async()=>{
-  const {replacementSteps}=await import("../../custom_components/alarmmesh/frontend/phones.js?v=0.2.0-beta.21");
+  const {replacementSteps}=await import("../../custom_components/alarmmesh/frontend/phones.js?v=0.2.0-beta.22");
   const d=normal();d.alert_texts={revision:2};
   d.water_leak={incidents:[{source:"a"}],sources:[{key:"a",alert_text:{text:"test",current:true}},{key:"b",state:"off"}]};
   d.hazard_groups=[{kind:"water",id:"g",name:"Water",members:["a"],phones:[],valves:[{target:"valve.sim"}]}];
@@ -5372,7 +5383,7 @@ test("beta19 detector review keeps history and separates text from group transfe
   assert.equal(replacementSteps(d,"water","a","bad",false)[0].blocked,true);
 });
 test("beta19 rule overlap accounts for midnight, disabled actions and adjacent windows",async()=>{
-  const {overlaps}=await import("../../custom_components/alarmmesh/frontend/climate.js?v=0.2.0-beta.21");
+  const {overlaps}=await import("../../custom_components/alarmmesh/frontend/climate.js?v=0.2.0-beta.22");
   const rule={enabled:true,source:"first",device:{id:"fan"},from:"21:00",until:"05:00"};
   const rows=["04:00","05:00","12:00"].map(from=>({rule:{...rule,source:from,from,until:"13:00"}}));
   assert.equal(overlaps(rule,rows).length,1);assert.equal(overlaps({...rule,enabled:false},rows).length,0);
@@ -5512,4 +5523,120 @@ test("no redundant detector totals until filtering, and a distinct ungrouped opt
     assert.deepEqual(calls,[]);
     panel.remove();
   }
+});
+
+test("beta22 shared valves, per-incident recipients and local failure projection", async()=>{
+  const {practiceModel,scenario}=await import("../../custom_components/alarmmesh/frontend/practice.js");
+  const {panel,transport,calls}=setup(), d=normal(), keys=["sink","washer"];
+  d.water_leak={sources:keys.map(key=>({key,name:key,state:"off",phones:["mobile_app_sim"]})),incidents:[]};
+  const raw=keys.map(source=>({kind:"water",source,state:"off",paused:false,groups:[],targets:[],
+    phones:[{target:"mobile_app_sim",eligible:true,reason:"preview_eligible"}],
+    valves:[{name:"Main",target:"valve.main",eligible:true,reason:"preview_eligible"}]}));
+  transport.callbacks.at(-1)(d);
+  const snapshot=JSON.stringify([d,raw]), sim=scenario();
+  const preview=()=>practiceModel(panel,"water",keys,raw,sim);
+  assert.equal(preview().active("phone").length,2);
+  assert.deepEqual(preview().active("valve")[0].from,keys);
+  sim.missing.add("source:sink");
+  assert.equal(preview().active("phone").length,1);
+  assert.deepEqual(preview().active("valve")[0].from,["washer"]);
+  sim.missing.add("valve:valve.main");
+  assert.equal(preview().active("valve").length,0);
+  sim.missing.clear();
+  sim.missing.add("phone:mobile_app_sim");
+  assert.equal(preview().active("phone").length,0);
+  assert.equal(preview().active("valve").length,1);
+  assert.equal(JSON.stringify([d,raw]),snapshot);
+  assert.deepEqual(calls,[]);
+  panel.remove();
+});
+
+test("beta22 walkthrough, aborted simulation, settings delta and scoped history", async t=>{
+  const prior=globalThis.localStorage, store=new Map();
+  globalThis.localStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
+  const {panel,transport,root,calls}=setup();
+  t.after(()=>{panel.remove();globalThis.localStorage=prior;});
+  panel.dataset.motion="off";
+  panel._hass.user.id="sim";
+  const d=normal(), id=d.sources[0].entity_id;
+  d.automation={settings:{enabled:true,recipients:[{service:"mobile_app_secret",enabled:true}]},
+    recipients:[{name:"Private phone",service:"mobile_app_secret"}]};
+  transport.callbacks.at(-1)(d);
+  panel._hass.callWS=async m=>{
+    calls.push(m);
+    return {readonly:true,revision:0,targets:[],groups:[],phones:[
+      {target:"mobile_app_secret",selected:true,eligible:true,enabled:true,reason:"preview_eligible",profile:{platform:"android",critical:true}}],
+      notification_preview:{title:"Simulation",message:"Private text"}};
+  };
+  panel.openDialog({kind:"route",id});await tick();
+  const stage=()=>panel.practices[0].stage;
+  assert.equal(stage(),"opened");
+  root.querySelector(".practice-modes button:last-child").click();
+  assert.equal(stage(),"viewed");
+  assert.equal(root.querySelector(".floor-route-map").dataset.playback,"paused");
+  const next=()=>root.querySelector('[data-guide="next"]').click();
+  next();
+  assert.match(root.querySelector(".guide-stage").textContent,/Private text.*alarm_stream/);
+  const fail=root.querySelector('.practice-if input[value^="phone:"]');
+  fail.checked=true;fail.onchange();
+  assert.equal(root.querySelector(".practice-examples"),null);
+  root.querySelector('[data-guide="play"]').click();next();next();
+  assert.equal(stage(),"viewed");
+  root.querySelector(".practice-if > button").click();
+  root.querySelector('[data-guide="play"]').click();next();next();
+  assert.equal(stage(),"completed");
+  panel.closeDialog();
+  d.automation.settings.recipients=[];
+  panel.recordPractice({kind:"route",id});
+  const parent=document.createElement("section");
+  panel.practiceReview(parent,[{key:"smoke:"+id,id,kind:"smoke",name:"Detector",smoke:true}]);
+  assert.match(parent.textContent,/Walkthrough complete.*Phones 1 → 0/);
+  panel.practiceKey=null;panel.loadPractices();
+  assert.equal(panel.practices[1].stage,"completed");
+  assert.doesNotMatch([...store.values()].join(""),/mobile_app_secret|Private phone|Private text/);
+  assert.deepEqual(calls,[{type:"alarmmesh/route",source:id}]);
+});
+
+for (const [kind,field] of Object.entries({heat:"heat",co:"carbon_monoxide",gas:"gas",water:"water_leak",level:"level",manual:"manual"})) {
+  test("beta22 "+kind+" drill uses read-only decisions, hides stale private content and rejects stale revisions",async()=>{
+    const {panel,transport,root,calls}=setup(),d=normal(),id="test-"+kind;
+    d[field]={sources:[{key:id,kind,name:"Detector",state:"off",phones:["mobile_app_sim"]}],incidents:[]};
+    d.phone_preferences={private_alerts:true};
+    d.routing_revision=3;
+    transport.callbacks.at(-1)(d);
+    let revision=3;
+    panel._hass.callWS=async m=>{
+      calls.push(m);
+      return {kind,source:id,state:"off",entry_id:d.entry_id,routing_revision:revision,settings_revision:0,revision:0,readonly:true,
+        phones:[{target:"mobile_app_sim",eligible:true,reason:"preview_eligible"}],groups:[],targets:[],
+        notification_preview:{title:"Private room",message:"Private message",private:false},
+        valves:kind==="water"?[{target:"valve.main",name:"Main",reason:"valve_already_closed",eligible:false}]:[]};
+    };
+    const open=async()=>{panel.openDialog({kind:"coDrill",hazard:kind,id});await tick();};
+    await open();
+    assert.equal(root.querySelector(".hazard-exercise alarmmesh-floor-routes").links.length,1);
+    assert.doesNotMatch(root.querySelector(".drill-phone").textContent,/Private room|Private message/);
+    if(kind==="water")assert.match(root.querySelector(".route-warning").textContent,/Reported closed/);
+    panel.closeDialog();revision=2;await open();
+    assert.equal(root.querySelector(".hazard-exercise alarmmesh-floor-routes"),null);
+    assert.ok(root.querySelector(".hazard-exercise").textContent.includes(panel.t.previewStale));
+    assert.deepEqual(calls,[0,1].map(()=>({type:"alarmmesh/route",kind,source:id})));
+    panel.remove();
+  });
+}
+
+test("beta22 motion choice belongs to the local account and never syncs via HA",t=>{
+  const prior=globalThis.localStorage,store=new Map();
+  globalThis.localStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
+  const {panel,root,calls,transport}=setup();
+  t.after(()=>{panel.remove();globalThis.localStorage=prior;});
+  const login=id=>{panel.hass={...panel._hass,user:{id,is_admin:true}};transport.callbacks.at(-1)(normal());};
+  login("A");
+  panel.go("settings");
+  const picker=root.querySelector(".motion-choice select");
+  picker.options[2].selected=true;picker.onchange();
+  assert.equal(panel.dataset.motion,"off");
+  login("B");assert.equal(panel.dataset.motion,"auto");
+  login("A");assert.equal(panel.dataset.motion,"off");
+  assert.deepEqual(calls,[]);
 });

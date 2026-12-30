@@ -1740,12 +1740,15 @@ async def test_shared_heat_smoke_target(hass, devices, first, clear_first, resta
             {**edit, "revision": revision, "sirens": [binding(hass, siren)]},
         )
 
-    from custom_components.alarmmesh.preview import whole_home_preview
+    from custom_components.alarmmesh.preview import hazard_route, whole_home_preview
 
     preview = whole_home_preview(panel)
     assert preview["readonly"] and len(preview["rows"]) == 2
     (route,) = preview["hazards"]
     assert route["kind"] == "heat" and route["source"] == key and not route["paused"]
+    drill = hazard_route(panel, "heat", key)
+    assert drill["targets"] == route["targets"] and drill["readonly"]
+    assert "apply_sound" in drill["phones"][0]
     (receiver,) = route["targets"]
     assert receiver["eligible"] and len(receiver["via"]) == 2
     (phone,) = route["phones"]
@@ -1753,6 +1756,7 @@ async def test_shared_heat_smoke_target(hass, devices, first, clear_first, resta
     hass.services.async_remove("notify", "mobile_app_laundry")
     (route,) = whole_home_preview(panel)["hazards"]
     assert route["phones"][0]["reason"] == "recipient_unavailable"
+    assert hazard_route(panel, "heat", key)["phones"] == route["phones"]
     hass.services.async_register("notify", "mobile_app_laundry", notify)
     assert not calls and not messages and not panel.linking.attempted
     assert not panel.effects.episodes and not panel.snapshot()["heat"]["incidents"]

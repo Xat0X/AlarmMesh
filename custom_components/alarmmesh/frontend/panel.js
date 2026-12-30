@@ -1,21 +1,21 @@
-import { ThemePreference, themePicker } from "./themes.js?v=0.2.0-beta.21";
-import { startButton, startGuide, guideTitle } from "./getting-started.js?v=0.2.0-beta.21";
-import { checkButton, homeCheck } from "./home-check.js?v=0.2.0-beta.21";
-import { exercise, careView, detectorFloorRoute, practiceChoice } from "./family.js?v=0.2.0-beta.21";
-import { trendDialog, displayPrefs, historyText, openTrend, patchReadings, observeMetrics } from "./climate-history.js?v=0.2.0-beta.21";
-import { climateText, syncLayout, renderClimate, unavailableReadings, climateDialog, addDetectorDialog, climateChoices, waterGuide, climateIndex, openReading } from "./climate.js?v=0.2.0-beta.21";
-import { TEXT } from "./translations.js?v=0.2.0-beta.21";
-import { deviceReportView } from "./device-reports.js?v=0.2.0-beta.21";
-import { Drafts } from "./drafts.js?v=0.2.0-beta.21";
+import { ThemePreference, themePicker } from "./themes.js?v=0.2.0-beta.22";
+import { startButton, startGuide, guideTitle } from "./getting-started.js?v=0.2.0-beta.22";
+import { checkButton, homeCheck } from "./home-check.js?v=0.2.0-beta.22";
+import { exercise, careView, hazardExercise, practiceChoice } from "./family.js?v=0.2.0-beta.22";
+import { trendDialog, displayPrefs, historyText, openTrend, patchReadings, observeMetrics } from "./climate-history.js?v=0.2.0-beta.22";
+import { climateText, syncLayout, renderClimate, unavailableReadings, climateDialog, addDetectorDialog, climateChoices, waterGuide, climateIndex, openReading } from "./climate.js?v=0.2.0-beta.22";
+import { TEXT } from "./translations.js?v=0.2.0-beta.22";
+import { deviceReportView } from "./device-reports.js?v=0.2.0-beta.22";
+import { Drafts } from "./drafts.js?v=0.2.0-beta.22";
 
-import { normalSearch, searchTerms, elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, kindIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.21";
-import { withGroups } from "./groups.js?v=0.2.0-beta.21";
-import { withPhones } from "./phones.js?v=0.2.0-beta.21";
+import { normalSearch, searchTerms, elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, kindIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.22";
+import { withGroups } from "./groups.js?v=0.2.0-beta.22";
+import { withPhones } from "./phones.js?v=0.2.0-beta.22";
 
-import { withHome } from "./home.js?v=0.2.0-beta.21";
-import { withDevices } from "./devices.js?v=0.2.0-beta.21";
-import { withActivity } from "./activity.js?v=0.2.0-beta.21";
-import { withIncidents } from "./incidents.js?v=0.2.0-beta.21";
+import { withHome } from "./home.js?v=0.2.0-beta.22";
+import { withDevices } from "./devices.js?v=0.2.0-beta.22";
+import { withActivity } from "./activity.js?v=0.2.0-beta.22";
+import { withIncidents } from "./incidents.js?v=0.2.0-beta.22";
 Object.assign(TEXT.nl, climateText.nl, historyText.nl, {openMaintenance:"Bekijk onderhoud", waitingForReading:"Nog geen actuele gegevens van Home Assistant. Je kunt wachten of opnieuw proberen."});
 Object.assign(TEXT.en, climateText.en, historyText.en, {openMaintenance:"View maintenance", waitingForReading:"Still waiting for live data from Home Assistant. You can wait or retry."});
 const mainPages = [
@@ -33,6 +33,29 @@ const toggledViews = {devices:["devices", "rooms"], rooms:["devices", "rooms"], 
 const parentPage = { climate:"devices", rooms: "devices", phones: "groups", maintenance: "overview", incidents: "overview",
   matterHelp: "settings", catalog: "settings", diagnostics: "settings" };
 const panelViews = new Set(["settings", ...mainPages.map(([page]) => page), ...Object.keys(parentPage)]);
+
+// Compare stable keys during a live refresh only. Navigation and real alarms
+// always paint immediately without a highlight.
+function highlightChanges(before, after, page) {
+  const pulse=node=>node?.classList.add("updated-once");
+  const rows=(host,selector)=>[...host.querySelectorAll(selector)];
+  if (page==="overview") {
+    const current=after.querySelector(".status-board");
+    if (current && before.querySelector(".status-board")?.dataset.state!==current.dataset.state) pulse(current);
+    const rooms=new Map(rows(before,".floor-room[data-sticky]").map(r=>[r.dataset.sticky,r.dataset.state]));
+    for (const r of rows(after,".floor-room[data-sticky]")) if (rooms.has(r.dataset.sticky) && rooms.get(r.dataset.sticky)!==r.dataset.state) pulse(r);
+  } else if (page==="maintenance") {
+    const batteries=new Map(rows(before,".maintenance-device").map(d=>[d.dataset.source,d.querySelector(".battery-summary")?.textContent]));
+    for (const d of rows(after,".maintenance-device")) {
+      const meter=d.querySelector(".battery-summary");
+      if (meter && batteries.has(d.dataset.source) && batteries.get(d.dataset.source)!==meter.textContent) pulse(meter);
+    }
+  } else if (page==="activity") {
+    const latest=before.querySelector(".activity-row time")?.dateTime;
+    if (latest) for (const row of rows(after,".activity-row").slice(0,3))
+      if (Date.parse(row.querySelector("time")?.dateTime)>Date.parse(latest)) pulse(row);
+  }
+}
 
 export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActivity(withDevices(withHome(HTMLElement)))))) {
   constructor() {
@@ -502,7 +525,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0-beta.21";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0-beta.22";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const brand = el("div", undefined, "brand");
@@ -670,7 +693,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
 
       if (!data.sources.length && !otherSources(data).length && !["overview", "devices", "maintenance", "settings", "climate", "rooms"].includes(this.page) && !(this.page === "activity" && data.climate?.rules.length)) main.append(el("p", t.empty, "notice"), button(t.choose, () => this.choose(), "button primary"));
     }
-    const panelVersion="0.2.0-beta.21";
+    const panelVersion="0.2.0-beta.22";
     const backend=this.data?.panel_version;
     if(backend && backend!==panelVersion) {
       const banner=el("div",undefined,"notice panel-update");
@@ -703,6 +726,8 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       (main.querySelector(".home-title") || heading).after(resume);
     }
     if (previous?.dataset.view === this.page && this.data) {
+      if (this.data.available && this.dataset.motion==="auto" && !this.hasLiveAlarm(this.data))
+        highlightChanges(previous,shell,this.page);
       const openCare = new Set([...previous.querySelectorAll("details.maintenance-device[open]")].map(d => d.dataset.source));
       const openSources=new Set([...previous.querySelectorAll("details.reading-source[open]")].map(node=>node.dataset.source));
       if(openSources.size) for(const node of shell.querySelectorAll("details.reading-source")) node.open=openSources.has(node.dataset.source);
@@ -1343,10 +1368,10 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
         const routes = (this.data.hazard_groups || []).filter(g => g.kind === kind && g.members.includes(src.key));
         const action = this.groupAction(kind);
         const configured = this.groupActionNames(action, routes);
-        detectorFloorRoute(this,dialog,src,null,kind,configured);
-        this.showGroupAction(dialog, action, routes, configured);
+        hazardExercise(this,dialog,src,kind,configured,detail);
         // Keep playback and focus across unrelated readings, never across routing changes.
-        const context = data => JSON.stringify([data.entry_id, hazardData(data,kind), data.hazard_groups,
+        const context = data => JSON.stringify([data.entry_id, data.revision, data.routing_revision, data.phone_preferences,
+          data.automation?.settings, data.alert_texts, hazardData(data,kind), data.hazard_groups,
           data.automation?.recipients, kind === "heat" && data.sources, kind === "water" && data.valve_choices,
           this.practiceChoices().length, this._hass.language]);
         const original = context(this.data);
@@ -1840,7 +1865,8 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     let serial = 0;
     // A group revision alone does not cover receiver settings, source loss or changed control identities.
     const routeContext = data => JSON.stringify([
-      data.entry_id, data.revision, data.matter_revision, data.groups, data.sources, data.heat?.sources,
+      data.entry_id, data.revision, data.routing_revision, data.phone_preferences, data.alert_texts,
+      data.matter_revision, data.groups, data.sources, data.heat?.sources,
       data.incident, data.selftest, data.automation?.settings, data.automation?.notification_routes,
       data.automation?.recipients, data.automation?.scripts, data.automation?.episodes, data.automation?.error
     ]);
@@ -1853,7 +1879,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       try {
         const result = await this._hass.callWS({type:"alarmmesh/route", source:detail.id});
         if (request !== serial || connectionGeneration !== this.generation || !output.isConnected || !this.data) return;
-        if (result.revision !== this.data.revision || !result.readonly) {
+        if (result.revision !== this.data.revision || !result.readonly || (result.source && result.source!==detail.id)) {
           output.replaceChildren(el("p", t.previewStale));
           return;
         }

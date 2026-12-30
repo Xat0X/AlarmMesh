@@ -82,6 +82,17 @@ async function setup({lang,dark,mdi,snapshots,haPalette}) {
   window.hass={connection,language:lang,user:{id:"sim",is_admin:true},themes:{darkMode:dark},config:{time_zone:"Europe/Brussels",location_name:snapshots.usual.title},
     async callWS(msg){
       const d=window.panel.data;
+      if (msg.type==="alarmmesh/route" && msg.kind) {
+        const key={co:"carbon_monoxide",water:"water_leak"}[msg.kind]||msg.kind;
+        const src=d[key].sources.find(s=>s.key===msg.source);
+        const groups=(d.hazard_groups||[]).filter(g=>g.kind===msg.kind && g.members.includes(msg.source));
+        return {readonly:true,kind:msg.kind,source:msg.source,state:src.state,revision:d.revision,
+          entry_id:d.entry_id,routing_revision:d.routing_revision??0,settings_revision:d.automation?.settings?.revision??0,
+          groups:groups.map(g=>({id:g.id})),phones:(src.phones||d[key].configured_phones||[]).map(target=>({
+            target,eligible:true,reason:"preview_eligible"})),targets:[],
+          valves:groups.flatMap(g=>(g.valves||[]).map(v=>({target:v.target,name:v.target,eligible:true,reason:"preview_eligible"}))),
+          notification_preview:{title:panel.t[msg.kind+"Title"],message:src.name}};
+      }
       if(msg.type==="alarmmesh/route") return {readonly:true,revision:d.revision,targets:[],groups:[],phones:d.automation.recipients.map(r=>({name:r.name,target:r.service,selected:true,eligible:true})),actions:[]};
       if(msg.type==="alarmmesh/notification_preview" && msg.sound_test) return {
         request_id:msg.request_id,confirmation:"fixture",context:d.automation.confirmations[msg.target],

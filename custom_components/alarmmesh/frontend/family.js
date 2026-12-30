@@ -1,5 +1,7 @@
 ﻿/* Family-facing views. The drill reads route assessments; its clock and sources
  * belong exclusively to the open dialog. */
+import { practiceModel, scenario, connectionsFor, extraConnections, preparePractice, remainingSteps, phoneExample } from "./practice.js?v=0.2.0-beta.22";
+import { hazardData } from "./ui.js?v=0.2.0-beta.22";
 const node = (tag, text) => {
   const element = document.createElement(tag);
   if (text != null) element.textContent = text;
@@ -64,9 +66,11 @@ function icon(name) {
 function practiceGuide(panel, wrapper, diagram, options) {
   const say = language(panel);
   const reduce = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+  const manual = () => reduce?.matches || ["reduced","off"].includes(panel.dataset.motion);
   const originalHint = options.hint?.textContent;
   const steps = [];
   const cards = [...diagram.querySelectorAll(".route-card")];
+  options.stopForInput = () => {if(timer!=null) pause();};
   const items = kind => cards.filter(c => c.dataset.branch === kind);
   const names = kind => items(kind).map(c => c.querySelector("strong").textContent);
   const summary = labels => labels.slice(0, 3).join(" · ") +
@@ -77,12 +81,7 @@ function practiceGuide(panel, wrapper, diagram, options) {
   add("source", "access-point", say("Hier begint de oefening", "Practice starts here"), names("source"));
   add("siren", "volume-high", say("Startopdracht voor sirenes", "Siren start request"), names("siren"));
   add("phone", "cellphone-message", say("Melding op de telefoon", "Phone notification"), names("phone"));
-  add("action", "lightning-bolt-outline", say("Extra acties", "Additional actions"), options.actions || []);
-  if (options.configured?.length) add("configured", "cog-outline",
-    options.hazard === "heat" ? say("Ingestelde sirenes", "Configured sirens") : say("Ingestelde waterkranen", "Configured water valves"), options.configured);
-  add("skipped", "alert-outline", say("Overgeslagen", "Skipped"), names("skipped"));
-  if (options.blocked && options.blocked > names("skipped").length) add("off", "information-outline", say("Uitgeschakeld of geblokkeerd", "Disabled or blocked"),
-    [say("Bekijk hieronder waarom deze acties uitblijven.", "See below for why these actions would be skipped.")]);
+  remainingSteps(panel,options.plan,add);
   if (steps.length === 1) add("end", "stop-circle-outline", say("De route stopt hier", "The route ends here"),
     [say("Geen andere bestemming in deze oefening.", "No other destination in this preview.")]);
 
@@ -111,7 +110,7 @@ function practiceGuide(panel, wrapper, diagram, options) {
   let index = -1, timer, started, remaining = duration;
   const previous = button("previous", "chevron-left", say("Vorige","Previous"), () => show(index-1, false));
   const play = button("play", "play", "", () => {
-    if (index < 0) show(0, !reduce?.matches);
+    if (index < 0) show(0, !manual());
     else if (timer != null) pause();
     else run();
   });
@@ -134,14 +133,14 @@ function practiceGuide(panel, wrapper, diagram, options) {
     label(play, "play", say("Hervat","Resume"));
   }
   function run() {
-    if (document.hidden) return pause();
+    if (document.hidden || !panel.data?.available || panel.hasLiveAlarm(panel.data)) return pause();
     started = performance.now();
     wrapper.dataset.playback = "playing";
     label(play, "pause", say("Pauze","Pause"));
     document.addEventListener("visibilitychange", onVisibility);
     reduce?.addEventListener?.("change", pause);
     timer = setTimeout(() => {
-      if (diagram.isConnected && panel.data && !panel.hasLiveAlarm(panel.data)) show(index+1, true);
+      if (diagram.isConnected && panel.data?.available && !panel.hasLiveAlarm(panel.data)) show(index+1, true);
       else stop();
     }, remaining);
   }
@@ -168,6 +167,7 @@ function practiceGuide(panel, wrapper, diagram, options) {
     }
     for (const b of [previous, next, all]) b.hidden = !step;
     previous.disabled = index === 0;
+    label(next,index===steps.length-1 ? "check" : "chevron-right",index===steps.length-1 ? say("Afronden","Finish") : say("Volgende","Next"));
     rail.hidden = !step;
     stage.hidden = !step && !ended;
     stage.replaceChildren();
@@ -175,7 +175,9 @@ function practiceGuide(panel, wrapper, diagram, options) {
       const current = say("Stap ","Step ") + (index+1) + say(" van "," of ") + steps.length;
       const title = node("strong", step.title);
       const copy = node("div");
-      copy.append(node("small", current), title, node("span", step.text));
+      const caption = node("span",step.text);
+      caption.className="guide-caption";
+      copy.append(node("small", current), title, caption);
       const glyph = node("div");
       glyph.setAttribute("aria-hidden", "true");
       if (["siren","phone","action"].includes(kind)) {
@@ -185,16 +187,34 @@ function practiceGuide(panel, wrapper, diagram, options) {
       glyph.append(icon(step.symbol));
       stage.append(glyph, copy);
       [...rail.children].forEach((part,i) => {part.dataset.reached = String(i <= index);});
+      if (kind==="phone" && options.plan) {
+        const sample = phoneExample(panel,options.plan);
+        if (sample) {
+          copy.append(sample);
+          if (sample.querySelector("select")) automatic=false;
+        }
+      }
+      const here = cards.filter(c=>c.dataset.branch===kind && c.dataset.room);
+      if (here.length && wrapper.dataset.view==="house" && (kind==="source" || kind==="siren")) {
+        const byLevel=new Map();
+        for (const card of here) {
+          const label=card.place.floor || "";
+          if (!byLevel.has(label)) byLevel.set(label,new Set());
+          byLevel.get(label).add(card.dataset.room);
+        }
+        caption.textContent=summary([...byLevel].map(([level,rooms])=>[level,[...rooms].join(", ")].filter(Boolean).join(" · ")));
+      }
       if (automatic) run(); else pause();
     } else {
       wrapper.dataset.playback = "idle";
       label(play, ended ? "replay" : "play", ended ? say("Opnieuw afspelen","Replay") : say("Stap voor stap","Step by step"));
+      if (ended) options.onComplete?.();
       if (ended) stage.append(node("strong", say("Route bekeken. Er is niets verstuurd.", "Preview complete. Nothing was sent.")));
     }
     if (focused && bar.contains(focused) && (focused.hidden || focused.disabled)) play.focus();
   }
   diagram.stopGuide = stop;
-  show(options.guided ? 0 : -1, options.guided && !reduce?.matches);
+  show(options.guided ? 0 : -1, options.guided && !manual());
 }
 
 const svgNS = "http://www.w3.org/2000/svg";
@@ -223,7 +243,13 @@ class FloorRouteDiagram extends HTMLElement {
       const a = point(from), b = point(to);
       const lane = 5 + 20 * (origins.indexOf(from) + 1) / (origins.length + 1);
       const path = document.createElementNS(svgNS, "path");
-      path.setAttribute("d", `M ${a.x} ${a.y} H ${lane} V ${b.y} H ${b.x-2} m -5 -3 5 3 -5 3`);
+      const port=(card,p)=>{
+        if (!card.closest(".practice-level") || p.x<45) return {start:p.x+" "+p.y, y:p.y, end:p.x+" m -5 -3 5 3 -5 3"};
+        const rect=card.getBoundingClientRect(), y=rect.top-bounds.top-9, x=p.x+20;
+        return {start:x+" "+(y+9)+" V "+y,y,end:x+" v 8 m -3 -5 3 5 3 -5"};
+      };
+      const start=port(from,a), end=port(to,b);
+      path.setAttribute("d","M "+start.start+" H "+lane+" V "+end.y+" H "+end.end);
       svg.append(path);
       if (this.stopGuide) {
         const trace = path.cloneNode();
@@ -241,6 +267,7 @@ function routeDiagram(panel, originIds, connections, options = {}) {
   const say = language(panel), t = panel.t;
   const data = panel.data, origins = [...new Set(originIds)];
   if (!origins.length) return null;
+  if (options.plan) connections = [...connections,...extraConnections(panel,options.plan)];
   const known = new Map((options.hazard ? options.sources || [] : [...data.sources, ...(data.heat?.sources || [])])
     .map(s => [options.hazard ? s.key : s.entity_id, s]));
   const phoneName = id => data.automation?.recipients?.find(phone => phone.service === id)?.name || id.replace(/^mobile_app_/, "").replaceAll("_", " ");
@@ -258,32 +285,32 @@ function routeDiagram(panel, originIds, connections, options = {}) {
   for (const edge of connections) {
     const parents = (edge.from || []).filter(id => origins.includes(id) && (edge.phone || id !== edge.to));
     if (!parents.length || !edge.to) continue;
-    const key = (edge.phone ? "phone:" : "source:") + edge.to;
-    const row = rows.get(key) || {id:edge.to, phone:edge.phone, name:edge.name, states:new Set(), from:new Set()};
+    const key = (edge.phone ? "phone:" : "source:") + edge.to + (edge.phone && options.plan && options.hazard ? ":"+parents[0] : "");
+    const row = rows.get(key) || {id:edge.to, phone:edge.phone, extra:edge.extra, branch:edge.branch, name:edge.name, states:new Set(), from:new Set()};
     if (edge.skipped) row.skipped = true;
     if (edge.evidence) (row.evidence ??= []).push(edge.evidence);
     for (const id of parents) row.from.add(id);
     if (edge.state) row.states.add(edge.state);
     for (const group of edge.groups || []) {
-      const name = data.groups.find(g => g.id === group)?.name;
+      const name = (data.groups.find(g => g.id === group) || data.hazard_groups?.find(g=>g.id===group))?.name;
       if (name) (row.groups ??= new Set()).add(name);
     }
     rows.set(key, row);
   }
-  const sensors=[...rows.values()].filter(r=>!r.phone);
+  const sensors=[...rows.values()].filter(r=>!r.phone && !r.extra);
   const byFloor=new Set(sensors.map(r=>known.get(r.id)?.floor?.id).filter(Boolean)).size>1;
   const byRoom=sensors.length>1 && !byFloor && sensors.some(r=>known.get(r.id)?.area_name || known.get(r.id)?.area);
   title.textContent=options.practice
     ? byFloor?say("Oefenroute per verdieping","Practice route by floor"):byRoom?say("Oefenroute per ruimte","Practice route by room"):say("Oefenroute","Practice route")
     : byFloor?say("Incidentroute per verdieping","Incident route by floor"):byRoom?say("Alarmroute per ruimte","Alarm route by room"):say("Alarmroute","Alarm route");
   for (const row of rows.values()) {
-    const src = row.phone ? null : known.get(row.id);
+    const src = row.phone || row.extra ? null : known.get(row.id);
     const floor = src?.floor;
     const room=src?.area_name || src?.area;
-    const key = row.phone ? "phones" : byRoom ? "room:"+(src?.area_id || room || "") : floor ? "floor:" + floor.id : "unassigned";
+    const key = row.extra ? "actions" : row.phone ? "phones" : byRoom ? "room:"+(src?.area_id || room || "") : floor ? "floor:" + floor.id : "unassigned";
     if (!floors.has(key)) floors.set(key, {
-      name:row.phone ? t.phones || say("Telefoons", "Phones") : byRoom ? room || say("Geen ruimte","No room assigned") : floor?.name || say("Verdieping onbekend", "No floor assigned"),
-      order:row.phone ? 2 : floor ? 0 : 1, level:floor?.level, rows:[]
+      name:row.extra ? t.incidentActions : row.phone ? t.phones || say("Telefoons", "Phones") : byRoom ? room || say("Geen ruimte","No room assigned") : floor?.name || say("Verdieping onbekend", "No floor assigned"),
+      order:row.extra ? 3 : row.phone ? 2 : floor ? 0 : 1, level:floor?.level, rows:[]
     });
     floors.get(key).rows.push(row);
   }
@@ -291,19 +318,39 @@ function routeDiagram(panel, originIds, connections, options = {}) {
       (a.level ?? Infinity)-(b.level ?? Infinity) || a.name.localeCompare(b.name))) {
     const group = node("section");
     group.className = "route-floor";
-    if (byFloor || byRoom || floor.order===2) group.append(node("h4", floor.name));
+    if (byFloor || byRoom || floor.order>=2) group.append(node("h4", floor.name));
     for (const row of floor.rows) {
       const src = known.get(row.id), card = node("div");
       card.className = "route-card" + (row.origin ? " route-origin" : "");
-      const warning = options.practice && row.origin && readingWarning(panel, src);
-      if (options.practice) card.dataset.branch = row.origin ? "source" : row.skipped ? "skipped" : row.phone ? "phone" : "siren";
+      const input = row.origin && options.plan?.inputs.find(r=>r.id===row.id);
+      const warning = options.practice && row.origin && (readingWarning(panel, src) ||
+        (input && (input.lost || !input.usable || input.paused) && input.reasons.join(" · ")));
+      if (options.practice) card.dataset.branch = row.origin ? "source" : row.skipped ? "skipped" : row.branch || (row.phone ? "phone" : "siren");
       if (row.skipped || warning) card.classList.add("route-warning");
       const icon = node("ha-icon");
       icon.setAttribute("aria-hidden","true");
-      icon.setAttribute("icon","mdi:" + (row.skipped || warning ? "alert-outline" : row.phone ? "cellphone-message" : row.origin ? "access-point" : "volume-high"));
+      icon.setAttribute("icon","mdi:" + (row.skipped || warning ? "alert-outline" : row.extra==="valve" ? "water-pump" : row.extra ? "lightning-bolt-outline" : row.phone ? "cellphone-message" : row.origin ? "access-point" : "volume-high"));
       const body = node("div");
-      body.append(node("strong", row.phone ? row.name || phoneName(row.id) : sourceName(row.id)));
-      if (!byRoom && !row.phone && (src?.area_name || src?.area) && (src.area_name || src.area) !== sourceName(row.id)) body.append(node("small", src.area_name || src.area));
+      if (options.plan && src) {
+        const room = src.area_name || src.area || t.noRoom;
+        card.dataset.room = room;
+        card.place = {id:row.id,kind:row.origin ? options.plan.kind : src.kind || (data.sources.some(s=>s.entity_id===row.id)?"smoke":"heat"),
+          floor:src.floor?.name};
+        card.expand=()=>{
+          options.stopForInput?.();
+          card.setAttribute("aria-expanded",String(card.getAttribute("aria-expanded")!=="true"));
+          diagram.drawLines?.();
+        };
+        const place = node("b",room);
+        place.className = "practice-room";
+        body.append(place);
+      }
+      body.append(node("strong", row.extra ? row.name : row.phone ? row.name || phoneName(row.id) : sourceName(row.id)));
+      if (!byRoom && !row.phone && (src?.area_name || src?.area) && (src.area_name || src.area) !== sourceName(row.id)) {
+        const area = node("small",src.area_name || src.area);
+        area.className="practice-list-area";
+        body.append(area);
+      }
       if (row.origin) {
         originCards.set(row.id, card);
         const hazard = options.hazard;
@@ -326,18 +373,31 @@ function routeDiagram(panel, originIds, connections, options = {}) {
       }
       for (const state of row.states) body.append(node(row.skipped ? "strong" : "span", state));
       if (row.from.size) {
-        body.append(node("small", say("Van ", "From ") + [...row.from].map(sourceName).join(" + ")));
+        const sender=node("small", say("Van ", "From ") + [...row.from].map(sourceName).join(" + "));
+        sender.className="practice-sender";
+        body.append(sender);
         if (row.groups?.size) body.append(node("small", say("Via ", "Via ") + [...row.groups].join(" · ")));
         if (!row.skipped) for (const id of row.from) links.push({origin:id, to:card});
       }
       card.append(icon, body);
+      if (card.place) {
+        card.onclick=()=>{if(wrapper.dataset.view==="house")card.expand();};
+        card.onkeydown=e=>{
+          if (wrapper.dataset.view!=="house" || !["Enter"," "].includes(e.key)) return;
+          e.preventDefault();
+          card.expand();
+        };
+      }
       group.append(card);
     }
     diagram.append(group);
   }
   diagram.links = links.map(link => ({from:originCards.get(link.origin), to:link.to}));
   wrapper.append(diagram);
-  if (options.practice && options.guide) practiceGuide(panel, wrapper, diagram, options);
+  if (options.plan) {
+    preparePractice(panel,wrapper,diagram,options);
+    practiceGuide(panel,wrapper,diagram,options);
+  }
   if (!options.practice) {
     wrapper.append(node("small", options.hazard ? say("De kaart toont de huidige ruimte-indeling.", "The map shows current room assignments.") : say("Huidige ruimte-indeling. Terugmelding bevestigt geen hoorbaar geluid of ontvangst op de telefoon.", "Current room assignments. Feedback cannot confirm audible sound or phone delivery.")));
     if (!links.length) wrapper.append(node("p", options.hazard ? say("Bij dit incident was geen telefoonmelding gepland.", "No phone notification was planned for this incident.") : say("Geen doorsturing vastgelegd bij dit incident.", "No outgoing route recorded for this incident.")));
@@ -405,7 +465,7 @@ export function smokeFloorRoute(panel, parent, episode, incidentId = episode?.id
   return new Set([...requests.values()].flatMap(request => request.events));
 }
 
-export function detectorFloorRoute(panel, parent, source, incident, kind, configured = []) {
+export function detectorFloorRoute(panel, parent, source, incident, kind) {
   const say = language(panel), data = panel.data[{water: "water_leak", co: "carbon_monoxide"}[kind] || kind];
   if (!source && !incident) return;
   const id = incident?.source || source.key;
@@ -421,6 +481,11 @@ export function detectorFloorRoute(panel, parent, source, incident, kind, config
     return {from:[id], to:target, phone:true, skipped, state:incident ? panel.t["coPhone_" + result] :
       skipped ? say("Telefoondienst onbeschikbaar", "Phone service unavailable") : panel.t[kind + "WouldNotify"]};
   });
+  if (!incident) {
+    const configuredNames=edges.filter(e=>!e.skipped).map(e=>panel.routingPhoneName(e.to));
+    if (configuredNames.length) parent.append(node("small",panel.t.phones+" · "+configuredNames.join(", ")));
+    for (let i=edges.length-1;i>=0;i--) if(!edges[i].skipped) edges.splice(i,1);
+  }
   const sources = [...data.sources];
   if (!incident && kind === "heat") {
     const receivers = new Map(panel.data.sources.map(s => [s.entity_id,s]));
@@ -436,9 +501,96 @@ export function detectorFloorRoute(panel, parent, source, incident, kind, config
       }
     }
   }
-  parent.append(routeDiagram(panel, [id], edges, {hazard:kind, sources, configured, practice:!incident, guide:!incident, archived:incident && incident.status !== "active",
+  parent.append(routeDiagram(panel, [id], edges, {hazard:kind, sources, practice:!incident, archived:incident && incident.status !== "active",
     names:new Map([[id, incident?.name]])}));
   if (!incident && !phones.length) parent.append(node("p", panel.t.noSourcePhones));
+}
+
+// The initial frame can show unavailable devices but never predicts delivery.
+// Replace it atomically with the server assessment for this exact configuration.
+export function hazardExercise(panel,host,source,kind,configured,detail) {
+  const say=language(panel), section=node("section"), simulation=scenario();
+  const sources=hazardData(panel.data,kind).sources;
+  const ids=new Set([source.key]);
+  let serial=0, routes=[];
+  section.className="exercise hazard-exercise";
+  host.append(section);
+  const stop=()=>section.querySelector("alarmmesh-floor-routes")?.stopGuide?.();
+  detail.dispose=()=>{serial++;stop();};
+  detail.pauseExercise=()=>{
+    detail.dispose();
+    section.replaceChildren(node("p",panel.t.previewStale));
+  };
+  function draw() {
+    stop();
+    const selected=[...ids];
+    const plan=practiceModel(panel,kind,selected,routes,simulation);
+    const hint=node("p",panel.t.practiceOnly);
+    const available=[...panel.data.sources.map(s=>({...s,key:s.entity_id})),...sources];
+    const summary=node("h3",panel.t[kind+"Title"]+" · "+plan.inputs.map(i=>i.name).join(" + "));
+    summary.tabIndex=-1;
+    const diagram=routeDiagram(panel,selected,connectionsFor(panel,plan),{practice:true,
+      hazard:kind,sources:available,plan,detail,hint,redraw:draw});
+    section.replaceChildren(summary,hint,diagram);
+    const groupNames=[...new Set(plan.inputs.flatMap(i=>i.groups.map(g=>g.name)))];
+    if(groupNames.length) section.append(node("small",panel.t.groups+" · "+groupNames.join(", ")));
+    if (!plan.outputs.some(o=>o.category==="phone")) section.append(node("p",panel.t.noSourcePhones));
+    const setting=panel.groupAction(kind);
+    if (setting && !plan.outputs.some(o=>o.category===(kind==="water"?"valve":"siren")))
+      section.append(node("small",setting.title+" · "+panel.t.actionOff));
+    if (kind==="water" && plan.outputs.some(o=>o.category==="valve"))
+      section.append(node("p",say("Een sluitopdracht bevestigt de stand niet. Bij herstel blijft de kraan dicht als ze gesloten is.",
+        "A close request does not confirm position. Recovery never reopens a valve.")));
+    if (selected.length===1 && sources.length>1) {
+      const add=node("details");
+      add.append(node("summary",say("Voeg een tweede oefenmelder toe","Add a second practice detector")));
+      for (const s of sources) if (!ids.has(s.key)) add.append(practiceChoice(panel,s,s.name,()=>{
+        ids.add(s.key); refresh();
+      }));
+      section.append(add);
+    }
+    const controls=node("div");
+    controls.className="exercise-controls";
+    for (const item of plan.inputs) controls.append(action(say("Simuleer herstel · ","Simulate recovery · ")+item.name,()=>{
+      ids.delete(item.id);
+      if (ids.size) {refresh();return;}
+      detail.dispose();
+      simulation.missing.clear();
+      const again=action(say("Opnieuw beginnen","Start again"),()=>{ids.add(source.key); refresh();});
+      section.replaceChildren(node("h3",say("Oefening afgerond","Practice complete")),
+        node("p",kind==="water" ? say("Het lek is voorbij in de oefening. Er is geen opdracht om de kraan te openen.",
+          "The simulated leak has ended. There is no request to reopen the valve.") : panel.t.practiceOnly),again);
+      again.focus();
+    }));
+    section.append(controls);
+  }
+  async function refresh(initial=false) {
+    if (!section.isConnected || !panel.data?.available || panel.detail!==detail || panel.hasLiveAlarm(panel.data)) return;
+    const request=++serial, generation=panel.generation;
+    const selected=[...ids];
+    stop();
+    if (!initial) section.replaceChildren(node("p",panel.t.loading));
+    const valid=()=>request===serial && panel.generation===generation && section.isConnected && panel.detail===detail && panel.data?.available;
+    try {
+      const rows=await Promise.all(selected.map(id=>panel._hass.callWS({type:"alarmmesh/route",kind,source:id})));
+      if (!valid()) return;
+      const d=panel.data;
+      if (rows.some((r,i)=>!r.readonly || r.kind!==kind || r.source!==selected[i] || r.entry_id!==d.entry_id ||
+          r.revision!==d.revision || r.routing_revision!==(d.routing_revision??0) ||
+          r.settings_revision!==(d.automation?.settings?.revision??0) ||
+          r.state!==sources.find(s=>s.key===selected[i])?.state)) throw Error("changed");
+      routes=rows;
+      draw();
+      if (!initial) section.querySelector("h3").focus();
+    } catch (err) {
+      if (valid()) section.replaceChildren(node("p",panel.t.previewStale),
+        action(say("Opnieuw ophalen","Refresh route"),()=>refresh()));
+    }
+  }
+  detectorFloorRoute(panel,section,source,null,kind);
+  if(configured.length) section.append(node("small",configured.join(", ")));
+  section.append(node("p",panel.t.loading));
+  queueMicrotask(()=>refresh(true));
 }
 
 export function exercise(panel, host, detail, initial) {
@@ -448,6 +600,7 @@ export function exercise(panel, host, detail, initial) {
   host.querySelector(".drill-route-details")?.before(map);
   if (!map.isConnected) host.append(map);
   const sources = new Set([detail.id]);
+  let simulation = scenario();
   let routes = [initial], phase = 0, generation = 0, paused = false;
   const stop = () => map.querySelector("alarmmesh-floor-routes")?.stopGuide?.();
   detail.dispose = () => { generation++; stop(); };
@@ -464,7 +617,8 @@ export function exercise(panel, host, detail, initial) {
         type:"alarmmesh/route", source, other_sources:[...sources].filter(id => id !== source)
       })));
       if (request !== generation || !map.isConnected) return;
-      paused = next.some(r => !r.readonly || r.revision !== panel.data?.revision);
+      paused = next.some((r,i) => !r.readonly || r.revision !== panel.data?.revision ||
+        (r.source && r.source!==[...sources][i]));
       if (!paused) routes = next;
     } catch { if (request === generation) paused = true; }
     if (request === generation) draw();
@@ -528,7 +682,7 @@ export function exercise(panel, host, detail, initial) {
     }
     if (phase && sources.size) {
       if (!routes.length) map.append(node("p", t.loading));
-      else drawRoutes(names, nameOf, guided, hint);
+      else drawRoutes(names, nameOf, guided, hint, routes);
     }
     if (phase) {
       for (const id of sources) {
@@ -538,7 +692,7 @@ export function exercise(panel, host, detail, initial) {
         controls.append(clear);
       }
       controls.append(action(say("Opnieuw beginnen", "Start again"), async () => {
-        sources.clear(); sources.add(detail.id); phase = 0; await refresh(); focusHeading();
+        simulation=scenario(); sources.clear(); sources.add(detail.id); phase = 0; await refresh(); focusHeading();
       }));
     }
     if (phase) map.append(controls);
@@ -553,7 +707,7 @@ export function exercise(panel, host, detail, initial) {
     }
   }
 
-  function drawRoutes(names, nameOf, guided, hint) {
+  function drawRoutes(names, nameOf, guided, hint, routes) {
     const sound = new Map(), phones = new Map(), scripts = new Map();
     const excluded = new Set();
     const reasonText = reason => t[reason] || t.guide_unknown;
@@ -564,29 +718,33 @@ export function exercise(panel, host, detail, initial) {
       rows.set(id, row);
       return row;
     }
-    const ids = [...sources], connections = skippedReceivers(panel,routes,ids);
+    const ids = [...sources], plan = practiceModel(panel,"smoke",ids,routes,simulation);
+    const connections = connectionsFor(panel,plan);
     const participating = new Set(sources);
     for (const [i, route] of routes.entries()) {
+      const input = plan.inputs[i];
+      const output = (category,item) => input.outputs.find(o=>o.category===category && o.target===item.target);
       for (const target of route.targets) {
-        if (target.eligible) connections.push({from:[ids[i]], to:target.source, groups:target.via.filter(v => v.eligible).map(v => v.group),
-          state:say("Zou een startopdracht krijgen", "Would be sent a start request")});
+        const dest = output("siren",target);
+        if (!dest || ids.includes(target.source)) continue;
         participating.add(target.source);
         for (const via of target.via) {
           const path = [names[i], groupName(via.group), nameOf(target.source)].join(" → ");
-          const row = collect(sound, target.target, nameOf(target.source), target.eligible, path + " · " + reasonText(via.reason));
+          const row = collect(sound, target.target, nameOf(target.source), dest.eligible, path + " · " + (via.eligible ? dest.text : reasonText(via.reason)));
           if (!via.safe_stop) row.reasons.add(say("Automatisch stoppen is op deze route niet beschikbaar.", "Automatic stopping is unavailable on this route."));
         }
       }
       for (const phone of route.phones) {
         const name = panel.data.automation?.recipients?.find(r => r.service === phone.target)?.name || phone.name || phone.target;
-        if (phone.selected && phone.eligible) connections.push({from:[ids[i]], to:phone.target, phone:true, name,
-          state:say("Zou een rookmelding krijgen", "Would be sent a smoke alert")});
-        if (phone.selected) collect(phones, phone.target, name, phone.eligible, names[i] + " · " + reasonText(phone.reason));
+        const dest = output("phone",phone);
+        if (dest) collect(phones, phone.target, name, dest.eligible, names[i] + " · " + dest.text);
         else excluded.add(name);
       }
       for (const group of route.groups) for (const script of group.scripts || []) {
+        const dest = input.outputs.find(o=>o.category==="script" && o.groupId===group.group && o.phase===script.phase && o.order===script.order);
+        if (!dest) continue;
         const label = groupName(group.group) + " · " + t["phase_" + script.phase] + " " + script.order + " · " + script.name;
-        collect(scripts, [group.group, script.phase, script.order].join("/"), label, script.eligible, names[i] + " · " + reasonText(script.reason));
+        collect(scripts, [group.group, script.phase, script.order].join("/"), label, dest.eligible, names[i] + " · " + dest.text);
       }
     }
     for (const source of panel.data.sources) if (!participating.has(source.entity_id)) excluded.add(nameOf(source.entity_id));
@@ -622,8 +780,7 @@ export function exercise(panel, host, detail, initial) {
       flow.append(icon("stop-circle-outline"), node("h3", say("De route stopt hier", "The route ends here")),
         node("p", say("Met deze instellingen zou AlarmMesh geen andere melder laten meeklinken, geen telefoonbericht sturen en geen extra actie starten.", "With these settings AlarmMesh would trigger no additional detector, phone alert or action.")));
     }
-    const actions = [...scripts.values()].filter(item => item.eligible).map(item => item.name);
-    map.append(routeDiagram(panel, ids, connections, {practice:true, guide:true, guided, hint, actions, blocked:blockedCount}));
+    map.append(routeDiagram(panel, ids, connections, {practice:true, guided, hint, plan, detail, redraw:draw}));
     if (activeCount) {
       const details = node("details");
       details.dataset.branch = "action";

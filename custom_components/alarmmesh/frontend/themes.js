@@ -1,5 +1,5 @@
 // Local by default. Remote colour updates require explicit opt-in.
-import {el,button} from "./ui.js?v=0.2.0-beta.21";
+import {el,button} from "./ui.js?v=0.2.0-beta.22";
 export const DEFAULT_THEME = "aurora";
 const CHANGED = "alarmmesh-color-theme";
 const themes = {
@@ -59,7 +59,7 @@ export class ThemePreference {
     this.host = host;
     this.value = DEFAULT_THEME;
     this.storageChanged = event => {
-      if (this.key && (event.key === this.key || event.key === null)) this.read();
+      if (this.key && (event.key === this.key || event.key === this.key+":motion" || event.key === null)) this.read();
     };
     this.localChanged = event => {
       if (this.key && event.detail === this.key) this.read();
@@ -83,6 +83,7 @@ export class ThemePreference {
     if (this.key !== key) {
       this.sync=false;this.syncSerial=0;this.revision=null;
       this.key = key;
+      this.motionTemporary=false;
       this.read();
     } else this.apply();
   }
@@ -92,7 +93,31 @@ export class ThemePreference {
     try { if (this.key) saved = globalThis.localStorage?.getItem(this.key); }
     catch { this.temporary = true; }
     this.value = valid(saved) ? saved : DEFAULT_THEME;
+    if (!this.motionTemporary) {
+      let motion;
+      try { if(this.key) motion=globalThis.localStorage?.getItem(this.key+":motion"); } catch {}
+      this.host.dataset.motion=["reduced","off"].includes(motion) ? motion : "auto";
+    }
     this.apply();
+  }
+  motion(value) {
+    if (!["auto","reduced","off"].includes(value)) return;
+    this.host.dataset.motion=value;
+    this.motionTemporary=true;
+    try {
+      if (this.key) {
+        globalThis.localStorage.setItem(this.key+":motion",value);
+        this.motionTemporary=false;
+      }
+    } catch { /* The preference still applies in this panel. */ }
+    this.apply();
+    if (!this.motionTemporary) this.saved(".motion-choice");
+  }
+  saved(target) {
+    const node=this.host.shadowRoot?.querySelector(".theme-picker "+target);
+    if (!node) return;
+    node.classList.add("saved-once");
+    node.onanimationend=()=>node.classList.remove("saved-once");
   }
   restoreAccount(){
     try{if(this.key&&localStorage.getItem(this.key+":sync")==="1")this.exchange(false);}
@@ -150,6 +175,7 @@ export class ThemePreference {
       } catch { /* Keep the preview in this panel when browser storage is blocked. */ }
     }
     this.apply();
+    if (!this.temporary && !remote) this.saved(".theme-note");
     if (!this.temporary) window.dispatchEvent(new CustomEvent(CHANGED,{detail:this.key}));
     if(!remote){
       if(this.sync)this.exchange(true);
@@ -179,6 +205,13 @@ export class ThemePreference {
     picker.querySelector(".theme-current").textContent = nl ? current.nl : current.en;
     picker.querySelector(".theme-disc").style.backgroundColor = current[this.dark ? "dark" : "light"].accent;
     for (const control of picker.querySelectorAll("input")) control.checked = control.value === this.value;
+    const motion=picker.querySelector(".motion-choice select");
+    if (motion) {
+      for (const option of motion.options) option.selected=option.value===(this.host.dataset.motion || "auto");
+      picker.querySelector(".motion-note").textContent=this.motionTemporary ?
+        (nl?"Alleen tijdens dit bezoek.":"Only for this visit.") :
+        (nl?"Op dit toestel. Automatisch volgt de systeeminstelling.":"On this device. Automatic follows the system setting.");
+    }
     const note = picker.querySelector(".theme-note");
     note.classList.toggle("warning-text",this.temporary);
     note.textContent = this.temporary
@@ -195,7 +228,7 @@ export function themePicker(preference,nl) {
     if (text) node.textContent = text;
     return node;
   };
-  const title = nl ? "Kleurenthema" : "Colour theme";
+  const title = nl ? "Kleurenthema en beweging" : "Colour theme and motion";
   const picker = make("details","theme-picker");
   picker.lang = language;
   const summary = make("summary");
@@ -230,6 +263,18 @@ export function themePicker(preference,nl) {
   const note = make("p","theme-note");
   note.setAttribute("role","status");
   picker.append(summary,group,note);
+  const motion=make("label","motion-choice",nl?"Beweging":"Motion");
+  const select=make("select");
+  for (const [value,text] of [["auto",nl?"Automatisch":"Automatic"],["reduced",nl?"Verminderd":"Reduced"],["off",nl?"Uit":"Off"]]) {
+    const option=make("option",null,text);
+    option.value=value;
+    select.append(option);
+  }
+  select.onchange=()=>preference.motion(select.value);
+  const hint=make("small","motion-note");
+  hint.setAttribute("role","status");
+  motion.append(select,hint);
+  picker.append(motion);
   preference.updatePicker(picker);
   return picker;
 }
