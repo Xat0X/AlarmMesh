@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0-beta.19 — local candidate
+
+- Whole-home check groups follow-up tasks and links to the affected controls.
+- Review phone and detector replacements one change at a time, with explicit confirmation and compatibility checks.
+- Incident reports compare retained alarm-time destinations and recorded results. Download a private report or copy an anonymous comparison.
+- Local silent drill history shows route changes and optional on-screen reminders after 30 days.
+- Arrange Home with three density options, floor ordering, favourite rooms, shortcuts and optional account colour sync.
+- Compare daily readings across rooms for up to 30 days. Review hidden sensors with enabled rules and potential action overlaps.
+- Avoid rebuilding settings for isolated numeric updates. Exercise reconnection and larger synthetic installations with 100, 250 and 500 sensors.
+
 ## 0.2.0-beta.18 — 2026-12-30
 
 - Settings now offers four colour themes with live previews. Aurora is the default, with Dune & Pine, Graphite & Gold and Classic available for each account in the current browser or app. All four follow Home Assistant light and dark mode, including dashboard cards and the phone incident view.

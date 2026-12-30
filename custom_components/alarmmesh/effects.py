@@ -259,6 +259,34 @@ class IncidentEffects:
             for s in episode["relevant"]
         )
 
+    def expected_route(self, source):
+        """Freeze only identifiers, never templates, credentials or message bodies."""
+        try:
+            settings = self.settings.value
+            items = set()
+            if settings["enabled"]:
+                for phone in settings["recipients"]:
+                    if phone["enabled"]:
+                        items.add(("phone", phone["service"], ""))
+            for group in self.groups.groups:
+                if source not in group.get("origins", group["members"]):
+                    continue
+                link = group.get("linking", {})
+                if link.get("enabled"):
+                    for binding in link["bindings"]:
+                        if binding["source"] != source:
+                            items.add(("siren", binding["target"], ""))
+                actions = group.get("actions", DEFAULT_ACTIONS)
+                if actions["enabled"]:
+                    for script in actions["start"]:
+                        items.add(("script", script["entity_id"], group["id"]))
+            if len(items) > 128:
+                return None
+            return [list(item) for item in sorted(items)]
+        except Exception:
+            # Evidence collection must never interrupt execution.
+            return None
+
     def _episode(self, key, relevant):
         active = self.linking.active.intersection(relevant)
         old = self.episodes.get(key)
@@ -284,6 +312,7 @@ class IncidentEffects:
                         source=source,
                         correlation=old["id"],
                         route_cycle=self.linking.route_cycle,
+                        expected=self.expected_route(source),
                         observed_at=now,
                     )
             old["origins"] = sorted(set(old["origins"]) | active)

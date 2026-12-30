@@ -1,6 +1,6 @@
-import { normalSearch, searchTerms, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.18";
+import { normalSearch, searchTerms, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.19";
 
-import { trendButton } from "./climate-history.js?v=0.2.0-beta.18";
+import { trendButton } from "./climate-history.js?v=0.2.0-beta.19";
 
 const PAGE_SIZE = 100;
 
@@ -99,15 +99,90 @@ export const withActivity = Base => class extends Base {
     box.append(label, summary, pages.count, pages.newer, list, pages.controls);
     draw(pages.initial);
   }
+  practicePlan(kind,id){
+    const d=this.data, smoke=kind==="smoke", a=d.automation?.settings;
+    const groups=(smoke?d.groups:d.hazard_groups||[]).filter(g=>(smoke||g.kind===kind)&&g.members.includes(id));
+    const data=smoke?null:hazardData(d,kind);
+    const phones=smoke?a?.recipients?.map(p=>[p.service,p.enabled,a.enabled,p.profile])||[]:
+      (data?.sources.find(s=>s.key===id)?.phones||data?.configured_phones||[]).map(p=>[p,d.phone_preferences?.profiles?.[kind]?.[p]]);
+    // Only a change indicator leaves memory. No recipient lists, scripts or messages in local storage.
+    const parts=[phones.map(p=>JSON.stringify(p)).sort(),groups.map(g=>JSON.stringify([g.id,g.phones,g.phone_profiles,g.origins,g.linking,g.actions,g.valves,g.sirens])).sort()];
+    let value=0;
+    for(const c of JSON.stringify(parts))value=Math.imul(value,31)+c.charCodeAt(0)|0;
+    return value;
+  }
+  loadPractices(){
+    const user=this._hass?.user?.id, entry=this.data?.entry_id;
+    const key=user&&entry?"alarmmesh.practice.v1."+JSON.stringify([user,entry]):null;
+    if(key===this.practiceKey&&this.practices)return;
+    this.practiceKey=key;this.practices=[];this.practiceReminder=false;this.practiceLocal=false;
+    if(!key)return;
+    try{
+      const data=JSON.parse(localStorage.getItem(key)||"{}");
+      this.practiceReminder=data.remind===true;
+      const now=Date.now();
+      for(const row of (Array.isArray(data.rows)?data.rows:[]).slice(0,100)){
+        if(!row||typeof row.source!=="string"||row.source.length>255||!Number.isInteger(row.plan)||
+          !(row.result==="smoke"||Object.hasOwn(hazardKeys,row.result))||typeof row.observed_at!=="string"||
+          !(Date.parse(row.observed_at)<=now&&now-Date.parse(row.observed_at)<90*86400000))continue;
+        const s=row.result==="smoke"?this.data.sources.find(s=>s.entity_id===row.source):
+          hazardData(this.data,row.result)?.sources.find(s=>s.key===row.source);
+        if(s)this.practices.push({category:"practice",kind:"practice",groups:[],source:row.source,result:row.result,
+          observed_at:row.observed_at,plan:row.plan,name:s.name,area:s.area||s.area_name});
+      }
+      if(data.rows?.length!==this.practices.length&&data.rows)this.storePractices();
+    }catch{this.practiceLocal=true;}
+  }
+  storePractices(){
+    try{
+      if(!this.practiceKey)throw Error();
+      const rows=this.practices.map(({source,result,plan,observed_at})=>({source,result,plan,observed_at}));
+      localStorage.setItem(this.practiceKey,JSON.stringify({remind:this.practiceReminder,rows}));
+      this.practiceLocal=false;
+    }catch{this.practiceLocal=true;}
+  }
+  practiceReview(parent,rows){
+    const say=this._hass.language?.startsWith("nl")?(a,b)=>a:(a,b)=>b;
+    const box=el("details",undefined,"review19 practice19");
+    const previous=new Map();
+    for(const r of this.practices||[])if(!previous.has(r.result+":"+r.source))previous.set(r.result+":"+r.source,r);
+    const render=()=>{
+      let changed=0,due=0;
+      const list=el("div");
+      for(const r of rows){
+        const last=previous.get(r.key);
+        const different=last&&last.plan!==this.practicePlan(r.kind,r.id);
+        const again=this.practiceReminder&&last&&Date.now()-Date.parse(last.observed_at)>=30*86400000;
+        if(different)changed++;
+        if(again)due++;
+        const row=el("div",undefined,"daily19"),copy=el("span");
+        copy.append(el("strong",r.name),el("small",last?this.formatTime(last.observed_at):say("Nog niet bekeken","Not yet previewed")));
+        if(different||again)copy.append(el("small",different?say("Route gewijzigd","Route changed"):say("Opnieuw oefenen","Review due"),"warning-text"));
+        row.append(copy,button(this.t.silentDrill,()=>this.openDialog(r.smoke?{kind:"route",id:r.id}:{kind:"coDrill",hazard:r.kind,id:r.id}),"button"));list.append(row);
+      }
+      const label=el("label",say("Toon hier na 30 dagen een herinnering","Show a reminder here after 30 days")),cb=el("input");
+      cb.type="checkbox";cb.checked=!!this.practiceReminder;
+      cb.onchange=()=>{this.practiceReminder=cb.checked;this.storePractices();render();box.querySelector("input").focus();};label.prepend(cb);
+      box.replaceChildren(el("summary",[say("Stille oefeningen","Silent drills"),changed?say("Gewijzigd","Changed")+" "+changed:"",due?say("Te herhalen","Due")+" "+due:""].filter(Boolean).join(" · ")),
+        el("small",this.practiceLocal?say("Alleen dit bezoek","This visit only"):say("Op dit toestel · maximaal 100 geopende voorbeelden, 90 dagen. Geen bewijs van werking.","On this device · up to 100 previews opened, 90 days. No proof of operation.")),label,list,
+        button(say("Oefenhistoriek wissen","Clear practice history"),()=>{
+          this.practices=[];previous.clear();this.storePractices();render();
+        },"button"));
+    };
+    box.ontoggle=()=>{if(box.open)render();};
+    render();parent.append(box);
+  }
   recordPractice(detail) {
     const kind = detail.kind === "route" ? "smoke" : detail.hazard || "co";
     const source = kind === "smoke" ? this.data.sources.find(s => s.entity_id === detail.id)
       : hazardData(this.data,kind)?.sources.find(s => s.key === detail.id);
     if (!source) return;
-    this.practices ||= [];
+    this.loadPractices();
     this.practices.unshift({category:"practice", kind:"practice", source:detail.id, result:kind,
       groups:source.groups || [], observed_at:new Date().toISOString(), name:source.name, area:source.area || source.area_name});
-    this.practices.length = Math.min(20, this.practices.length);
+    this.practices[0].plan=this.practicePlan(kind,detail.id);
+    this.practices=this.practices.filter(r=>Date.now()-Date.parse(r.observed_at)<90*86400000).slice(0,100);
+    this.storePractices();
   }
   hazardActivity() {
     // Water, CO and other hazard incidents are kept with their detector type, not in the smoke
@@ -306,7 +381,7 @@ export const withActivity = Base => class extends Base {
   activityDetail(parent,row) {
     const t=this.t; parent.append(el("h2",this.activityKind(row.kind) || t.activity),el("p",this.activityResult(row)));
     if (row.kind === "practice") {
-      parent.append(el("p", [row.name, row.area, this.formatTime(row.observed_at)].filter(Boolean).join(" · ")), el("p", t.localPracticeNote));
+      parent.append(el("p", [row.name, row.area, this.formatTime(row.observed_at)].filter(Boolean).join(" · ")), el("p", (this.practiceLocal?(this._hass.language?.startsWith("nl")?"Alleen zichtbaar tijdens dit bezoek. ":"Only visible during this visit. "):"")+t.localPracticeNote));
       return;
     }
     if (row.kind.startsWith("sounder_") && row.origins?.length)

@@ -5238,7 +5238,7 @@ test("theme changes survive blocked storage in the panel and expose the limitati
 });
 
 test("a palette update reaches the same account on other cards and tabs until disconnected",async () => {
-  const {ThemePreference}=await import("../../custom_components/alarmmesh/frontend/themes.js?v=0.2.0-beta.18");
+  const {ThemePreference}=await import("../../custom_components/alarmmesh/frontend/themes.js?v=0.2.0-beta.19");
   const prior = globalThis.localStorage;
   const store = new Map();
   globalThis.localStorage={getItem:key=>store.get(key),setItem:(key,value)=>store.set(key,value)};
@@ -5260,4 +5260,105 @@ test("a palette update reaches the same account on other cards and tabs until di
     card.connect();
     assert.equal(card.value,"aurora");
   } finally {for(const pref of prefs)pref.disconnect();globalThis.localStorage=prior;}
+});
+
+test("beta19 route replacement preserves settings and rejects conflicting phone profiles",async()=>{
+  const {replacementSteps}=await import("../../custom_components/alarmmesh/frontend/phones.js?v=0.2.0-beta.19");
+  const d=normal(),old="mobile_app_old",next="mobile_app_new";
+  d.automation={settings:{enabled:false,revision:7,recovery:false,recipients:[{service:old,enabled:true,profile:{platform:"ios",identity:"a",sound:"wind"}}]},phone_metadata:{[next]:{platform:"ios",identity:"b"}}};
+  d.water_leak={configured_phones:[old],sources:[]};
+  d.hazard_groups=[{kind:"water",name:"Valve",members:["src"],phones:[old],valves:[{target:"valve.sim"}]}];
+  d.climate={rules:[{rule:{enabled:false,source:"s",phones:[{id:old}]}}],sensors:[],revision:9};
+  const before=structuredClone(d);
+  const plan=replacementSteps(d,"phone",old,next,false);
+  assert.equal(plan.length,4);assert.deepEqual(before,d);
+  assert.equal(plan[0].msg.notifications.recipients[0].profile.identity,"b");
+  assert.equal(plan[0].msg.notifications.enabled,false);
+  assert.deepEqual(plan[1].msg.rule.phones,[{id:next,identity:"b"}]);assert.equal(plan[1].msg.rule.enabled,false);
+  assert.equal(plan[2].msg.operation,"defaults");assert.deepEqual(plan[3].msg.phones,[next]);
+  d.automation.phone_metadata[next].platform="android";
+  assert.equal(replacementSteps(d,"phone",old,next,false)[0].blocked,true);
+  d.hazard_groups[0].phones.push(next);
+  assert.equal(replacementSteps(d,"phone",old,next,false).at(-1).blocked,true);
+});
+test("beta19 detector review keeps history and separates text from group transfer",async()=>{
+  const {replacementSteps}=await import("../../custom_components/alarmmesh/frontend/phones.js?v=0.2.0-beta.19");
+  const d=normal();d.alert_texts={revision:2};
+  d.water_leak={incidents:[{source:"a"}],sources:[{key:"a",alert_text:{text:"test",current:true}},{key:"b",state:"off"}]};
+  d.hazard_groups=[{kind:"water",id:"g",name:"Water",members:["a"],phones:[],valves:[{target:"valve.sim"}]}];
+  const steps=replacementSteps(d,"water","a","b",true);
+  assert.equal(steps[0].msg.source,"b");assert.equal(steps[0].msg.text,"test");
+  assert.match(steps[1].description,/valve.sim/);assert.deepEqual(steps[1].msg.members,["b"]);
+  assert.equal(d.water_leak.incidents[0].source,"a");
+  assert.equal(replacementSteps(d,"water","a","bad",false)[0].blocked,true);
+});
+test("beta19 rule overlap accounts for midnight, disabled actions and adjacent windows",async()=>{
+  const {overlaps}=await import("../../custom_components/alarmmesh/frontend/climate.js?v=0.2.0-beta.19");
+  const rule={enabled:true,source:"first",device:{id:"fan"},from:"21:00",until:"05:00"};
+  const rows=["04:00","05:00","12:00"].map(from=>({rule:{...rule,source:from,from,until:"13:00"}}));
+  assert.equal(overlaps(rule,rows).length,1);assert.equal(overlaps({...rule,enabled:false},rows).length,0);
+  assert.equal(overlaps({...rule,from:"05:00"},rows).length,3);
+  assert.equal(overlaps({...rule,device:{id:"heater"}},rows).length,0);
+});
+test("beta19 private previews retain no message or phone name and show route changes",t=>{
+  const prior=globalThis.localStorage,store=new Map();
+  globalThis.localStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
+  const {panel,transport,calls}=setup();
+  t.after(()=>{panel.remove();globalThis.localStorage=prior;});
+  panel._hass.user.id="one";
+  const d=normal();d.water_leak={sources:[{key:"washer",name:"private-name",state:"off",phones:["mobile_app_private"]}],incidents:[]};
+  transport.callbacks.at(-1)(d);panel.recordPractice({kind:"coDrill",hazard:"water",id:"washer"});
+  assert.doesNotMatch([...store.values()].join(""),/private/);
+  panel.practiceKey=null;panel.loadPractices();assert.equal(panel.practices.length,1);
+  d.water_leak.sources[0].phones=[];
+  assert.notEqual(panel.practicePlan("water","washer"),panel.practices[0].plan);
+  panel._hass.user.id="two";panel.loadPractices();assert.deepEqual(panel.practices,[]);assert.deepEqual(calls,[]);
+});
+
+test("beta19 whole-home attention points out old test evidence, delayed outage and pending reminder",async()=>{
+  const v=setup(),d=normal(),target="mobile_app_lab";
+  d.maintenance={settings:{enabled:false,recipients:[]},issues:[{active:true,kind:"unavailable",reason:"maintenance_current",sources:[]}]};
+  d.phone_evidence={requests:[{target,current:true,started:new Date(Date.now()-15*86400000).toISOString()}]};
+  d.reminders={items:[{enabled:true,source:d.sources[0].entity_id,date:"2025-01-02",status:"pending",recipient:target}],time_zone:"Europe/Brussels"};
+  const snapshot=installCheck(v,d);
+  snapshot.rows[0].phones=[{selected:true,enabled:true,target,eligible:true}];
+  v.panel.openDialog({kind:"homeCheck"});await tick();
+  const tips=v.root.querySelector(".attention19");
+  assert.match(tips.textContent,/14 days/);
+  assert.match(tips.textContent,/Unavailable after delay/);
+  assert.match(tips.textContent,/Review reminders/);
+  assert.deepEqual(v.calls,[{type:"alarmmesh/alarm_settings",whole_home:true}]);
+  v.panel.remove();
+});
+test("beta19 private targets are excluded from the anonymous incident comparison",()=>{
+  const v=setup(),reports=[];
+  v.panel.copyReport=(_root,name,fn)=>reports.push([name,fn()]);
+  const host=document.createElement("section");
+  const e={source:"binary_sensor.private",category:"alarm",kind:"incident_origin",result:"SMOKE_REPORTED",correlation:"case",observed_at:"2026-01-12T00:00:00Z",
+    expected:[["phone","mobile_app_private",""],["siren","siren.secret",""]]};
+  v.panel.smokeHistory(host,e.observed_at,[{...e,kind:"notification",result:"accepted",target:"mobile_app_private",phase:"start"},e]);
+  assert.match(host.querySelector(".evidence19").textContent,/mobile_app_private/);
+  assert.match(host.querySelector(".evidence19").textContent,/No retained evidence/);
+  assert.equal(reports.length,2);
+  assert.doesNotMatch(reports[1][1],/secret|private|binary_sensor|2026-/);
+  assert.match(reports[1][1],/Phone/);
+  v.panel.remove();
+});
+test("beta19 optional account colour sync uses the user's revision and never echoes a remote read",async t=>{
+  const v=setup(),store=new Map(),orig=globalThis.localStorage;
+  globalThis.localStorage={getItem:k=>store.get(k),setItem:(k,value)=>store.set(k,value),removeItem:k=>store.delete(k)};
+  t.after(()=>{v.panel.remove();globalThis.localStorage=orig;});
+  let item={theme:"dune",revision:3};
+  v.panel.hass={...v.panel._hass,user:{id:"sync-test",is_admin:true},callWS:async msg=>{
+    v.calls.push(msg);if(msg.theme){assert.equal(msg.revision,item.revision);item={theme:msg.theme,revision:item.revision+1};}return item;
+  }};
+  v.transport.callbacks.at(-1)(normal());
+  assert.equal(v.calls.length,0);
+  await v.panel.appearance.exchange(false);
+  assert.equal(v.calls.length,1);assert.equal(v.panel.appearance.value,"dune");
+  v.panel.appearance.choose("graphite");await tick();
+  assert.deepEqual(item,{theme:"graphite",revision:4});
+  item={theme:"classic",revision:5};
+  v.panel.appearance.choose("aurora");await tick();
+  assert.equal(item.theme,"classic");assert.equal(v.panel.appearance.sync,false);
 });

@@ -583,7 +583,13 @@ export function incidentDetail(panel, parent, id, other = null) {
     const more=panel.data.sources.filter(s=>s.status==="SMOKE_REPORTED" && episode?.origins.includes(s.entity_id) && !first.some(e=>e.source===s.entity_id));
     if(more.length)history.append(node("p",say("Ook nu rook gemeld door ", "Also reporting smoke now: ")+more.map(s=>panel.sourceName(s.entity_id)).join(", ")));
   }
-  panel.smokeHistory(history,episode?.started || archived?.started || origins[0]?.observed_at,events);
+  // Only start receipts from the same origin and time interval belong here.
+  const end=events.find(e=>e.kind==="incident_clear")?.observed_at;
+  const scripts=(panel.data.activity?.events||[]).filter(e=>e.kind==="script"&&e.phase==="start"&&
+    origins.some(o=>e.origins?.includes(o.source)&&Date.parse(e.observed_at)>=Date.parse(o.observed_at)&&
+      o.expected?.some(([role,target,group])=>role==="script"&&target===e.target&&e.groups.includes(group)))&&
+    (end?Date.parse(e.observed_at)<=Date.parse(end):episode?.phase==="start"));
+  panel.smokeHistory(history,episode?.started || archived?.started || origins[0]?.observed_at,[...events,...scripts].sort((a,b)=>Date.parse(b.observed_at)-Date.parse(a.observed_at)));
   if (!episode && !viewCurrent.parentElement) parent.append(viewCurrent);
   if (other) parent.append(other);
 }

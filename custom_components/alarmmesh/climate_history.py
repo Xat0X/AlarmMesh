@@ -7,7 +7,7 @@ from homeassistant.util import dt as dt_util
 
 from .climate import metric_for, sample_value
 
-PERIODS = (24, 168)
+PERIODS = (24, 168, 720)
 MAX_EVENTS = 100
 
 
@@ -16,11 +16,14 @@ def _series(hass, entity_id, metric, start, end):
     from homeassistant.components.recorder.history import get_significant_states
 
     width = 600 if end - start <= timedelta(days=1) else 3600
+    if end - start > timedelta(days=7):
+        width = 7200
+    days = {}
     buckets = {}
     count = 0
     total = 0.0
     gap = True
-    # Slice dense seven-day histories to bound temporary memory.
+    # Slice dense histories into single days to bound temporary memory.
     cursor = start
     while cursor < end:
         stop = min(end, cursor + timedelta(hours=24))
@@ -51,6 +54,12 @@ def _series(hass, entity_id, metric, start, end):
                 group[3] = point
                 group[4] |= gap
             gap = False
+            day = dt_util.as_local(at).date().isoformat()
+            summary = days.setdefault(day, [value, value, 0.0, 0])
+            summary[0] = min(summary[0], value)
+            summary[1] = max(summary[1], value)
+            summary[2] += value
+            summary[3] += 1
             total += value
             count += 1
         cursor = stop
@@ -60,6 +69,10 @@ def _series(hass, entity_id, metric, start, end):
             points.append([at, value, broken or gap])
     values = [p[1] for p in points]
     return dict(
+        daily=[
+            dict(date=day, minimum=lo, maximum=hi, average=acc / n, count=n)
+            for day, (lo, hi, acc, n) in sorted(days.items())
+        ],
         points=points,
         count=count,
         minimum=min(values, default=None),

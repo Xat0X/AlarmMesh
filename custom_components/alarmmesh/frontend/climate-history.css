@@ -16,8 +16,8 @@
 dialog[data-view=trend] { width:min(42rem,94vw); }
 .trend-heading h2 { margin:4px 0 14px; font-size:1.32rem; }
 .trend-heading small,.trend-body small,.trend-axis { color:var(--muted); }
-.trend-period { display:grid; grid-template-columns:1fr 1fr; gap:4px; border-radius:14px; background:var(--soft); padding:4px; }
-.trend-period .button { border:0; background:transparent; min-height:44px; }
+.trend-period { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; border-radius:14px; background:var(--soft); padding:4px; }
+.trend-period .button { min-width:0; padding-inline:4px; white-space:normal; overflow-wrap:anywhere; border:0; background:transparent; min-height:44px; }
 .trend-period .button[aria-pressed=true] { background:var(--surface); color:var(--accent); box-shadow:var(--shadow); }
 .trend-body { font-variant-numeric:tabular-nums; margin-top:14px; }
 .trend-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }

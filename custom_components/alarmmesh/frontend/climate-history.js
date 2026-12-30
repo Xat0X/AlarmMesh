@@ -1,4 +1,4 @@
-import { el, button, icon } from "./ui.js?v=0.2.0-beta.18";
+import { el, button, icon } from "./ui.js?v=0.2.0-beta.19";
 
 export const historyText = {
   nl: {
@@ -94,7 +94,7 @@ export function roomLabels(t, sensors, compact=false) {
 export function patchReadings(panel,next) {
   const prior=panel.data;
   if(!prior || !next.available || prior!==panel.lastRenderedData || panel.detail ||
-     !["overview","activity","rooms"].includes(panel.page) || panel.hasLiveAlarm(next)) return false;
+     !["overview","activity","rooms","settings"].includes(panel.page) || panel.hasLiveAlarm(next)) return false;
   const before=prior.climate?.sensors, after=next.climate?.sensors;
   if(!before?.length || before.length!==after?.length) return false;
   const remainder=data=>JSON.stringify({...data,climate:{...data.climate,sensors:undefined}});
@@ -102,14 +102,16 @@ export function patchReadings(panel,next) {
   const changed=new Map();
   for(let i=0;i<after.length;i++){
     const a=before[i], b=after[i];
-    if(JSON.stringify(a)===JSON.stringify(b)) continue;
+    // Fast equality for flat samples. Nested metadata always receives a structural check.
+    if(a===b||Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>
+      Object.hasOwn(b,k)&&(a[k]===b[k]||typeof a[k]==="object"&&JSON.stringify(a[k])===JSON.stringify(b[k]))))continue;
     if(!Number.isFinite(a.value) || !Number.isFinite(b.value) ||
        JSON.stringify({...a,value:b.value})!==JSON.stringify(b) ||
-       (panel.page!=="activity" && b.home_visible!==false && category(b)==="outside") || !b.source) return false;
+       (["overview","rooms"].includes(panel.page) && b.home_visible!==false && category(b)==="outside") || !b.source) return false;
     changed.set(b.source,b);
   }
   if(!changed.size || next.climate.rules.some(row=>changed.has(row.rule.source))) return false;
-  if(panel.page!=="activity") {
+  if(["overview","rooms"].includes(panel.page)) {
     for(const node of panel.shadowRoot.querySelectorAll("main .room-metric")) {
       const reading=changed.get(node.dataset.sticky.slice("trend-".length));
       if(reading) updateMetric(panel,node,reading);
@@ -468,14 +470,17 @@ export function trendDialog(panel,dialog,detail,openReading) {
     reload.disabled=false;
     body.replaceChildren();
     const stamp=(at,short=false)=>new Date(at).toLocaleString(locale(panel),{
-      timeZone:zone,...(!short || detail.hours===168?{day:"numeric",month:"short"}:{}),
+      timeZone:zone,...(!short || detail.hours!==24?{day:"numeric",month:"short"}:{}),
       ...(!short || detail.hours===24?{hour:"2-digit",minute:"2-digit"}:{})
     });
     if(data.status==="disabled") body.append(el("p",t.historyDisabled,"notice"));
     else if(data.status!=="ok" || data.metric!==detail.metric) {
       body.append(el("p",t.historyError,"notice"),button(t.retryTrend,()=>{detail.cache.delete(detail.hours);load(detail.hours);}));
     } else if(!data.points.length) body.append(el("p",t.historyEmpty,"notice"));
-    else drawTrend(panel,body,s,data,detail,stamp);
+    else {
+      drawTrend(panel,body,s,data,detail,stamp);
+      compareDays(panel,body,s,data,detail);
+    }
     if(data.events) {
       const events=el("details",undefined,"trend-events");
       events.open=Boolean(detail.eventsOpen);
@@ -504,9 +509,58 @@ export function trendDialog(panel,dialog,detail,openReading) {
       if(panel.detail===detail && detail.hours===hours && body.isConnected && detail.cache.get(hours)===request) show(data);
     });
   }
-  for(const [hours,label] of [[24,t.dayTrend],[168,t.weekTrend]]){
+  for(const [hours,label] of [[24,t.dayTrend],[168,t.weekTrend],[720,panel._hass.language?.startsWith("nl")?"30 dagen":"30 days"]]){
     const b=button(label,()=>load(hours),"button");
     b.value=String(hours);periods.append(b);
   }
   load(detail.hours);
+}
+
+function compareDays(panel,body,s,data,detail) {
+  if(!data.daily?.length) return;
+  const nl=panel._hass.language?.startsWith("nl");
+  const box=el("details",undefined,"review19");
+  const label=el("label",nl?"Vergelijk met":"Compare with");
+  const select=el("select"), table=el("div"), note=el("small");
+  const keyOf=item=>[item.area,item.name].filter(Boolean).join(" · ") || item.entity;
+  const others=panel.data.climate.sensors.filter(item=>item.source!==s.source && typeOf(item)===typeOf(s) && unitOf(item)===unitOf(s));
+  for(const item of [null,...others]){
+    const option=el("option",item?keyOf(item):nl?"Alleen deze meting":"Only this reading");
+    option.value=item?.source||"";select.append(option);
+  }
+  box.append(el("summary",nl?"Dagcijfers en kamers vergelijken":"Daily values and room comparison"));
+  if(others.length){label.append(select);box.append(label);}
+  box.append(el("small",nl?"Minimum · gemiddelde van de metingen · maximum. Geen waarde bij ontbrekende gegevens.":"Minimum · sample average · maximum. Missing readings are left blank."),note,table);
+  note.setAttribute("role","status");
+  function paint(other,result){
+    table.replaceChildren();
+    const days=new Map(data.daily.map(d=>[d.date,d]));
+    const more=new Map((result?.daily||[]).map(d=>[d.date,d]));
+    const line=d=>d?[d.minimum,d.average,d.maximum].map(n=>number(panel,n)).join(" · ")+" "+unitOf(s):"—";
+    for(const date of [...new Set([...days.keys(),...more.keys()])].sort().reverse()){
+      const row=el("div",undefined,"daily19");
+      row.append(el("strong",new Date(date+"T12:00Z").toLocaleDateString(locale(panel),{timeZone:"UTC",day:"numeric",month:"short"})));
+      for(const [item,day] of [[s,days.get(date)],[other,more.get(date)]]){
+        if(!item)continue;
+        const cell=el("span");if(other)cell.append(el("small",keyOf(item)));
+        cell.append(el("span",line(day)));row.append(cell);
+      }
+      table.append(row);
+    }
+  }
+  paint();
+  let version=0;
+  select.onchange=async()=>{
+    const seq=++version, other=others.find(item=>item.source===select.value);
+    paint();note.textContent="";
+    if(!other)return;
+    note.textContent=panel.t.historyWaiting;
+    const result=await panel._hass.callWS({type:"alarmmesh/climate_history",source:other.source,hours:detail.hours}).catch(()=>null);
+    if(seq!==version||panel.detail!==detail||!box.isConnected)return;
+    const live=panel.data?.climate?.sensors.find(item=>item.source===other.source);
+    if(!detail.stillCurrent()||!live||live.entity!==other.entity||unitOf(live)!==unitOf(s)||result?.status!=="ok"||result.metric!==detail.metric){note.textContent=panel.t.historyError;return;}
+    note.textContent=result.daily?.length?"":panel.t.historyEmpty;
+    paint(other,result);
+  };
+  body.append(box);
 }

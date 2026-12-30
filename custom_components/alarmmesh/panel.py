@@ -357,14 +357,14 @@ class PanelController:
             "alarmmesh-panel",
             sidebar_title="AlarmMesh",
             sidebar_icon="mdi:smoke-detector",
-            module_url=f"{ASSET_URL}/panel.js?v=0.2.0-beta.18-r2",
+            module_url=f"{ASSET_URL}/panel.js?v=0.2.0-beta.19",
             require_admin=True,
         )
         await panel_custom.async_register_panel(
             self.hass,
             "alarmmesh-incident",
             "alarmmesh-phone-incident",
-            module_url=f"{ASSET_URL}/phone-incident.js?v=0.2.0-beta.18-r2",
+            module_url=f"{ASSET_URL}/phone-incident.js?v=0.2.0-beta.19",
             require_admin=False,
         )
         self.hub.controller = self
@@ -822,6 +822,7 @@ async def async_prepare(hass: HomeAssistant) -> PanelHub:
         websocket_api.async_register_command(hass, ws_matter_review)
         websocket_api.async_register_command(hass, ws_climate)
         websocket_api.async_register_command(hass, ws_climate_display)
+        websocket_api.async_register_command(hass, ws_appearance)
         websocket_api.async_register_command(hass, ws_climate_visibility)
         websocket_api.async_register_command(hass, ws_climate_history)
         websocket_api.async_register_command(hass, ws_alert_text)
@@ -1235,6 +1236,35 @@ async def ws_climate(hass, connection, msg):
         connection.send_error(msg["id"], str(err), str(err))
         return
     connection.send_result(msg["id"], {"revision": controller.climate.revision})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "alarmmesh/appearance",
+        vol.Optional("revision"): vol.All(int, vol.Range(min=0)),
+        vol.Optional("theme"): vol.In(("aurora", "classic", "dune", "graphite")),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_appearance(hass, connection, msg):
+    """Versioned colour preference. Independent of shared visibility and room layout."""
+    panel = hass.data[DATA_HUB].controller
+    if not panel or ("theme" in msg) != ("revision" in msg):
+        connection.send_error(msg["id"], "display_unavailable", "Unavailable")
+        return
+    try:
+        item = await panel.climate.display_layout(
+            "theme:" + connection.user.id,
+            {"theme": msg["theme"]} if "theme" in msg else None,
+            msg.get("revision"),
+        )
+    except AutomationError as err:
+        connection.send_error(msg["id"], str(err), str(err))
+        return
+    connection.send_result(
+        msg["id"], {"theme": item["layout"].get("theme"), "revision": item["revision"]}
+    )
 
 
 _display_id = vol.All(str, vol.Length(min=1, max=255))

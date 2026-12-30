@@ -1,4 +1,5 @@
-// Colour is a display preference of this HA user in this browser. No HA requests.
+// Local by default. Remote colour updates require explicit opt-in.
+import {el,button} from "./ui.js?v=0.2.0-beta.19";
 export const DEFAULT_THEME = "aurora";
 const CHANGED = "alarmmesh-color-theme";
 const themes = {
@@ -80,6 +81,7 @@ export class ThemePreference {
     if (this.key === key && this.dark === dark) return;
     this.dark = dark;
     if (this.key !== key) {
+      this.sync=false;this.syncSerial=0;this.revision=null;
       this.key = key;
       this.read();
     } else this.apply();
@@ -92,7 +94,52 @@ export class ThemePreference {
     this.value = valid(saved) ? saved : DEFAULT_THEME;
     this.apply();
   }
-  choose(value) {
+  restoreAccount(){
+    try{if(this.key&&localStorage.getItem(this.key+":sync")==="1")this.exchange(false);}
+    catch{/* Device only. */}
+  }
+  async exchange(save){
+    const key=this.key, serial=++this.syncSerial,host=this.host,ha=host._hass,generation=host.generation;
+    if(!key||!ha?.user?.is_admin)return;
+    const current=()=>this.key===key&&this.syncSerial===serial&&host.generation===generation;
+    const type="alarmmesh/appearance";
+    const nl=ha.language?.startsWith("nl");
+    this.pending=true;
+    try{
+      const data=await ha.callWS({type});
+      if(!current())return;
+      if(save&&this.revision!=null&&this.revision!==data.revision)throw Error();
+      const item=save?await ha.callWS({type,theme:this.value,revision:data.revision}):data;
+      if(!current())return;
+      this.revision=item.revision;
+      if(!valid(item.theme)){
+        this.tell?.(nl?"Nog geen accountthema. Bewaar eerst je keuze.":"No account theme yet. Save your choice first.");return;
+      }
+      localStorage.setItem(key+":sync","1");this.sync=true;
+      if(!save)this.choose(item.theme,true);
+      this.tell?.(nl?"Thema gekoppeld aan je account.":"Theme linked to your account.");
+    }catch{
+      if(current()){
+        this.sync=false;
+        try{localStorage.removeItem(key+":sync");}catch{}
+        this.tell?.(nl?"Lokaal gebleven. Haal de accountkeuze opnieuw op.":"Kept locally. Reload the account preference.");
+      }
+    }finally{if(current())this.pending=false;}
+  }
+  syncControls(box,nl){
+    const info=el("small");info.setAttribute("role","status");
+    this.tell=msg=>info.textContent=msg;
+    this.tell(this.sync?(nl?"Thema gekoppeld aan je account.":"Theme linked to your account."):(nl?"Alleen op dit toestel. Bewaren vervangt je accountthema.":"This device only. Saving replaces your account theme."));
+    box.append(el("strong",nl?"Kleurenthema op andere toestellen":"Theme on other devices"),info,
+      button(nl?"Bewaar en synchroniseer":"Save and sync",()=>this.exchange(true),"button"),
+      button(nl?"Haal accountthema op":"Load account theme",()=>this.exchange(false),"button"),
+      button(nl?"Alleen dit toestel":"This device only",()=>{
+        this.syncSerial++;this.sync=false;this.pending=false;this.revision=null;
+        try{localStorage.removeItem(this.key+":sync");}catch{}
+        this.tell(nl?"Synchronisatie uit.":"Sync off.");
+      },"button"));
+  }
+  choose(value,remote=false) {
     if (!valid(value)) return;
     this.value = value;
     this.temporary = true;
@@ -104,6 +151,10 @@ export class ThemePreference {
     }
     this.apply();
     if (!this.temporary) window.dispatchEvent(new CustomEvent(CHANGED,{detail:this.key}));
+    if(!remote){
+      if(this.sync)this.exchange(true);
+      else this.syncSerial++;
+    }
   }
   apply() {
     // Update only the host. A palette change must not rebuild a dialog, lose focus or rebind HA.

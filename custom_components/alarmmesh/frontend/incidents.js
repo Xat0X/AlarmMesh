@@ -1,5 +1,5 @@
-import { activeReadings, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.18";
-import { incidentDetail, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=0.2.0-beta.18";
+import { activeReadings, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.19";
+import { incidentDetail, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=0.2.0-beta.19";
 
 export const withIncidents = Base => class extends Base {
   reviewAction(target, operation, label, name, revision = this.data.followup.revision) {
@@ -226,6 +226,35 @@ export const withIncidents = Base => class extends Base {
     if(result==="accepted")return "accepted";
     return /failed|blocked/.test(result)?"failed":"unknown";
   }
+  routeEvidence(parent,title,start,rows,known=true,timeline=[]) {
+    const say=this._hass.language?.startsWith("nl")?(a,b)=>a:(a,b)=>b;
+    const box=el("details",undefined,"review19 evidence19");
+    const heading=say("Bij alarm · verwacht en vastgelegd","On alarm · expected and recorded");
+    box.append(el("summary",heading));
+    const labels={phone:say("Telefoon","Phone"),siren:say("Sirene","Siren"),valve:say("Waterkraan","Water valve"),script:"Script"};
+    const lines=[title,start?this.formatTime(start):say("Tijd onbekend","Time unknown"),heading];
+    const anon=[heading];
+    if(!known || !rows.length){
+      const hint=!known?say("De oorspronkelijke route is niet volledig bewaard.","The original route was not fully retained."):say("Geen automatische doelen vastgelegd.","No automatic targets recorded.");
+      box.append(el("p",hint));lines.push(hint);anon.push(hint);
+    }
+    for(const [role,id,results] of rows){
+      const item=el("div",undefined,"daily19");
+      const status=results.filter(Boolean).join(" → ")||say("Geen bewijs bewaard","No retained evidence");
+      item.append(el("strong",labels[role]+" · "+id),el("span",status));
+      box.append(item);lines.push([labels[role],id,status].join(" · "));anon.push(labels[role]+" · "+status);
+    }
+    const note=say("Aanvaard door Home Assistant is geen bewijs van ontvangst of fysieke werking.","Acceptance by Home Assistant does not confirm delivery or physical operation.");
+    if(timeline.length)lines.push("",say("Tijdlijn","Timeline"),...timeline.map(e=>[e.delta,e.label].filter(Boolean).join(" · ")));
+    box.append(el("small",note));
+    box.append(button(say("Privérapport downloaden","Download private report"),()=>{
+      const url=URL.createObjectURL(new Blob([[...lines,note].join("\n")],{type:"text/plain;charset=utf-8"}));
+      const link=document.createElement("a");link.href=url;link.download="AlarmMesh-incident.txt";link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),2000);
+    },"button"));
+    this.copyReport(box,say("Anonieme vergelijking kopiëren","Copy anonymous comparison"),()=>[...anon,note].join("\n"));
+    parent.append(box);
+  }
   incidentCopy(parent,type,entries) {
     const say=this._hass.language?.startsWith("nl")?(a,b)=>a:(a,b)=>b;
     // Only translated vocabulary and elapsed times, no free text, identifiers or absolute dates.
@@ -246,9 +275,18 @@ export const withIncidents = Base => class extends Base {
       li.append(el("strong",label),el("small",[name,this.formatTime(event.observed_at),delta].filter(Boolean).join(" · ")));
       list.append(li);report.push({delta,label});
     }
+    const origins=events.filter(e=>["incident_origin","source","startup_smoke"].includes(e.kind)&&e.result==="SMOKE_REPORTED");
+    const expected=new Map(origins.flatMap(e=>(e.expected||[]).map(item=>[JSON.stringify(item),item])));
+    const matches=events.filter(e=>e.phase!=="recovery");
+    const rows=[...expected.values()].map(([role,target,group])=>{
+      const evidence=matches.filter(e=>e.target===target && (role==="phone"?e.kind==="notification":role==="script"?e.kind==="script"&&e.groups.includes(group):e.kind.startsWith("sounder")));
+      return [role,target,evidence.toReversed().map(e=>this.activityResult(e))];
+    });
+
     if(!report.length)return;
     trail.append(list,el("small",t.incidentEvidenceLimit));
     this.incidentCopy(trail,t.smokeKind,report);parent.append(trail);
+    if(origins.length)this.routeEvidence(parent,t.smokeKind,start,rows,origins.every(e=>Array.isArray(e.expected)),report);
   }
   renderDetectorIncident(parent, row, kind, other = null) {
     const t = this.t;
@@ -288,10 +326,12 @@ export const withIncidents = Base => class extends Base {
       item.dataset.evidence=this.evidenceState(result);
       step(row.phone_times?.[id],item,t.phoneRequest+" · "+label);
     }
+    const recorded=Object.entries(row.phones||{}).map(([id,result])=>["phone",id,[this.activityResult({kind:"notification",category:"alarm",result})]]);
     const valves=row.valves || [];
     if(valves.length) timeline.classList.add("valve-progress");
     for(const valve of valves) {
       const {binding}=valve, name=this.valveLabel(binding);
+      recorded.push(["valve",binding.target,valve.events.map(e=>t[e.result]||t.guide_unknown)]);
       const current=this.data.valve_choices?.find(v=>v.binding.target===binding.target && v.binding.identity===binding.identity);
       const heading=el("h3",name);
       heading.prepend(icon("water-pump"));
@@ -315,8 +355,11 @@ export const withIncidents = Base => class extends Base {
       const requests=history.filter(e=>e.kind==="sounder_command" && e.result==="start_requested" &&
         e.origins?.includes(row.source) && e.correlation && row.sirens.some(b=>b.target===e.target) &&
         Date.parse(e.observed_at)>=Date.parse(row.started) && (!row.ended || Date.parse(e.observed_at)<=Date.parse(row.ended)));
+      const sirens=new Map(row.sirens.map(b=>[b.target,[]]));
+      for(const [target,results] of sirens)recorded.push(["siren",target,results]);
       for(const e of history)if(["sounder","sounder_command","sounder_feedback"].includes(e.kind) &&
         requests.some(r=>r.correlation===e.correlation && r.source===e.source && r.target===e.target)) {
+        sirens.get(e.target)?.unshift(this.activityResult(e));
         const label=t.groupSirens+" · "+this.activityResult(e);
         const status=el("p",undefined,"siren-step");status.dataset.state=this.evidenceState(e.result);
         status.append(icon("bullhorn-outline"),el("span",this.sourceName(e.source)+" · "+label),el("time",this.shortTime(e.observed_at,true)));
@@ -336,7 +379,9 @@ export const withIncidents = Base => class extends Base {
     timeline.append(list,...unstamped,...now);
     if(phones.length) timeline.append(el("small",say("Een aanvaarde opdracht bewijst geen ontvangst op de telefoon.","Acceptance does not confirm delivery to the phone.")));
     if(row.status==="active") timeline.append(el("small",say("Nog geen herstel gemeld","No recovery reported yet")));
+
     this.incidentCopy(timeline,t[kind+"Title"],report.sort((a,b)=>(Date.parse(a.at)||Infinity)-(Date.parse(b.at)||Infinity)));
+    this.routeEvidence(timeline,t[kind+"Title"],row.started,recorded,true,report);
     card.append(timeline);
     const follow=this.data.followup?.items.find(i=>i.id===row.id);
     if(follow && (!follow.ended || this.linkedIncident===row.id)) this.reviewCard(card,follow);
@@ -507,7 +552,14 @@ export const withIncidents = Base => class extends Base {
     if(data.activity?.incomplete)timeline.append(el('p',t.activityIncomplete));timeline.append(list);
     if (events.length || data.activity?.incomplete) tools.append(timeline);
     const reporting = data.sources.filter(s => s.status === "SMOKE_REPORTED");
-    if (reporting.length) this.sourceList(parent, reporting);
+    if (reporting.length) {
+      this.sourceList(parent, reporting);
+      const ids=new Set(liveEpisode?[liveEpisode.id]:reporting.map(s=>data.activity?.source_incidents?.[s.entity_id]).filter(Boolean));
+      for(const id of ids){
+        const label=liveEpisode?t.smokeKind:this.sourceName(reporting.find(s=>data.activity.source_incidents[s.entity_id]===id)?.entity_id);
+        parent.append(button(label+" · "+(this._hass.language?.startsWith("nl")?"Incidentrapport":"Incident report"),()=>{this.linkedIncident=id;this.go("incidents");},"button"));
+      }
+    }
     const active = data.incident?.active_sources || [];
     const pending = active.filter(id => data.sources.find(s => s.entity_id === id)?.status !== "SMOKE_REPORTED");
     if (pending.length) parent.append(el("p", `${t.incidentPending}: ${pending.map(id => data.sources.find(s => s.entity_id === id)?.name || id).join(", ")}`, "notice"));

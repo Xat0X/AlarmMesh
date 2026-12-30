@@ -1,5 +1,5 @@
-import { el, icon, button, kindIcons, otherSources, matchesTerms, searchTerms } from "./ui.js?v=0.2.0-beta.18";
-import { batteryReading } from "./devices.js?v=0.2.0-beta.18";
+import { el, icon, button, kindIcons, otherSources, matchesTerms, searchTerms } from "./ui.js?v=0.2.0-beta.19";
+import { batteryReading } from "./devices.js?v=0.2.0-beta.19";
 
 const language = panel => panel._hass.language?.startsWith("nl") ? (nl,en) => nl : (nl,en) => en;
 const title = panel => language(panel)("Woningcontrole","Whole-home check");
@@ -193,6 +193,37 @@ function renderCheck(panel, output, detail, rows) {
   metric("battery-alert-variant-outline",measured.length ? ratio(low,measured.length) : "—",
     measured.length ? say("Batterij laag","Low battery") : say("Geen batterijgegevens","No battery data"));
   output.append(stats);
+  const attention=el("details",undefined,"review19 attention19");
+  const suggestions=[];
+  function suggest(count,text,action){
+    if(count)suggestions.push(button(text+" · "+count,action,"button"));
+  }
+  const go=page=>()=>panel.go(page);
+  const reviewPhone=()=>{panel.replacement19={mode:"phone",old:[...missing][0],expanded:true};panel.go("settings");};
+  suggest(rows.filter(r=>r.missing&&!r.intended).length,say("Kies een telefoon","Select a phone"),go("phones"));
+  const used=new Set(targets.filter(o=>o.category==="phone"&&!o.inactive).map(o=>o.target));
+  for(const item of data.reminders?.items||[])if(item.enabled)used.add(item.recipient);
+  for(const row of data.climate?.rules||[])if(row.rule?.enabled)for(const p of row.rule.phones||[])used.add(p.id);
+  for(const p of data.maintenance?.settings?.recipients||[])if(p.enabled&&data.maintenance.settings.enabled)used.add(p.service);
+  const tests=data.phone_evidence?.requests||[];
+  const aging=[...used].filter(target=>{
+    const latest=tests.find(r=>r.target===target);
+    return latest&&(!latest.current||Date.now()-Date.parse(latest.started)>14*86400000);
+  });
+  const missing=new Set(targets.filter(o=>o.category==="phone"&&o.failed).map(o=>o.target));
+  suggest(missing.size,say("Ontbrekende telefoon vervangen","Replace missing phone"),reviewPhone);
+  suggest(aging.length,say("Telefoontest ouder dan 14 dagen of ander profiel","Phone test over 14 days old or profile changed"),go("phones"));
+  suggest(data.automation?.settings?.recipients?.filter(p=>!p.enabled&&!used.has(p.service)).length,say("Ongebruikte rookprofielen nakijken","Review unused smoke profiles"),go("phones"));
+  const outage=data.maintenance?.issues?.filter(i=>i.active&&i.kind==="unavailable"&&i.reason==="maintenance_current")||[];
+  suggest(outage.length,say("Onbereikbaar na wachttijd","Unavailable after delay"),go("maintenance"));
+  suggest(data.reminders?.items?.filter(i=>i.attention||i.enabled&&i.status==="pending"&&i.date<=new Date().toLocaleDateString("sv-SE",{timeZone:data.reminders.time_zone})).length,say("Herinneringen nakijken","Review reminders"),go("maintenance"));
+  const uncertain=panel.hazardActivity().filter(e=>e.result==="valve_unconfirmed"||e.result==="valve_failed");
+  suggest(uncertain.length,say("Eerdere kraanopdrachten zonder bevestiging","Past valve commands without confirmation"),go("activity"));
+  if(suggestions.length){
+    attention.append(el("summary",say("Volgende stappen","Next steps")+" · "+suggestions.length),...suggestions);
+    output.append(attention);
+  }
+
 
   // The legacy setup review is smoke-oriented. Do not advise adding smoke or enabling optional actions.
   const problems = (data.review?.issues || []).filter(issue=>{
@@ -258,6 +289,7 @@ function renderCheck(panel, output, detail, rows) {
   const heading = el("h3",say("Stille oefening per melder","Silent drill by detector"));
   output.append(heading,filters);
   if (rows.length>5 || detail.search) output.append(search);
+  panel.practiceReview(output,rows);
   output.append(cards,el("small",say("Alleen veiligheidsmelders. Een status in Home Assistant bevestigt geen live contact, ontvangst of werking.",
     "Safety detectors only. A Home Assistant state cannot verify live contact, delivery or operation.")));
   apply();

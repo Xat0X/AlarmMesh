@@ -1,21 +1,21 @@
-import { ThemePreference, themePicker } from "./themes.js?v=0.2.0-beta.18";
-import { startButton, startGuide, guideTitle } from "./getting-started.js?v=0.2.0-beta.18";
-import { checkButton, homeCheck } from "./home-check.js?v=0.2.0-beta.18";
-import { exercise, careView, detectorFloorRoute, practiceChoice } from "./family.js?v=0.2.0-beta.18";
-import { trendDialog, displayPrefs, historyText, openTrend, patchReadings, observeMetrics } from "./climate-history.js?v=0.2.0-beta.18";
-import { climateText, syncLayout, renderClimate, climateDialog, addDetectorDialog, climateChoices, waterGuide, climateIndex, openReading } from "./climate.js?v=0.2.0-beta.18";
-import { TEXT } from "./translations.js?v=0.2.0-beta.18";
-import { deviceReportView } from "./device-reports.js?v=0.2.0-beta.18";
-import { Drafts } from "./drafts.js?v=0.2.0-beta.18";
+import { ThemePreference, themePicker } from "./themes.js?v=0.2.0-beta.19";
+import { startButton, startGuide, guideTitle } from "./getting-started.js?v=0.2.0-beta.19";
+import { checkButton, homeCheck } from "./home-check.js?v=0.2.0-beta.19";
+import { exercise, careView, detectorFloorRoute, practiceChoice } from "./family.js?v=0.2.0-beta.19";
+import { trendDialog, displayPrefs, historyText, openTrend, patchReadings, observeMetrics } from "./climate-history.js?v=0.2.0-beta.19";
+import { climateText, syncLayout, renderClimate, climateDialog, addDetectorDialog, climateChoices, waterGuide, climateIndex, openReading } from "./climate.js?v=0.2.0-beta.19";
+import { TEXT } from "./translations.js?v=0.2.0-beta.19";
+import { deviceReportView } from "./device-reports.js?v=0.2.0-beta.19";
+import { Drafts } from "./drafts.js?v=0.2.0-beta.19";
 
-import { normalSearch, searchTerms, elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, kindIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.18";
-import { withGroups } from "./groups.js?v=0.2.0-beta.18";
-import { withPhones } from "./phones.js?v=0.2.0-beta.18";
+import { normalSearch, searchTerms, elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, kindIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.19";
+import { withGroups } from "./groups.js?v=0.2.0-beta.19";
+import { withPhones } from "./phones.js?v=0.2.0-beta.19";
 
-import { withHome } from "./home.js?v=0.2.0-beta.18";
-import { withDevices } from "./devices.js?v=0.2.0-beta.18";
-import { withActivity } from "./activity.js?v=0.2.0-beta.18";
-import { withIncidents } from "./incidents.js?v=0.2.0-beta.18";
+import { withHome } from "./home.js?v=0.2.0-beta.19";
+import { withDevices } from "./devices.js?v=0.2.0-beta.19";
+import { withActivity } from "./activity.js?v=0.2.0-beta.19";
+import { withIncidents } from "./incidents.js?v=0.2.0-beta.19";
 Object.assign(TEXT.nl, climateText.nl, historyText.nl, {openMaintenance:"Bekijk onderhoud", waitingForReading:"Nog geen actuele gegevens van Home Assistant. Je kunt wachten of opnieuw proberen."});
 Object.assign(TEXT.en, climateText.en, historyText.en, {openMaintenance:"View maintenance", waitingForReading:"Still waiting for live data from Home Assistant. You can wait or retry."});
 const mainPages = [
@@ -215,6 +215,8 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
         this.transport = data.available ? "ready" : "notLoaded";
         if(firstReading) {
           displayPrefs(this);
+          this.appearance.restoreAccount();
+          this.loadPractices();
           try{if(localStorage.getItem(this.displayKey+".sync")==="1")syncLayout(this,"load");}
           catch { /* Local-only mode */ }
         }
@@ -458,7 +460,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0-beta.18-r2";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0-beta.19";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const brand = el("div", undefined, "brand");
@@ -623,12 +625,12 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
 
       if (!data.sources.length && !otherSources(data).length && !["overview", "devices", "maintenance", "settings", "climate"].includes(this.page) && !(this.page === "activity" && data.climate?.rules.length)) main.append(el("p", t.empty, "notice"), button(t.choose, () => this.choose(), "button primary"));
     }
-    const panelVersion="0.2.0-beta.18";
+    const panelVersion="0.2.0-beta.19";
     const backend=this.data?.panel_version;
     if(backend && backend!==panelVersion) {
       const banner=el("div",undefined,"notice panel-update");
       banner.setAttribute("role","status");
-      banner.append(el("span",t.ct_versions),button(t.ct_reload,()=>location.reload()));
+      banner.append(el("span",t.ct_versions+(this._hass.language?.startsWith("nl")?" Herlaad met Ctrl+F5 of sluit de app en open ze opnieuw.":" Use Ctrl+F5 or close and reopen the app.")),button(t.ct_reload,()=>location.reload()));
       if(!this.hasLiveAlarm(this.data)) main.prepend(banner);
       else main.append(banner);
     }
@@ -664,7 +666,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
       const openMetrics=new Set([...previous.querySelectorAll("details.extra-metrics[open]")].map(node=>node.dataset.area));
       if(openMetrics.size) for(const node of shell.querySelectorAll("details.extra-metrics")) node.open=openMetrics.has(node.dataset.area);
       if (openCare.size) for (const card of shell.querySelectorAll("details.maintenance-device")) card.open = openCare.has(card.dataset.source);
-      for (const selector of [".theme-picker", ".arrange-readings", ".layout-storage", ".phone-guide", ".house-attention", ".climate-help", ".more-filters", ".reading-help", ".maintenance-delivery", ".reminder-list", ".maintenance-limits", ".activity-limits", ".settings-help", ".phone-settings-summary", ".sounder-history", ".phone-incident-history", ".quiet-sources", ".group-create", ".incident-tools", ".incident-timeline", ".incident-older", ".incident-tools .phone-user-evidence"]) {
+      for (const selector of [".theme-picker", ".home-layout19", ".replace19", ".arrange-readings", ".layout-storage", ".phone-guide", ".house-attention", ".climate-help", ".more-filters", ".reading-help", ".maintenance-delivery", ".reminder-list", ".maintenance-limits", ".activity-limits", ".settings-help", ".phone-settings-summary", ".sounder-history", ".phone-incident-history", ".quiet-sources", ".group-create", ".incident-tools", ".incident-timeline", ".incident-older", ".incident-tools .phone-user-evidence"]) {
         const before = previous.querySelector(selector), after = shell.querySelector(selector);
         if (before && after) after.open = before.open;
       }
@@ -750,6 +752,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     this.openDefaults=null;
     this.compactReadings=false;
     this.practices = [];
+    this.replacement19=null;this.practiceKey=null;
     this.climateFilters = {};
     this.climatePage = null;
     for (const filters of [this.deviceFilters, this.activityFilters]) {
@@ -1493,6 +1496,8 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
 
   renderSettings(parent) {
     parent.append(themePicker(this.appearance, this._hass.language?.startsWith("nl")));
+    this.homeSettings(parent);
+    this.replacementGuide(parent);
     const t=this.t,a=this.data.automation,d=this.data;
     if(!a){
       if (!this.hasLiveAlarm(d)) parent.append(startButton(this));
@@ -1910,7 +1915,8 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     };
     const load=async()=>{output.replaceChildren(el("p",t.loading));try{const plan=await this._hass.callWS({type:"alarmmesh/recovery",source:detail.id});if(!output.isConnected || !this.data)return;output.replaceChildren(el("p",plan.selected ? t.recoveryOldSelected:t.recoveryOldRemoved));
       if(plan.blocked || plan.outputs_enabled){output.append(el("p",t[plan.blocked ? "recovery_busy":"recovery_disable"]));return;}
-      const form=el("form"),select=el("select");select.setAttribute("aria-label",t.recoveryCandidate);for(const c of plan.candidates){const o=el("option",this.sourceName(c.entity_id));o.value=c.entity_id;select.append(o);}form.append(el("label",t.recoveryCandidate),select);const checks=[];
+      const form=el("form"),select=el("select");select.setAttribute("aria-label",t.recoveryCandidate);for(const c of plan.candidates){const o=el("option",this.sourceName(c.entity_id));o.value=c.entity_id;o.selected=detail.replacement===c.entity_id;select.append(o);}form.append(el("label",t.recoveryCandidate),select);const checks=[];
+      if(detail.replacement&& !plan.candidates.some(c=>c.entity_id===detail.replacement)){output.append(el("p",t.control_changed));return;}
       for(const id of plan.groups){const c=this.checkField(form,this.data.groups.find(g=>g.id===id)?.name || id,false,"recovery-group");c.value=id;checks.push(c);}
       const error=el("p", "","form-error");form.append(el("p",t.recoveryAuthority),error);const save=el("button",t.recoveryReview,"button primary");save.type="submit";save.disabled=!plan.candidates.length || !plan.groups.length;form.append(save);
       form.addEventListener("submit",event=>{event.preventDefault();if(form.querySelector('.request-confirmation'))return;const target=select.value,groups=checks.filter(c=>c.checked).map(c=>c.value);if(!groups.length){error.textContent=t.invalid_members;return;}this.confirmRequest(form,{name:t.recoverSource,confirmationOnly:true,note:`${t.changeChanged}: ${this.sourceName(detail.id)} → ${this.sourceName(target)}\n${groups.map(id=>this.data.groups.find(g=>g.id===id)?.name || id).join(', ')}\n${t.recoveryAuthority}`,execute:async()=>{

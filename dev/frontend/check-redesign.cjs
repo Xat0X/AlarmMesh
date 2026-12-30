@@ -449,7 +449,7 @@ async function matrix(browser,lang,theme,width){
     colorScheme:theme,reducedMotion:"reduce",serviceWorkers:"block",
   });
   const errors=[];
-  page.on("pageerror",error=>errors.push(error.message));
+  page.on("pageerror",error=>errors.push(error.stack||error.message));
   page.setDefaultTimeout(7500);
   await page.route("**/*", serve);
   try{
@@ -467,6 +467,116 @@ async function matrix(browser,lang,theme,width){
     if(startup) await page.addStyleTag({content:"body{padding-top:36px}alarmmesh-panel{--safe-bottom:30px}"});
     await page.evaluate(setup,{lang,dark:theme==="dark",mdi,haPalette:options.palette==="ha",snapshots:{usual:household(lang),large:household(lang,90),empty:household(lang,0),small:household(lang,3)}});
     await page.locator("alarmmesh-panel main").waitFor();
+    if(options.guided19){
+      const host=page.locator("alarmmesh-panel");
+      const screenshot=async(selector,name)=>{
+        const element=host.locator(selector).first();
+        await element.waitFor();
+        const ok=await element.evaluate(n=>n.scrollWidth<=n.clientWidth+2&&n.getBoundingClientRect().right<=innerWidth+2);
+        assert.ok(ok,key+" "+name+" overflow");
+        if(["layout","migration"].includes(name)){
+          await element.evaluate(n=>{n.scrollIntoView({block:"start"});n.closest("main").scrollTop-=10;});
+          await page.waitForTimeout(100);
+          await page.screenshot({path:path.join(out,key+"-"+name+".png")});
+        }else await element.screenshot({path:path.join(out,key+"-"+name+".png")});
+        checks.push({key,name,ok});
+      };
+      await page.evaluate(()=>{
+        const data=structuredClone(snapshots.usual);
+        data.automation.recipients.push({service:"mobile_app_sim",name:"Nova · iPhone"});
+        data.automation.phone_metadata.mobile_app_sim={identity:"d".repeat(64),origin:"metadata",platform:"ios"};
+        send(data);panel.go("settings");
+      });
+      const layout=host.locator(".home-layout19");
+      await layout.locator("summary").click();
+      await layout.locator("select").nth(0).selectOption("wide");
+      await layout.locator("select").nth(1).selectOption("check");
+      assert.deepEqual(await host.evaluate(n=>[n.roomPreferences().density,n.taskList()[0][0]]),["wide","check"]);
+      await screenshot(".home-layout19","layout");
+      const guide=host.locator(".replace19");
+      await guide.locator("summary").click();
+      await guide.locator("select[name=old]").selectOption("mobile_app_steven");
+      await guide.locator("select[name=next]").selectOption("mobile_app_sim");
+      const first=guide.locator(".step19").first();
+      await first.locator("input").check();
+      assert.equal(await first.locator("button").isEnabled(),true);
+      await screenshot(".replace19","migration");
+      // A mock acknowledgement is the only allowed write in this isolated page.
+      await page.evaluate(()=>{
+        window.beforeWrite=hass.callWS;window.saves=[];
+        hass.callWS=async m=>{
+          if(m.type!=="alarmmesh/settings")return beforeWrite(m);
+          window.saves.push(m);return {revision:1};
+        };
+      });
+      await first.locator("button").click();
+      const saved=await page.evaluate(()=>{hass.callWS=beforeWrite;return saves;});
+      assert.equal(saved.length,1);assert.equal(saved[0].confirmed,true);
+      assert.equal(saved[0].notifications.recipients[0].service,"mobile_app_sim");
+      assert.equal(saved[0].notifications.recipients[0].profile.identity,"d".repeat(64));
+      await page.evaluate(()=>{
+        const d=structuredClone(snapshots.usual);
+        const nl=hass.language==="nl";
+        d.climate={rules:[],revision:1,sensors:["a","b"].map((id,i)=>({
+          metric:"co2",source:id,entity:"sensor.indoor_"+id,unit:"ppm",value:i?710:630,
+          area:nl?(i?"Slaapkamer":"Woonkamer"):(i?"Bedroom":"Living room"),area_id:id,name:"CO₂",status:"current"
+        }))};
+        send(d);panel.go("overview");
+        const original=hass.callWS;window.resetWS=()=>hass.callWS=original;
+        hass.callWS=async m=>{
+          if(m.type!=="alarmmesh/climate_history")return original(m);
+          const end=Date.now(),start=end-m.hours*3600000,lo=m.source==="a"?550:630;
+          return {metric:"co2",status:"ok",start,end,points:Array.from({length:48},(_,i)=>[start+i*(end-start)/48,lo+40+40*Math.sin(i),false]),minimum:lo,maximum:lo+80,average:lo+40,count:48,events:[],
+            daily:[{date:"2026-12-29",minimum:lo,maximum:lo+80,average:lo+40,count:48}]};
+        };
+        panel.openDialog({kind:"trend",id:"a",entity:"sensor.indoor_a",metric:"co2",hours:24,cache:new Map()});
+      });
+      await host.locator('.trend-period button[value="720"]').click();
+      await host.locator(".trend-body .review19 summary").click();
+      await host.locator(".trend-body .review19 select").selectOption("b");
+      await host.locator(".daily19 span").filter({hasText:"710"}).first().waitFor();
+      await screenshot(".trend-body .review19","comparison");
+      await page.evaluate(()=>{
+        resetWS();panel.closeDialog();
+        const d=activate(structuredClone(snapshots.usual),["water_leak"]);
+        send(d);panel.linkedIncident="water-live";panel.go("incidents");
+      });
+      await host.locator(".evidence19 summary").first().click();
+      await screenshot(".evidence19","report");
+      assert.deepEqual(await page.evaluate(()=>window.writes),[]);
+      await page.evaluate(()=>{panel.linkedIncident=null;send(snapshots.usual);panel.go("overview");});
+      assert.deepEqual(errors,[]);
+    }
+    if(options.scale19){
+      for(const size of [100,250,500]){
+        const row=await page.evaluate(size=>{
+          const d=structuredClone(window.snapshots.usual);
+          d.climate={rules:[],revision:0,sensors:Array.from({length:size},(_,i)=>({
+            metric:"temperature",source:"temp"+i,entity:"sensor.indoor_"+i,unit:"°C",value:18+i%7,
+            area:"Room "+Math.floor(i/5),area_id:"room"+Math.floor(i/5),name:"Room temperature "+i,home_visible:true
+          }))};
+          const p=window.panel,root=p.shadowRoot;
+          const start=performance.now();window.send(d);const first=performance.now()-start;
+          const title=root.querySelector("main h1")||root.querySelector("main").firstElementChild;
+          const heartbeat=structuredClone(d);
+          const t=performance.now();window.send(heartbeat);const same=performance.now()-t;
+          const update=structuredClone(d);update.climate.sensors[0].value=26;
+          const u=performance.now();window.send(update);const elapsed=performance.now()-u;
+          const stable=title.isConnected&&p.data.climate.sensors[0].value===26;
+          const old=window.send;
+          window.hass.connection.dispatchEvent(new Event("disconnected"));
+          old(d);const stale=!p.data;
+          window.hass.connection.dispatchEvent(new Event("ready"));
+          window.send(update);
+          return {size,first,same,elapsed,stable,stale,restored:p.data?.climate?.sensors.length===size,writes:window.writes.length};
+        },size);
+        console.log("scale19",JSON.stringify(row));
+        assert.ok(row.stable&&row.stale&&row.restored&&!row.writes);
+        checks.push({key,name:"scale "+size,...row,ok:true});
+      }
+      await page.evaluate(()=>window.send(window.snapshots.usual));
+    }
+
     if (options.appearance) {
       await page.evaluate(display,"settings");
       const host=page.locator("alarmmesh-panel");

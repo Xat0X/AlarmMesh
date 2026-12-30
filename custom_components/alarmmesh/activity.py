@@ -163,7 +163,33 @@ class Activity:
             for row in data["events"]:
                 if (
                     not isinstance(row, dict)
-                    or (set(row) - {"origins", "route_cycle"}) != FIELDS
+                    or (set(row) - {"origins", "route_cycle", "expected", "phase"})
+                    != FIELDS
+                    or (
+                        "phase" in row
+                        and (
+                            row["kind"] not in {"script", "notification"}
+                            or row["phase"] not in {"start", "recovery"}
+                        )
+                    )
+                    or (
+                        "expected" in row
+                        and (
+                            row["kind"]
+                            not in {"source", "incident_origin", "startup_smoke"}
+                            or not isinstance(row["expected"], list)
+                            or len(row["expected"]) > 128
+                            or any(
+                                not isinstance(item, list)
+                                or len(item) != 3
+                                or any(
+                                    not isinstance(v, str) or len(v) > 255 for v in item
+                                )
+                                or item[0] not in {"phone", "siren", "script"}
+                                for item in row["expected"]
+                            )
+                        )
+                    )
                     or (
                         "route_cycle" in row
                         and (
@@ -180,7 +206,12 @@ class Activity:
                     or (
                         "origins" in row
                         and row["kind"]
-                        not in {"sounder_command", "sounder_feedback", "notification"}
+                        not in {
+                            "sounder_command",
+                            "sounder_feedback",
+                            "notification",
+                            "script",
+                        }
                     )
                     or not isinstance(row.get("origins", []), list)
                     or len(row.get("origins", [])) > 100
@@ -244,6 +275,8 @@ class Activity:
         observed_at=None,
         origins=None,
         route_cycle=None,
+        expected=None,
+        phase=None,
     ):
         if self.closed or self.paused:
             return
@@ -261,6 +294,10 @@ class Activity:
             "target": str(target)[:255],
             "correlation": str(correlation)[:255],
         }
+        if expected is not None:
+            row["expected"] = expected
+        if phase:
+            row["phase"] = phase
         if route_cycle:
             row["route_cycle"] = route_cycle
         if origins is not None:
@@ -501,8 +538,10 @@ class Activity:
                         target=row["target"],
                         groups=[] if group == "notifications" else [group],
                         correlation=episode["id"],
+                        phase=row["phase"],
                         origins=row["seen"]
-                        if row["kind"] == "notification" and row["phase"] == "start"
+                        if row["kind"] in {"notification", "script"}
+                        and row["phase"] == "start"
                         else None,
                     )
             for row in panel.effects.manual_results:
@@ -589,6 +628,9 @@ class Activity:
                         continue
                     if result == "SMOKE_REPORTED":
                         self.source_incidents.setdefault(source, uuid4().hex)
+                        context["expected"] = getattr(
+                            panel.effects, "expected_route", lambda _: None
+                        )(source)
                     elif result == "NO_SMOKE_REPORTED":
                         if old[0] in {"UNKNOWN", "UNREACHABLE", "MISSING"}:
                             self.record(category, kind, "usable", **context)

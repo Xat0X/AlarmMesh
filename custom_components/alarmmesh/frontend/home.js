@@ -1,7 +1,7 @@
-import { startButton } from "./getting-started.js?v=0.2.0-beta.18";
-import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.18";
+import { startButton } from "./getting-started.js?v=0.2.0-beta.19";
+import { activeReadings, hazardKeys, hazardIcons, kindIcons, worstState, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.19";
 
-import { roomMetrics, outdoorMetrics, priority } from "./climate-history.js?v=0.2.0-beta.18";
+import { roomMetrics, outdoorMetrics, priority } from "./climate-history.js?v=0.2.0-beta.19";
 
 // Decoration only. Routing and safety indicators always come from HA records.
 const roomSymbols=[
@@ -336,12 +336,8 @@ export const withHome = Base => class extends Base {
     }
     const tasks = el("section", undefined, "overview-tasks");
     tasks.setAttribute("aria-label", t.overviewActions);
-    for (const [key, symbol, title, hint, action] of [
-      ["drill", "map-marker-path", t.silentDrill, t.practiceHint, () => this.startPractice()],
-      ["phones", "cellphone", t.phonesTab, t.phonesHint, () => this.go("phones")],
-      ["maintenance", "wrench-outline", t.maintenance, t.careShortcutHint, () => this.go("maintenance")],
-    ]) {
-      if (this.hasLiveAlarm(data) && key === "drill") continue;
+    for (const [key, symbol, title, hint, action] of this.taskList()) {
+      if (this.hasLiveAlarm(data) && ["drill","check"].includes(key)) continue;
       const tile = button("", action, "overview-task");
       tile.dataset.task = key; tile.dataset.sticky = "task-" + key;
       const copy = el("span"); copy.append(el("strong", title), el("small", hint));
@@ -351,7 +347,7 @@ export const withHome = Base => class extends Base {
       tile.setAttribute("aria-describedby", hintId);
       tile.append(icon(symbol), copy, icon("chevron-right")); tasks.append(tile);
     }
-    main.append(tasks);
+    if(tasks.childElementCount)main.append(tasks);
     if (data.sources.length) this.renderSetupGuide(main);
 
     if (floors.length) this.floorOverview(main, floors);
@@ -424,6 +420,97 @@ export const withHome = Base => class extends Base {
     figure.append(svg, labels);
     return figure;
   }
+  taskList(all=false) {
+    const t=this.t, nl=this._hass.language?.startsWith("nl");
+    const options=[
+      ["drill", "map-marker-path", t.silentDrill, t.practiceHint, () => this.startPractice()],
+      ["phones", "cellphone", t.phonesTab, t.phonesHint, () => this.go("phones")],
+      ["maintenance", "wrench-outline", t.maintenance, t.careShortcutHint, () => this.go("maintenance")],
+      ["check","home-search-outline",nl?"Woningcontrole":"Whole-home check",t.practiceHint,()=>this.openDialog({kind:"homeCheck"})],
+      ["activity","history",t.logTab,t.findHistory,()=>this.go("activity")],
+      ["climate","home-thermometer-outline",nl?"Binnenklimaat":"Indoor climate",t.readingsHere,()=>this.go("climate")]
+    ];
+    if(all)return options;
+    return this.roomPreferences().tasks.map(key=>options.find(o=>o[0]===key)).filter(Boolean);
+  }
+  homeSettings(parent) {
+    const nl=this._hass.language?.startsWith("nl"),say=nl?(a,b)=>a:(a,b)=>b;
+    const prefs=this.roomPreferences();
+    const floors=()=>this.homeFloors();
+    const box=el("details",undefined,"review19 home-layout19");
+    const summary=el("summary",say("Woning indelen","Arrange Home"));
+    const preview=el("div",undefined,"layout-preview19");
+    const sample=()=>{
+      preview.dataset.size=prefs.density;
+      preview.replaceChildren(el("small",say("Voorbeeld · snelkoppelingen","Preview · shortcuts")),el("strong",this.taskList().map(row=>row[2]).join("   ·   ")));
+      for(const row of this.orderFloors(floors())){
+        const rooms=[...row.rooms.values()].sort((a,b)=>Number(prefs.pins.has(b.id))-Number(prefs.pins.has(a.id)));
+        preview.append(el("small",row.floor?.name||this.t.unassignedFloor),el("span",rooms.map(r=>(prefs.pins.has(r.id)?"★ ":"")+r.name).join(" · ")));
+      }
+    };
+    const persist=()=>{
+      prefs.compact=prefs.density==="compact";prefs.update(false);sample();
+      note.textContent=prefs.temporary?say("Alleen voor dit bezoek","This visit only"):say("Bewaard op dit toestel","Saved on this device");
+    };
+    const note=el("small",say("Op dit toestel. Meldingen die aandacht vragen blijven vooraan.","On this device. Alerts still take priority."));
+    note.setAttribute("role","status");
+    box.append(summary,note,preview);
+    const field=(title,choices,value,change)=>{
+      const label=el("label",title),select=el("select");
+      for(const [id,name] of choices){const o=el("option",name);o.value=id;select.append(o);}
+      for(const opt of select.options)opt.selected=opt.value===value;
+      select.onchange=()=>{change(select.value);persist();};
+      label.append(select);box.append(label);return select;
+    };
+    const size=field(say("Weergave","Spacing"),[["compact","Compact"],["normal",say("Standaard","Standard")],["wide",say("Ruim","Spacious")]],prefs.density,v=>prefs.density=v);
+    const selectors=[];
+    const sync=()=>selectors.forEach((s,i)=>{for(const opt of s.options)opt.selected=opt.value===(prefs.tasks[i]||"");});
+    for(let i=0;i<3;i++)selectors.push(field(say("Snelkoppeling ","Shortcut ")+(i+1),[["","—"],...this.taskList(true).map(([v,,name])=>[v,name])],prefs.tasks[i]||"",value=>{
+      const before=prefs.tasks[i],pos=prefs.tasks.indexOf(value);
+      if(pos>=0)prefs.tasks[pos]=before;
+      prefs.tasks[i]=value;prefs.tasks=prefs.tasks.filter(Boolean);
+      sync();
+    }));
+    const rows=el("div");
+    const list=()=>{
+      rows.replaceChildren();
+      const ordered=this.orderFloors(floors());
+      const ids=ordered.map(g=>g.floor?.id||"");
+      for(const [i,g] of ordered.entries()){
+        const row=el("div",undefined,"daily19"),name=g.floor?.name||this.t.unassignedFloor;
+        row.append(el("strong",name));
+        const tools=el("span");
+        for(const [n,str] of [[-1,"↑"],[1,"↓"]]){
+          const b=button(str,()=>{
+            [ids[i],ids[i+n]]=[ids[i+n],ids[i]];prefs.order=ids;persist();list();
+            rows.children[i+n]?.querySelector("button:not(:disabled)")?.focus();
+          },"button");
+          b.setAttribute("aria-label",name+" "+(n<0?say("omhoog","up"):say("omlaag","down")));
+          b.disabled=i+n<0||i+n>=ids.length;if(ids.length>1)tools.append(b);
+        }
+        row.append(tools);rows.append(row);
+        for(const room of g.rooms.values()){
+          if(!room.id)continue;
+          const pin=button(room.name,()=>{
+            if(prefs.pins.has(room.id))prefs.pins.delete(room.id);else prefs.pins.add(room.id);
+            pin.setAttribute("aria-pressed",String(prefs.pins.has(room.id)));persist();
+          },"button pin19");
+          pin.prepend(icon("star-outline"));pin.setAttribute("aria-pressed",String(prefs.pins.has(room.id)));rows.append(pin);
+        }
+      }
+    };
+    box.append(el("strong",say("Verdiepingen en favoriete kamers","Floors and favourite rooms")),rows,button(say("Standaardindeling herstellen","Reset layout"),()=>{
+      prefs.tasks=["drill","phones","maintenance"];prefs.pins.clear();prefs.order=[];prefs.density="normal";for(const o of size.options)o.selected=o.value==="normal";sync();list();persist();
+    },"button"));
+    box.ontoggle=()=>{if(box.open&&box.isConnected){list();sample();}};
+    this.appearance.syncControls(box,nl);
+    parent.append(box);
+  }
+  orderFloors(groups){
+    const prefs=this.roomPreferences();
+    const rank=g=>{const i=prefs.order.indexOf(g.floor?.id||"");return i<0?Infinity:i;};
+    return groups.sort((a,b)=>rank(a)-rank(b));
+  }
   roomPreferences() {
     // Device-local display choices. No sensor names, readings or states in storage.
     const user=this._hass?.user?.id, entry=this.data.entry_id;
@@ -433,9 +520,18 @@ export const withHome = Base => class extends Base {
     try{if(user && entry) saved=JSON.parse(globalThis.localStorage?.getItem(key) || "null");}catch{}
     const prefs={key,compact:saved?.compact===true,folded:new Set(),
       pins:new Set(Array.isArray(saved?.pins)?saved.pins.filter(id=>typeof id==="string"):[])};
-    prefs.update=()=>{
-      try{if(user && entry) globalThis.localStorage?.setItem(key,JSON.stringify({compact:prefs.compact,pins:[...prefs.pins]}));}catch{}
-      this.render();
+    prefs.order=Array.isArray(saved?.order)?saved.order.filter(id=>typeof id==="string"):[];
+    const valid=new Set(this.taskList(true).map(task=>task[0]));
+    prefs.tasks=Array.isArray(saved?.tasks)?[...new Set(saved.tasks.filter(t=>valid.has(t)))].slice(0,3):["drill","phones","maintenance"];
+    prefs.density=prefs.compact?"compact":saved?.density==="wide"?"wide":"normal";
+    prefs.update=(refresh=true)=>{
+      if(refresh)prefs.density=prefs.compact?"compact":"normal";
+      prefs.temporary=true;
+      try{if(user && entry){
+        globalThis.localStorage.setItem(key,JSON.stringify({compact:prefs.compact,pins:[...prefs.pins],...(prefs.tasks.join(",")!=="drill,phones,maintenance"?{tasks:prefs.tasks}:{}),...(prefs.order.length?{order:prefs.order}:{}),...(prefs.density==="wide"?{density:"wide"}:{})}));
+        prefs.temporary=false;
+      }}catch{}
+      if(refresh)this.render();
     };
     this.roomPrefs=prefs;
     return prefs;
@@ -454,6 +550,12 @@ export const withHome = Base => class extends Base {
     const outdoor=outdoorMetrics(this,groups,rules);
     const ordered=groups.map(({floor,rooms})=>({floor,rooms:new Map([...rooms].filter(([,room])=>
       room.sources.length || room.metrics?.length))})).filter(group=>group.rooms.size);
+    this.orderFloors(ordered);
+    if(!directory&&this.hasLiveAlarm(this.data)){
+      const urgent=new Set(ordered.filter(g=>[...g.rooms.values()].some(room=>room.sources.some(s=>this.sourceState(s)==="alarm"))));
+      ordered.sort((a,b)=>Number(urgent.has(b))-Number(urgent.has(a)));
+    }
+    section.dataset.size=prefs.density;
     const single=ordered.length===1?ordered[0]:null;
     const onlyRoom=!directory && single?.rooms.size===1?single.rooms.values().next().value:null;
     const onlyClimate=ordered.every(group=>[...group.rooms.values()].every(room=>!room.sources.length));

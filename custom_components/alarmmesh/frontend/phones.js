@@ -1,5 +1,5 @@
-import { normalSearch, searchTerms, hazardKeys, kindIcons, hazardData, soundEntry, soundGroups, el, icon, button } from "./ui.js?v=0.2.0-beta.18";
-import { TEXT } from "./translations.js?v=0.2.0-beta.18";
+import { normalSearch, searchTerms, otherSources, hazardKeys, kindIcons, hazardData, soundEntry, soundGroups, el, icon, button } from "./ui.js?v=0.2.0-beta.19";
+import { TEXT } from "./translations.js?v=0.2.0-beta.19";
 
 Object.assign(TEXT.nl, {
   findTask: "Snel zoeken", taskHint: "Taak of naam zoeken", noTasks: "Geen resultaat. Probeer een kortere naam of een alarmsoort.",
@@ -92,7 +92,180 @@ Object.assign(TEXT.en, {
   phoneNoRouteMatch: "No results. Try a different phone, group or alarm type.",
 });
 
+// Build individual, revision-bound edits. No blind bulk apply, rollback or retry.
+export function replacementSteps(data,kind,old,next,nl) {
+  const say=nl?(a,b)=>a:(a,b)=>b, tasks=[],a=data.automation;
+  const meta=a?.phone_metadata?.[next], phone=kind==="phone";
+  const add=(name,msg,description="",blocked=false)=>tasks.push({name,msg,description,blocked});
+  const move=ids=>ids.map(id=>id===old?next:id);
+  const conflict=say("Doel al ingesteld. Controleer de bestaande keuze.","Destination already configured. Review its existing settings.");
+  const incompatible=say("Kies eerst een passend profiel bij Telefoons. Het platform verschilt of is onbekend.","Choose a compatible profile in Phones first. The platform differs or is unknown.");
+  const compatible=profile=>!profile||!!meta?.identity&&meta.platform===profile.platform;
+  const caption=profile=>profile?[profile.platform,profile.sound||profile.channel,profile.critical?say("Kritiek","Critical"):say("Normaal","Normal")].filter(Boolean).join(" · "):say("Standaardprofiel","Default profile");
+  const bound=profile=>({...profile,identity:meta?.identity});
+  if(phone){
+    for(const [label,cfg,key,type] of [
+      [say("Rookmeldingen","Smoke alerts"),a?.settings,"notifications","settings"],
+      [say("Onderhoud","Maintenance"),data.maintenance?.settings,"settings","maintenance_settings"]
+    ]){
+      const chosen=cfg?.recipients?.find(p=>p.service===old);
+      if(!chosen)continue;
+      if(cfg.recipients.some(p=>p.service===next)){add(label,null,conflict,true);continue;}
+      if(!compatible(chosen.profile)){add(label,null,incompatible,true);continue;}
+      const {revision,...value}=cfg;
+      const recipients=value.recipients.map(r=>r.service!==old?r:{...r,service:next,...(r.profile?{profile:bound(r.profile)}:{})});
+      add(label,{type:"alarmmesh/"+type,revision,confirmed:true,[key]:{...value,recipients}},caption(chosen.profile)+" · "+(value.enabled&&chosen.enabled?say("Aan","On"):say("Uit","Off")));
+    }
+    for(const item of data.reminders?.items||[]){
+      if(item.recipient!==old)continue;
+      const {identity,enabled,date,interval}=item;
+      add(say("Herinnering","Reminder")+" · "+item.source,{type:"alarmmesh/reminder",operation:"save",revision:data.reminders.revision,source:item.source,confirmed:true,value:{identity,enabled,date,interval,recipient:next}},date,item.status!=="pending");
+    }
+    for(const row of data.climate?.rules||[]){
+      const rule=row.rule;
+      if(!rule.phones.some(p=>p.id===old))continue;
+      const header=say("Binnenklimaat","Indoor climate")+" · "+(data.climate.sensors.find(s=>s.source===rule.source)?.name||rule.source);
+      if(row.active||!meta?.identity||rule.phones.some(p=>p.id===next)){add(header,null,say("Controleer deze regel afzonderlijk.","Review this rule separately."),true);continue;}
+      add(header,{type:"alarmmesh/climate",revision:data.climate.revision,source:rule.source,confirmed:true,
+        rule:{...rule,phones:rule.phones.map(p=>p.id===old?{id:next,identity:meta.identity}:p)}},
+        rule.enabled?say("Actieve regel blijft ingeschakeld","Enabled rule stays enabled"):say("Regel blijft uit","Rule stays off"));
+    }
+  }else{
+    const rows=kind==="smoke"?data.sources:hazardData(data,kind)?.sources||[];
+    const find=id=>rows.find(s=>(kind==="smoke"?s.entity_id:s.key)===id);
+    const from=find(old),to=find(next);
+    if(!from||!to||to.identity_changed||from.identity_changed||["unknown","unavailable","missing","unreachable"].includes((to.status||to.state||"").toLowerCase())){
+      add(say("Melder","Detector"),null,say("Controleer de identiteit en bereikbaarheid.","Check identity and availability."),true);return tasks;
+    }
+    if(from.alert_text?.current&&from.alert_text.text){
+      add(say("Eigen tekst kopiëren","Copy custom message"),{type:"alarmmesh/alert_text",kind,source:next,text:from.alert_text.text,revision:data.alert_texts.revision},
+        to.alert_text?.text?conflict:say("Het origineel blijft bewaard.","The original is retained."),!!to.alert_text?.text);
+    }
+    if(kind==="smoke"){
+      const groups=data.groups.filter(g=>g.members.includes(old));
+      if(groups.length)add(say("Rookgroepen herstellen","Recover smoke groups"),{recovery:true},groups.map(g=>g.name).join(" · "));
+      for(const row of data.reminders?.items||[])if(row.source===old)add(say("Herinnering opnieuw instellen","Recreate reminder"),{reminder:true},row.date);
+      for(const g of data.hazard_groups||[])if(g.sirens?.some(b=>b.source===old))add(g.name,null,say("Kies de nieuwe sirene opnieuw bij Alarmgroepen.","Select the new siren again in Alarm groups."),true);
+    }
+  }
+  function change(hazard,group,ids,profiles){
+    const label=group?.name||say("Standaard","Default")+" · "+hazard;
+    const msg={type:"alarmmesh/hazard_routing",revision:data.routing_revision,operation:group?"update":"defaults",kind:hazard,phones:ids,
+      ...(group?{group_id:group.id,name:group.name,members:group.members}:{})};
+    if(phone){
+      if(!ids.includes(old))return;
+      if(ids.includes(next)||profiles?.[next]){add(label,null,conflict,true);return;}
+      const profile=profiles?.[old];
+      if(!compatible(profile)){add(label,null,incompatible,true);return;}
+      msg.phones=move(ids);
+      if(profile){msg.phone_profiles={...profiles,[next]:bound(profile)};delete msg.phone_profiles[old];}
+      add(label,msg,profile?caption(profile):say("Gebruikt de instellingen van de nieuwe telefoon","Uses the new phone’s settings"));
+    }else if(group&&hazard===kind&&group.members.includes(old)){
+      if(group.members.includes(next)){add(label,null,conflict,true);return;}
+      msg.members=move(group.members);
+      const devices=[...(group.valves||[]),...(group.sirens||[])].map(b=>b.target);
+      const controls=devices.length?say("Bevestig opnieuw welke doelen mogen reageren","Reconfirm the targets allowed to respond")+" · "+devices.join(", "):"";
+      add(label,msg,[ids.join(", "),controls].filter(Boolean).join(" · "));
+    }
+  }
+  if(phone)for(const h of Object.keys(hazardKeys))change(h,null,hazardData(data,h)?.configured_phones||[],data.phone_preferences?.profiles?.[h]);
+  for(const g of data.hazard_groups||[])change(g.kind,g,g.phones||[],g.phone_profiles);
+  return tasks;
+}
+
 export const withPhones = Base => class extends Base {
+  replacementGuide(parent){
+    const nl=this._hass.language?.startsWith("nl"), say=nl?(a,b)=>a:(a,b)=>b,d=this.data,a=d.automation;
+    if(!a)return;
+    const box=el("details",undefined,"review19 replace19"), state=this.replacement19||={mode:"phone"};
+    box.append(el("summary",say("Telefoon of melder vervangen","Replace a phone or detector")));
+    const body=el("div");box.append(body);parent.append(box);
+    const draw=()=>{
+      body.replaceChildren();
+      const field=(title,rows,key,onChange)=>{
+        const label=el("label",title),sel=el("select");
+        for(const [id,name] of rows){
+          const opt=el("option",name);opt.value=id;sel.append(opt);
+          if(state[key]===id)opt.selected=true;
+        }
+        sel.onchange=()=>{state[key]=sel.value;state.message="";onChange();draw();body.querySelector("select[name="+key+"]")?.focus();};
+        sel.name=key;label.append(sel);body.append(label);
+      };
+      field(say("Wat vervang je?","What are you replacing?"),[["phone",say("Telefoon","Phone")],["detector",say("Melder","Detector")]],"mode",()=>{state.old=state.next="";});
+      const phone=state.mode==="phone", blank=["",say("Maak een keuze","Choose")];
+      const sources=[...d.sources.map(s=>({...s,kind:"smoke",key:s.entity_id})),...otherSources(d)];
+      const oldIds=new Set([...(a.settings?.recipients||[]).map(r=>r.service),...(d.maintenance?.settings?.recipients||[]).map(r=>r.service),
+        ...(d.reminders?.items||[]).map(r=>r.recipient),...(d.climate?.rules||[]).flatMap(r=>r.rule.phones.map(p=>p.id)),
+        ...Object.keys(hazardKeys).flatMap(h=>hazardData(d,h)?.configured_phones||[]),...(d.hazard_groups||[]).flatMap(g=>g.phones)]);
+      const key=s=>s.kind+":"+s.key;
+      const option=s=>[key(s),[s.name,s.area_name||s.area,s.key].filter(Boolean).join(" · ")];
+      const current=sources.find(s=>key(s)===state.old);
+      const old=phone?state.old:current?.key,kind=phone?"phone":current?.kind;
+      const available=phone?(a.recipients||[]).filter(p=>p.service!==old).map(p=>[p.service,p.name+" · "+p.service]):
+        sources.filter(s=>s.kind===kind&&s.key!==old).map(option);
+      body.append(el("small",phone?say("Registreer eerst je nieuwe telefoon in de Companion-app.","Register your new phone in the Companion app first."):
+        say("Selecteer beide melders eerst in Configureren. Alleen dezelfde alarmsoort komt in aanmerking.","Select both detectors in Configure first. Only the same alarm type is offered.")));
+      if(!phone)body.append(button(this.t.choose,()=>this.choose(),"button"));
+      field(say("Huidig","Current"),[blank,...(phone?[...oldIds].map(id=>[id,this.routingPhoneName(id)+" · "+id]):sources.map(option))],"old",()=>state.next="");
+      if(state.old)field(say("Vervangen door","Replace with"),[blank,...available],"next",()=>{});
+      const info=el("p",state.message||"");info.setAttribute("role","status");body.append(info);
+      if(!state.next||!old||!available.some(([id])=>id===state.next))return;
+      const next=phone?state.next:sources.find(s=>key(s)===state.next).key;
+      const plan=replacementSteps(d,kind,old,next,nl);
+      if(this.hasLiveAlarm(d)){
+        info.textContent=say("Vervangen is gepauzeerd tijdens een alarm.","Replacement is paused during an alarm.");return;
+      }
+      body.append(el("strong",say("Controleer per onderdeel","Review each change")+" · "+plan.length),
+        el("small",say("Je bevestigt elke stap apart. Historie blijft behouden. Controleer de routes vóór je het oude toestel verwijdert.","Confirm one change at a time. History is preserved. Review routes before removing the old device.")));
+      for(const step of plan){
+        const card=el("div",undefined,"step19");
+        const hazard=step.msg?.kind;
+        const name=step.msg?.operation==="defaults"?(say("Standaard","Default")+" · "+(this.t[hazard+"Title"]||hazard)):step.name;
+        card.append(el("strong",name),el("small",step.description));body.append(card);
+        if(step.msg?.operation==="update"&&!phone){
+          const group=d.hazard_groups.find(g=>g.id===step.msg.group_id);
+          if(group?.valves?.length||group?.sirens?.length)card.append(el("strong",say("Na bevestiging kan de nieuwe melder deze acties starten.","After confirmation the new detector can trigger these actions."),"warning-text"));
+        }
+        if(step.blocked){
+          card.append(button(say("Nakijken","Review"),()=>this.go(step.name.startsWith(say("Binnenklimaat","Indoor climate"))?"climate":phone?"phones":"groups"),"button"));continue;
+        }
+        if(step.msg.recovery||step.msg.reminder){
+          card.append(button(say("Open controle","Open review"),()=>this.openDialog(step.msg.recovery?{kind:"recovery",id:old,replacement:next}:{kind:"reminder",id:next}),"button"));continue;
+        }
+        const check=this.checkField(card,say("Ik bevestig deze wijziging","I confirm this change"),false,"replacement");
+        check.setAttribute("aria-label",say("Ik bevestig","I confirm")+" · "+name);
+        const save=button(say("Toepassen","Apply"),async()=>{
+          if(!check.checked||state.pending||state.uncertain||!this.data||!box.isConnected||this.hasLiveAlarm(this.data)||this.transport!=="ready")return;
+          const live=replacementSteps(this.data,kind,old,next,nl);
+          if(!live.some(item=>!item.blocked&&JSON.stringify(item.msg)===JSON.stringify(step.msg))){
+            state.message=say("De route is gewijzigd. Controleer je keuze opnieuw.","The route has changed. Review your selection again.");
+            this.render();return;
+          }
+          save.disabled=true;state.pending=true;check.disabled=true;
+          try{
+            await this._hass.callWS(step.msg);
+            state.message=say("Opgeslagen. Controleer de resterende stappen.","Saved. Review remaining steps.");
+          }catch(err){
+            state.uncertain=true;
+            state.message=(this.t[err?.code]||"")+" "+say("Controleer de actuele instellingen vóór je verdergaat. Herlaad het paneel.","Check the current settings before continuing. Reload the panel.");
+          }finally{
+            state.pending=false;info.textContent=state.message;
+            if(this.replacement19===state&&this.data)this.render();
+          }
+        },"button");
+        save.setAttribute("aria-label",say("Toepassen","Apply")+" · "+name);
+        save.disabled=true;
+        check.onchange=()=>save.disabled=!check.checked||!!state.pending||!!state.uncertain||this.hasLiveAlarm(this.data);
+        card.append(save);
+      }
+      body.append(button(say("Woningcontrole","Whole-home check"),()=>this.openDialog({kind:"homeCheck"}),"button"));
+    };
+    box.ontoggle=()=>{if(box.open)draw();};
+    if(state.expanded){
+      state.expanded=false;box.open=true;
+      requestAnimationFrame(()=>{if(box.isConnected)box.querySelector("summary")?.focus();});
+    }
+  }
   alertTextSection(parent, kind, ref) {
     // The detector's own words for its active alarm, with the alert the phone really receives.
     const t = this.t, detail = this.detail, data = this.data;

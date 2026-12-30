@@ -1,8 +1,8 @@
-import { normalSearch, searchTerms, el, icon, button } from "./ui.js?v=0.2.0-beta.18";
+import { normalSearch, searchTerms, el, icon, button } from "./ui.js?v=0.2.0-beta.19";
 
-import { installTools, examples, equipmentEditor, deviceLines, deviceState, feedback, interactive } from "./climate-tools.js?v=0.2.0-beta.18";
+import { installTools, examples, equipmentEditor, deviceLines, deviceState, feedback, interactive } from "./climate-tools.js?v=0.2.0-beta.19";
 
-import { trendButton, roomLabels, displayPrefs, miniHistory } from "./climate-history.js?v=0.2.0-beta.18";
+import { trendButton, roomLabels, displayPrefs, miniHistory } from "./climate-history.js?v=0.2.0-beta.19";
 
 export const climateText = {
   nl: {
@@ -639,6 +639,17 @@ export function renderClimate(panel, main, compact=false) {
   const help=el("details",undefined,"climate-help");
   help.append(el("summary",t.climateExplain),el("p",t.climateAbout),el("p",t.climateAge));
   if (!keys.length) { main.append(el("p",t.climateNoSensor,"notice"),help); return; }
+  const hiddenRules19=climate.rules.filter(row=>(row.rule.enabled||row.active)&&sensors.get(row.rule.source)?.home_visible===false);
+  if(hiddenRules19.length){
+    const box=el("details",undefined,"review19");
+    const nl=panel._hass.language?.startsWith("nl");
+    box.append(el("summary",(nl?"Verborgen op Woning met actieve regel":"Hidden on Home with active rule")+" · "+hiddenRules19.length));
+    for(const {rule} of hiddenRules19){
+      const s=sensors.get(rule.source);
+      box.append(button([s.area,s.name].filter(Boolean).join(" · "),()=>openReading(panel,rule.source),"button"));
+    }
+    main.append(box);
+  }
   const filters=panel.climateFilters ||= {};
   const chooser=el("section",undefined,"reading-chooser");
   if(sensors.size) {
@@ -1016,6 +1027,10 @@ export function climateDialog(panel,dialog,detail) {
       else preview.append(el("p",r.direction==="below"?t.climateBelowError:t.climateAboveError,"warning-text"));
     }
     for(const line of targets(t,r,a,data.climate)) preview.append(el("p",line));
+    for(const conflict of overlaps(r,data.climate.rules)) {
+      const match=data.climate.sensors.find(s=>s.source===conflict.rule.source);
+      preview.append(el("p",(panel._hass.language?.startsWith("nl")?"Zelfde actie tijdens overlappende uren. Controleer ook ":"Same action during overlapping hours. Also check ")+(match?.name||conflict.rule.source),"warning-text"));
+    }
     if(!r.enabled && (r.phones.length || r.device || r.start)) preview.append(el("strong",t.climateNoAction));
     error.textContent="";
   };
@@ -1056,4 +1071,12 @@ export function climateDialog(panel,dialog,detail) {
     form.append(tools);
   }
   dialog.append(form);
+}
+
+export function overlaps(rule,rows){
+  const spans=r=>r.from===r.until?[["00:00","24:00"]]:r.from<r.until?[[r.from,r.until]]:[[r.from,"24:00"],["00:00",r.until]];
+  const targets=r=>[r.device?.id,r.start?.id,r.recovery?.id].filter(Boolean);
+  return rule.enabled?rows.filter(({rule:r})=>r.enabled&&r.source!==rule.source&&
+    targets(r).some(id=>targets(rule).includes(id))&&
+    spans(r).some(([a,b])=>spans(rule).some(([c,d])=>a<d&&c<b&&a<b&&c<d))):[];
 }

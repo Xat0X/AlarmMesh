@@ -759,7 +759,7 @@ class TestRecorder:
             await hass.async_block_till_done()
         await get_instance(hass).async_block_till_done()
         client = await hass_ws_client(hass)
-        for i, hours in enumerate((24, 168), 1):
+        for i, hours in enumerate((24, 168, 720), 1):
             await client.send_json(
                 dict(
                     id=i,
@@ -773,6 +773,11 @@ class TestRecorder:
             result = response["result"]
             assert result["status"] == "ok", result
             assert result["maximum"] == 1200
+            assert result["daily"][-1]["maximum"] == 1200
+            assert all(
+                day["minimum"] <= day["average"] <= day["maximum"] and day["count"] >= 1
+                for day in result["daily"]
+            )
             assert result["points"][-1][2]
             assert result["end"] - result["start"] == hours * 3600000
         assert not calls and not climate.rules
@@ -853,6 +858,8 @@ def test_history_preserves_extrema_and_rejects_bad_units():
     ):
         result = _series(None, key, "co2", start, start + timedelta(days=1))
     assert result["count"] == 6000
+    assert sum(day["count"] for day in result["daily"]) == 6000
+    assert result["daily"][0]["minimum"] == 500
     assert len(result["points"]) <= 40
     assert (result["minimum"], result["maximum"], result["average"]) == (
         500,
@@ -1097,3 +1104,58 @@ async def test_private_layout_conflict_and_reset(hass, indoor):
         and not climate.hidden_on_home
         and hass.states.get(sensor.entity_id) == initial
     )
+
+
+async def test_theme_opt_in_is_private_and_revision_checked(
+    hass, indoor, hass_ws_client
+):
+    climate, _, calls, _ = indoor
+    client = await hass_ws_client(hass)
+    for i, payload in enumerate(
+        [{}, {"theme": "dune", "revision": 0}, {}, {"theme": "classic", "revision": 0}],
+        1,
+    ):
+        await client.send_json(dict(id=i, type="alarmmesh/appearance", **payload))
+        answer = await client.receive_json()
+        if i == 4:
+            assert not answer["success"]
+        else:
+            assert answer["result"] == (
+                {"revision": 0, "theme": None}
+                if i == 1
+                else {"revision": 1, "theme": "dune"}
+            )
+    assert not calls and not climate.rules
+    assert (await climate.display_layout("theme:another"))["layout"] == {}
+
+
+def test_alarm_start_plan_ignores_disabled_and_freezes_targets():
+    from types import SimpleNamespace
+
+    from custom_components.alarmmesh.effects import IncidentEffects
+
+    group = dict(
+        id="g",
+        members=["a", "b"],
+        linking=dict(enabled=True, bindings=[dict(source="b", target="siren.b")]),
+        actions=dict(enabled=True, start=[dict(entity_id="script.start")]),
+    )
+    value = dict(
+        enabled=True,
+        recipients=[
+            dict(enabled=True, service="phone_a"),
+            dict(enabled=False, service="phone_b"),
+        ],
+    )
+    obj = SimpleNamespace(
+        settings=SimpleNamespace(value=value), groups=SimpleNamespace(groups=[group])
+    )
+    plan = IncidentEffects.expected_route(obj, "a")
+    group["linking"]["enabled"] = False
+    value["enabled"] = False
+    assert plan == [
+        ["phone", "phone_a", ""],
+        ["script", "script.start", "g"],
+        ["siren", "siren.b", ""],
+    ]
+    assert IncidentEffects.expected_route(obj, "a") == [["script", "script.start", "g"]]

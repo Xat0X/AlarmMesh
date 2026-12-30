@@ -1,10 +1,10 @@
-@import url("./components.css?v=0.2.0-beta.18");
-@import url("./home.css?v=0.2.0-beta.18");
-@import url("./climate-history.css?v=0.2.0-beta.18");
-@import url("./groups.css?v=0.2.0-beta.18");
-@import url("./phones.css?v=0.2.0-beta.18");
-@import url("./home-check.css?v=0.2.0-beta.18");
-@import url("./themes.css?v=0.2.0-beta.18");
+@import url("./components.css?v=0.2.0-beta.19");
+@import url("./home.css?v=0.2.0-beta.19");
+@import url("./climate-history.css?v=0.2.0-beta.19");
+@import url("./groups.css?v=0.2.0-beta.19");
+@import url("./phones.css?v=0.2.0-beta.19");
+@import url("./home-check.css?v=0.2.0-beta.19");
+@import url("./themes.css?v=0.2.0-beta.19");
 
 /* The panel gets its own width from HA. Native modal dialogs live in the viewport. */
 :host {
@@ -1551,3 +1551,32 @@ dialog .route-map .actions:empty { display:none; }
 .shell .check-open small { color:var(--muted); display:block; font-size:var(--meta); }
 .shell .configuration-issues .check-open ha-icon { color:var(--accent); width:18px; --mdc-icon-size:18px; }
 .shell .configuration-issues h2 { margin-bottom:8px; }
+
+/* Personal layout, evidence and guided actions share the panel's palette. */
+.review19 {
+  margin-block:12px; padding:0 clamp(12px,2vw,20px); border:1px solid var(--line);
+  background:var(--surface); color:var(--ink); border-radius:16px; min-width:0;
+  overflow-wrap:anywhere; text-align:start; container-type:inline-size;
+}
+.review19[open]{padding-bottom:16px}
+.review19>summary{cursor:pointer;min-height:48px;padding:14px 0;font-weight:650;color:var(--accent)}
+.review19 label,.review19 small,.review19 strong{display:block;min-width:0;line-height:1.45}
+.review19 label,.review19>strong{margin-block:12px 6px}
+.review19 small{color:var(--muted);margin:3px 0 7px}
+.review19 label:has(input[type=checkbox]){display:flex;gap:10px;align-items:center;min-height:44px}
+.review19 input[type=checkbox]{flex-shrink:0;accent-color:var(--accent);width:20px;height:20px}
+.review19 select{display:block;min-width:0;width:100%;max-width:100%;margin-top:5px;min-height:44px;border-radius:10px;border:1px solid var(--strong);color:var(--ink);background:var(--field);padding:8px;font:inherit}
+.review19 .button{margin:4px 4px 4px 0;min-width:44px;min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.review19 .pin19[aria-pressed=true]{color:var(--accent);background:var(--tint);border-color:currentColor}
+.daily19{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.daily19>span{min-width:0}
+.daily19>strong{flex:1 1 36%}
+.review19 .warning-text{color:var(--warm)}
+.layout-preview19,.step19{background:var(--raised);border:1px solid var(--line);border-radius:12px;margin:12px 0;padding:14px}
+.layout-preview19 small{margin:12px 0 2px}
+.layout-preview19 small:first-child{margin-top:0}
+.layout-preview19[data-size=wide]{line-height:2;padding:22px}
+.layout-preview19[data-size=compact] small{margin-top:2px}
+.shell .home-rooms[data-size=wide] .floor-rooms{gap:16px;padding:14px}
+.shell .home-rooms[data-size=wide] .home-room{padding-block:12px}
+@container(max-width:390px){.review19 .daily19>strong{flex-basis:100%}.review19 .daily19>span:not(:only-child){flex-basis:100%}}
