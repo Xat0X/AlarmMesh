@@ -30,4 +30,4 @@ node dev/frontend/branding.cjs
 
 This regenerates the four SVGs and every PNG above. Review both colour variants at full and toolbar size. When the icon changes, update the cache key in the panel, dashboard and phone incident view together. [Brand tests](../../tests/test_branding.py) check dimensions, transparency and the files Home Assistant serves.
 
-The project uses the English README for the installer listing. Its public image links in this pre-release use the release tag so the screenshots and help match the installed version. The installed icon comes from the package. External catalog artwork can refresh separately.
+The project uses the English README for the installer listing. Its public image links use the release tag so the screenshots and help match the installed version. The installed icon comes from the package. External catalog artwork can refresh separately.

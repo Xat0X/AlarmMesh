@@ -1,5 +1,5 @@
 // Views derived from the single, revision-checked whole-home snapshot. Never dispatch.
-import { el, icon, button, kindIcons, hazardData } from "./ui.js?v=0.2.0-beta.23";
+import { el, icon, button, kindIcons, hazardData } from "./ui.js?v=0.2.0";
 
 const lang = p => p._hass.language?.startsWith("nl") ? (nl,en)=>nl : (nl,en)=>en;
 const symbols = {phone:"cellphone",siren:"bullhorn-outline",valve:"water-pump",script:"lightning-bolt-outline"};

@@ -1,21 +1,21 @@
-import { ThemePreference, themePicker } from "./themes.js?v=0.2.0-beta.23";
-import { startButton, startGuide, guideTitle } from "./getting-started.js?v=0.2.0-beta.23";
-import { checkButton, homeCheck } from "./home-check.js?v=0.2.0-beta.23";
-import { exercise, careView, hazardExercise, practiceChoice } from "./family.js?v=0.2.0-beta.23";
-import { trendDialog, displayPrefs, historyText, openTrend, patchReadings, observeMetrics } from "./climate-history.js?v=0.2.0-beta.23";
-import { climateText, syncLayout, renderClimate, unavailableReadings, climateDialog, addDetectorDialog, climateChoices, waterGuide, climateIndex, openReading } from "./climate.js?v=0.2.0-beta.23";
-import { TEXT } from "./translations.js?v=0.2.0-beta.23";
-import { deviceReportView } from "./device-reports.js?v=0.2.0-beta.23";
-import { Drafts } from "./drafts.js?v=0.2.0-beta.23";
+import { ThemePreference, themePicker } from "./themes.js?v=0.2.0";
+import { startButton, startGuide, guideTitle } from "./getting-started.js?v=0.2.0";
+import { checkButton, homeCheck } from "./home-check.js?v=0.2.0";
+import { exercise, careView, hazardExercise, practiceChoice } from "./family.js?v=0.2.0";
+import { trendDialog, displayPrefs, historyText, openTrend, patchReadings, observeMetrics } from "./climate-history.js?v=0.2.0";
+import { climateText, syncLayout, renderClimate, unavailableReadings, climateDialog, addDetectorDialog, climateChoices, waterGuide, climateIndex, openReading } from "./climate.js?v=0.2.0";
+import { TEXT } from "./translations.js?v=0.2.0";
+import { deviceReportView } from "./device-reports.js?v=0.2.0";
+import { Drafts } from "./drafts.js?v=0.2.0";
 
-import { normalSearch, searchTerms, elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, kindIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.23";
-import { withGroups } from "./groups.js?v=0.2.0-beta.23";
-import { withPhones } from "./phones.js?v=0.2.0-beta.23";
+import { normalSearch, searchTerms, elapsed, refreshElapsed, activeReadings, hazardKeys, hazardIcons, kindIcons, stateIcons, stateLabels, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0";
+import { withGroups } from "./groups.js?v=0.2.0";
+import { withPhones } from "./phones.js?v=0.2.0";
 
-import { withHome } from "./home.js?v=0.2.0-beta.23";
-import { withDevices } from "./devices.js?v=0.2.0-beta.23";
-import { withActivity } from "./activity.js?v=0.2.0-beta.23";
-import { withIncidents } from "./incidents.js?v=0.2.0-beta.23";
+import { withHome } from "./home.js?v=0.2.0";
+import { withDevices } from "./devices.js?v=0.2.0";
+import { withActivity } from "./activity.js?v=0.2.0";
+import { withIncidents } from "./incidents.js?v=0.2.0";
 Object.assign(TEXT.nl, climateText.nl, historyText.nl, {openMaintenance:"Bekijk onderhoud", waitingForReading:"Nog geen actuele gegevens van Home Assistant. Je kunt wachten of opnieuw proberen."});
 Object.assign(TEXT.en, climateText.en, historyText.en, {openMaintenance:"View maintenance", waitingForReading:"Still waiting for live data from Home Assistant. You can wait or retry."});
 const mainPages = [
@@ -531,7 +531,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
     const t = this.t;
     const sticky = this.shadowRoot.activeElement;
     const stickyKey = sticky?.dataset.sticky, selection = stickyKey ? [sticky.selectionStart, sticky.selectionEnd] : null;
-    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0-beta.23";
+    const link = el("link"); link.rel = "stylesheet"; link.href = "/alarmmesh-assets/panel.css?v=0.2.0";
     const shell = el("div", undefined, "shell");
     shell.classList.toggle("dark", Boolean(this._hass?.themes?.darkMode));
     const brand = el("div", undefined, "brand");
@@ -699,7 +699,7 @@ export class AlarmMeshPanel extends withGroups(withPhones(withIncidents(withActi
 
       if (!data.sources.length && !otherSources(data).length && !["overview", "devices", "maintenance", "settings", "climate", "rooms"].includes(this.page) && !(this.page === "activity" && data.climate?.rules.length)) main.append(el("p", t.empty, "notice"), button(t.choose, () => this.choose(), "button primary"));
     }
-    const panelVersion="0.2.0-beta.23";
+    const panelVersion="0.2.0";
     const backend=this.data?.panel_version;
     if(backend && backend!==panelVersion) {
       const banner=el("div",undefined,"notice panel-update");

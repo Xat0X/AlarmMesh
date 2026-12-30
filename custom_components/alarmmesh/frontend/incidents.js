@@ -1,6 +1,6 @@
-import { valveMeter } from "./review.js?v=0.2.0-beta.23";
-import { activeReadings, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.23";
-import { incidentDetail, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=0.2.0-beta.23";
+import { valveMeter } from "./review.js?v=0.2.0";
+import { activeReadings, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0";
+import { incidentDetail, smokeFloorRoute, detectorFloorRoute } from "./family.js?v=0.2.0";
 
 export const withIncidents = Base => class extends Base {
   reviewAction(target, operation, label, name, revision = this.data.followup.revision) {

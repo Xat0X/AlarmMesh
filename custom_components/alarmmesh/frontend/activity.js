@@ -1,6 +1,6 @@
-import { normalSearch, searchTerms, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0-beta.23";
+import { normalSearch, searchTerms, hazardKeys, hazardIcons, hazardData, otherSources, el, icon, button } from "./ui.js?v=0.2.0";
 
-import { trendButton } from "./climate-history.js?v=0.2.0-beta.23";
+import { trendButton } from "./climate-history.js?v=0.2.0";
 
 const PAGE_SIZE = 100;
 

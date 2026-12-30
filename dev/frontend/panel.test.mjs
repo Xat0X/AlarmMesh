@@ -5346,7 +5346,7 @@ test("theme changes survive blocked storage in the panel and expose the limitati
 });
 
 test("a palette update reaches the same account on other cards and tabs until disconnected",async () => {
-  const {ThemePreference}=await import("../../custom_components/alarmmesh/frontend/themes.js?v=0.2.0-beta.23");
+  const {ThemePreference}=await import("../../custom_components/alarmmesh/frontend/themes.js?v=0.2.0");
   const prior = globalThis.localStorage;
   const store = new Map();
   globalThis.localStorage={getItem:key=>store.get(key),setItem:(key,value)=>store.set(key,value)};
@@ -5371,7 +5371,7 @@ test("a palette update reaches the same account on other cards and tabs until di
 });
 
 test("beta19 route replacement preserves settings and rejects conflicting phone profiles",async()=>{
-  const {replacementSteps}=await import("../../custom_components/alarmmesh/frontend/phones.js?v=0.2.0-beta.23");
+  const {replacementSteps}=await import("../../custom_components/alarmmesh/frontend/phones.js?v=0.2.0");
   const d=normal(),old="mobile_app_old",next="mobile_app_new";
   d.automation={settings:{enabled:false,revision:7,recovery:false,recipients:[{service:old,enabled:true,profile:{platform:"ios",identity:"a",sound:"wind"}}]},phone_metadata:{[next]:{platform:"ios",identity:"b"}}};
   d.water_leak={configured_phones:[old],sources:[]};
@@ -5390,7 +5390,7 @@ test("beta19 route replacement preserves settings and rejects conflicting phone 
   assert.equal(replacementSteps(d,"phone",old,next,false).at(-1).blocked,true);
 });
 test("beta19 detector review keeps history and separates text from group transfer",async()=>{
-  const {replacementSteps}=await import("../../custom_components/alarmmesh/frontend/phones.js?v=0.2.0-beta.23");
+  const {replacementSteps}=await import("../../custom_components/alarmmesh/frontend/phones.js?v=0.2.0");
   const d=normal();d.alert_texts={revision:2};
   d.water_leak={incidents:[{source:"a"}],sources:[{key:"a",alert_text:{text:"test",current:true}},{key:"b",state:"off"}]};
   d.hazard_groups=[{kind:"water",id:"g",name:"Water",members:["a"],phones:[],valves:[{target:"valve.sim"}]}];
@@ -5401,7 +5401,7 @@ test("beta19 detector review keeps history and separates text from group transfe
   assert.equal(replacementSteps(d,"water","a","bad",false)[0].blocked,true);
 });
 test("beta19 rule overlap accounts for midnight, disabled actions and adjacent windows",async()=>{
-  const {overlaps}=await import("../../custom_components/alarmmesh/frontend/climate.js?v=0.2.0-beta.23");
+  const {overlaps}=await import("../../custom_components/alarmmesh/frontend/climate.js?v=0.2.0");
   const rule={enabled:true,source:"first",device:{id:"fan"},from:"21:00",until:"05:00"};
   const rows=["04:00","05:00","12:00"].map(from=>({rule:{...rule,source:from,from,until:"13:00"}}));
   assert.equal(overlaps(rule,rows).length,1);assert.equal(overlaps({...rule,enabled:false},rows).length,0);
@@ -5659,7 +5659,7 @@ test("beta22 motion choice belongs to the local account and never syncs via HA",
   assert.deepEqual(calls,[]);
 });
 
-const {outageImpact,parallelPlan,valveReading}=await import("../../custom_components/alarmmesh/frontend/review.js?v=0.2.0-beta.23");
+const {outageImpact,parallelPlan,valveReading}=await import("../../custom_components/alarmmesh/frontend/review.js?v=0.2.0");
 const enabledOutput=(category,target)=>({category,target,label:target,eligible:true,reason:"preview_eligible"});
 const practiceInput=(kind,id,outputs)=>({key:kind+":"+id,kind,id,outputs,usable:true});
 test("whole-home outage compares only initially eligible channels and leaves the input alone",()=>{

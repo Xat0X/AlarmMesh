@@ -8,7 +8,7 @@ AlarmMesh is een gratis opensource-integratie die je brand- en watermelders same
 
 ![Woning met vijftien melders op drie verdiepingen. Elke ruimte toont de beschikbare meldingen. Rechts staan Stille oefening, Telefoons en Onderhoud.](assets/screenshots/woning.png)
 
-*Woning op desktop met het thema Poollicht. Alle voorbeelden komen uit de simulator. Deze rondleiding toont de 0.2-reeks. [Bekijk wat er in jouw versie zit](https://github.com/Xat0X/AlarmMesh/releases).*
+*Woning op desktop met het thema Poollicht. Alle voorbeelden komen uit de simulator. Deze rondleiding toont AlarmMesh 0.2.0. [Bekijk wat er in jouw versie zit](https://github.com/Xat0X/AlarmMesh/releases).*
 
 ## Wat heb je eraan?
 

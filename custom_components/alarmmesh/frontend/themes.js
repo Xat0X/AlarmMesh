@@ -1,5 +1,5 @@
 // Local by default. Remote colour updates require explicit opt-in.
-import {el,button} from "./ui.js?v=0.2.0-beta.23";
+import {el,button} from "./ui.js?v=0.2.0";
 export const DEFAULT_THEME = "aurora";
 const CHANGED = "alarmmesh-color-theme";
 const themes = {

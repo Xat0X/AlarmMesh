@@ -1,7 +1,7 @@
 ﻿/* Family-facing views. The drill reads route assessments; its clock and sources
  * belong exclusively to the open dialog. */
-import { practiceModel, scenario, connectionsFor, extraConnections, preparePractice, remainingSteps, phoneExample } from "./practice.js?v=0.2.0-beta.23";
-import { hazardData, otherSources } from "./ui.js?v=0.2.0-beta.23";
+import { practiceModel, scenario, connectionsFor, extraConnections, preparePractice, remainingSteps, phoneExample } from "./practice.js?v=0.2.0";
+import { hazardData, otherSources } from "./ui.js?v=0.2.0";
 const node = (tag, text) => {
   const element = document.createElement(tag);
   if (text != null) element.textContent = text;

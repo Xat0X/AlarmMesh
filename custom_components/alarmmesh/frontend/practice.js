@@ -1,5 +1,5 @@
-import { el, icon, button, hazardData, kindIcons } from "./ui.js?v=0.2.0-beta.23";
-import { assessRoute } from "./home-check.js?v=0.2.0-beta.23";
+import { el, icon, button, hazardData, kindIcons } from "./ui.js?v=0.2.0";
+import { assessRoute } from "./home-check.js?v=0.2.0";
 
 const language = panel => panel._hass.language?.startsWith("nl") ? (nl,en) => nl : (nl,en) => en;
 const symbols = {phone:"cellphone-message",siren:"volume-high",valve:"water-pump",script:"lightning-bolt-outline"};

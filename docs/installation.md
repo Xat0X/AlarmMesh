@@ -21,6 +21,8 @@ If the Marketplace listing has a blank icon, you can still find **AlarmMesh** by
 
 ### Already using AlarmMesh?
 
+**Moving to 0.2.0 from 0.1.5 or a preview?** Use the regular update for this integration. Choose **0.2.0** in HACS if you previously selected a preview. You can turn off pre-releases to stay on the stable channel. Keep your existing entry. After restarting, check your saved rooms, groups, recipients and device actions in **Home → Silent practice**. Discovery of indoor climate readings does not enable climate actions. New groups start with linked sounding off. Review your previous choices before enabling anything else.
+
 See the [English overview](../README.md) or [Dutch walkthrough](../README.nl.md) for a tour of the panel. The guides follow the current code on GitHub. If a feature is missing, compare your installed version with the [release notes](https://github.com/Xat0X/AlarmMesh/releases) and check for updates in your installer.
 
 Back up your Home Assistant configuration before updating. Keep your existing integration. After the update, restart Home Assistant. Reload the panel with **Ctrl+F5** on Windows or reopen the Companion app. Compare the version at the bottom of the panel with the version you installed. If you added dashboard resources manually, [check the module URL](#household-alarms-and-local-evidence).
@@ -83,6 +85,6 @@ For developer installation in a disposable instance, see the [development guide]
 
 For heat, gas, high water, manual help and expanded leak support, follow the [device selection, heat migration and household dashboard guide](household-alarms.md). Use **AlarmMesh → Settings → Default phones** to choose recipients for ungrouped detectors. Use **Home → Phones → Privacy and preferences** to manage lock-screen privacy. The household card reads the viewer’s Home Assistant states. Choose the detector’s alarm input in the card editor. Use the per-device report view to preview and download a local observation.
 
-To register the dashboard cards, enable **Advanced mode** in your profile. Open **Settings → Dashboards → ⋮ → Resources**, add `/alarmmesh-assets/dashboard.js?v=0.2.0-beta.23` as a **JavaScript module** for this build. Use your installed version after `?v=` and refresh the dashboard. If this module already exists, update its URL in place. Add the household card to a dashboard visible to its intended readers.
+To register the dashboard cards, enable **Advanced mode** in your profile. Open **Settings → Dashboards → ⋮ → Resources**, add `/alarmmesh-assets/dashboard.js?v=0.2.0` as a **JavaScript module** for this build. Use your installed version after `?v=` and refresh the dashboard. If this module already exists, update its URL in place. Add the household card to a dashboard visible to its intended readers.
 
 Tapping a smoke, CO, water or other AlarmMesh incident notification opens that incident for the signed-in user. Home Assistant controls which detector they can see. To set the destination of **Open dashboard** below the incident, enter a local path under **Home → Phones → Privacy and preferences**, for example `/dashboard-home/alarms`. An empty path returns to Home Assistant’s home screen.

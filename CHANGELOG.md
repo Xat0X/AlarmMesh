@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0 — 2026-12-30
+
+- Follow smoke, heat, carbon monoxide, combustible gas, water leaks, high water and manual alarms by room and floor. Active incidents take priority. Review recovery and compare expected actions with recorded feedback.
+- Explore **Indoor climate** for CO₂, humidity, temperature, particles and supported air quality readings. Compare rooms, choose what appears on Home and practise rules silently. Notifications and compatible device actions are optional.
+- Use **Silent practice** to walk through one detector or check the whole home. Simulate an outage, compare two alarms and see why a phone would receive an alert. Check dependencies and changed routes without sending commands.
+- Review linked sirens, water valve positions, phone profiles and recipients. A request alone cannot confirm physical activation or delivery. A leak recovery never reopens a valve.
+- Personalise the updated English and Dutch panel with favourite rooms, four colour themes and reduced motion. Review replacement devices, maintenance and the illustrated guides.
+- This stable release includes the behaviour of 0.2.0-beta.23. Linked sounding, automatic valve closure and climate actions remain off by default. Existing choices are preserved. See [installation and updates](docs/installation.md) for dashboard resources and refresh instructions.
+
 ## 0.2.0-beta.23 — 2026-12-30
 
 - Refresh the AlarmMesh icon and wordmarks, both language tours, installer guidance and in-panel help. Add illustrated examples of silent practice, climate and whole-home checks.
